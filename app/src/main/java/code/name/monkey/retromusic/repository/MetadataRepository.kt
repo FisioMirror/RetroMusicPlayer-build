@@ -63,8 +63,10 @@ class MetadataRepository(
     private val lrclib: LrclibService,
     private val covers: CoverArtService,
     // Parámetro opcional para poder inyectar un mock en tests; por defecto crea su propio cliente.
-    private val mbSearch: MusicBrainzSearchService = MusicBrainzSearchService()
+    private val mbSearch: MusicBrainzSearchService = MusicBrainzSearchService(),
+    context: android.content.Context? = null
 ) {
+    private val diskCache = context?.let { MetadataDiskCache(it) }
     private val metadataCache = LruCache<String, TrackMetadata>(32)
     private val lyricsCache = LruCache<String, String>(32)
     // La letra y su flag van en cachés separadas para respetar el contrato LruCache<String, String>.
@@ -82,6 +84,10 @@ class MetadataRepository(
         if (title.isBlank()) return@withContext null
         val key = cacheKey(title, artist, null, durationSeconds)
         metadataCache.get(key)?.let { return@withContext it }
+        diskCache?.getMetadata(key)?.let {
+            metadataCache.put(key, it)
+            return@withContext it
+        }
 
         try {
             // limit=5 (el default del servicio es 1) para poder elegir por scoring.
@@ -158,6 +164,7 @@ class MetadataRepository(
                 source = "MusicBrainz"
             )
             metadataCache.put(key, metadata)
+            diskCache?.putMetadata(key, metadata)
             metadata
         } catch (e: HttpException) {
             // Otros errores HTTP: el limitador ya intentó los rate-limit; acá sólo degradamos.
@@ -181,6 +188,11 @@ class MetadataRepository(
         val key = cacheKey(title, artist, album, durationSeconds)
         lyricsCache.get(key)?.let { text ->
             return@withContext text to (wordSyncCache.get(key) == true)
+        }
+        diskCache?.getLyrics(key)?.let { cached ->
+            lyricsCache.put(key, cached.first)
+            wordSyncCache.put(key, cached.second)
+            return@withContext cached
         }
 
         try {
@@ -236,6 +248,7 @@ class MetadataRepository(
 
             lyricsCache.put(key, lyrics)
             wordSyncCache.put(key, wordSynced)
+            diskCache?.putLyrics(key, lyrics, wordSynced)
             lyrics to wordSynced
         } catch (e: HttpException) {
             // Otros errores HTTP: se documenta arriba; el limitador ya cubre los rate-limit.
@@ -250,6 +263,7 @@ class MetadataRepository(
         metadataCache.evictAll()
         lyricsCache.evictAll()
         wordSyncCache.evictAll()
+        diskCache?.clear()
     }
 
     private fun cacheKey(title: String, artist: String, album: String?, duration: Int?): String =

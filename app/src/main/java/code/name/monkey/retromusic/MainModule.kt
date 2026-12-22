@@ -189,7 +189,7 @@ private val dataModule = module {
     } bind Repository::class
 
     single {
-        MetadataRepository(get(), get(), get(), get())
+        MetadataRepository(get(), get(), get(), get(), androidContext())
     }
 
     single {

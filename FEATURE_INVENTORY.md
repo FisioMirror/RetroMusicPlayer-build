@@ -103,9 +103,9 @@
 | I1 | Build en CI (GitHub Actions) | ✅ | `FisioMirror/RetroMusicPlayer` fork + espejo público `FisioMirror/RetroMusicPlayer-build`. Workflow `build-apk.yml` → `app:assembleNormalDebug`. Auditado 21-dic: `android.yml` upstream también corre `./gradlew lint` (abortOnError) y `app:assemble` release |
 | I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes |
 | I6 | **APK generado** | ✅ | Ver `docs/AUDIT_FEATURES.md` §6 para el run/commit/SHA-256 y la ruta del APK vigente (se regenera en cada auditoría) |
-| I3 | Tests | 💡 | Auditado 21-dic: no existen `app/src/test` ni `androidTest`; no hay dependencias JUnit en Gradle |
+| I3 | Tests | 🚧 | JUnit local añadido para `TitleCleaner` y `DjIaEngine`; quedan instrumentación y ejecución bloqueada por la resolución del plugin Gradle |
 | I4 | Rate limiter HTTP | ✅ | AcoustID 3/s, MB 1/s, LRCLIB ~45/min | **`network/HttpRateLimiter.kt`**: `acquire()` serializa por servicio (MB 1100 ms, LRCLIB 1500 ms, portadas 700 ms, AcoustID 500 ms) y `withRetryOnRateLimit()` reintenta 429/503/502/408 con backoff exponencial + jitter, respetando `Retry-After`. **Auditado y completado 21-dic**: aplicado a los 5 puntos de `MetadataRepository` **y** a AcoustID + MusicBrainz de `IdentifyRepository`; scrobbling tiene backoff propio en `ScrobbleDispatcher` |
-| I5 | Cache de metadata/portadas | 💡 | Auditado 21-dic: `MetadataRepository` usa Glide + `LruCache(32)` en memoria; no hay Coil ni caché en disco con TTL |
+| I5 | Cache de metadata/portadas | 🚧 | `MetadataDiskCache` guarda metadatos/letras con TTL de 30 días en `filesDir`; Glide usa caché disco automático para portadas. Falta caché binaria dedicada y limpieza periódica |
 
 ---
 

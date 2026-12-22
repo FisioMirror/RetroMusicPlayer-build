@@ -110,9 +110,9 @@
 |---|---|---|
 | I1 Build en CI | ✅ | Espejo público `FisioMirror/RetroMusicPlayer-build`, `build-apk.yml` (dispatch + push `dev`). El `android.yml` upstream también corre `./gradlew lint` y `app:assemble` release (no ejecutado en el espejo). |
 | I2 Build local aarch64 | ⛔ | Faltan SDK 36/aapt2 x86-64 y JDK 21 en el dispositivo. |
-| I3 Tests | 💡 | No existen `app/src/test` ni `app/src/androidTest`; no hay dependencias JUnit en Gradle. |
+| I3 Tests | 🚧 | JUnit local y tests de `TitleCleaner`/`DjIaEngine`; falta suite Android/instrumentación y ejecución debido al bloqueo de resolución del plugin Gradle. |
 | I4 Rate limiter HTTP | ✅ | `HttpRateLimiter` (MB 1100 ms, LRCLIB 1500 ms, portadas 700 ms, AcoustID 500 ms; retry 429/503/502/408 con backoff+jitter). **Corregido en auditoría**: `IdentifyRepository` no lo usaba; ahora AcoustID y MusicBrainz pasan por el limitador. |
-| I5 Cache metadata/portadas | 💡 | `MetadataRepository` usa Glide + `LruCache(32)` en memoria; no hay Coil ni caché en disco con TTL. |
+| I5 Cache metadata/portadas | 🚧 | `MetadataDiskCache` guarda metadatos/letras con TTL 30 días en `filesDir`; las portadas usan Glide con caché disco automático. Falta caché binaria dedicada y barrido periódico. |
 | I6 APK generado | ✅ | Ver `docs/APK_NOTES.md` y la sección 5 de este informe. |
 
 ### J. Nuevas funciones (Wrapped + baúl)
@@ -176,8 +176,8 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 - **A8**: validación final de escritura por SAF/MediaStore en archivos reales sin path legible.
 - **B2**: validación final de frames ID3 **SYLT** reales en v2.3/v2.4 y timestamp format 1/2.
 - **C1**: validar fpcalc en dispositivo y sustituirlo por una alternativa moderna si la ABI antigua no carga.
-- **I3**: suite de tests (no hay infraestructura JUnit).
-- **I5**: caché en disco con TTL / Coil (hoy Glide + `LruCache(32)`).
+- **I3**: ampliar la suite Android/instrumentación y ejecutar las pruebas locales JUnit.
+- **I5**: caché binaria dedicada de portadas y barrido periódico (ya existe metadatos/letras con TTL y caché disco Glide).
 - **DJ**: adaptativo A1, cálculo A2 (la tabla existe), A3/A4, UI de sesiones y controles B1–B6, clustering C2, pesos D1, radar/cápsula D2–D4 y voz/STT.
 - **E1**: verificar en dispositivo real que Pano Scrobbler recibe los broadcasts.
 - **G5**: ecualizador interno. **G8**: la entidad Room `BlackListStoreEntity` quedó obsoleta (se puede limpiar en otra pasada).
