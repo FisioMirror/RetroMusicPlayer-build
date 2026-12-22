@@ -35,6 +35,9 @@ interface VaultItemDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: VaultItemEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(items: List<VaultItemEntity>): List<Long>
+
     @Query("SELECT * FROM vault_items ORDER BY added_at DESC")
     suspend fun listAll(): List<VaultItemEntity>
 
@@ -49,6 +52,9 @@ interface VaultItemDao {
 
     @Query("DELETE FROM vault_items WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("UPDATE vault_items SET original_deleted = :deleted WHERE id = :id")
+    suspend fun setOriginalDeleted(id: Long, deleted: Boolean)
 
     @Query("DELETE FROM vault_items")
     suspend fun clearAll()

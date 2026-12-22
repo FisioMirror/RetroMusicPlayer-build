@@ -63,10 +63,34 @@
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
             android:defaultValue="false"
-            android:key="scrobble_vault_opt_in"
+            android:key="vault_scrobble_listenbrainz_opt_in"
             android:layout="@layout/list_item_view_switch"
             android:summary="@string/scrobble_vault_warning"
-            android:title="@string/scrobble_vault_opt_in" />
+            android:title="@string/scrobble_vault_listenbrainz" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="vault_scrobble_lastfm_opt_in"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_vault_warning"
+            android:title="@string/scrobble_vault_lastfm" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="vault_scrobble_pano_opt_in"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_vault_pano_warning"
+            android:title="@string/scrobble_vault_pano" />
+
+        <ListPreference
+            android:defaultValue="discreet"
+            android:entries="@array/vault_notification_mode_entries"
+            android:entryValues="@array/vault_notification_mode_values"
+            android:key="vault_notification_mode"
+            android:layout="@layout/list_item_view"
+            android:persistent="false"
+            android:summary="@string/vault_notification_mode_summary"
+            android:title="@string/vault_notification_mode_title" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="scrobble_pending"

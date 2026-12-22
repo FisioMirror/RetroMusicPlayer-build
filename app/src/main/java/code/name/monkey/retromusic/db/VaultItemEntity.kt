@@ -22,9 +22,9 @@ import androidx.room.PrimaryKey
 /**
  * One row per track held in the private vault.
  *
- * The audio bytes live in an app-private blob file ([blobPath]); [uri] keeps a reference to
- * the original location only for diagnostics and "restore to library", and may be null when
- * the vault entry was created from a file that is no longer reachable.
+ * The AES-GCM encrypted audio bytes live in an app-private blob file ([blobPath]); [uri] keeps a
+ * reference to the original location only for diagnostics and "restore to library", and may be
+ * null when the vault entry was created from a file that is no longer reachable.
  *
  * [sha256] is the content identity of the blob and is unique: the same file can never be
  * stored twice. Custom metadata overrides ([customTitle], [customArtist], [customAlbum]) are

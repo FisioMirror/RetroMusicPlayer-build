@@ -13,6 +13,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
@@ -23,6 +24,7 @@ import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.logE
 
 class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.Listener {
+    private val appContext = context.applicationContext
     // Fix provided by : Zak (github: @arrhenius975, mail: zakariatalukdar123@gmail.com)
     // Definition and fix: Fix USB-C/Bluetooth audio routing by setting attributes at init
     private val audioAttributes = AudioAttributes.Builder()
@@ -30,9 +32,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
         .build()
 
-    private var player: ExoPlayer = ExoPlayer.Builder(context)
-        .setAudioAttributes(audioAttributes, false)
-        .build()
+    private var player: ExoPlayer = createPlayer(appContext)
     override var callbacks: PlaybackCallbacks? = null
 
     /**
@@ -45,6 +45,16 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         player.setWakeMode(C.WAKE_MODE_LOCAL)
     }
 
+    @OptIn(UnstableApi::class)
+    private fun createPlayer(context: Context): ExoPlayer =
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(context)
+                    .setDataSourceFactory(VaultDataSource.createFor(context))
+            )
+            .setAudioAttributes(audioAttributes, false)
+            .build()
+
     /**
      * @param song The song object you want to play
      * @return True if the `player` has been prepared and is ready to play, false otherwise
@@ -55,9 +65,8 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         completion: (success: Boolean) -> Unit,
     ) {
         isInitialized = false
-        // playbackUri() resuelve songs del baúl (VaultSong) a file:// sobre filesDir/vault/;
-        // el resto queda igual (content:// de MediaStore). El loader por defecto de Media3
-        // sirve ambos esquemas (FileDataSource para file://).
+        // VaultDataSource descifra blobs del baúl a caché privada seekable; el resto conserva
+        // las rutas habituales (content:// de MediaStore, file:// local, etc.).
         val mediaItem = MediaItem.fromUri(song.playbackUri())
         try {
             Handler(Looper.getMainLooper()).post {
@@ -230,9 +239,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
         logE(error)
         isInitialized = false
         player.release()
-        player = ExoPlayer.Builder(context)
-            .setAudioAttributes(audioAttributes, false)
-            .build()
+        player = createPlayer(appContext)
         player.setWakeMode(C.WAKE_MODE_LOCAL)
         context.showToast(R.string.unplayable_file)
     }

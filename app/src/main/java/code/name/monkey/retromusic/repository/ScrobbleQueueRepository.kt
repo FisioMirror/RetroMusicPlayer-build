@@ -84,9 +84,9 @@ data class ScrobbleQueueItem(
  *
  * Privacidad: el archivo contiene snapshot de título/artista/álbum (la misma sensibilidad que
  * la tabla `play_events` de Room) y vive en `filesDir` privado de la app. Los eventos del
- * baúl SOLO llegan aquí si el usuario activó el opt-in explícito
- * ([code.name.monkey.retromusic.util.ScrobbleKeyProvider.vaultScrobbleOptIn]); el filtrado
- * previo lo hace [ScrobbleRepository.shouldScrobble], nunca esta clase.
+ * baúl SOLO llegan aquí si el usuario activó un opt-in para al menos un destino configurado.
+ * ListenBrainz y Last.fm se filtran por separado en [ScrobbleDispatcher]; Pano usa un permiso
+ * independiente sobre la MediaSession. El filtrado por duración lo hace [ScrobbleRepository].
  */
 class ScrobbleQueueRepository(context: Context) {
 

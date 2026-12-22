@@ -163,8 +163,11 @@ class ScrobbleDispatcher(
     private suspend fun ingestEvent(event: PlayEventEntity): Boolean {
         val id = ScrobbleQueueItem.idOf(event.songId, event.startedAt)
         if (queue.isProcessed(id)) return false
-        if (!scrobbleRepository.shouldScrobble(event, keys.vaultScrobbleOptIn)) {
-            // No califica (muy corto o del baúl sin opt-in): marcar procesado para no reevaluar.
+        val vaultDestinationAllowed = !event.inVault ||
+            (keys.hasListenBrainz() && keys.vaultListenBrainzScrobbleOptIn) ||
+            (keys.hasLastFm() && keys.vaultLastFmScrobbleOptIn)
+        if (!scrobbleRepository.shouldScrobble(event, vaultDestinationAllowed)) {
+            // No califica (muy corto o baúl sin destino opt-in): no reevaluar luego.
             queue.markProcessed(id, event.startedAt)
             return false
         }
@@ -185,7 +188,9 @@ class ScrobbleDispatcher(
                 msPlayed = event.msPlayed,
                 durationMs = event.durationMs,
                 inVault = event.inVault,
-                queuedAt = System.currentTimeMillis()
+                queuedAt = System.currentTimeMillis(),
+                listenBrainzSent = event.inVault && !keys.vaultListenBrainzScrobbleOptIn,
+                lastFmSent = event.inVault && !keys.vaultLastFmScrobbleOptIn
             )
         )
         queue.markProcessed(id, event.startedAt)
@@ -223,7 +228,8 @@ class ScrobbleDispatcher(
             val lbEnabled = keys.hasListenBrainz()
             val lfEnabled = keys.hasLastFm()
             val now = System.currentTimeMillis()
-            val eligible = queue.liveItems().filter { it.nextAttemptAt <= now }
+            val eligible = applyVaultDestinationPolicy(queue.liveItems())
+                .filter { it.nextAttemptAt <= now }
             if (eligible.isEmpty()) {
                 queue.removeCompleted(lbEnabled, lfEnabled)
                 return
@@ -242,7 +248,8 @@ class ScrobbleDispatcher(
 
             if (lfEnabled) {
                 // Recargar: el lote de ListenBrainz pudo haber modificado/descartar elementos.
-                val refreshed = queue.liveItems().filter { it.nextAttemptAt <= System.currentTimeMillis() }
+                val refreshed = applyVaultDestinationPolicy(queue.liveItems())
+                    .filter { it.nextAttemptAt <= System.currentTimeMillis() }
                 val batch = refreshed.filter { !it.lastFmSent }.take(LF_BATCH)
                 if (batch.isNotEmpty()) {
                     sendLastFmBatch(batch)
@@ -257,6 +264,26 @@ class ScrobbleDispatcher(
             if (queue.pendingCount.value == 0) return
             cycle++
             if (cycle < MAX_DRAIN_CYCLES) delay(DRAIN_DELAY_MS)
+        }
+    }
+
+    /**
+     * Revoke queued vault destinations immediately when their per-service opt-in is disabled.
+     * The queue can then finish without sending that service the private event.
+     */
+    private suspend fun applyVaultDestinationPolicy(
+        items: List<ScrobbleQueueItem>
+    ): List<ScrobbleQueueItem> {
+        return items.map { item ->
+            if (!item.inVault) return@map item
+            val updated = item.copy(
+                listenBrainzSent = item.listenBrainzSent ||
+                    !keys.vaultListenBrainzScrobbleOptIn,
+                lastFmSent = item.lastFmSent ||
+                    !keys.vaultLastFmScrobbleOptIn
+            )
+            if (updated != item) queue.update(updated)
+            updated
         }
     }
 

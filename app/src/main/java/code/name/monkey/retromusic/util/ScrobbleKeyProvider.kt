@@ -16,6 +16,17 @@ package code.name.monkey.retromusic.util
 
 import android.content.Context
 
+enum class VaultNotificationMode(val value: String) {
+    DISCREET("discreet"),
+    BALANCED("balanced"),
+    COMPLETE("complete");
+
+    companion object {
+        fun from(value: String?): VaultNotificationMode =
+            entries.firstOrNull { it.value == value } ?: DISCREET
+    }
+}
+
 /**
  * E2/E3 — Guarda las credenciales y preferencias de scrobbling del usuario en SharedPreferences
  * privadas (modo privado, solo accesible por esta app). NUNCA se escriben en el código fuente:
@@ -87,15 +98,33 @@ class ScrobbleKeyProvider(context: Context) {
 
     // ---- Privacidad / baúl ----
 
-    /**
-     * Opt-in EXPLÍCITO para scrobblear canciones del baúl privado. Default false:
-     * [code.name.monkey.retromusic.repository.ScrobbleRepository.shouldScrobble] excluye
-     * siempre los eventos `in_vault` salvo que esto sea true. La UI debe pedir confirmación
-     * reforzada al activarlo (rompe la promesa de privacidad del baúl).
-     */
+    /** Compatibilidad con el interruptor global anterior; los destinos nuevos son independientes. */
     var vaultScrobbleOptIn: Boolean
+        get() = vaultListenBrainzScrobbleOptIn || vaultLastFmScrobbleOptIn
+        set(value) {
+            vaultListenBrainzScrobbleOptIn = value
+            vaultLastFmScrobbleOptIn = value
+        }
+
+    var vaultListenBrainzScrobbleOptIn: Boolean
+        get() = prefs.getBoolean(KEY_VAULT_LB_OPT_IN, legacyVaultScrobbleOptIn)
+        set(value) = prefs.edit().putBoolean(KEY_VAULT_LB_OPT_IN, value).apply()
+
+    var vaultLastFmScrobbleOptIn: Boolean
+        get() = prefs.getBoolean(KEY_VAULT_LFM_OPT_IN, legacyVaultScrobbleOptIn)
+        set(value) = prefs.edit().putBoolean(KEY_VAULT_LFM_OPT_IN, value).apply()
+
+    /** Pano receives the real active-session metadata only after this explicit opt-in. */
+    var vaultPanoScrobbleOptIn: Boolean
+        get() = prefs.getBoolean(KEY_VAULT_PANO_OPT_IN, false)
+        set(value) = prefs.edit().putBoolean(KEY_VAULT_PANO_OPT_IN, value).apply()
+
+    var vaultNotificationMode: VaultNotificationMode
+        get() = VaultNotificationMode.from(prefs.getString(KEY_VAULT_NOTIFICATION_MODE, null))
+        set(value) = prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
+
+    private val legacyVaultScrobbleOptIn: Boolean
         get() = prefs.getBoolean(KEY_VAULT_OPT_IN, false)
-        set(value) = prefs.edit().putBoolean(KEY_VAULT_OPT_IN, value).apply()
 
     /** true si al menos un destino de scrobbling está listo para enviar. */
     fun hasAnyDestination(): Boolean = hasListenBrainz() || hasLastFm()
@@ -112,5 +141,9 @@ class ScrobbleKeyProvider(context: Context) {
         const val KEY_LFM_USERNAME = "lastfm_username"
         const val KEY_LFM_ENABLED = "lastfm_enabled"
         const val KEY_VAULT_OPT_IN = "vault_scrobble_opt_in"
+        const val KEY_VAULT_LB_OPT_IN = "vault_scrobble_listenbrainz_opt_in"
+        const val KEY_VAULT_LFM_OPT_IN = "vault_scrobble_lastfm_opt_in"
+        const val KEY_VAULT_PANO_OPT_IN = "vault_scrobble_pano_opt_in"
+        const val KEY_VAULT_NOTIFICATION_MODE = "vault_notification_mode"
     }
 }

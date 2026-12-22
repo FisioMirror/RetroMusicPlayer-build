@@ -21,7 +21,7 @@ import java.io.File
 
 /**
  * Canción "fantasma" del baúl privado: existe sólo en memoria (y en la cola de reproducción),
- * nunca en MediaStore. [blobPath] apunta al archivo privado en `filesDir/vault/`.
+ * nunca en MediaStore. [blobPath] apunta al blob cifrado privado en `filesDir/vault/`.
  *
  * Identidad:
  * - [id] es sintético: [VAULT_ID_BASE] + [vaultItemId]. Los ids de MediaStore y los de Room son
@@ -76,9 +76,8 @@ class VaultSong(
 }
 
 /**
- * Uri de reproducción de una canción: para [VaultSong] es el archivo privado (`file://`,
- * resuelto por el proceso actual, invisible para otras apps); para el resto, la uri de
- * MediaStore de siempre.
+ * Uri de reproducción: para [VaultSong] apunta al blob cifrado privado (`file://`), que el
+ * datasource interno convierte en una caché descifrada seekable; el resto usa MediaStore.
  *
  * Ojo: Media3/ExoPlayer y MediaPlayer aceptan `file://`; un path pelado (sin scheme) NO
  * sirve para `MediaItem.fromUri`, por eso siempre devolvemos un [Uri].

@@ -40,6 +40,9 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
+import code.name.monkey.retromusic.util.VaultNotificationMode
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
@@ -47,10 +50,13 @@ import com.bumptech.glide.request.transition.Transition
 
 class PlayingNotification(
     val context: MusicService,
-    mediaSessionToken: MediaSessionCompat.Token,
+    private val mediaSessionToken: MediaSessionCompat.Token,
+    private val scrobbleKeys: ScrobbleKeyProvider,
 ) : NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID) {
 
     private var currentTarget: CustomTarget<Bitmap>? = null
+    private var isVaultTrack = false
+    private var isFavorite = false
 
     init {
         val action = Intent(context, MainActivity::class.java)
@@ -112,9 +118,47 @@ class PlayingNotification(
 
     fun updateMetadata(song: Song, onUpdate: () -> Unit) {
         if (song == Song.emptySong) return
-        setContentTitle(song.title)
-        setContentText(song.artistName)
-        setSubText(song.albumName)
+        isVaultTrack = song is VaultSong
+        if (isVaultTrack) {
+            val mode = scrobbleKeys.vaultNotificationMode
+            val discreet = mode == VaultNotificationMode.DISCREET
+            val complete = mode == VaultNotificationMode.COMPLETE
+            if (discreet) {
+                setContentTitle(context.getString(R.string.vault_notification_title))
+                setContentText(context.getString(R.string.vault_notification_text))
+                setSubText(null)
+            } else {
+                setContentTitle(song.title)
+                setContentText(song.artistName)
+                setSubText(song.albumName)
+            }
+            setVisibility(
+                if (complete) NotificationCompat.VISIBILITY_PUBLIC
+                else NotificationCompat.VISIBILITY_PRIVATE
+            )
+            setPublicVersion(if (complete) null else createVaultPublicVersion())
+            val mediaStyle = MediaStyle().setShowActionsInCompactView(1, 2, 3)
+            if (complete) mediaStyle.setMediaSession(mediaSessionToken)
+            setStyle(mediaStyle)
+            if (discreet) {
+                currentTarget?.let { Glide.with(context).clear(it) }
+                currentTarget = null
+                setAlbumArtImage(null)
+                onUpdate()
+                return
+            }
+        } else {
+            setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            setPublicVersion(null)
+            setStyle(
+                MediaStyle()
+                    .setMediaSession(mediaSessionToken)
+                    .setShowActionsInCompactView(1, 2, 3)
+            )
+            setContentTitle(song.title)
+            setContentText(song.artistName)
+            setSubText(song.albumName)
+        }
 
         // Displays a temporary image while Glide loads the actual album image.
         // This allows us to update the notification immediately
@@ -193,8 +237,34 @@ class PlayingNotification(
 
     @SuppressLint("RestrictedApi")
     fun updateFavorite(isFavorite: Boolean) {
+        this.isFavorite = isFavorite
         mActions[0] = buildFavoriteAction(isFavorite)
+        if (isVaultTrack) setPublicVersion(createVaultPublicVersion())
     }
+
+    private fun createVaultPublicVersion() =
+        NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.vault_notification_title))
+            .setContentText(context.getString(R.string.vault_notification_text))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, MainActivity::class.java).apply {
+                        putExtra(MainActivity.EXPAND_PANEL, PreferenceUtil.isExpandPanel)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+            .setShowWhen(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setLargeIcon(
+                BitmapFactory.decodeResource(context.resources, R.drawable.default_audio_art)
+            )
+            .addAction(buildFavoriteAction(isFavorite))
+            .build()
 
     fun clear(context: Context) {
         Glide.with(context).clear(currentTarget)
@@ -241,11 +311,12 @@ class PlayingNotification(
             context: MusicService,
             notificationManager: NotificationManager,
             mediaSession: MediaSessionCompat,
+            scrobbleKeys: ScrobbleKeyProvider,
         ): PlayingNotification {
             if (VersionUtils.hasOreo()) {
                 createNotificationChannel(context, notificationManager)
             }
-            return PlayingNotification(context, mediaSession.sessionToken)
+            return PlayingNotification(context, mediaSession.sessionToken, scrobbleKeys)
         }
     }
 }

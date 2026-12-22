@@ -15,15 +15,13 @@
 package code.name.monkey.retromusic.fragments.stats
 
 import android.content.Context
-import android.net.Uri
 import java.io.File
 import java.security.MessageDigest
 
 /**
  * Operaciones de bajo nivel del baúl privado (capa de almacenamiento).
  *
- * Fase 1 (MVP): archivos en `filesDir/vault/` sin cifrar (opcionalmente cifrables en Fase 2).
- * Fase 2: cifrado at-rest con Jetpack Security/Tink + Android Keystore.
+ * Audio blobs are AES-GCM encrypted with an Android Keystore key before they are persisted.
  */
 object VaultStore {
 
@@ -31,12 +29,21 @@ object VaultStore {
     fun vaultDir(context: Context): File = File(context.filesDir, "vault")
 
     /** Ruta del blob destino para un ítem. */
-    fun blobPathFor(context: Context, fileName: String): String =
-        File(vaultDir(context), fileName).absolutePath
+    fun blobPathFor(context: Context, fileName: String): String {
+        val directory = vaultDir(context).canonicalFile
+        val file = File(directory, fileName).canonicalFile
+        require(file.path.startsWith(directory.path + File.separator)) {
+            "Vault blob path must remain inside the private vault"
+        }
+        return file.absolutePath
+    }
 
     /** Crea la carpeta privada si no existe. */
     fun ensureDir(context: Context) {
-        vaultDir(context).mkdirs()
+        val directory = vaultDir(context)
+        if ((!directory.exists() && !directory.mkdirs()) || !directory.isDirectory) {
+            throw IllegalStateException("Could not create the private vault directory")
+        }
     }
 
     /** Cálculo sha256 de un archivo. */
@@ -65,13 +72,8 @@ object VaultStore {
 
     /** Borra un archivo del baúl (solo dentro de filesDir/vault, nunca fuera). */
     fun deleteVaultFile(context: Context, blobPath: String): Boolean {
-        val file = File(blobPath)
-        val dir = vaultDir(context)
-        // Seguridad: nunca borrar fuera de la carpeta privada del baúl.
-        return if (file.absolutePath.startsWith(dir.absolutePath + File.separator) || file.absolutePath == dir.absolutePath) {
-            file.delete()
-        } else {
-            false
-        }
+        val file = File(blobPath).canonicalFile
+        val dir = vaultDir(context).canonicalFile
+        return file.isFile && file.path.startsWith(dir.path + File.separator) && file.delete()
     }
 }

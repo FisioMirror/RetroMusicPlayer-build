@@ -554,7 +554,12 @@
     <string name="vault_pick_folder">Elegir carpeta</string>
     <string name="vault_pick_files">Elegir archivos</string>
     <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
+    <string name="vault_notification_title">Reproducción privada</string>
+    <string name="vault_notification_text">Contenido del baúl privado</string>
     <string name="vault_added_files">%1$d archivos agregados al baúl</string>
+    <string name="vault_import_result">%1$d archivos agregados; %2$d no se pudieron agregar</string>
+    <string name="vault_load_failed">No se pudo abrir el baúl privado</string>
+    <string name="vault_delete_failed">No se pudo eliminar el archivo privado</string>
 
     <!-- C1 — identificación por huella acústica (AcoustID) -->
     <string name="action_identify">Identificar canción</string>
@@ -653,6 +658,19 @@
     <string name="vault_delete_confirm">¿Quitar \"%1$s\" del baúl? El archivo se borra del almacenamiento privado de la app; los originales que vos trajiste no se tocan.</string>
     <string name="vault_item_deleted">Quitado del baúl.</string>
     <string name="vault_nothing_to_play">No hay nada para reproducir todavía.</string>
+    <string name="vault_backup_export">Respaldo cifrado</string>
+    <string name="vault_backup_import">Restaurar</string>
+    <string name="vault_backup_export_title">Crear respaldo cifrado</string>
+    <string name="vault_backup_import_title">Restaurar respaldo</string>
+    <string name="vault_backup_password_hint">Contraseña (mínimo 8 caracteres)</string>
+    <string name="vault_backup_password_confirm_hint">Confirmar contraseña</string>
+    <string name="vault_backup_password_note">Guardá esta contraseña: no se puede recuperar. El respaldo no incluye la ubicación original de los archivos.</string>
+    <string name="vault_backup_password_short">Usá una contraseña de al menos 8 caracteres.</string>
+    <string name="vault_backup_password_mismatch">Las contraseñas no coinciden.</string>
+    <string name="vault_backup_export_done">Respaldo cifrado creado (%1$d canciones).</string>
+    <string name="vault_backup_import_done">%1$d canciones restauradas; los duplicados se omitieron.</string>
+    <string name="vault_backup_export_failed">No se pudo crear el respaldo cifrado.</string>
+    <string name="vault_backup_import_failed">No se pudo restaurar: contraseña incorrecta o respaldo dañado.</string>
 
     <!-- C2 — botón que dispara el análisis de audio (YAMNet) -->
     <string name="action_audio_analyze">Analizar audio con IA</string>
@@ -686,6 +704,29 @@
     <string name="scrobble_privacy_title">Privacidad y cola</string>
     <string name="scrobble_vault_opt_in">Scrobblear también el baúl</string>
     <string name="scrobble_vault_warning">Esto rompe la privacidad del baúl: esas canciones aparecerían en tu perfil público de scrobbling.</string>
+    <string name="scrobble_vault_listenbrainz">Incluir el baúl en ListenBrainz</string>
+    <string name="scrobble_vault_lastfm">Incluir el baúl en Last.fm</string>
+    <string name="scrobble_vault_pano">Permitir metadatos del baúl a Pano</string>
+    <string name="scrobble_vault_pano_warning">Pano necesita los metadatos reales de la MediaSession. Android y otras apps con acceso a sesiones también podrían verlos. Si Pano y RetroMusicPlayer envían a la misma cuenta, podrías recibir scrobbles duplicados.</string>
+    <string name="scrobble_vault_pano_confirm">Compartirás título y artista del baúl mediante MediaSession para que Pano pueda scrobblearlos. Android, Android Auto y otras apps autorizadas podrían mostrarlos. Si usas el mismo servicio en ambos, podrías recibir scrobbles duplicados.</string>
+    <string name="vault_notification_mode_title">Privacidad visual del baúl</string>
+    <string name="vault_notification_mode_summary">Controla qué metadatos aparecen en la notificación de reproducción.</string>
+    <string name="vault_notification_mode_discreet">Discreto</string>
+    <string name="vault_notification_mode_balanced">Equilibrado</string>
+    <string name="vault_notification_mode_complete">Completo</string>
+    <string name="vault_notification_mode_discreet_summary">Texto genérico en la notificación y la versión pública del lockscreen; conserva Favorito.</string>
+    <string name="vault_notification_mode_balanced_summary">Metadatos reales en el panel; versión pública genérica en lockscreen. Pano puede exponerlos vía MediaSession.</string>
+    <string name="vault_notification_mode_complete_summary">Metadatos reales en notificación y lockscreen. Pano y Android Auto siguen sujetos al permiso de MediaSession.</string>
+    <string-array name="vault_notification_mode_entries">
+        <item>@string/vault_notification_mode_discreet</item>
+        <item>@string/vault_notification_mode_balanced</item>
+        <item>@string/vault_notification_mode_complete</item>
+    </string-array>
+    <string-array name="vault_notification_mode_values">
+        <item>discreet</item>
+        <item>balanced</item>
+        <item>complete</item>
+    </string-array>
     <string name="scrobble_pending_title">Scrobbles en cola</string>
     <string name="scrobble_pending_count">%1$d esperándose por enviar</string>
     <string name="scrobble_pending_discard">Descartar los pendientes</string>

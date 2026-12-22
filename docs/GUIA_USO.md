@@ -44,20 +44,31 @@ pantalla de Estadísticas. No aparece en ningún menú.
 
 - **Agregar:** tocá *Elegir carpeta* (toma una carpeta completa y todo lo que haya adentro,
   hasta 8 niveles de profundidad) o *Elegir archivos*. Los archivos se **copian** al
-  almacenamiento privado de la app (`filesDir/vault/`); el original queda donde estaba.
+  almacenamiento privado de la app (`filesDir/vault/`) y se cifran con AES-GCM; el original
+  queda donde estaba.
 - **Reproducir:** la lista aparece debajo. **Tocar** un ítem lo reproduce. *Reproducir todo*
   y *Aleatorio* arman la cola con todo el baúl.
 - **Quitar:** mantené apretado un ítem y confirmá. Borra la copia privada; **tus originales
   no se tocan**.
+- **Respaldar/restaurar:** *Respaldo cifrado* crea un archivo portable protegido por contraseña
+  (mínimo 8 caracteres). Al restaurarlo, combina canciones y omite duplicados. El respaldo no
+  guarda las URIs de origen, que dependen del dispositivo.
 
 ### Qué es privado y qué no
 
 | Sí | Todavía no |
 |---|---|
-| Las canciones del baúl no aparecen en Canciones/Álbumes/Artistas | ⚠️ La notificación, la pantalla de bloqueo y Android Auto **sí muestran** título y artista mientras suena una canción del baúl |
-| No se indexan en MediaStore (otras apps no las ven) | ⚠️ El archivo **no está cifrado** en disco; vive en la carpeta privada de la app |
-| Las estadísticas del baúl se separan de las públicas | ⚠️ El scrobbling **no** las envía, salvo que actives el opt-in aparte |
-| Ningún scrobbler externo recibe sus datos (no se emite el broadcast público) | |
+| Las canciones del baúl no aparecen en Canciones/Álbumes/Artistas; la notificación usa texto genérico y conserva la acción de favorito | ⚠️ Pano necesita leer la MediaSession con metadatos reales. Los controles multimedia de la pantalla bloqueada o Android Auto podrían mostrarlos; validar en dispositivo |
+| No se indexan en MediaStore (otras apps no las ven); los blobs están cifrados con una clave no exportable de Android Keystore | Durante la reproducción se crea una caché descifrada temporal dentro del almacenamiento privado de la app |
+| El scrobbling del baúl se configura por destino (ListenBrainz, Last.fm y Pano), apagado por defecto | ⚠️ Al permitir Pano se comparte título/artista en MediaSession; Android, Android Auto y otras apps autorizadas podrían mostrarlos |
+| El baúl no emite los broadcasts públicos `com.android.music.*` | |
+
+En Ajustes → Scrobbling podés elegir la privacidad visual **Discreto**, **Equilibrado** o
+**Completo**. La acción **Favorito** sigue disponible en la notificación. Discreto oculta los
+metadatos de la notificación y su versión pública en lockscreen; Equilibrado muestra los datos
+en el panel pero no en esa versión pública; Completo los muestra en ambos. Si habilitás Pano,
+la MediaSession real sigue siendo accesible para scrobbling y Android podría mostrar esos datos
+en sus propios controles multimedia aunque la notificación de la app esté genérica.
 
 ---
 
@@ -143,9 +154,10 @@ scrobbling —escribir lo que escuchaste— es gratis y es lo único que usa est
 
 - Si no hay red, los scrobbles **se guardan** y se reintentan solos (con espera creciente).
   La cantidad que está esperando se muestra en *Scrobbles en cola*.
-- **Las canciones del baúl NO se scrobblean.** Para enviarlas igual hay que activar
-  *Scrobblear también el baúl*, y eso te va a pedir confirmación: las publica en tu perfil
-  público. Es la excepción, no la regla.
+- **Las canciones del baúl NO se scrobblean por defecto.** En Ajustes → Scrobbling podés
+  autorizar ListenBrainz, Last.fm y Pano por separado; cada activación pide confirmación.
+  Pano recibe los metadatos de la MediaSession, que Android o Android Auto también podrían
+  mostrar.
 
 ---
 
@@ -157,5 +169,4 @@ Para que no los busques:
 - Deshacer en el editor de una sola canción (por ahora el deshacer está en el editor por lotes).
 - Letras sincronizadas en el frame ID3 **SYLT** embebido (sí funcionan los archivos `.lrc` y la letra con timestamps dentro del tag de letra).
 - Ecualizador interno (hoy delega en el panel del sistema).
-- Backup/exportación del baúl privado (si desinstalás la app, se pierde).
-- Cifrado del baúl en reposo (los archivos viven en la carpeta privada de la app, sin cifrar).
+- Paridad visual completa entre el baúl y el reproductor público.

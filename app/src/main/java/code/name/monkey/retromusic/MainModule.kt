@@ -12,6 +12,7 @@ import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.fragments.stats.StatsViewModel
+import code.name.monkey.retromusic.fragments.stats.VaultBackupRepository
 import code.name.monkey.retromusic.fragments.stats.VaultRepository
 import code.name.monkey.retromusic.db.RetroDatabase
 import code.name.monkey.retromusic.service.PlayEventRecorder
@@ -288,6 +289,10 @@ private val viewModules = module {
 
     single {
         VaultRepository(get(), get<VaultItemDao>())
+    }
+
+    single {
+        VaultBackupRepository(get(), get<VaultItemDao>())
     }
 
     viewModel { (albumId: Long) ->

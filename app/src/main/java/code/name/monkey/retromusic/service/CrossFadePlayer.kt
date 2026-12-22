@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.net.Uri
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.net.toUri
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.showToast
@@ -14,6 +15,7 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.AudioFader.Companion.createFadeAnimator
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
@@ -26,6 +28,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /** @author Prathamesh M */
 
@@ -47,6 +51,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
     private var hasDataSource: Boolean = false /* Whether first player has DataSource */
     private var nextDataSource: String? = null
     private var crossFadeAnimator: Animator? = null
+    private val vaultPlaybackCopies = ConcurrentHashMap<MediaPlayer, File>()
     override var callbacks: PlaybackCallbacks? = null
     private var crossFadeDuration = PreferenceUtil.crossFadeDuration
     var isCrossFading = false
@@ -78,12 +83,16 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         cancelFade()
         getCurrentPlayer()?.release()
         getNextPlayer()?.release()
+        clearVaultPlaybackCopies()
         durationListener.cancel()
     }
 
     override fun stop() {
         super.stop()
-        getCurrentPlayer()?.reset()
+        getCurrentPlayer()?.let {
+            it.reset()
+            releaseVaultPlaybackCopy(it)
+        }
         mIsInitialized = false
     }
 
@@ -145,8 +154,8 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         /* We've already set DataSource if initialized is true in setNextDataSource */
         if (!hasDataSource) {
             getCurrentPlayer()?.let {
-                // playbackUri() resuelve VaultSong a file:// (blob privado); el resto sigue
-                // con la content:// de MediaStore. setDataSourceImpl maneja ambos esquemas.
+                // setDataSourceImpl descifra VaultSong a una caché privada temporal; el resto
+                // sigue usando las rutas habituales de MediaStore o archivos locales.
                 setDataSourceImpl(it, song.playbackUri().toString()) { success ->
                     mIsInitialized = success
                     completion(success)
@@ -214,6 +223,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
     }
 
     override fun onCompletion(mp: MediaPlayer?) {
+        mp?.let(::releaseVaultPlaybackCopy)
         if (mp == getCurrentPlayer()) {
             callbacks?.onTrackEnded()
         }
@@ -283,11 +293,14 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
 
     override fun onError(mp: MediaPlayer?, what: Int, extra: Int): Boolean {
         mIsInitialized = false
-        mp?.release()
+        player1.release()
+        player2.release()
+        clearVaultPlaybackCopies()
         player1 = MediaPlayer()
         player2 = MediaPlayer()
+        player1.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
+        player2.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
         mIsInitialized = true
-        mp?.setWakeMode(context, PowerManager.PARTIAL_WAKE_LOCK)
         context.showToast(R.string.unplayable_file)
         logE(what.toString() + extra)
         return false
@@ -372,11 +385,20 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
         completion: (success: Boolean) -> Unit,
     ) {
         player.reset()
+        releaseVaultPlaybackCopy(player)
         try {
-            // content:// (MediaStore) y file:// (blobs del baúl en filesDir/vault/) pasan por
-            // setDataSource(Context, Uri); cualquier otro path pelado, por la overload de String.
-            if (path.startsWith("content://") || path.startsWith("file://")) {
-                player.setDataSource(context, path.toUri())
+            val sourceUri = path.toUri()
+            val sourceFile = sourceUri.path?.let { File(it) }
+            val vaultFile = sourceFile?.takeIf { VaultCryptoStore.isVaultFile(context, it) }
+            val playbackFile = vaultFile?.let {
+                VaultCryptoStore.createPlaybackCopy(context, it)
+            }
+            if (playbackFile != null) {
+                vaultPlaybackCopies[player] = playbackFile
+                player.setDataSource(context, Uri.fromFile(playbackFile))
+            } else if (sourceUri.scheme == "content" || sourceUri.scheme == "file") {
+                // MediaStore and ordinary local files continue through their existing URI path.
+                player.setDataSource(context, sourceUri)
             } else {
                 player.setDataSource(path)
             }
@@ -395,11 +417,26 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
             }
             player.prepare()
         } catch (e: Exception) {
+            runCatching { player.reset() }
+            releaseVaultPlaybackCopy(player)
             completion(false)
             e.printStackTrace()
         }
         player.setOnCompletionListener(this)
         player.setOnErrorListener(this)
+    }
+
+    private fun releaseVaultPlaybackCopy(player: MediaPlayer) {
+        val copy = vaultPlaybackCopies[player] ?: return
+        if (!copy.exists() || copy.delete()) {
+            vaultPlaybackCopies.remove(player, copy)
+        } else {
+            Log.e(TAG, "Could not remove a temporary private playback cache")
+        }
+    }
+
+    private fun clearVaultPlaybackCopies() {
+        vaultPlaybackCopies.keys.toList().forEach(::releaseVaultPlaybackCopy)
     }
 
     companion object {

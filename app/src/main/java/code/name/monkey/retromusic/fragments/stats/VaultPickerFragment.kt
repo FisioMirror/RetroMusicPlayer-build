@@ -18,9 +18,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.util.Log
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +38,7 @@ import code.name.monkey.retromusic.databinding.FragmentVaultPickerBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
@@ -52,6 +57,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     private val binding get() = _binding!!
 
     private val vaultRepository: VaultRepository by inject()
+    private val vaultBackupRepository: VaultBackupRepository by inject()
 
     /** Lista de lo ya guardado en el baúl (F3). */
     private val vaultAdapter = VaultItemAdapter(
@@ -73,6 +79,18 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         if (uris.isNotEmpty()) addFiles(uris.toList())
     }
 
+    private val createBackup = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        uri?.let { requestBackupPassword(it, exporting = true) }
+    }
+
+    private val pickBackup = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { requestBackupPassword(it, exporting = false) }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -90,6 +108,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         binding.btnPickFiles.setOnClickListener {
             pickFiles.launch(arrayOf("audio/*"))
         }
+        binding.btnExportBackup.setOnClickListener {
+            createBackup.launch("RetroMusic-vault-backup.rmvault")
+        }
+        binding.btnImportBackup.setOnClickListener {
+            pickBackup.launch(arrayOf("application/octet-stream", "application/zip", "*/*"))
+        }
 
         binding.rvVault.adapter = vaultAdapter
 
@@ -103,7 +127,14 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     /** Vuelve a leer el baúl y refresca la lista (y los botones de reproducción). */
     private fun reloadVault() {
         lifecycleScope.launch {
-            val items = withContext(Dispatchers.IO) { vaultRepository.listAll() }
+            val items = try {
+                withContext(Dispatchers.IO) { vaultRepository.listAll() }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Could not load the private vault: ${e.javaClass.simpleName}")
+                if (isAdded) showToast(getString(R.string.vault_load_failed))
+                return@launch
+            }
             if (!isAdded) return@launch
             vaultAdapter.submit(items)
             val empty = items.isEmpty()
@@ -136,12 +167,18 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     private fun deleteItem(itemId: Long) {
         lifecycleScope.launch {
-            val deleted = withContext(Dispatchers.IO) { vaultRepository.deleteItem(itemId) }
-            if (deleted != null) {
-                // Saca la canción de la cola si estaba sonando (F3).
-                MusicPlayerRemote.onVaultItemDeleted(itemId)
-                showToast(getString(R.string.vault_item_deleted))
-                reloadVault()
+            try {
+                val deleted = withContext(Dispatchers.IO) { vaultRepository.deleteItem(itemId) }
+                if (deleted != null) {
+                    // Saca la canción de la cola si estaba sonando (F3).
+                    MusicPlayerRemote.onVaultItemDeleted(itemId)
+                    showToast(getString(R.string.vault_item_deleted))
+                    reloadVault()
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Could not delete a private vault item: ${e.javaClass.simpleName}")
+                if (isAdded) showToast(getString(R.string.vault_delete_failed))
             }
         }
     }
@@ -149,21 +186,127 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     private fun onFolderSelected(treeUri: Uri) {
         lifecycleScope.launch {
             val uris = withContext(Dispatchers.IO) { collectAudioUris(treeUri) }
-            val added = withContext(Dispatchers.IO) {
-                uris.count { uri -> vaultRepository.addToVault(uri) != null }
-            }
-            showToast(getString(R.string.vault_added_files, added))
+            val (added, failed) = addUris(uris)
+            showToast(getString(R.string.vault_import_result, added, failed))
             reloadVault()
         }
     }
 
     private fun addFiles(uris: List<Uri>) {
         lifecycleScope.launch {
-            val added = withContext(Dispatchers.IO) {
-                uris.count { uri -> vaultRepository.addToVault(uri) != null }
-            }
-            showToast(getString(R.string.vault_added_files, added))
+            val (added, failed) = addUris(uris)
+            showToast(getString(R.string.vault_import_result, added, failed))
             reloadVault()
+        }
+    }
+
+    private suspend fun addUris(uris: List<Uri>): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        var added = 0
+        var failed = 0
+        uris.forEach { uri ->
+            try {
+                if (vaultRepository.addToVault(uri) != null) added++ else failed++
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Could not securely add an audio file: ${e.javaClass.simpleName}")
+                failed++
+            }
+        }
+        added to failed
+    }
+
+    private fun requestBackupPassword(uri: Uri, exporting: Boolean) {
+        val context = requireContext()
+        val passwordInput = EditText(context).apply {
+            hint = getString(R.string.vault_backup_password_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            maxLines = 1
+        }
+        val confirmationInput = if (exporting) {
+            EditText(context).apply {
+                hint = getString(R.string.vault_backup_password_confirm_hint)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                maxLines = 1
+            }
+        } else {
+            null
+        }
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (24 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding / 2, padding, 0)
+            addView(passwordInput)
+            confirmationInput?.let { addView(it) }
+            addView(TextView(context).apply {
+                text = getString(R.string.vault_backup_password_note)
+                setPadding(0, padding / 2, 0, 0)
+            })
+        }
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle(
+                if (exporting) R.string.vault_backup_export_title
+                else R.string.vault_backup_import_title
+            )
+            .setView(content)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                if (passwordInput.text.length < 8) {
+                    passwordInput.error = getString(R.string.vault_backup_password_short)
+                    return@setOnClickListener
+                }
+                val password = passwordInput.text.toString().toCharArray()
+                val confirmation = confirmationInput?.text?.toString()?.toCharArray()
+                if (confirmation != null && !password.contentEquals(confirmation)) {
+                    confirmation.fill('\u0000')
+                    password.fill('\u0000')
+                    confirmationInput?.error =
+                        getString(R.string.vault_backup_password_mismatch)
+                    return@setOnClickListener
+                }
+                confirmation?.fill('\u0000')
+                passwordInput.text.clear()
+                confirmationInput?.text?.clear()
+                dialog.dismiss()
+                runBackupOperation(uri, password, exporting)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun runBackupOperation(uri: Uri, password: CharArray, exporting: Boolean) {
+        lifecycleScope.launch {
+            try {
+                val count = if (exporting) {
+                    vaultBackupRepository.export(uri, password)
+                } else {
+                    vaultBackupRepository.restore(uri, password)
+                }
+                if (!isAdded) return@launch
+                showToast(
+                    getString(
+                        if (exporting) R.string.vault_backup_export_done
+                        else R.string.vault_backup_import_done,
+                        count
+                    )
+                )
+                if (!exporting) reloadVault()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Vault backup operation failed: ${e.javaClass.simpleName}")
+                if (isAdded) {
+                    showToast(
+                        getString(
+                            if (exporting) R.string.vault_backup_export_failed
+                            else R.string.vault_backup_import_failed
+                        )
+                    )
+                }
+            } finally {
+                password.fill('\u0000')
+            }
         }
     }
 
@@ -251,6 +394,8 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     }
 
     companion object {
+        private const val TAG = "VaultPickerFragment"
+
         fun newInstance() = VaultPickerFragment()
     }
 }

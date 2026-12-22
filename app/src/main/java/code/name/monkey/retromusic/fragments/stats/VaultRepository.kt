@@ -15,21 +15,25 @@
 package code.name.monkey.retromusic.fragments.stats
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.db.VaultItemEntity
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
+import java.io.FileInputStream
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Repositorio de uso del baúl privado.
  *
  * Responsabilidades:
- * - Copiar/mover archivos de audio seleccionados por el usuario (SAF) a la carpeta privada
- *   de la app (`filesDir/vault/`).
+ * - Copiar/mover audio SAF cifrado a la carpeta privada de la app (`filesDir/vault/`).
  * - Verificar integridad con sha256 antes de borrar el original (si se pide mover).
  * - Persistir cada ítem en `vault_items` (Room).
  * - Nunca borrar originales sin confirmación explícita del llamante (parametro [deleteOriginal]).
@@ -45,12 +49,15 @@ class VaultRepository(
 
     /** Inicializa la carpeta privada si no existe. */
     init {
-        vaultDir.mkdirs()
+        VaultStore.ensureDir(context)
     }
 
     // ── consultas ────────────────────────────────────────────────────────────
 
-    suspend fun listAll(): List<VaultItemEntity> = vaultItemDao.listAll()
+    suspend fun listAll(): List<VaultItemEntity> {
+        withContext(Dispatchers.IO) { VaultCryptoStore.migrateLegacyFiles(context) }
+        return vaultItemDao.listAll()
+    }
 
     suspend fun findBySha256(sha256: String): VaultItemEntity? = vaultItemDao.findBySha256(sha256)
 
@@ -68,8 +75,11 @@ class VaultRepository(
      */
     suspend fun deleteItem(id: Long): VaultItemEntity? {
         val item = vaultItemDao.findById(id) ?: return null
+        val blob = File(item.blobPath)
+        if (blob.exists() && !VaultStore.deleteVaultFile(context, item.blobPath)) {
+            throw IOException("Could not securely delete the vault audio file")
+        }
         vaultItemDao.deleteById(id)
-        VaultStore.deleteVaultFile(context, item.blobPath)
         return item
     }
 
@@ -81,66 +91,95 @@ class VaultRepository(
      * @param uri Uri del archivo obtenido vía SAF (ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE).
      * @param deleteOriginal si es true, borra el original SOLO tras verificar que el sha256
      *                       del destino coincide con el del origen.
-     * @return [VaultItemEntity] persistido, o null si falló.
+     * @return [VaultItemEntity] persistido, o null si no se pudo abrir la fuente o su tamaño no coincide.
+     * @throws IOException si falla el cifrado, la verificación o la persistencia del archivo.
      */
-    suspend fun addToVault(uri: Uri, deleteOriginal: Boolean = false): VaultItemEntity? {
-        return try {
-            val sourceStream = context.contentResolver.openInputStream(uri) ?: return null
-            val sourceName = getDisplayName(uri)
-            val sourceSize = getSize(uri)
-            val mime = context.contentResolver.getType(uri) ?: "audio/*"
-
-            // Calcular sha256 del origen mientras se copia al destino.
-            val destFile = File(vaultDir, uniqueFileName(sourceName))
-            val (copiedBytes, sha256) = copyAndDigest(sourceStream, destFile)
-            sourceStream.close()
-
-            if (copiedBytes != sourceSize && sourceSize != -1L) {
-                // Tamaño distinto: posible copia incompleta. No persistimos.
-                destFile.delete()
-                return null
-            }
-
-            // Si se pide mover, verificar integridad antes de borrar el original.
-            if (deleteOriginal) {
-                val destSha = sha256File(destFile)
-                if (destSha != sha256) {
-                    destFile.delete()
-                    return null
+    suspend fun addToVault(uri: Uri, deleteOriginal: Boolean = false): VaultItemEntity? =
+        withContext(Dispatchers.IO) {
+            VaultCryptoStore.migrateLegacyFiles(context)
+            val sourceStream = context.contentResolver.openInputStream(uri) ?: return@withContext null
+            val destFile = File(vaultDir, uniqueFileName())
+            var persisted = false
+            try {
+                val sourceName = getDisplayName(uri)
+                val sourceSize = getSize(uri)
+                val duration = getDuration(uri)
+                val mime = context.contentResolver.getType(uri) ?: "audio/*"
+                val copied = VaultCryptoStore.encrypt(sourceStream, destFile, context)
+                if (copied.bytes != sourceSize && sourceSize >= 0L) {
+                    return@withContext null
                 }
-                // Borrar original vía SAF (DocumentFile o content resolver delete).
-                deleteOriginalUri(uri)
+
+                val verificationDigest = MessageDigest.getInstance("SHA-256")
+                val verified = VaultCryptoStore.copyDecrypted(
+                    context,
+                    destFile,
+                    DISCARD_OUTPUT,
+                    verificationDigest
+                )
+                if (verified.bytes != copied.bytes || verified.sha256 != copied.sha256) {
+                    throw IOException("Encrypted vault file failed integrity verification")
+                }
+
+                val existing = vaultItemDao.findBySha256(copied.sha256)
+                if (existing != null) {
+                    discardStagedBlob(destFile)
+                    if (deleteOriginal) verifyAndDeleteOriginal(existing, uri)
+                    return@withContext existing
+                }
+
+                val entity = VaultItemEntity(
+                    sha256 = copied.sha256,
+                    blobPath = destFile.absolutePath,
+                    uri = uri.toString(),
+                    sizeBytes = copied.bytes,
+                    durationMs = duration,
+                    addedAt = System.currentTimeMillis(),
+                    originalDeleted = false,
+                    customTitle = sourceName.substringAfterLast('/').substringAfterLast('\\')
+                        .substringBeforeLast('.', missingDelimiterValue = sourceName)
+                        .ifBlank { "Audio" },
+                    mimeType = mime
+                )
+                val id = vaultItemDao.insert(entity)
+                if (id < 0L) {
+                    discardStagedBlob(destFile)
+                    return@withContext vaultItemDao.findBySha256(copied.sha256)
+                }
+                persisted = true
+                val stored = entity.copy(id = id)
+                if (deleteOriginal && deleteOriginalUri(uri)) {
+                    vaultItemDao.setOriginalDeleted(id, true)
+                    stored.copy(originalDeleted = true)
+                } else {
+                    stored
+                }
+            } finally {
+                try {
+                    sourceStream.close()
+                } finally {
+                    if (!persisted && destFile.exists()) {
+                        discardStagedBlob(destFile)
+                    }
+                }
             }
-
-            val entity = VaultItemEntity(
-                sha256 = sha256,
-                blobPath = destFile.absolutePath,
-                uri = uri.toString(),
-                sizeBytes = copiedBytes,
-                durationMs = -1, // se rellena tras leer metadata (fase posterior)
-                addedAt = System.currentTimeMillis(),
-                originalDeleted = deleteOriginal,
-                mimeType = mime
-            )
-            val id = vaultItemDao.insert(entity)
-            return entity.copy(id = id)
-        } catch (e: Exception) {
-            null
         }
-    }
 
-    /** Restaura un ítem del baúl a su ubicación original (copia de vuelta, no borra del baúl). */
-    suspend fun restoreToOriginal(item: VaultItemEntity): Boolean {
-        val uri = Uri.parse(item.uri ?: return false)
-        return try {
-            val sourceStream = context.contentResolver.openInputStream(uri) ?: return false
-            val destStream = context.contentResolver.openOutputStream(uri) ?: return false
-            sourceStream.copyTo(destStream)
-            sourceStream.close()
-            destStream.close()
+    /** Restores decrypted audio to the original SAF document without reading from that URI. */
+    suspend fun restoreToOriginal(item: VaultItemEntity): Boolean = withContext(Dispatchers.IO) {
+        val originalUri = item.uri?.let(Uri::parse) ?: return@withContext false
+        val playbackCopy = VaultCryptoStore.createPlaybackCopy(context, File(item.blobPath))
+        try {
+            val output = context.contentResolver.openOutputStream(originalUri, "wt")
+                ?: return@withContext false
+            FileInputStream(playbackCopy).use { input ->
+                output.use { input.copyTo(it) }
+            }
             true
-        } catch (e: Exception) {
-            false
+        } finally {
+            if (playbackCopy.exists() && !playbackCopy.delete()) {
+                throw IOException("Could not remove the temporary restored audio copy")
+            }
         }
     }
 
@@ -151,7 +190,8 @@ class VaultRepository(
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) cursor.getString(idx) else "audio"
+                    if (idx >= 0) cursor.getString(idx)?.takeIf { it.isNotBlank() } ?: "audio"
+                    else "audio"
                 } else "audio"
             } ?: "audio"
         } catch (e: Exception) {
@@ -170,58 +210,51 @@ class VaultRepository(
         } catch (e: Exception) {
             -1L
         }
-    }
 
-    private fun uniqueFileName(suggested: String): String {
-        val base = suggested.takeIf { it.isNotEmpty() } ?: "audio"
-        val ts = System.currentTimeMillis()
-        return "$ts-$base"
-    }
-
-    /**
-     * Copia [input] a [dest] y devuelve (bytes copiados, sha256 del contenido copiado).
-     * Calcula el digest sobre lo que se escribe (es el mismo que el origen si la copia es fiel).
-     */
-    private fun copyAndDigest(input: InputStream, dest: File): Pair<Long, String> {
-        val digest = MessageDigest.getInstance("SHA-256")
-        var total = 0L
-        FileOutputStream(dest).use { out ->
-            val buffer = ByteArray(8192)
-            var read: Int
-            while (input.read(buffer).also { read = it } != -1) {
-                if (read > 0) {
-                    out.write(buffer, 0, read)
-                    digest.update(buffer, 0, read)
-                    total += read
-                }
-            }
-            out.flush()
-        }
-        return total to digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    private fun sha256File(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        java.io.FileInputStream(file).use { input ->
-            val buffer = ByteArray(8192)
-            var read: Int
-            while (input.read(buffer).also { read = it } != -1) {
-                if (read > 0) digest.update(buffer, 0, read)
+        private fun getDuration(uri: Uri): Long {
+            val retriever = MediaMetadataRetriever()
+            return try {
+                retriever.setDataSource(context, uri)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull() ?: -1L
+            } catch (_: Exception) {
+                -1L
+            } finally {
+                retriever.release()
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun deleteOriginalUri(uri: Uri) {
-        // Intentar borrar vía content resolver (funciona para documentos SAF con permiso de escritura).
-        try {
-            context.contentResolver.delete(uri, null, null)
-        } catch (e: Exception) {
-            // Si falla, se deja el original (no se borra a la fuerza).
+    private fun uniqueFileName(): String {
+        return UUID.randomUUID().toString() + ".vault"
+    }
+
+    private fun verifyAndDeleteOriginal(item: VaultItemEntity, uri: Uri): Boolean {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val verified = VaultCryptoStore.copyDecrypted(
+            context,
+            File(item.blobPath),
+            DISCARD_OUTPUT,
+            digest
+        )
+        return verified.sha256 == item.sha256 && deleteOriginalUri(uri)
+    }
+
+    private fun discardStagedBlob(file: File) {
+        if (file.exists() && !VaultStore.deleteVaultFile(context, file.absolutePath)) {
+            throw IOException("Could not remove a staged encrypted vault file")
         }
     }
+
+    private fun deleteOriginalUri(uri: Uri): Boolean =
+        context.contentResolver.delete(uri, null, null) > 0
 
     companion object {
+        private val DISCARD_OUTPUT = object : java.io.OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun write(buffer: ByteArray, offset: Int, length: Int) = Unit
+        }
+
         @Volatile
         private var instance: VaultRepository? = null
 

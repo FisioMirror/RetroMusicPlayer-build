@@ -109,6 +109,7 @@ import code.name.monkey.retromusic.service.VaultPlaybackOrigin
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
 import code.name.monkey.retromusic.service.vault.playbackUri
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.volume.AudioVolumeObserver
 import code.name.monkey.retromusic.volume.OnAudioVolumeChangedListener
 import com.bumptech.glide.Glide
@@ -151,6 +152,7 @@ class MusicService : MediaBrowserServiceCompat(),
     private var mPackageValidator: PackageValidator? = null
     private val mMusicProvider = get<AutoMusicProvider>(AutoMusicProvider::class.java)
     private val playEventRecorder = get<PlayEventRecorder>(PlayEventRecorder::class.java)
+    private val scrobbleKeys = get<ScrobbleKeyProvider>(ScrobbleKeyProvider::class.java)
     private val vaultPlaybackOrigin = get<VaultPlaybackOrigin>(VaultPlaybackOrigin::class.java)
     private lateinit var storage: PersistentStorage
     private var trackEndedByCrossfade = false
@@ -595,7 +597,20 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     private fun initNotification() {
-        playingNotification = PlayingNotification.from(this, notificationManager!!, mediaSession!!)
+        playingNotification = PlayingNotification.from(
+            this,
+            notificationManager!!,
+            mediaSession!!,
+            scrobbleKeys
+        )
+    }
+
+    fun refreshVaultPrivacyPresentation() {
+        val song = currentSong
+        if (song !is VaultSong) return
+        updateMediaSessionMetaData {
+            playingNotification?.updateMetadata(song) { startForegroundOrNotify() }
+        }
     }
 
     private val isLastTrack: Boolean
@@ -1046,7 +1061,11 @@ class MusicService : MediaBrowserServiceCompat(),
 
                     sendChangeInternal(QUEUE_CHANGED)
                     mediaSession?.setQueueTitle(getString(R.string.now_playing_queue))
-                    mediaSession?.setQueue(playingQueue.toMediaSessionQueue())
+                    mediaSession?.setQueue(
+                        playingQueue.toMediaSessionQueue(
+                            getString(R.string.vault_notification_title)
+                        )
+                    )
                 }
             }
             queuesRestored = true
@@ -1129,6 +1148,11 @@ class MusicService : MediaBrowserServiceCompat(),
         val song = currentSong
         if (song.id == -1L) {
             mediaSession?.setMetadata(null)
+            return
+        }
+        if (song is VaultSong && !scrobbleKeys.vaultPanoScrobbleOptIn) {
+            mediaSession?.setMetadata(null)
+            onCompletion()
             return
         }
         val metaData = MediaMetadataCompat.Builder()
@@ -1244,7 +1268,11 @@ class MusicService : MediaBrowserServiceCompat(),
 
             QUEUE_CHANGED -> {
                 mediaSession?.setQueueTitle(getString(R.string.now_playing_queue))
-                mediaSession?.setQueue(playingQueue.toMediaSessionQueue())
+                mediaSession?.setQueue(
+                    playingQueue.toMediaSessionQueue(
+                        getString(R.string.vault_notification_title)
+                    )
+                )
                 updateMediaSessionMetaData(::updateMediaSessionPlaybackState) // because playing queue size might have changed
                 saveQueues()
                 if (playingQueue.size > 0) {

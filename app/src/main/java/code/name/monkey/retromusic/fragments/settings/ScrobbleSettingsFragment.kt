@@ -18,16 +18,19 @@ import android.os.Bundle
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.network.LastFmScrobbleService
 import code.name.monkey.retromusic.network.LastFmSigner
 import code.name.monkey.retromusic.repository.ScrobbleQueueRepository
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
+import code.name.monkey.retromusic.util.VaultNotificationMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,20 +84,31 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             true
         }
 
-        // Privacidad del baúl: opt-in con confirmación reforzada (Regla 8).
-        findPreference<ATESwitchPreference>(KEY_VAULT_OPT_IN)?.apply {
-            isChecked = keys.vaultScrobbleOptIn
-            setOnPreferenceChangeListener { _, newValue ->
-                val enabled = newValue as Boolean
-                if (!enabled || keys.vaultScrobbleOptIn) {
-                    keys.vaultScrobbleOptIn = enabled
-                    true
-                } else {
-                    confirmVaultOptIn(enabled)
-                    false // el switch vuelve solo si el usuario confirma
-                }
-            }
-        }
+        bindVaultOptIn(
+            KEY_VAULT_LB_OPT_IN,
+            { keys.vaultListenBrainzScrobbleOptIn },
+            { keys.vaultListenBrainzScrobbleOptIn = it },
+            R.string.scrobble_vault_listenbrainz,
+            R.string.scrobble_vault_confirm
+        )
+        bindVaultOptIn(
+            KEY_VAULT_LFM_OPT_IN,
+            { keys.vaultLastFmScrobbleOptIn },
+            { keys.vaultLastFmScrobbleOptIn = it },
+            R.string.scrobble_vault_lastfm,
+            R.string.scrobble_vault_confirm
+        )
+        bindVaultOptIn(
+            KEY_VAULT_PANO_OPT_IN,
+            { keys.vaultPanoScrobbleOptIn },
+            {
+                keys.vaultPanoScrobbleOptIn = it
+                MusicPlayerRemote.musicService?.refreshVaultPrivacyPresentation()
+            },
+            R.string.scrobble_vault_pano,
+            R.string.scrobble_vault_pano_confirm
+        )
+        bindVaultNotificationMode()
 
         findPreference<Preference>(KEY_DISCARD)?.setOnPreferenceClickListener {
             confirmDiscard()
@@ -123,14 +137,64 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         }
     }
 
-    private fun confirmVaultOptIn(enabled: Boolean) {
+    private fun bindVaultOptIn(
+        key: String,
+        isEnabled: () -> Boolean,
+        setEnabled: (Boolean) -> Unit,
+        titleRes: Int,
+        messageRes: Int
+    ) {
+        val preference = findPreference<ATESwitchPreference>(key) ?: return
+        preference.isChecked = isEnabled()
+        preference.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as Boolean
+            if (!enabled) {
+                setEnabled(false)
+                preference.isChecked = false
+            } else if (isEnabled()) {
+                preference.isChecked = true
+            } else {
+                confirmVaultOptIn(preference, titleRes, messageRes, setEnabled)
+            }
+            false
+        }
+    }
+
+    private fun bindVaultNotificationMode() {
+        val preference = findPreference<ListPreference>(KEY_VAULT_NOTIFICATION_MODE) ?: return
+        preference.value = keys.vaultNotificationMode.value
+        preference.summary = notificationModeSummary(keys.vaultNotificationMode)
+        preference.setOnPreferenceChangeListener { _, newValue ->
+            val mode = VaultNotificationMode.from(newValue as? String)
+            keys.vaultNotificationMode = mode
+            preference.summary = notificationModeSummary(mode)
+            MusicPlayerRemote.musicService?.refreshVaultPrivacyPresentation()
+            true
+        }
+    }
+
+    private fun notificationModeSummary(mode: VaultNotificationMode): String =
+        getString(
+            when (mode) {
+                VaultNotificationMode.DISCREET -> R.string.vault_notification_mode_discreet_summary
+                VaultNotificationMode.BALANCED -> R.string.vault_notification_mode_balanced_summary
+                VaultNotificationMode.COMPLETE -> R.string.vault_notification_mode_complete_summary
+            }
+        )
+
+    private fun confirmVaultOptIn(
+        preference: ATESwitchPreference,
+        titleRes: Int,
+        messageRes: Int,
+        setEnabled: (Boolean) -> Unit
+    ) {
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.scrobble_vault_opt_in)
-            .setMessage(R.string.scrobble_vault_confirm)
+            .setTitle(titleRes)
+            .setMessage(messageRes)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                keys.vaultScrobbleOptIn = enabled
-                findPreference<ATESwitchPreference>(KEY_VAULT_OPT_IN)?.isChecked = enabled
+                setEnabled(true)
+                preference.isChecked = true
             }
             .show()
             .colorButtons()
@@ -338,7 +402,10 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         const val KEY_LFM_API_KEY = "scrobble_lfm_api_key"
         const val KEY_LFM_API_SECRET = "scrobble_lfm_api_secret"
         const val KEY_LFM_LOGIN = "scrobble_lfm_login"
-        const val KEY_VAULT_OPT_IN = "scrobble_vault_opt_in"
+        const val KEY_VAULT_LB_OPT_IN = "vault_scrobble_listenbrainz_opt_in"
+        const val KEY_VAULT_LFM_OPT_IN = "vault_scrobble_lastfm_opt_in"
+        const val KEY_VAULT_PANO_OPT_IN = "vault_scrobble_pano_opt_in"
+        const val KEY_VAULT_NOTIFICATION_MODE = "vault_notification_mode"
         const val KEY_PENDING = "scrobble_pending"
         const val KEY_DISCARD = "scrobble_discard"
         const val KEY_CLEAR = "scrobble_clear"
