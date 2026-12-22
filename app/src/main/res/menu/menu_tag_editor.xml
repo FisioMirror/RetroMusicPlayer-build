@@ -38,4 +38,9 @@
         android:icon="@drawable/ic_equalizer"
         android:title="@string/action_audio_analyze"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_undo_tag_edit"
+        android:icon="@drawable/ic_restore"
+        android:title="@string/tag_editor_undo"
+        app:showAsAction="never" />
 </menu>

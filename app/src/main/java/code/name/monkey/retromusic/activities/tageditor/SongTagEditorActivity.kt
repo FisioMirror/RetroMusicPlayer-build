@@ -315,6 +315,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 startAudioAnalysis()
                 true
             }
+            R.id.action_undo_tag_edit -> {
+                confirmUndoIndividualTagEdit()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
     }

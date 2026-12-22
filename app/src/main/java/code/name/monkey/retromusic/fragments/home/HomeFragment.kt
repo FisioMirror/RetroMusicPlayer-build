@@ -311,6 +311,10 @@ class HomeFragment :
                 Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
             )
 
+            R.id.action_dj_sessions -> startActivity(
+                Intent(requireContext(), code.name.monkey.retromusic.activities.djia.DjSessionActivity::class.java)
+            )
+
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,
                 "ImportPlaylist"

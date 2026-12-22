@@ -120,6 +120,10 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
             R.id.action_identify -> startActivity(
                 Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
             )
+
+            R.id.action_dj_sessions -> startActivity(
+                Intent(requireContext(), code.name.monkey.retromusic.activities.djia.DjSessionActivity::class.java)
+            )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,
                 "ImportPlaylist"

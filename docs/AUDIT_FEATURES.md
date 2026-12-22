@@ -27,7 +27,7 @@
 | A4 Editor avanzado | 🚧 | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; edición individual y por lotes de BPM, comentario y `CUSTOM1`–`CUSTOM5`. ReplayGain aún no está expuesto. |
 | A5 Portadas máxima calidad | ✅ | `CoverArtService.fetchBestCover` (CAA → Deezer → iTunes) cableado a «Buscar metadatos». |
 | A6 Portadas artista/fondos | 💡 | No existe (requiere MBID de artista). |
-| A7 Backup/undo de tags | 🚧 | Undo por archivo (corregido en auditoría) en el editor por lotes y en limpieza de títulos: cada archivo recupera sus propios tags. Editor individual sin undo; `BackupHelper` respalda biblioteca, no tags. |
+| A7 Backup/undo de tags | 🚧 | Undo por archivo en lote, limpieza y editor individual (`AbsTagEditorActivity`). Backup/restauración portátil de solo tags todavía pendiente. |
 | A8 SAF Android 10+ | 🚧 | `writeTagsToFilesR` usa `MediaStore.createWriteRequest`; `SAFUtil` existe; falta escritura por SAF para archivos no accesibles por path. |
 | A9 Previews de audio | 💡 | No existe. |
 
@@ -140,11 +140,11 @@
 | DJ-A2 BPM/key/loudness | 🚧 | Tabla `dj_audio_features` + migración 26→27 creadas (vacías); falta el cálculo. |
 | DJ-A3 Álbumes continuos | 💡 | No existe. |
 | DJ-A4 Silencios/intro-outro | 💡 | No existe. |
-| DJ-B1 Sesiones por bloques | 🚧 | `buildMix`/`sessionTitle` en el motor; sin UI de sesiones. |
-| DJ-B2 Smart Mixes | 🚧 | Scoring básico por mood/energía; sin UI. |
+| DJ-B1 Sesiones por bloques | 🚧 | `DjSessionActivity` muestra una sesión global determinista con reproducción y anti-fatiga; falta el planificador avanzado por bloques. |
+| DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` ofrece mood/energía locales; falta scoring completo por género/década/BPM/idioma y persistencia. |
 | DJ-B3 Recomendaciones offline | 🚧 | Scoring por energía; sin vectores ni UI. |
 | DJ-B4 Anti-fatiga | 🚧 | Regla implementada en el motor; falta UI de sesiones. |
-| DJ-B5 Controles en vivo | 🚧 | `applyLiveCommand` implementado; faltan botones UI. |
+| DJ-B5 Controles en vivo | ✅ | Cuatro controles activos en `DjSessionActivity`; texto libre/STT siguen pendientes. |
 | DJ-B6 Curaduría temporal | 🚧 | `maxMinutes` en `buildMix`; falta planificador por momento del día. |
 | DJ-C1 Clasificador local | ✅ | `AudioTagService` + `AudioModelDownloader` + `YamnetLabelMap` + botón en editor y Ajustes (modelo descargable; en API<28 se oculta). |
 | DJ-C2 Versiones/duplicados | 🚧 | `detectVersion` + dedup C4; sin clustering de audio. |
@@ -172,7 +172,7 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 
 - **A2/C6**: detección automática de artista erróneo (Shazam/IA + MusicBrainz cross-check).
 - **A4**: ReplayGain y edición de nombres arbitrarios de campos custom; BPM, comentario y cinco slots `CUSTOM1`–`CUSTOM5` ya se editan individualmente y por lotes.
-- **A7**: undo en el editor individual y backup de tags.
+- **A7**: backup/restauración portátil de solo tags (el undo individual ya existe).
 - **A8**: escritura por SAF para archivos no accesibles por path.
 - **B2**: lectura del frame ID3 **SYLT** embebido (hoy sí funcionan `.lrc` y timestamps dentro de `LYRICS`).
 - **C1**: validar fpcalc en dispositivo y sustituirlo por una alternativa moderna si la ABI antigua no carga.

@@ -52,6 +52,8 @@ import code.name.monkey.retromusic.util.logE
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFile
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
@@ -74,6 +76,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     private var _binding: VB? = null
     protected val binding: VB get() = _binding!!
     private var cacheFiles = listOf<File>()
+    private var individualTagUndoSnapshot: Map<FieldKey, String>? = null
 
     abstract val bindingInflater: (LayoutInflater) -> VB
 
@@ -391,6 +394,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         fieldKeyValueMap: Map<FieldKey, String>,
         artworkInfo: ArtworkInfo?
     ) {
+        individualTagUndoSnapshot = readIndividualTagSnapshot()
         hideSoftKeyboard()
 
         hideFab()
@@ -409,6 +413,72 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                     val pendingIntent =
                         MediaStore.createWriteRequest(contentResolver, getSongUris())
                     launcher.launch(IntentSenderRequest.Builder(pendingIntent).build())
+                }
+
+                private fun readIndividualTagSnapshot(): Map<FieldKey, String>? {
+                    val path = songPaths?.firstOrNull() ?: return null
+                    return try {
+                        val tag = getAudioFile(path).tagOrCreateAndSetDefault
+                        val fields = listOf(
+                            FieldKey.TITLE,
+                            FieldKey.ALBUM,
+                            FieldKey.ARTIST,
+                            FieldKey.GENRE,
+                            FieldKey.YEAR,
+                            FieldKey.TRACK,
+                            FieldKey.DISC_NO,
+                            FieldKey.LYRICS,
+                            FieldKey.ALBUM_ARTIST,
+                            FieldKey.COMPOSER,
+                            FieldKey.BPM,
+                            FieldKey.COMMENT,
+                            FieldKey.CUSTOM1,
+                            FieldKey.CUSTOM2,
+                            FieldKey.CUSTOM3,
+                            FieldKey.CUSTOM4,
+                            FieldKey.CUSTOM5
+                        )
+                        fields.associateWith { field ->
+                            try {
+                                tag.getFirst(field) ?: ""
+                            } catch (_: Exception) {
+                                ""
+                            }
+                        }
+                    } catch (e: Exception) {
+                        logE(e)
+                        null
+                    }
+                }
+
+                protected fun confirmUndoIndividualTagEdit() {
+                    val snapshot = individualTagUndoSnapshot
+                    if (snapshot.isNullOrEmpty()) {
+                        showToast(R.string.batch_tag_nothing_to_undo, android.widget.Toast.LENGTH_SHORT)
+                        return
+                    }
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.tag_editor_undo)
+                        .setMessage(R.string.tag_editor_undo_confirm)
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.batch_tag_undo_apply) { _, _ ->
+                            lifecycleScope.launch {
+                                val success = withContext(Dispatchers.IO) {
+                                    val paths = songPaths ?: return@withContext false
+                                    TagWriter.writeTagsToFiles(
+                                        this@AbsTagEditorActivity,
+                                        AudioTagInfo(paths, snapshot, null)
+                                    )
+                                }
+                                if (success) {
+                                    individualTagUndoSnapshot = null
+                                    showToast(R.string.tag_editor_undo_done, android.widget.Toast.LENGTH_SHORT)
+                                    recreate()
+                                }
+                            }
+                        }
+                        .show()
+                        .colorButtons()
                 }
             } else {
                 TagWriter.writeTagsToFiles(
