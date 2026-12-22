@@ -593,6 +593,9 @@
     <string name="dj_session_lower_pace">Baja el ritmo</string>
     <string name="dj_session_change_vibe">Cambia la vibra</string>
     <string name="dj_session_next_block">Siguiente bloque</string>
+    <string name="dj_session_block_warm_up">Calentamiento · %1$d canciones · %2$d min</string>
+    <string name="dj_session_block_main_set">Pico de energía · %1$d canciones · %2$d min</string>
+    <string name="dj_session_block_wind_down">Cierre tranquilo · %1$d canciones · %2$d min</string>
     <string name="dj_session_result">%1$s · %2$d canciones · %3$d min</string>
     <string name="dj_session_no_songs">No hay suficientes canciones para crear una sesión.</string>
     <string name="dj_session_mood_energy">Energía</string>

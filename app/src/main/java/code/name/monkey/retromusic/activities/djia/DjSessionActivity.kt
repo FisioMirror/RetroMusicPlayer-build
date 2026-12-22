@@ -5,6 +5,7 @@
  */
 package code.name.monkey.retromusic.activities.djia
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
@@ -48,6 +49,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val audioFeaturesDao by inject<DjAudioFeaturesDao>()
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
+    private var mixBlocks: List<DjIaEngine.MixBlock> = emptyList()
     private var featureScanJob: Job? = null
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
     private var currentRules = DjIaEngine.MixRules(
@@ -96,12 +98,12 @@ class DjSessionActivity : AppCompatActivity() {
             rebuild()
         }
         binding.btnNextBlock.setOnClickListener {
-            currentRules = DjIaEngine.applyLiveCommand(currentRules, "siguiente bloque")
-            rebuild()
+            playNextBlock()
         }
         binding.btnPlay.setOnClickListener {
             val songs = adapter.itemsSnapshot()
             if (songs.isEmpty()) return@setOnClickListener
+            binding.btnNextBlock.isEnabled = mixBlocks.size > 1
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
         rebuild()
@@ -134,7 +136,19 @@ class DjSessionActivity : AppCompatActivity() {
                 currentRules,
                 featuresBySongId = features
             )
-            adapter.submit(result.songs)
+            mixBlocks = result.blocks
+            adapter.submit(result.blocks) { block ->
+                val title = when (block.phase) {
+                    DjIaEngine.MixPhase.WARM_UP -> R.string.dj_session_block_warm_up
+                    DjIaEngine.MixPhase.MAIN_SET -> R.string.dj_session_block_main_set
+                    DjIaEngine.MixPhase.WIND_DOWN -> R.string.dj_session_block_wind_down
+                }
+                getString(
+                    title,
+                    block.songs.size,
+                    block.songs.sumOf { it.duration } / 60_000L
+                )
+            }
             binding.tvSession.text = if (result.songs.isEmpty()) {
                 getString(R.string.dj_session_no_songs)
             } else {
@@ -146,7 +160,24 @@ class DjSessionActivity : AppCompatActivity() {
                 )
             }
             binding.btnPlay.isEnabled = result.songs.isNotEmpty()
+            binding.btnNextBlock.isEnabled = result.blocks.size > 1
         }
+    }
+
+    private fun playNextBlock() {
+        if (mixBlocks.isEmpty()) return
+        val currentSongId = MusicPlayerRemote.currentSong.id
+        val currentBlockIndex = mixBlocks.indexOfFirst { block ->
+            block.songs.any { it.id == currentSongId }
+        }
+        val nextBlockIndex = if (currentBlockIndex < 0) 0 else currentBlockIndex + 1
+        if (nextBlockIndex >= mixBlocks.size) {
+            binding.btnNextBlock.isEnabled = false
+            return
+        }
+        val queueFromNextBlock = mixBlocks.drop(nextBlockIndex).flatMap { it.songs }
+        MusicPlayerRemote.openQueue(queueFromNextBlock, 0, true)
+        binding.btnNextBlock.isEnabled = nextBlockIndex < mixBlocks.lastIndex
     }
 
     private fun analyzeAudioTags() {
@@ -250,35 +281,64 @@ class DjSessionActivity : AppCompatActivity() {
 private class DjSessionAdapter :
     RecyclerView.Adapter<DjSessionAdapter.ViewHolder>() {
 
-    private val items = mutableListOf<Song>()
+    private sealed interface Row {
+        data class Header(val title: String) : Row
+        data class Track(val song: Song) : Row
+    }
 
-    fun submit(newItems: List<Song>) {
-        items.clear()
-        items.addAll(newItems)
+    private val rows = mutableListOf<Row>()
+
+    fun submit(blocks: List<DjIaEngine.MixBlock>, blockTitle: (DjIaEngine.MixBlock) -> String) {
+        rows.clear()
+        blocks.forEach { block ->
+            rows += Row.Header(blockTitle(block))
+            block.songs.forEach { rows += Row.Track(it) }
+        }
         notifyDataSetChanged()
     }
 
-    fun itemsSnapshot(): List<Song> = items.toList()
+    fun itemsSnapshot(): List<Song> = rows.filterIsInstance<Row.Track>().map { it.song }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int = rows.size
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
-        ViewHolder(
-            LayoutInflater.from(parent.context).inflate(
-                android.R.layout.simple_list_item_2,
-                parent,
-                false
-            )
+    override fun getItemViewType(position: Int) =
+        if (rows[position] is Row.Header) TYPE_HEADER else TYPE_TRACK
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val layout = if (viewType == TYPE_HEADER) {
+            android.R.layout.simple_list_item_1
+        } else {
+            android.R.layout.simple_list_item_2
+        }
+        return ViewHolder(
+            LayoutInflater.from(parent.context).inflate(layout, parent, false),
+            viewType == TYPE_HEADER
         )
-
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val song = items[position]
-        holder.title.text = song.title
-        holder.detail.text = "${song.artistName} · ${song.albumName}"
     }
 
-    private class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        when (val row = rows[position]) {
+            is Row.Header -> {
+                holder.title.text = row.title
+                holder.title.setTypeface(null, Typeface.BOLD)
+                holder.detail?.text = null
+            }
+            is Row.Track -> {
+                holder.title.text = row.song.title
+                holder.title.setTypeface(null, Typeface.NORMAL)
+                holder.detail?.text = "${row.song.artistName} · ${row.song.albumName}"
+            }
+        }
+    }
+
+    class ViewHolder(view: View, isHeader: Boolean) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(android.R.id.text1)
-        val detail: TextView = view.findViewById(android.R.id.text2)
+        val detail: TextView? =
+            if (isHeader) null else view.findViewById(android.R.id.text2)
+    }
+
+    private companion object {
+        const val TYPE_HEADER = 0
+        const val TYPE_TRACK = 1
     }
 }

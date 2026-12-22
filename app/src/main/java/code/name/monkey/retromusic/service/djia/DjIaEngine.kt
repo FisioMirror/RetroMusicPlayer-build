@@ -127,7 +127,15 @@ object DjIaEngine {
         val songs: List<Song>,
         val title: String,
         val totalMinutes: Int,
-        val skippedByRule: Int
+        val skippedByRule: Int,
+        val blocks: List<MixBlock> = emptyList()
+    )
+
+    enum class MixPhase { WARM_UP, MAIN_SET, WIND_DOWN }
+
+    data class MixBlock(
+        val phase: MixPhase,
+        val songs: List<Song>
     )
 
     data class MixAudioFeatures(
@@ -152,43 +160,98 @@ object DjIaEngine {
         var lastArtist = -1L
         var lastAlbum = -1L
         var accumulatedMs = 0L
-        var skipped = 0
-        val picked = mutableListOf<Song>()
+        val skippedByRule = mutableSetOf<Long>()
+        val remaining = candidates.filter { it.duration > 0L }.distinctBy { it.id }.toMutableList()
+        val durationLimitMs = rules.maxMinutes.coerceAtLeast(0) * 60_000L
+        val phaseTargets = listOf(
+            MixPhase.WARM_UP to (rules.targetEnergy * 0.65f).coerceIn(0.2f, 0.65f),
+            MixPhase.MAIN_SET to rules.targetEnergy.coerceIn(0f, 1f),
+            MixPhase.WIND_DOWN to (rules.targetEnergy * 0.35f).coerceIn(0.1f, 0.45f)
+        )
+        val phaseShares = listOf(0.2f, 0.6f, 0.2f)
+        val blocks = mutableListOf<MixBlock>()
 
-        val sorted = candidates.sortedWith(
-            compareBy<Song> {
-                -it.energyScore(rules.targetEnergy, featuresBySongId[it.id])
-            }
+        fun ordered(targetEnergy: Float) = remaining.sortedWith(
+            compareBy<Song> { -it.energyScore(targetEnergy, featuresBySongId[it.id]) }
                 .thenBy { if (rules.deepCuts) (playCountByName[it.artistName.lowercase()] ?: 0) else 0 }
                 .thenBy { if (rules.throwbacks) it.year else -it.year }
         )
 
-        for (song in sorted) {
-            if (accumulatedMs + song.duration > rules.maxMinutes * 60_000L) continue
-            if (rules.avoidSameArtist && song.artistId == lastArtist && lastArtist != -1L) {
-                skipped++; continue
-            }
-            if (rules.avoidSameAlbum && song.albumId == lastAlbum && lastAlbum != -1L) {
-                skipped++; continue
-            }
-            if (rules.targetMood != Mood.UNKNOWN) {
-                val featureMood = featuresBySongId[song.id]?.mood
-                    ?.uppercase()
-                    ?.let { runCatching { Mood.valueOf(it) }.getOrNull() }
-                val detectedMood = featureMood?.takeIf { it != Mood.UNKNOWN }
-                    ?: analyzeLyrics("${song.title} ${song.albumName}").mood
-                if (detectedMood != Mood.UNKNOWN && detectedMood != rules.targetMood) {
-                    skipped++; continue
-                }
-            }
-            picked += song
-            accumulatedMs += song.duration
-            lastArtist = song.artistId
-            lastAlbum = song.albumId
+        fun moodMatches(song: Song): Boolean {
+            if (rules.targetMood == Mood.UNKNOWN) return true
+            val featureMood = featuresBySongId[song.id]?.mood
+                ?.uppercase()
+                ?.let { runCatching { Mood.valueOf(it) }.getOrNull() }
+            val detectedMood = featureMood?.takeIf { it != Mood.UNKNOWN }
+                ?: analyzeLyrics("${song.title} ${song.albumName}").mood
+            return detectedMood == Mood.UNKNOWN || detectedMood == rules.targetMood
         }
 
+        phaseTargets.forEachIndexed { index, (phase, targetEnergy) ->
+            val blockSongs = mutableListOf<Song>()
+            val phaseLimitMs = (durationLimitMs * phaseShares[index]).toLong()
+            var phaseDurationMs = 0L
+            while (phaseDurationMs < phaseLimitMs && accumulatedMs < durationLimitMs) {
+                val next = ordered(targetEnergy).firstOrNull { song ->
+                    val fatigueSafe = (!rules.avoidSameArtist || lastArtist == -1L ||
+                        song.artistId != lastArtist) &&
+                        (!rules.avoidSameAlbum || lastAlbum == -1L || song.albumId != lastAlbum)
+                    val moodSafe = moodMatches(song)
+                    if (!fatigueSafe || !moodSafe) skippedByRule += song.id
+                    fatigueSafe && moodSafe &&
+                        song.duration <= durationLimitMs - accumulatedMs
+                } ?: break
+                remaining.remove(next)
+                blockSongs += next
+                phaseDurationMs += next.duration
+                accumulatedMs += next.duration
+                lastArtist = next.artistId
+                lastAlbum = next.albumId
+            }
+            if (blockSongs.isNotEmpty()) blocks += MixBlock(phase, blockSongs)
+        }
+
+        if (accumulatedMs < durationLimitMs && remaining.isNotEmpty()) {
+            val extraSongs = mutableListOf<Song>()
+            while (accumulatedMs < durationLimitMs) {
+                val next = ordered(rules.targetEnergy).firstOrNull { song ->
+                    val fatigueSafe = (!rules.avoidSameArtist || lastArtist == -1L ||
+                        song.artistId != lastArtist) &&
+                        (!rules.avoidSameAlbum || lastAlbum == -1L || song.albumId != lastAlbum)
+                    val moodSafe = moodMatches(song)
+                    if (!fatigueSafe || !moodSafe) skippedByRule += song.id
+                    fatigueSafe && moodSafe &&
+                        song.duration <= durationLimitMs - accumulatedMs
+                } ?: break
+                remaining.remove(next)
+                extraSongs += next
+                accumulatedMs += next.duration
+                lastArtist = next.artistId
+                lastAlbum = next.albumId
+            }
+            if (extraSongs.isNotEmpty()) {
+                val mainBlockIndex = blocks.indexOfFirst { it.phase == MixPhase.MAIN_SET }
+                if (mainBlockIndex >= 0) {
+                    blocks[mainBlockIndex] = blocks[mainBlockIndex].copy(
+                        songs = blocks[mainBlockIndex].songs + extraSongs
+                    )
+                } else {
+                    blocks += MixBlock(MixPhase.MAIN_SET, extraSongs)
+                }
+            }
+        }
+
+        val picked = blocks.flatMap { it.songs }
         val title = sessionTitle(rules, picked.size)
-        return MixResult(picked, title, (accumulatedMs / 60_000L).toInt(), skipped)
+        return MixResult(
+            picked,
+            title,
+            (accumulatedMs / 60_000L).toInt(),
+            skippedByRule.count { skippedSongId ->
+                picked.none { it.id == skippedSongId }
+            },
+            blocks
+        )
     }
 
     /** Distancia al objetivo de energía (para ordenar con `compareBy` decreciente). */
@@ -224,12 +287,11 @@ object DjIaEngine {
         return "$moodPart$timePart · ${rules.maxMinutes} min · $songCount canciones"
     }
 
-    /** Controles en vivo: mapea una orden del usuario a cambios de reglas. */
+    /** Controles de sesión que se expresan como reglas; el salto de bloque lo ejecuta la UI. */
     fun applyLiveCommand(rules: MixRules, command: String): MixRules = when (command.lowercase().trim()) {
         "más energía", "mas energia", "more energy" -> rules.copy(targetEnergy = (rules.targetEnergy + 0.2f).coerceAtMost(1f))
         "baja el ritmo", "calm down" -> rules.copy(targetEnergy = (rules.targetEnergy - 0.2f).coerceAtLeast(0f))
         "cambia de vibra", "change vibe" -> rules.copy(targetMood = Mood.values().random())
-        "siguiente bloque", "next block" -> rules.copy(throwbacks = !rules.throwbacks)
         else -> rules
     }
 

@@ -140,7 +140,7 @@
 | DJ-A2 BPM/key/loudness | 🚧 | Análisis bajo demanda lee y persiste BPM/key/ReplayGain/R128 de tags locales; falta cálculo DSP para pistas sin esos tags. |
 | DJ-A3 Álbumes continuos | ✅ | `DjIaEngine.shouldCrossfade` protege álbumes Live/DJ set/conceptuales y el ajuste Audio permite desactivarlo globalmente. |
 | DJ-A4 Silencios/intro-outro | 💡 | No existe. |
-| DJ-B1 Sesiones por bloques | 🚧 | `DjSessionActivity` muestra una sesión global determinista con reproducción y anti-fatiga; falta el planificador avanzado por bloques. |
+| DJ-B1 Sesiones por bloques | 🚧 | `DjSessionActivity` planifica Calentamiento/Pico/Cierre según energía, muestra los grupos y permite saltar al bloque siguiente; faltan narrativa LLM y selección visible de deep cuts/throwbacks. |
 | DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` aprovecha energía/mood persistidos en tags para ordenar; faltan scoring/filtros completos por género/década/BPM/idioma. |
 | DJ-B3 Recomendaciones offline | 🚧 | Smart Mix global puntúa por energía; faltan vectores y recomendaciones dedicadas. |
 | DJ-B4 Anti-fatiga | 🚧 | La sesión global aplica reglas anti-fatiga; falta ponderar el historial con decaimiento temporal. |
