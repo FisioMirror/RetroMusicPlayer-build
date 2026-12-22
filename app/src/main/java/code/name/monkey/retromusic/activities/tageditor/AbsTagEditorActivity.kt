@@ -205,6 +205,36 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             }
         }
 
+    protected val bpm: String?
+        get() = readTagField(FieldKey.BPM)
+
+    protected val comment: String?
+        get() = readTagField(FieldKey.COMMENT)
+
+    protected val customTag1: String?
+        get() = readTagField(FieldKey.CUSTOM1)
+
+    protected val customTag2: String?
+        get() = readTagField(FieldKey.CUSTOM2)
+
+    protected val customTag3: String?
+        get() = readTagField(FieldKey.CUSTOM3)
+
+    protected val customTag4: String?
+        get() = readTagField(FieldKey.CUSTOM4)
+
+    protected val customTag5: String?
+        get() = readTagField(FieldKey.CUSTOM5)
+
+    private fun readTagField(fieldKey: FieldKey): String? {
+        return try {
+            getAudioFile(songPaths!![0]).tagOrCreateAndSetDefault.getFirst(fieldKey)
+        } catch (e: Exception) {
+            logE(e)
+            null
+        }
+    }
+
     protected val albumArt: Bitmap?
         get() {
             try {

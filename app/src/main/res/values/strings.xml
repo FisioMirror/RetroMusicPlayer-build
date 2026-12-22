@@ -769,6 +769,15 @@
     <string name="batch_tag_hint_album">Álbum</string>
     <string name="batch_tag_hint_genre">Género</string>
     <string name="batch_tag_hint_year">Año</string>
+    <string name="tag_bpm">BPM</string>
+    <string name="tag_comment">Comentario</string>
+    <string name="tag_custom_field_1">Campo personalizado 1</string>
+    <string name="tag_custom_field_2">Campo personalizado 2</string>
+    <string name="tag_custom_field_3">Campo personalizado 3</string>
+    <string name="tag_custom_field_4">Campo personalizado 4</string>
+    <string name="tag_custom_field_5">Campo personalizado 5</string>
+    <string name="batch_tag_hint_bpm">BPM</string>
+    <string name="batch_tag_hint_comment">Comentario</string>
     <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
     <string name="batch_tag_clean_titles">Limpiar títulos</string>
     <string name="batch_tag_clean_preview_title">Limpiar títulos basura</string>

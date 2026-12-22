@@ -111,6 +111,15 @@
     <string name="color">Color</string>
     <string name="colors">Colores</string>
     <string name="composer">Compositores</string>
+    <string name="tag_bpm">BPM</string>
+    <string name="tag_comment">Comentario</string>
+    <string name="tag_custom_field_1">Campo personalizado 1</string>
+    <string name="tag_custom_field_2">Campo personalizado 2</string>
+    <string name="tag_custom_field_3">Campo personalizado 3</string>
+    <string name="tag_custom_field_4">Campo personalizado 4</string>
+    <string name="tag_custom_field_5">Campo personalizado 5</string>
+    <string name="batch_tag_hint_bpm">BPM</string>
+    <string name="batch_tag_hint_comment">Comentario</string>
     <string name="copied_device_info_to_clipboard">Información del dispositivo copiada al portapapeles.</string>
     <string name="could_not_download_album_cover">"No se pudo\u2019descargar una portada de álbum coincidente."</string>
     <string name="could_not_scan_files">No se pudo escanear %d archivos.</string>

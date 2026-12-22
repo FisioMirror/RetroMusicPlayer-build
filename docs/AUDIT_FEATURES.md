@@ -24,7 +24,7 @@
 | A1 Limpieza de títulos | ✅ | **Completado en auditoría**: `util/TitleCleaner.kt` + botón «Limpiar títulos» en `BatchTagEditorActivity` (preview + undo). Antes solo existían los scripts externos de TagFlow. |
 | A2 Corrección de artista | 🚧 | Edición manual en `SongTagEditorActivity` + búsqueda MusicBrainz (`startMetadataSearch`); falta detección automática (es C6). |
 | A3 Álbum/año/track/disco | ✅ | `SongTagEditorActivity`, `AlbumTagEditorActivity`, `MetadataRepository` (año MB). |
-| A4 Editor avanzado | 🚧 | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; faltan ReplayGain, BPM, comment y custom. |
+| A4 Editor avanzado | 🚧 | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; edición individual y por lotes de BPM, comentario y `CUSTOM1`–`CUSTOM5`. ReplayGain aún no está expuesto. |
 | A5 Portadas máxima calidad | ✅ | `CoverArtService.fetchBestCover` (CAA → Deezer → iTunes) cableado a «Buscar metadatos». |
 | A6 Portadas artista/fondos | 💡 | No existe (requiere MBID de artista). |
 | A7 Backup/undo de tags | 🚧 | Undo por archivo (corregido en auditoría) en el editor por lotes y en limpieza de títulos: cada archivo recupera sus propios tags. Editor individual sin undo; `BackupHelper` respalda biblioteca, no tags. |
@@ -78,11 +78,11 @@
 | ID | Veredicto | Evidencia / nota |
 |---|---|---|
 | F1 Importar al baúl | ✅ | `VaultPickerFragment` (SAF árbol + multi-archivo) + `VaultRepository.addToVault` (copia + sha256). |
-| F2 Ocultar de otras apps | 🚧 | `filesDir/vault/` es privado de la app; cifrado at-rest = fase 2. `.nomedia` no hace falta en `filesDir`. |
+| F2 Ocultar de otras apps | ✅ | Blobs AES-GCM bajo `filesDir/vault/`, clave no exportable Android Keystore y migración atómica de archivos legados; cachés de reproducción temporales privadas y excluidas de backup. `.nomedia` no hace falta en `filesDir`. |
 | F3 Reproducción privada | ✅ (fase 1) | `VaultSong`, `VaultSongMapper`, `Song.playbackUri()` en `RetroExoPlayer`/`CrossFadePlayer`/`MusicService`; `VaultPlaybackOrigin`; `sendPublicIntent` bloquea; `MusicPlayerRemote.playFromVault`/`playVaultQueue`; picker con reproducir todo/aleatorio y long-press quitar. |
 | F4 Acceso oculto | ✅ | `view_gesture_zone`: long-press → baúl (`action_stats_to_vault`); triple toque → modo privado; sin entrada en menús. |
 | F5 Stats separadas | ✅ | `includeVault` en `StatsRepository`/`PlayEventDao`. |
-| F6 Backup/export del baúl | 💡 | No existe; riesgo al desinstalar documentado. |
+| F6 Backup/export del baúl | ✅ | Exportación/importación `.rmvault` cifrada con contraseña (PBKDF2 + AES-GCM) mediante SAF; combina contenido y omite hashes duplicados, sin incluir URIs de origen. |
 
 ### G. Reproductor / biblioteca (existente)
 
@@ -125,7 +125,7 @@
 | J4 `StatsViewModel` + `StatsFragment` | ✅ | Navegación `stats_fragment`, vista por Binding, menú overflow `action_stats`. |
 | J5 Triple toque modo privado | ✅ | `view_gesture_zone` + `view_private_indicator`. |
 | J6 Scrobbling excluyendo baúl | ✅ | ANTES figuraba 📐 como «placeholder»; está conectado al envío real (ver E5). |
-| J7 Baúl (datos + import + UI) | ✅ (fase 1) | Fase 1 completa, incluida reproducción privada; fase 2 = cifrado + export (F2/F6). |
+| J7 Baúl (datos + import + UI) | 🚧 | Fase 1 y cifrado/backup implementados; queda paridad visual completa y validación en dispositivo. |
 | J8 Long-press → baúl | ✅ | `action_stats_to_vault` desde `view_gesture_zone`. |
 
 ### DJ IA (sección J.LLM / J.A / J.B / J.C / J.D / J.V)
@@ -171,12 +171,11 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 ## 4. Gaps documentados que quedan (no se implementaron en esta pasada)
 
 - **A2/C6**: detección automática de artista erróneo (Shazam/IA + MusicBrainz cross-check).
-- **A4**: ReplayGain, BPM, comentario y campos custom en el editor.
+- **A4**: ReplayGain y edición de nombres arbitrarios de campos custom; BPM, comentario y cinco slots `CUSTOM1`–`CUSTOM5` ya se editan individualmente y por lotes.
 - **A7**: undo en el editor individual y backup de tags.
 - **A8**: escritura por SAF para archivos no accesibles por path.
 - **B2**: lectura del frame ID3 **SYLT** embebido (hoy sí funcionan `.lrc` y timestamps dentro de `LYRICS`).
 - **C5**: pantalla/flujo dedicado para archivos sin metadata.
-- **F2/F6**: cifrado at-rest del baúl y backup/export (al desinstalar se pierde).
 - **I3**: suite de tests (no hay infraestructura JUnit).
 - **I5**: caché en disco con TTL / Coil (hoy Glide + `LruCache(32)`).
 - **DJ**: adaptativo A1, cálculo A2 (la tabla existe), A3/A4, UI de sesiones y controles B1–B6, clustering C2, pesos D1, radar/cápsula D2–D4 y voz/STT.
@@ -186,11 +185,12 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 ## 5. Cómo probar lo corregido en el teléfono
 
 1. **Duplicados**: Home → ⋮ → «Duplicados por huella» → «Escanear duplicados». Durante el escaneo, «Cancelar» debe cortar el progreso (no sigue procesando en segundo plano).
-2. **Limpieza de títulos**: seleccionar varias canciones (o un álbum) → menú de selección → «Editar tags de varios» → «Limpiar títulos». Ver el preview, aplicar y probar «Deshacer».
-3. **Renombrar**: seleccionar varias canciones → «Renombrar archivos» (además de playlists, ahora también en álbumes/artistas/carpetas).
-4. **Wrapped**: reproducir algunas canciones con género etiquetado → menú ⋮ → Estadísticas → «Top géneros» debe listar géneros; la tarjeta de emociones debe moverse del vacío.
-5. **Scrobbling**: Ajustes → Scrobbling, cargar token de ListenBrainz (o claves Last.fm) → reproducir una canción completa y confirmar en el perfil; una canción del baúl no debe enviarse salvo opt-in.
-6. **AcoustID**: editor de una canción → «Identificar con AcoustID» con key cargada; la UI debe mostrar el error de límite en vez de colgarse si el servicio responde 429.
+2. **Tags avanzados**: abrir el editor individual y el editor por lotes; probar BPM, comentario y `CUSTOM1`–`CUSTOM5`, confirmar el preview, aplicar y probar «Deshacer» por archivo.
+3. **Limpieza de títulos**: seleccionar varias canciones (o un álbum) → menú de selección → «Editar tags de varios» → «Limpiar títulos». Ver el preview, aplicar y probar «Deshacer».
+4. **Renombrar**: seleccionar varias canciones → «Renombrar archivos» (además de playlists, ahora también en álbumes/artistas/carpetas).
+5. **Wrapped**: reproducir algunas canciones con género etiquetado → menú ⋮ → Estadísticas → «Top géneros» debe listar géneros; la tarjeta de emociones debe moverse del vacío.
+6. **Scrobbling**: Ajustes → Scrobbling, cargar token de ListenBrainz (o claves Last.fm) → reproducir una canción completa y confirmar en el perfil; una canción del baúl no debe enviarse salvo opt-in.
+7. **AcoustID**: editor de una canción → «Identificar con AcoustID» con key cargada; la UI debe mostrar el error de límite en vez de colgarse si el servicio responde 429.
 
 ## 6. Verificación de compilación y entrega
 

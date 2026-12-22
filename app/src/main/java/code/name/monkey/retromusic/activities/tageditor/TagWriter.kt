@@ -22,6 +22,7 @@ import org.jaudiotagger.audio.exceptions.CannotWriteException
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException
 import org.jaudiotagger.audio.exceptions.ReadOnlyFileException
 import org.jaudiotagger.tag.FieldDataInvalidException
+import org.jaudiotagger.tag.KeyNotFoundException
 import org.jaudiotagger.tag.TagException
 import org.jaudiotagger.tag.images.AndroidArtwork
 import org.jaudiotagger.tag.images.Artwork
@@ -50,8 +51,9 @@ class TagWriter {
             )
         }
 
-        suspend fun writeTagsToFiles(context: Context, info: AudioTagInfo) {
+        suspend fun writeTagsToFiles(context: Context, info: AudioTagInfo): Boolean =
             withContext(Dispatchers.IO) {
+                var writeSucceeded = true
                 var artwork: Artwork? = null
                 var albumArtFile: File? = null
                 if (info.artworkInfo?.artwork != null) {
@@ -64,7 +66,8 @@ class TagWriter {
                         )
                         artwork = AndroidArtwork.createArtworkFromFile(albumArtFile)
                     } catch (e: IOException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Could not prepare album artwork", e)
+                        writeSucceeded = false
                     }
                 }
                 var wroteArtwork = false
@@ -74,6 +77,7 @@ class TagWriter {
                         val audioFile = AudioFileIO.read(File(filePath))
                         val tag = audioFile.tagOrCreateAndSetDefault
                         if (info.fieldKeyValueMap != null) {
+                            var fieldWriteFailed = false
                             for ((key, newValue) in info.fieldKeyValueMap) {
                                 try {
                                     val currentValue = tag.getFirst(key)
@@ -85,14 +89,23 @@ class TagWriter {
                                         }
                                     }
                                 } catch (e: FieldDataInvalidException) {
-                                    withContext(Dispatchers.Main) {
-                                        context.showToast(R.string.could_not_write_tags_to_file)
-                                    }
-                                    return@withContext listOf<File>()
+                                    Log.e("TagWriter", "Invalid value for tag field $key", e)
+                                    writeSucceeded = false
+                                    fieldWriteFailed = true
+                                    break
+                                } catch (e: KeyNotFoundException) {
+                                    Log.e("TagWriter", "Unsupported tag field $key", e)
+                                    writeSucceeded = false
+                                    fieldWriteFailed = true
+                                    break
                                 } catch (e: Exception) {
-                                    e.printStackTrace()
+                                    Log.e("TagWriter", "Could not write tag field $key", e)
+                                    writeSucceeded = false
+                                    fieldWriteFailed = true
+                                    break
                                 }
                             }
+                            if (fieldWriteFailed) continue
                         }
                         if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
@@ -106,17 +119,23 @@ class TagWriter {
                         }
                         audioFile.commit()
                     } catch (e: CannotReadException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Could not read audio file $filePath", e)
+                        writeSucceeded = false
                     } catch (e: IOException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Could not access audio file $filePath", e)
+                        writeSucceeded = false
                     } catch (e: CannotWriteException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Could not write audio file $filePath", e)
+                        writeSucceeded = false
                     } catch (e: TagException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Could not update tags in $filePath", e)
+                        writeSucceeded = false
                     } catch (e: ReadOnlyFileException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Audio file is read-only: $filePath", e)
+                        writeSucceeded = false
                     } catch (e: InvalidAudioFrameException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Audio file has invalid frames: $filePath", e)
+                        writeSucceeded = false
                     }
                 }
                 if (wroteArtwork) {
@@ -125,6 +144,12 @@ class TagWriter {
                     deleteAlbumArt(context, info.artworkInfo!!.albumId)
                 }
                 scan(context, info.filePaths)
+                if (!writeSucceeded) {
+                    withContext(Dispatchers.Main) {
+                        context.showToast(R.string.could_not_write_tags_to_file)
+                    }
+                }
+                writeSucceeded
             }
         }
 
@@ -179,6 +204,11 @@ class TagWriter {
                                         }
                                     }
                                 } catch (e: FieldDataInvalidException) {
+                                    withContext(Dispatchers.Main) {
+                                        context.showToast(R.string.could_not_write_tags_to_file)
+                                    }
+                                    return@withContext listOf<File>()
+                                } catch (e: KeyNotFoundException) {
                                     withContext(Dispatchers.Main) {
                                         context.showToast(R.string.could_not_write_tags_to_file)
                                     }

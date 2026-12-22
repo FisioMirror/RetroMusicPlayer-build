@@ -115,6 +115,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.discNumberText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.lyricsText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.songComposerText.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.bpmText.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.commentText.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.customTag1Text.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.customTag2Text.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.customTag3Text.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.customTag4Text.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.customTag5Text.appHandleColor().doAfterTextChanged { dataChanged() }
     }
 
     private fun fillViewsWithFileTags() {
@@ -128,6 +135,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.discNumberText.setText(discNumber)
         binding.lyricsText.setText(lyrics)
         binding.songComposerText.setText(composer)
+        binding.bpmText.setText(bpm)
+        binding.commentText.setText(comment)
+        binding.customTag1Text.setText(customTag1)
+        binding.customTag2Text.setText(customTag2)
+        binding.customTag3Text.setText(customTag3)
+        binding.customTag4Text.setText(customTag4)
+        binding.customTag5Text.setText(customTag5)
         logD(songTitle + songYear)
     }
 
@@ -181,6 +195,43 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         fieldKeyValueMap[FieldKey.LYRICS] = binding.lyricsText.text.toString()
         fieldKeyValueMap[FieldKey.ALBUM_ARTIST] = binding.albumArtistText.text.toString()
         fieldKeyValueMap[FieldKey.COMPOSER] = binding.songComposerText.text.toString()
+        addAdvancedField(FieldKey.BPM, binding.bpmText.text.toString(), bpm, fieldKeyValueMap)
+        addAdvancedField(
+            FieldKey.COMMENT,
+            binding.commentText.text.toString(),
+            comment,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.CUSTOM1,
+            binding.customTag1Text.text.toString(),
+            customTag1,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.CUSTOM2,
+            binding.customTag2Text.text.toString(),
+            customTag2,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.CUSTOM3,
+            binding.customTag3Text.text.toString(),
+            customTag3,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.CUSTOM4,
+            binding.customTag4Text.text.toString(),
+            customTag4,
+            fieldKeyValueMap
+        )
+        addAdvancedField(
+            FieldKey.CUSTOM5,
+            binding.customTag5Text.text.toString(),
+            customTag5,
+            fieldKeyValueMap
+        )
         writeValuesToFiles(
             fieldKeyValueMap, when {
                 deleteAlbumArt -> ArtworkInfo(id, null)
@@ -188,6 +239,17 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 else -> ArtworkInfo(id, albumArtBitmap!!)
             }
         )
+    }
+
+    private fun addAdvancedField(
+        field: FieldKey,
+        value: String,
+        originalValue: String?,
+        fields: MutableMap<FieldKey, String>
+    ) {
+        if (value.isNotBlank() || !originalValue.isNullOrBlank()) {
+            fields[field] = value
+        }
     }
 
     override fun getSongPaths(): List<String> = listOf(songRepository.song(id).data)

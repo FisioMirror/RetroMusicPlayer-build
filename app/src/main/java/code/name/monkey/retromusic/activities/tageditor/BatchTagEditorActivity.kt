@@ -18,6 +18,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -37,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey as JaudioFieldKey
+import org.jaudiotagger.tag.KeyNotFoundException
 import java.io.File
 import java.util.LinkedHashMap
 
@@ -160,20 +162,25 @@ class BatchTagEditorActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
+            val writeSucceeded = withContext(Dispatchers.IO) {
+                var allSucceeded = true
                 for ((path, pair) in changes) {
                     val info = code.name.monkey.retromusic.model.AudioTagInfo(
                         filePaths = listOf(path),
                         fieldKeyValueMap = mapOf(JaudioFieldKey.TITLE to pair.second),
                         artworkInfo = null
                     )
-                    TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                    val fileSucceeded = TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                    allSucceeded = fileSucceeded && allSucceeded
                 }
+                allSucceeded
             }
             withContext(Dispatchers.Main) {
                 adapter.notifyDataSetChanged()
                 updateUndoButton()
-                showToast(R.string.batch_tag_cleaned, Toast.LENGTH_SHORT)
+                if (writeSucceeded) {
+                    showToast(R.string.batch_tag_cleaned, Toast.LENGTH_SHORT)
+                }
             }
         }
     }
@@ -186,6 +193,22 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val etAlbum = view.findViewById<android.widget.EditText>(R.id.et_batch_album)
         val etGenre = view.findViewById<android.widget.EditText>(R.id.et_batch_genre)
         val etYear = view.findViewById<android.widget.EditText>(R.id.et_batch_year)
+        val etBpm = view.findViewById<android.widget.EditText>(R.id.et_batch_bpm)
+        val etComment = view.findViewById<android.widget.EditText>(R.id.et_batch_comment)
+        val customFields = listOf(
+            view.findViewById<android.widget.EditText>(R.id.et_batch_custom1),
+            view.findViewById<android.widget.EditText>(R.id.et_batch_custom2),
+            view.findViewById<android.widget.EditText>(R.id.et_batch_custom3),
+            view.findViewById<android.widget.EditText>(R.id.et_batch_custom4),
+            view.findViewById<android.widget.EditText>(R.id.et_batch_custom5)
+        )
+        val customFieldKeys = listOf(
+            JaudioFieldKey.CUSTOM1,
+            JaudioFieldKey.CUSTOM2,
+            JaudioFieldKey.CUSTOM3,
+            JaudioFieldKey.CUSTOM4,
+            JaudioFieldKey.CUSTOM5
+        )
 
         // Rellenar con los valores del primer archivo seleccionado (referencia visual).
         val firstPath = selectedPaths.first()
@@ -195,6 +218,11 @@ class BatchTagEditorActivity : AppCompatActivity() {
         etAlbum.setText(firstTags[JaudioFieldKey.ALBUM] ?: "")
         etGenre.setText(firstTags[JaudioFieldKey.GENRE] ?: "")
         etYear.setText(firstTags[JaudioFieldKey.YEAR] ?: "")
+        etBpm.setText(firstTags[JaudioFieldKey.BPM] ?: "")
+        etComment.setText(firstTags[JaudioFieldKey.COMMENT] ?: "")
+        customFields.forEachIndexed { index, editText ->
+            editText.setText(firstTags[customFieldKeys[index]] ?: "")
+        }
 
         AlertDialog.Builder(this)
             .setTitle(R.string.batch_tag_edit_title)
@@ -207,6 +235,12 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 if (etAlbum.text.toString().isNotBlank()) changes[JaudioFieldKey.ALBUM] = etAlbum.text.toString()
                 if (etGenre.text.toString().isNotBlank()) changes[JaudioFieldKey.GENRE] = etGenre.text.toString()
                 if (etYear.text.toString().isNotBlank()) changes[JaudioFieldKey.YEAR] = etYear.text.toString()
+                if (etBpm.text.toString().isNotBlank()) changes[JaudioFieldKey.BPM] = etBpm.text.toString()
+                if (etComment.text.toString().isNotBlank()) changes[JaudioFieldKey.COMMENT] = etComment.text.toString()
+                customFields.forEachIndexed { index, editText ->
+                    val value = editText.text.toString()
+                    if (value.isNotBlank()) changes[customFieldKeys[index]] = value
+                }
 
                 if (changes.isEmpty()) {
                     showToast(R.string.batch_tag_no_changes, Toast.LENGTH_SHORT)
@@ -278,14 +312,16 @@ class BatchTagEditorActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
+            val writeSucceeded = withContext(Dispatchers.IO) {
                 TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
             }
             withContext(Dispatchers.Main) {
                 // Refresh: re-leer para que el preview siguiente sea correcto.
                 adapter.notifyDataSetChanged()
                 updateUndoButton()
-                showToast(R.string.batch_tag_applied, Toast.LENGTH_SHORT)
+                if (writeSucceeded) {
+                    showToast(R.string.batch_tag_applied, Toast.LENGTH_SHORT)
+                }
             }
         }
     }
@@ -308,21 +344,26 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val snapshot = undoSnapshot.mapValues { LinkedHashMap(it.value) }
 
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
+            val writeSucceeded = withContext(Dispatchers.IO) {
+                var allSucceeded = true
                 for ((path, originals) in snapshot) {
                     val info = code.name.monkey.retromusic.model.AudioTagInfo(
                         filePaths = listOf(path),
                         fieldKeyValueMap = originals,
                         artworkInfo = null
                     )
-                    TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                    val fileSucceeded = TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                    allSucceeded = fileSucceeded && allSucceeded
                 }
+                allSucceeded
             }
             withContext(Dispatchers.Main) {
-                undoSnapshot.clear()
+                if (writeSucceeded) undoSnapshot.clear()
                 adapter.notifyDataSetChanged()
                 updateUndoButton()
-                showToast(R.string.batch_tag_undone, Toast.LENGTH_SHORT)
+                if (writeSucceeded) {
+                    showToast(R.string.batch_tag_undone, Toast.LENGTH_SHORT)
+                }
             }
         }
     }
@@ -335,14 +376,18 @@ class BatchTagEditorActivity : AppCompatActivity() {
     private fun readTags(path: String): Map<JaudioFieldKey, String> {
         return try {
             val tag = AudioFileIO.read(File(path)).tagOrCreateAndSetDefault
-            mapOf(
-                JaudioFieldKey.TITLE to (tag.getFirst(JaudioFieldKey.TITLE) ?: ""),
-                JaudioFieldKey.ARTIST to (tag.getFirst(JaudioFieldKey.ARTIST) ?: ""),
-                JaudioFieldKey.ALBUM to (tag.getFirst(JaudioFieldKey.ALBUM) ?: ""),
-                JaudioFieldKey.GENRE to (tag.getFirst(JaudioFieldKey.GENRE) ?: ""),
-                JaudioFieldKey.YEAR to (tag.getFirst(JaudioFieldKey.YEAR) ?: "")
-            )
+            batchTagFields.mapNotNull { field ->
+                try {
+                    field to (tag.getFirst(field) ?: "")
+                } catch (_: KeyNotFoundException) {
+                    null
+                } catch (e: Exception) {
+                    Log.e(TAG, "Could not read tag field $field from $path", e)
+                    null
+                }
+            }.toMap()
         } catch (e: Exception) {
+            Log.e(TAG, "Could not read tags from $path", e)
             emptyMap()
         }
     }
@@ -353,10 +398,34 @@ class BatchTagEditorActivity : AppCompatActivity() {
         JaudioFieldKey.ALBUM -> "Álbum"
         JaudioFieldKey.GENRE -> "Género"
         JaudioFieldKey.YEAR -> "Año"
+        JaudioFieldKey.BPM -> "BPM"
+        JaudioFieldKey.COMMENT -> "Comentario"
+        JaudioFieldKey.CUSTOM1 -> "Campo personalizado 1"
+        JaudioFieldKey.CUSTOM2 -> "Campo personalizado 2"
+        JaudioFieldKey.CUSTOM3 -> "Campo personalizado 3"
+        JaudioFieldKey.CUSTOM4 -> "Campo personalizado 4"
+        JaudioFieldKey.CUSTOM5 -> "Campo personalizado 5"
         else -> field.toString()
     }
 
     companion object {
+        private const val TAG = "BatchTagEditor"
+
+        private val batchTagFields = listOf(
+            JaudioFieldKey.TITLE,
+            JaudioFieldKey.ARTIST,
+            JaudioFieldKey.ALBUM,
+            JaudioFieldKey.GENRE,
+            JaudioFieldKey.YEAR,
+            JaudioFieldKey.BPM,
+            JaudioFieldKey.COMMENT,
+            JaudioFieldKey.CUSTOM1,
+            JaudioFieldKey.CUSTOM2,
+            JaudioFieldKey.CUSTOM3,
+            JaudioFieldKey.CUSTOM4,
+            JaudioFieldKey.CUSTOM5
+        )
+
         const val EXTRA_PATHS = "batch_tag_paths"
         const val EXTRA_TITLES = "batch_tag_titles"
 
