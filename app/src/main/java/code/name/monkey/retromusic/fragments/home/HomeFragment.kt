@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.home
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.*
 import android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM
@@ -304,6 +305,10 @@ class HomeFragment :
 
             R.id.action_duplicates -> startActivity(
                 DuplicateScanActivity.newIntent(requireContext())
+            )
+
+            R.id.action_identify -> startActivity(
+                Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
             )
 
             R.id.action_import_playlist -> ImportPlaylistDialog().show(

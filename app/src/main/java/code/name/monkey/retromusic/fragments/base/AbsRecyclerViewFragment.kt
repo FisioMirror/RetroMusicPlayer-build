@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.base
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.*
 import androidx.annotation.StringRes
@@ -211,6 +212,10 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
             )
             R.id.action_duplicates -> startActivity(
                 DuplicateScanActivity.newIntent(requireContext())
+            )
+
+            R.id.action_identify -> startActivity(
+                Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
             )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,

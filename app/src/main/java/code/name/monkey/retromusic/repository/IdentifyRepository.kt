@@ -77,7 +77,8 @@ class IdentifyRepository(
         val fingerprint = FingerprintService.generateFingerprint(file)
             ?: return@withContext IdentifyResult(
                 ok = false,
-                error = "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
+                error = FingerprintService.lastError()
+                    ?: "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
             )
         val (duration, fp) = fingerprint
 

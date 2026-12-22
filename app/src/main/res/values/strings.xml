@@ -576,6 +576,18 @@
     <string name="identify_apply">Aplicar a los campos</string>
     <string name="identify_applied">Datos aplicados. Revisalos y guardá.</string>
     <string name="identify_error">No se pudo identificar: %1$s</string>
+    <string name="identify_file_error">No se pudo leer el archivo seleccionado.</string>
+    <string name="identify_result_ready">Coincidencia encontrada. Revisala antes de editar.</string>
+    <string name="identify_select_file">Seleccionar archivo de audio</string>
+    <string name="identify_scan_missing">Escanear metadatos incompletos</string>
+    <string name="identify_scan_cancel">Cancelar escaneo</string>
+    <string name="identify_cancelled">Escaneo cancelado.</string>
+    <string name="identify_scan_progress">Analizando %1$d de %2$d canciones…</string>
+    <string name="identify_scan_done">Escaneo completo: %1$d coincidencias, %2$d sin coincidencia.</string>
+    <string name="identify_open_editor">Abrir editor de etiquetas</string>
+    <string name="identify_match_line">%1$s — %2$s · %3$d%%</string>
+    <string name="identify_no_matches_scan">No hay canciones con metadatos incompletos.</string>
+    <string name="identify_from_file">Archivo seleccionado</string>
 
     <!-- DJ IA — eje del copiloto: pack LLM descargable, determinista como fallback -->
     <string name="dj_ia_settings_title">DJ IA</string>

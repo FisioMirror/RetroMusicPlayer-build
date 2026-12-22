@@ -45,11 +45,11 @@
 
 | ID | Veredicto | Evidencia / nota |
 |---|---|---|
-| C1 Huella acústica | ✅ | `FingerprintService` (fpcalc) + `IdentifyRepository` + `AcoustidService` + `MusicBrainzService` + `IdentifyKeyProvider`; acción en `menu_tag_editor`. |
+| C1 Huella acústica | 🚧 | `FingerprintService` (fpcalc) + `IdentifyRepository` + `AcoustidService` + `MusicBrainzService` + `IdentifyKeyProvider`; ahora hay entrada global y diagnóstico de ABI. Queda validar el `.so` en dispositivo y añadir una alternativa si fpcalc falla. |
 | C2 Reconocimiento con IA | ✅ | `AudioTagService` (MediaPipe `tasks-audio`), `AudioModelDownloader` (yamnet.tflite por SHA-256), `YamnetLabelMap`, botón «Analizar audio con IA» y ajuste DJ IA. El modelo se descarga (no va en el APK). |
 | C3 Reconocimiento del entorno | 💡 | No existe; requeriría `RECORD_AUDIO` (no está en el manifest). |
 | C4 Deduplicación por huella | ✅ | `DuplicateScanRepository` + `DuplicateScanActivity` + `FingerprintDecoder`. **Corregido en auditoría**: el ítem ⋮ no tenía handler, la cancelación no llegaba al repositorio, y las acciones de selección múltiple no incluían batch/renombrado. Regla 9: nunca borra. |
-| C5 Archivos sin metadata | 🚧 | Solo aviso de «sin coincidencias» en el editor; sin flujo dedicado. |
+| C5 Archivos sin metadata | ✅ | `AudioIdentifyActivity`: selección de archivo, escaneo de metadatos incompletos, progreso/cancelación y apertura del editor. No aplica cambios automáticamente. |
 | C6 Artista erróneo | 💡 | No existe. |
 
 ### D. Estadísticas y Wrapped
@@ -175,7 +175,7 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 - **A7**: undo en el editor individual y backup de tags.
 - **A8**: escritura por SAF para archivos no accesibles por path.
 - **B2**: lectura del frame ID3 **SYLT** embebido (hoy sí funcionan `.lrc` y timestamps dentro de `LYRICS`).
-- **C5**: pantalla/flujo dedicado para archivos sin metadata.
+- **C1**: validar fpcalc en dispositivo y sustituirlo por una alternativa moderna si la ABI antigua no carga.
 - **I3**: suite de tests (no hay infraestructura JUnit).
 - **I5**: caché en disco con TTL / Coil (hoy Glide + `LruCache(32)`).
 - **DJ**: adaptativo A1, cálculo A2 (la tabla existe), A3/A4, UI de sesiones y controles B1–B6, clustering C2, pesos D1, radar/cápsula D2–D4 y voz/STT.

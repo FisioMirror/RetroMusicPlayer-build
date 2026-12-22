@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.library
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuInflater
@@ -114,6 +115,10 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
             )
             R.id.action_duplicates -> startActivity(
                 DuplicateScanActivity.newIntent(requireContext())
+            )
+
+            R.id.action_identify -> startActivity(
+                Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
             )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,

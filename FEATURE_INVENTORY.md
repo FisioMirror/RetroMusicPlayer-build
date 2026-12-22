@@ -36,11 +36,11 @@
 
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
-| C1 | Huella acústica | Chromaprint/fpcalc → AcoustID → MBID | ✅ | Chromaprint + AcoustID | ACRCloud, AudD | 1270 huellas listas en Music2 |
+| C1 | Huella acústica | Chromaprint/fpcalc → AcoustID → MBID | 🚧 | Chromaprint + AcoustID + diagnóstico de ABI | ACRCloud, AudD | Implementado globalmente y con mensajes de diagnóstico; falta validación real en dispositivo y una alternativa nativa moderna si fpcalc no carga |
 | C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | ✅ | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | **Auditado 21-dic (completo y cableado)**: MediaPipe `tasks-audio:1.5.0` + `AudioTagService` + `YamnetLabelMap` + **descargador del modelo** (`AudioModelDownloader`, `yamnet.tflite` 4 126 810 B, SHA-256 `4d8b4a53…84faf` recalculado y verificado, magia `TFL3`) con botón en Ajustes → DJ IA. **Botón de análisis cableado**: «Analizar audio con IA» en el editor de canciones, con progreso real y «Usar el género sugerido». El modelo NO va en el APK (se descarga); sin modelo el análisis degrada con aviso |
 | C3 | Reconocimiento del entorno | Micrófono/AudioPlaybackCapture | 💡 | AudioRecord | MediaProjection | Requiere permiso RECORD_AUDIO |
 | C4 | Deduplicación por huella | Detectar duplicados no exactos | ✅ | Comparación Hamming | Recording ID AcoustID | **Cableado 21-dic**: `FingerprintDecoder` + `DuplicateScanRepository` + `DuplicateModels`. Escáner offline con caché JSON atómico, umbral Hamming 0.30 configurable, cancelable. **UI cableada 21-dic**: `DuplicateScanActivity` lista grupos de duplicados, botón "Escanear duplicados" en menú ⋮. **Auditado 21-dic**: el handler del menú ⋮ del Home/Biblioteca/Recycler se agregó en esta pasada (antes el ítem no abría nada) y la cancelación ahora se propaga al repositorio (`Job` cooperativo). Regla 9: nunca borra ni mueve |
-| C5 | Identificación de archivos sin metadata | Flujo para “no match” | 🚧 | AcoustID + MB | IA audio | **Auditado 21-dic**: existe identificación y aviso de «sin coincidencias» en el editor; no hay pantalla/flujo dedicado a archivos sin metadata. Casos Music2 sin coincidencia |
+| C5 | Identificación de archivos sin metadata | Flujo para “no match” | ✅ | AcoustID + MB + editor dedicado | IA audio | `AudioIdentifyActivity` ofrece selección SAF, escaneo de metadatos incompletos, cancelación y apertura del editor; no modifica etiquetas automáticamente |
 | C6 | Detección de artista erróneo | Ej. “Juan Luis Albornoz” vs Pedro Mateo | 💡 | IA audio + MB | Shazam | Regla 3 |
 
 ## D. Estadísticas y Wrapped

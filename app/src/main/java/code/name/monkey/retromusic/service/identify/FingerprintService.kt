@@ -26,6 +26,10 @@ import java.io.File
  * (devuelve null) en vez de crashear. Plan B/C en `docs/PLAN_BC_FUNCIONES_DIFICILES.md`.
  */
 object FingerprintService {
+    @Volatile
+    private var lastError: String? = null
+
+    fun lastError(): String? = lastError
 
     /**
      * Genera la huella de [file].
@@ -35,16 +39,23 @@ object FingerprintService {
      *         nativa no carga, o fpcalc falla.
      */
     fun generateFingerprint(file: File, lengthSeconds: Int = 120): Pair<Int, String>? {
-        if (!file.exists() || !file.canRead()) return null
+        lastError = null
+        if (!file.exists() || !file.canRead()) {
+            lastError = "Archivo inexistente o sin permiso de lectura."
+            return null
+        }
         return try {
             val out = FpCalc.fpCalc(
                 arrayOf("-j", "-length", lengthSeconds.toString(), file.absolutePath)
             )
-            parseFpcalcJson(out)
+            parseFpcalcJson(out).also {
+                if (it == null) lastError = "fpcalc no devolvió una huella válida."
+            }
         } catch (e: UnsatisfiedLinkError) {
-            // libfpcalc.so no disponible/cargable en este dispositivo/ABI
+            lastError = "La librería nativa fpcalc no está disponible para esta ABI."
             null
         } catch (e: Exception) {
+            lastError = "No se pudo analizar el archivo: ${e.javaClass.simpleName}."
             null
         }
     }
