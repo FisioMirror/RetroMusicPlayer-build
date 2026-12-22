@@ -18,6 +18,12 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.model.lyrics.AbsSynchronizedLyrics
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
+import org.jaudiotagger.tag.id3.framebody.FrameBodySYLT
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.Locale
+import kotlin.math.max
 import java.io.*
 
 /**
@@ -162,15 +168,126 @@ object LyricUtil {
     }
 
     fun getEmbeddedSyncedLyrics(data: String): String? {
-        val embeddedLyrics = try {
-            AudioFileIO.read(File(data)).tagOrCreateDefault.getFirst(FieldKey.LYRICS)
+        val audioFile = try {
+            AudioFileIO.read(File(data))
         } catch (e: Exception) {
             return null
+        }
+        val tag = try {
+            audioFile.tagOrCreateDefault
+        } catch (e: Exception) {
+            return null
+        }
+
+        val sylt = readId3SyncedLyrics(tag)
+        if (!sylt.isNullOrBlank()) return sylt
+
+        val embeddedLyrics = try {
+            tag.getFirst(FieldKey.LYRICS)
+        } catch (e: Exception) {
+            null
         }
         return if (AbsSynchronizedLyrics.isSynchronized(embeddedLyrics)) {
             embeddedLyrics
         } else {
             null
         }
+    }
+
+    /**
+     * Lee el frame ID3 SYLT embebido. Jaudiotagger expone el frame como [AbstractID3v2Frame]
+     * y el payload bruto vive en [FrameBodySYLT.getLyrics]. El payload incluye encoding,
+     * language, timestamp format y pares texto/timestamp.
+     */
+    private fun readId3SyncedLyrics(tag: org.jaudiotagger.tag.Tag): String? {
+        return try {
+            val fields = tag.getFields("SYLT")
+            for (field in fields) {
+                val frameBody = if (field is AbstractID3v2Frame) field.body else null
+                val body = frameBody as? FrameBodySYLT ?: continue
+                val raw = body.lyrics ?: continue
+                val lrc = parseSylt(raw)
+                if (lrc.isNotBlank()) return lrc
+            }
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read embedded SYLT lyrics", e)
+            null
+        }
+    }
+
+    private fun parseSylt(raw: ByteArray): String {
+        if (raw.size < 6) return ""
+        val encoding = raw[0].toInt() and 0xff
+        val textEncoding = syltTextEncoding(encoding)
+        val timestampFormat = raw[4].toInt() and 0xff
+        if (timestampFormat != 1 && timestampFormat != 2) return ""
+
+        val terminatorSize = if (encoding == 1 || encoding == 2) 2 else 1
+        var offset = 6
+        val descriptionEnd = findNullTerminator(raw, offset, terminatorSize)
+        if (descriptionEnd < 0) return ""
+        offset = descriptionEnd + terminatorSize
+
+        val lines = mutableListOf<String>()
+        while (offset < raw.size) {
+            val textEnd = findNullTerminator(raw, offset, terminatorSize)
+            if (textEnd < 0 || textEnd + terminatorSize + 4 > raw.size) break
+
+            val textBytes = raw.copyOfRange(offset, textEnd)
+            val text = try {
+                String(textBytes, textEncoding).replace('\u0000', ' ').trim()
+            } catch (_: Exception) {
+                ""
+            }
+
+            val timestampStart = textEnd + terminatorSize
+            val millis = readSyltTimestamp(raw, timestampStart, timestampFormat)
+            offset = timestampStart + 4
+
+            if (text.isNotBlank() && millis >= 0) {
+                val seconds = millis / 1000
+                val hundredths = (millis % 1000) / 10
+                lines += java.lang.String.format(
+                    Locale.ROOT,
+                    "[%02d:%02d.%02d]%s",
+                    seconds / 60,
+                    seconds % 60,
+                    hundredths,
+                    text
+                )
+            }
+        }
+        return lines.joinToString("\n")
+    }
+
+    private fun syltTextEncoding(encoding: Int): java.nio.charset.Charset = when (encoding) {
+        0 -> Charsets.ISO_8859_1
+        1 -> Charsets.UTF_16
+        2 -> Charsets.UTF_16BE
+        else -> Charsets.UTF_8
+    }
+
+    private fun findNullTerminator(raw: ByteArray, start: Int, terminatorSize: Int): Int {
+        var i = start
+        while (i + terminatorSize <= raw.size) {
+            if (terminatorSize == 1) {
+                if (raw[i].toInt() == 0) return i
+            } else if (raw[i].toInt() == 0 && raw[i + 1].toInt() == 0) {
+                return i
+            }
+            i += terminatorSize
+        }
+        return -1
+    }
+
+    private fun readSyltTimestamp(raw: ByteArray, offset: Int, format: Int): Int {
+        val millis = if (format == 2) {
+            ByteBuffer.wrap(raw, offset, 4).order(ByteOrder.BIG_ENDIAN).int
+        } else {
+            // MPEG frame unit: approximate 38.28 frames/s for 1152-sample frames.
+            (ByteBuffer.wrap(raw, offset, 4).order(ByteOrder.BIG_ENDIAN).int * 1000.0 / 38.28125).toInt()
+        }
+        return max(0, millis)
     }
 }

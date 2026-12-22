@@ -19,7 +19,7 @@
 | A5 | Portadas en máxima calidad | Cover Art Archive → Deezer → iTunes → Fanart.tv | ✅ | CAA | Deezer 1000px, iTunes 1000px | **Cableado 21-dic**: `CoverArtService.fetchBestCover` (CAA `front-500` → Deezer `cover_xl` → iTunes `1000x1000bb`, valida con HEAD/GET sin cargar la imagen) y el botón «Buscar metadatos» la carga al editor con el pipeline Glide+paleta existente. Fanart.tv/TheAudioDB (A6) sigue pendiente |
 | A6 | Portadas de artista/fondos/logos | Fanart.tv, TheAudioDB | 💡 | Fanart.tv | TheAudioDB | Requiere MBID |
 | A7 | Backup/undo de tags | Snapshot antes de escribir; restaurar | 🚧 | Snapshot en editores y lote | JSON backups TagFlow | Undo por archivo en lote y en el editor individual (`AbsTagEditorActivity` + menú «Deshacer»). El backup externo/restauración portátil de solo tags sigue pendiente |
-| A8 | SAF para Android 10+ | Escribir tags en archivos no accesibles por path | 🚧 | DocumentFile/SAF | MediaStore | **Auditado 21-dic**: `TagWriter.writeTagsToFilesR` usa `MediaStore.createWriteRequest` en Android R+ y `SAFUtil` existe; falta escribir por SAF cuando el archivo no es accesible por path |
+| A8 | SAF para Android 10+ | Escribir tags en archivos no accesibles por path | 🚧 | DocumentFile/SAF | MediaStore | `writeTagsToFilesR` soporta origen físico o URI mediante `AudioTagInfo.fileUris`, cache privado con nombre único y copia confirmada al URI. Queda validar SAF directo fuera de MediaStore y DocumentFile en dispositivo |
 | A9 | Previews de audio | 30 s Deezer/iTunes | 💡 | Deezer | iTunes | Útil para confirmar match |
 
 ## B. Letras
@@ -27,7 +27,7 @@
 | ID | Función | Descripción | Estado | Principal | Alternativas | Notas |
 |---|---|---|---|---|---|---|
 | B1 | Letras embebidas | USLT / `©lyr` | ✅ | TagFlow scripts | jaudiotagger | 928/1270 |
-| B2 | Letras sincronizadas | SYLT / LRC | ✅/🚧 | LRCLIB | Megalobiz, Musixmatch | **Auditado 21-dic**: LRC completo (archivo `.lrc` y letra con timestamps en `FieldKey.LYRICS` vía `LyricUtil.getEmbeddedSyncedLyrics`). El frame ID3 SYLT embebido no se lee (pendiente). 383/1270 |
+| B2 | Letras sincronizadas | SYLT / LRC | ✅/🚧 | LRCLIB + parseo ID3 SYLT | Megalobiz, Musixmatch | Archivos `.lrc` y `FieldKey.LYRICS` funcionan. `LyricUtil.getEmbeddedSyncedLyrics` ahora lee frames `SYLT`, decodifica encoding y convierte timestamps a LRC; queda validar formatos reales en archivos |
 | B3 | Descarga online | `LyricsService.kt` sin usar | ✅ | LRCLIB | lyrics.ovh, Megalobiz | **Cableado 21-dic**: `LrclibService` + `MetadataRepository.fetchLyrics` + botón «Buscar metadatos» en `SongTagEditorActivity` (llena el campo de letra, distingue sincronizada/común, instrumental → `[Instrumental]`). **Auditado 21-dic**: `LyricsRestService` (makeitpersonal) existe sin inyectar en Koin; se usa `LrclibService` |
 | B4 | Edición manual | Letra normal y sincronizada | ✅ | Repo | — | Ya existe en RetroMusicPlayer |
 | B5 | Traducciones | LRC con traducción | 💡 | NetEase (experimental) | — | Legalidad dudosa |

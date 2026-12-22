@@ -28,7 +28,7 @@
 | A5 Portadas máxima calidad | ✅ | `CoverArtService.fetchBestCover` (CAA → Deezer → iTunes) cableado a «Buscar metadatos». |
 | A6 Portadas artista/fondos | 💡 | No existe (requiere MBID de artista). |
 | A7 Backup/undo de tags | 🚧 | Undo por archivo en lote, limpieza y editor individual (`AbsTagEditorActivity`). Backup/restauración portátil de solo tags todavía pendiente. |
-| A8 SAF Android 10+ | 🚧 | `writeTagsToFilesR` usa `MediaStore.createWriteRequest`; `SAFUtil` existe; falta escritura por SAF para archivos no accesibles por path. |
+| A8 SAF Android 10+ | 🚧 | `writeTagsToFilesR` acepta caché desde path o URI (`AudioTagInfo.fileUris`) y devuelve solo archivos preparados. Copia confirmada de vuelta al `MediaStore`/SAF URI. Falta validar DocumentFile y URIs externos reales. |
 | A9 Previews de audio | 💡 | No existe. |
 
 ### B. Letras
@@ -36,7 +36,7 @@
 | ID | Veredicto | Evidencia / nota |
 |---|---|---|
 | B1 Letras embebidas | ✅ | `AbsTagEditorActivity`, `LyricsFragment`, `CoverLyricsFragment` (`FieldKey.LYRICS`). |
-| B2 Letras sincronizadas | ✅/🚧 | LRC completo: archivos `.lrc` y letra con timestamps en `FieldKey.LYRICS` (`LyricUtil.getEmbeddedSyncedLyrics`). **No** se lee el frame ID3 SYLT. |
+| B2 Letras sincronizadas | ✅/🚧 | LRC completo y lectura de frames ID3 SYLT mediante `LyricUtil.getEmbeddedSyncedLyrics` (encoding + timestamp mapeado a LRC). Falta validación con MP3 reales. |
 | B3 Descarga online | ✅ | `LrclibService` + `MetadataRepository.fetchLyrics` + botón en `SongTagEditorActivity`. `LyricsRestService` (makeitpersonal) quedó sin inyectar. |
 | B4 Edición manual | ✅ | `LyricsFragment` (normal y sincronizada, con SAF en Android R+). |
 | B5 Traducciones | 💡 | No existe. |
@@ -173,8 +173,8 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 - **A2/C6**: detección automática de artista erróneo (Shazam/IA + MusicBrainz cross-check).
 - **A4**: ReplayGain y edición de nombres arbitrarios de campos custom; BPM, comentario y cinco slots `CUSTOM1`–`CUSTOM5` ya se editan individualmente y por lotes.
 - **A7**: backup/restauración portátil de solo tags (el undo individual ya existe).
-- **A8**: escritura por SAF para archivos no accesibles por path.
-- **B2**: lectura del frame ID3 **SYLT** embebido (hoy sí funcionan `.lrc` y timestamps dentro de `LYRICS`).
+- **A8**: validación final de escritura por SAF/MediaStore en archivos reales sin path legible.
+- **B2**: validación final de frames ID3 **SYLT** reales en v2.3/v2.4 y timestamp format 1/2.
 - **C1**: validar fpcalc en dispositivo y sustituirlo por una alternativa moderna si la ABI antigua no carga.
 - **I3**: suite de tests (no hay infraestructura JUnit).
 - **I5**: caché en disco con TTL / Coil (hoy Glide + `LruCache(32)`).

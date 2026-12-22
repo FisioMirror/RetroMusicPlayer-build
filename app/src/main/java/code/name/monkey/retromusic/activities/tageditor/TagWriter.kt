@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
@@ -177,17 +178,29 @@ class TagWriter {
                 var wroteArtwork = false
                 var deletedArtwork = false
 
-                for (filePath in info.filePaths!!) {
+                for (index in info.filePaths!!.indices) {
+                    val filePath = info.filePaths[index]
                     try {
                         val originFile = File(filePath)
-                        val cacheFile = File(context.cacheDir, originFile.name)
-                        cacheFiles.add(cacheFile)
-
-                        originFile.inputStream().use { input ->
-                            cacheFile.outputStream().use { output ->
-                                input.copyTo(output)
+                        val cacheFile = File(context.cacheDir, "tag-write-$index-${originFile.name}")
+                        val uri = info.fileUris?.getOrNull(index)
+                        val copied = if (originFile.exists() && originFile.canRead()) {
+                            originFile.inputStream().use { input ->
+                                cacheFile.outputStream().use { output -> input.copyTo(output) }
                             }
+                            true
+                        } else if (uri != null) {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                cacheFile.outputStream().use { output -> input.copyTo(output) }
+                            } != null
+                        } else {
+                            false
                         }
+                        if (!copied) {
+                            Log.e("TagWriter", "Could not copy audio file for SAF-safe tag write: $filePath")
+                            continue
+                        }
+                        cacheFiles.add(cacheFile)
 
                         val audioFile = AudioFileIO.read(cacheFile)
                         val tag = audioFile.tagOrCreateAndSetDefault
