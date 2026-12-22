@@ -137,13 +137,13 @@
 | DJ-LLM-B (0.5B JSON) | ✅ (código) | `LlmDjAdapter.installedFallbackPack()`, `LlmPackConfig.FALLBACK_FILE`, validación de JSON. |
 | DJ-LLM-C (determinista) | ✅ | `DjIaEngine`: `analyzeLyrics`, `detectVersion`, `buildMix` anti-fatiga, `sessionTitle`, `applyLiveCommand`. Usado por D3 y el adaptador LLM. |
 | DJ-A1 Crossfade adaptativo | 🚧 | Crossfade de duración fija en `CrossFadePlayer`; adaptativo (silencio/rampa) pendiente. |
-| DJ-A2 BPM/key/loudness | 🚧 | Tabla `dj_audio_features` + migración 26→27 creadas (vacías); falta el cálculo. |
-| DJ-A3 Álbumes continuos | 💡 | No existe. |
+| DJ-A2 BPM/key/loudness | 🚧 | Análisis bajo demanda lee y persiste BPM/key/ReplayGain/R128 de tags locales; falta cálculo DSP para pistas sin esos tags. |
+| DJ-A3 Álbumes continuos | ✅ | `DjIaEngine.shouldCrossfade` protege álbumes Live/DJ set/conceptuales y el ajuste Audio permite desactivarlo globalmente. |
 | DJ-A4 Silencios/intro-outro | 💡 | No existe. |
 | DJ-B1 Sesiones por bloques | 🚧 | `DjSessionActivity` muestra una sesión global determinista con reproducción y anti-fatiga; falta el planificador avanzado por bloques. |
-| DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` ofrece mood/energía locales; falta scoring completo por género/década/BPM/idioma y persistencia. |
-| DJ-B3 Recomendaciones offline | 🚧 | Scoring por energía; sin vectores ni UI. |
-| DJ-B4 Anti-fatiga | 🚧 | Regla implementada en el motor; falta UI de sesiones. |
+| DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` aprovecha energía/mood persistidos en tags para ordenar; faltan scoring/filtros completos por género/década/BPM/idioma. |
+| DJ-B3 Recomendaciones offline | 🚧 | Smart Mix global puntúa por energía; faltan vectores y recomendaciones dedicadas. |
+| DJ-B4 Anti-fatiga | 🚧 | La sesión global aplica reglas anti-fatiga; falta ponderar el historial con decaimiento temporal. |
 | DJ-B5 Controles en vivo | ✅ | Cuatro controles activos en `DjSessionActivity`; texto libre/STT siguen pendientes. |
 | DJ-B6 Curaduría temporal | 🚧 | `maxMinutes` en `buildMix`; falta planificador por momento del día. |
 | DJ-C1 Clasificador local | ✅ | `AudioTagService` + `AudioModelDownloader` + `YamnetLabelMap` + botón en editor y Ajustes (modelo descargable; en API<28 se oculta). |

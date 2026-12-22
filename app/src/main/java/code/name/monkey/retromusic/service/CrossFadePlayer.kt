@@ -17,6 +17,7 @@ import code.name.monkey.retromusic.service.AudioFader.Companion.createFadeAnimat
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.playbackUri
+import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
@@ -339,6 +340,12 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
                 // If we get an empty song it's can be because the app was cleared from background
                 // And MusicPlayerRemote don't have access to MusicService
                 if (nextSong != null && nextSong != Song.emptySong) {
+                    val currentSong = MusicPlayerRemote.currentSong
+                    if (PreferenceUtil.protectContinuousAlbums &&
+                        !DjIaEngine.shouldCrossfade(currentSong, nextSong)
+                    ) {
+                        return
+                    }
                     nextDataSource = null
                     setDataSourceImpl(player, nextSong.playbackUri().toString()) { success ->
                         if (success) switchPlayer()

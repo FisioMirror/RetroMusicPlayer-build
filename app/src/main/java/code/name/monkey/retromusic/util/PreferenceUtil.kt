@@ -76,6 +76,7 @@ import code.name.monkey.retromusic.PLAYBACK_SPEED
 import code.name.monkey.retromusic.PLAYLIST_GRID_SIZE
 import code.name.monkey.retromusic.PLAYLIST_GRID_SIZE_LAND
 import code.name.monkey.retromusic.PLAYLIST_SORT_ORDER
+import code.name.monkey.retromusic.PROTECT_CONTINUOUS_ALBUMS
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.RECENTLY_PLAYED_CUTOFF
 import code.name.monkey.retromusic.REMEMBER_LAST_TAB
@@ -808,6 +809,8 @@ object PreferenceUtil {
             .getInt(CROSS_FADE_DURATION, 0)
 
     val isCrossfadeEnabled get() = crossFadeDuration > 0
+    val protectContinuousAlbums: Boolean
+        get() = sharedPreferences.getBoolean(PROTECT_CONTINUOUS_ALBUMS, true)
 
     val materialYou
         get() = sharedPreferences.getBoolean(MATERIAL_YOU, VersionUtils.hasS())

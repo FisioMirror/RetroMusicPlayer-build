@@ -1,0 +1,41 @@
+package code.name.monkey.retromusic.service.djia
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AudioTagFeatureParserTest {
+    @Test
+    fun parsesBpmKeyAndReplayGain() {
+        val features = AudioTagFeatureParser.parse(
+            bpmValue = "128",
+            keyValue = "C#m",
+            trackGain = "-7.25 dB",
+            r128TrackGain = null,
+            genreValue = "Electronic",
+            title = "Night Drive"
+        )
+
+        assertEquals(128, features.bpm)
+        assertEquals("C#m", features.key)
+        assertEquals(-7.25f, features.loudness, 0.001f)
+        assertEquals("Electronic", features.genre)
+        assertTrue(features.energy > 0.5f)
+    }
+
+    @Test
+    fun rejectsInvalidBpmAndUsesR128WhenReplayGainIsAbsent() {
+        val features = AudioTagFeatureParser.parse(
+            bpmValue = "999",
+            keyValue = null,
+            trackGain = null,
+            r128TrackGain = "256",
+            genreValue = null,
+            title = "Acoustic song"
+        )
+
+        assertEquals(-1, features.bpm)
+        assertEquals(1f, features.loudness, 0.001f)
+        assertEquals(0.25f, features.energy, 0.001f)
+    }
+}

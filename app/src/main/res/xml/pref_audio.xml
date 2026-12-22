@@ -26,6 +26,13 @@
         android:title="@string/pref_title_cross_fade"
         app:showSeekBarValue="true" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="true"
+        android:key="protect_continuous_albums"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/pref_summary_protect_continuous_albums"
+        android:title="@string/pref_title_protect_continuous_albums" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
         android:key="equalizer"
         android:layout="@layout/list_item_view_no_title"

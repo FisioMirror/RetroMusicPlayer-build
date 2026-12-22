@@ -32,6 +32,9 @@ interface DjAudioFeaturesDao {
     @Query("SELECT * FROM dj_audio_features WHERE song_id = :songId LIMIT 1")
     suspend fun getForSong(songId: Long): DjAudioFeaturesEntity?
 
+    @Query("SELECT * FROM dj_audio_features")
+    suspend fun getAll(): List<DjAudioFeaturesEntity>
+
     @Query("SELECT * FROM dj_audio_features ORDER BY energy DESC")
     fun observeAllByEnergy(): Flow<List<DjAudioFeaturesEntity>>
 

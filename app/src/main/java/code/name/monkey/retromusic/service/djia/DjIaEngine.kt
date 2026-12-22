@@ -130,6 +130,13 @@ object DjIaEngine {
         val skippedByRule: Int
     )
 
+    data class MixAudioFeatures(
+        val bpm: Int = -1,
+        val energy: Float = 0f,
+        val mood: String = "",
+        val genre: String = ""
+    )
+
     /**
      * Arma una sesión con reglas anti-fatiga: no repite artista/álbum seguido, balancea energía
      * hacia [rules.targetEnergy] y respeta duración exacta. 100% local.
@@ -139,7 +146,8 @@ object DjIaEngine {
     fun buildMix(
         candidates: List<Song>,
         rules: MixRules,
-        playCountByName: Map<String, Int> = emptyMap()
+        playCountByName: Map<String, Int> = emptyMap(),
+        featuresBySongId: Map<Long, MixAudioFeatures> = emptyMap()
     ): MixResult {
         var lastArtist = -1L
         var lastAlbum = -1L
@@ -148,7 +156,9 @@ object DjIaEngine {
         val picked = mutableListOf<Song>()
 
         val sorted = candidates.sortedWith(
-            compareBy<Song> { -it.energyScore(rules.targetEnergy) }
+            compareBy<Song> {
+                -it.energyScore(rules.targetEnergy, featuresBySongId[it.id])
+            }
                 .thenBy { if (rules.deepCuts) (playCountByName[it.artistName.lowercase()] ?: 0) else 0 }
                 .thenBy { if (rules.throwbacks) it.year else -it.year }
         )
@@ -162,8 +172,12 @@ object DjIaEngine {
                 skipped++; continue
             }
             if (rules.targetMood != Mood.UNKNOWN) {
-                val titleMood = analyzeLyrics(song.title).mood
-                if (titleMood != Mood.UNKNOWN && titleMood != rules.targetMood) {
+                val featureMood = featuresBySongId[song.id]?.mood
+                    ?.uppercase()
+                    ?.let { runCatching { Mood.valueOf(it) }.getOrNull() }
+                val detectedMood = featureMood?.takeIf { it != Mood.UNKNOWN }
+                    ?: analyzeLyrics("${song.title} ${song.albumName}").mood
+                if (detectedMood != Mood.UNKNOWN && detectedMood != rules.targetMood) {
                     skipped++; continue
                 }
             }
@@ -178,7 +192,10 @@ object DjIaEngine {
     }
 
     /** Distancia al objetivo de energía (para ordenar con `compareBy` decreciente). */
-    private fun Song.energyScore(target: Float): Float {
+    private fun Song.energyScore(target: Float, features: MixAudioFeatures?): Float {
+        if (features != null && features.energy > 0f) {
+            return 1f - kotlin.math.abs(features.energy - target)
+        }
         val rough = when {
             title.contains("remix", true) || title.contains("edit", true) -> 0.85f
             title.contains("acoustic", true) || title.contains("unplugged", true) -> 0.25f
@@ -214,5 +231,24 @@ object DjIaEngine {
         "cambia de vibra", "change vibe" -> rules.copy(targetMood = Mood.values().random())
         "siguiente bloque", "next block" -> rules.copy(throwbacks = !rules.throwbacks)
         else -> rules
+    }
+
+    /**
+     * DJ-A3: conserva las transiciones naturales de álbumes Live, DJ set y obras conceptuales.
+     * Es una heurística local; no modifica ni elimina contenido.
+     */
+    fun shouldCrossfade(current: Song, next: Song): Boolean {
+        if (current.albumId != next.albumId || current.albumId == -1L) {
+            return true
+        }
+        val albumText = "${current.albumName} ${current.title}".lowercase()
+        val nextText = "${next.albumName} ${next.title}".lowercase()
+        val continuousMarkers = listOf(
+            " live ", " en vivo ", "directo", "dj set", "dj mix",
+            "continuous mix", "mixed", "megamix", "concept", "conceptual",
+            " full album ", "álbum completo", "album completo"
+        )
+        val continuousText = " $albumText $nextText "
+        return continuousMarkers.none { marker -> continuousText.contains(marker) }
     }
 }

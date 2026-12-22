@@ -51,7 +51,7 @@ data class DjAudioFeaturesEntity(
     val mood: String = "",
     /** Género canónico (de tags o IA). */
     val genre: String = "",
-    /** "tags" | "dsp" | "ai" — permite saber si hace falta reanalizar. */
+    /** "tags" | "heuristic" | "dsp" | "ai" — permite saber si hace falta reanalizar. */
     val source: String = "tags",
     @ColumnInfo(name = "analyzed_at")
     val analyzedAt: Long = System.currentTimeMillis()

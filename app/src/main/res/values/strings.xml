@@ -311,6 +311,7 @@
     <string name="pref_summary_colored_app">The background and control button colors change according to the album art from the now playing screen</string>
     <string name="pref_summary_colored_app_shortcuts">Colors the app shortcuts in the accent color. Every time you change the color please toggle this to take effect</string>
     <string name="pref_summary_cross_fade">Duration to crossfade between songs</string>
+    <string name="pref_summary_protect_continuous_albums">Avoid crossfades inside Live albums, DJ mixes and continuous albums</string>
     <string name="pref_summary_desaturated_color">As per Material Design guide lines in dark mode colors should be desaturated</string>
     <string name="pref_summary_disable_speaker">Disable playback from the internal speaker</string>
     <string name="pref_summary_expand_now_playing_panel">Clicking on the notification will show now playing screen instead of the home screen</string>
@@ -346,6 +347,7 @@
     <string name="pref_title_circle_button">Circular play button</string>
     <string name="pref_title_colored_app">Adaptive color</string>
     <string name="pref_title_cross_fade">Crossfade (Beta)</string>
+    <string name="pref_title_protect_continuous_albums">Protect continuous albums</string>
     <string name="pref_title_custom_font">Use Manrope font</string>
     <string name="pref_title_desaturated_color">Desaturated color</string>
     <string name="pref_title_disable_speaker">Disable internal speaker</string>
@@ -581,6 +583,12 @@
     <string name="dj_sessions_title">Sesiones DJ IA</string>
     <string name="dj_sessions_subtitle">Smart Mixes locales sin subir tu música</string>
     <string name="dj_session_play">Reproducir sesión</string>
+    <string name="dj_session_analyze_tags">Analizar BPM y ReplayGain guardados</string>
+    <string name="dj_session_cancel_analysis">Cancelar análisis</string>
+    <string name="dj_session_analysis_progress">Analizando tags: %1$d de %2$d</string>
+    <string name="dj_session_analysis_done">Análisis local completado: %1$d pistas con tags de audio.</string>
+    <string name="dj_session_analysis_none">No se encontraron tags BPM/ReplayGain; se usará la selección por título y género.</string>
+    <string name="dj_session_analysis_failed">No se pudo completar el análisis. Revisa el registro para ver el error.</string>
     <string name="dj_session_more_energy">Más energía</string>
     <string name="dj_session_lower_pace">Baja el ritmo</string>
     <string name="dj_session_change_vibe">Cambia la vibra</string>

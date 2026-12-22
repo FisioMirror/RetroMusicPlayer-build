@@ -1,5 +1,6 @@
 package code.name.monkey.retromusic.service.djia
 
+import code.name.monkey.retromusic.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,4 +32,100 @@ class DjIaEngineTest {
         assertEquals(DjIaEngine.Mood.HAPPY, insight.mood)
         assertTrue(insight.energy > 0.5f)
     }
+
+    @Test
+    fun storedAudioEnergyChangesMixOrdering() {
+        val acoustic = song(1, "Acoustic")
+        val remix = song(2, "Remix")
+        val result = DjIaEngine.buildMix(
+            candidates = listOf(acoustic, remix),
+            rules = DjIaEngine.MixRules(
+                targetEnergy = 0.9f,
+                maxMinutes = 10,
+                avoidSameArtist = false,
+                avoidSameAlbum = false
+            ),
+            featuresBySongId = mapOf(
+                acoustic.id to DjIaEngine.MixAudioFeatures(energy = 0.1f),
+                remix.id to DjIaEngine.MixAudioFeatures(energy = 0.9f)
+            )
+        )
+
+        assertEquals(remix.id, result.songs.first().id)
+    }
+
+    @Test
+    fun continuousAlbumsDisableCrossfadeBetweenTracks() {
+        val liveOne = song(1, "First Song")
+        val liveTwo = Song(
+            id = 2,
+            title = "Second Song",
+            trackNumber = 2,
+            year = 2020,
+            duration = 60_000L,
+            data = "",
+            dateModified = 0L,
+            albumName = "Live at Arena",
+            albumId = 10,
+            artistId = 1,
+            artistName = "Live Artist",
+            composer = null,
+            albumArtist = null
+        )
+        val liveStart = Song(
+            id = liveOne.id,
+            title = liveOne.title,
+            trackNumber = liveOne.trackNumber,
+            year = liveOne.year,
+            duration = liveOne.duration,
+            data = liveOne.data,
+            dateModified = liveOne.dateModified,
+            albumName = "Live at Arena",
+            albumId = 10,
+            artistId = liveOne.artistId,
+            artistName = liveOne.artistName,
+            composer = liveOne.composer,
+            albumArtist = liveOne.albumArtist
+        )
+
+        assertTrue(!DjIaEngine.shouldCrossfade(liveStart, liveTwo))
+    }
+
+    @Test
+    fun differentAlbumsKeepCrossfadeEnabled() {
+        val first = song(1, "First")
+        val second = Song(
+            id = 2,
+            title = "Second",
+            trackNumber = 1,
+            year = 2020,
+            duration = 60_000L,
+            data = "",
+            dateModified = 0L,
+            albumId = 20,
+            albumName = "Second album",
+            artistId = 2,
+            artistName = "Second Artist",
+            composer = null,
+            albumArtist = null
+        )
+
+        assertTrue(DjIaEngine.shouldCrossfade(first, second))
+    }
+
+    private fun song(id: Long, title: String) = Song(
+        id = id,
+        title = title,
+        trackNumber = 1,
+        year = 2020,
+        duration = 60_000L,
+        data = "",
+        dateModified = 0L,
+        albumId = id,
+        albumName = title,
+        artistId = id,
+        artistName = title,
+        composer = null,
+        albumArtist = null
+    )
 }
