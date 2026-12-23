@@ -125,7 +125,7 @@ class TagBackupRepository(context: Context) {
                             restoreDecoded(context, decoded.backup)
                         }
                     }
-                }.getOrDefault {
+                }.getOrElse {
                     lastFailure = null
                     RestoreReport(0, 0, 0, false)
                 }
@@ -178,7 +178,8 @@ class TagBackupRepository(context: Context) {
             }
 
             // Snapshot de solo lectura de las etiquetas actuales, antes de sobrescribir.
-            val previous = readTagSnapshot(file) ?: run {
+            val previous = readTagSnapshot(file)
+            if (previous == null) {
                 failed++
                 failures += RestoreFailure(song.path, "No se pudo leer la etiqueta actual")
                 continue
@@ -286,7 +287,7 @@ class TagBackupRepository(context: Context) {
             }
         }
 
-    private data class TagUndoSnapshot(val file: File, val previousTags: Map<FieldKey, String>)
+    data class TagUndoSnapshot(val file: File, val previousTags: Map<FieldKey, String>)
 
     private val TAG_FIELDS = listOf(
         FieldKey.TITLE,

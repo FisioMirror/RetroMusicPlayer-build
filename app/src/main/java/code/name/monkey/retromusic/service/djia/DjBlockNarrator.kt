@@ -140,7 +140,7 @@ object DjBlockNarrator {
             )
         }
 
-        f.topGenre.takeIf { it.isNotBlank() }?.let { segments.add(it) }
+        f.topGenre?.takeIf { it.isNotBlank() }?.let { segments.add(it) }
 
         if (f.deepCutCount > 0) {
             segments.add(String.format(Locale.ROOT, "%d deep cuts", f.deepCutCount))
@@ -176,18 +176,20 @@ object DjBlockNarrator {
 
         val present = songs.mapNotNull { featuresBySongId[it.id] }
 
-        val avgEnergy: Float? = if (present.isEmpty()) null else present.averageBy { it.energy }.toFloat()
-        val avgBpm: Int? = if (present.isEmpty()) null else present.averageBy { it.bpm }.roundToInt()
+        val avgEnergy: Float? = if (present.isEmpty()) null
+        else present.map { it.energy.toDouble() }.average().toFloat()
+        val avgBpm: Int? = if (present.isEmpty()) null
+        else present.map { it.bpm.toDouble() }.average().roundToInt()
 
         val genreCounts = present
             .mapNotNull { it.genre.takeIf { it.isNotBlank() } }
             .groupingBy { it }
             .eachCount()
-        val topGenre: String? = if (genreCounts.isEmpty()) null else
-            genreCounts.entries
-                .sortedWith(compareByDescending({ it.value }).thenBy { it.key })
-                .first()
-                .key
+        // Género más frecuente; ante empate gana el alfabéticamente primero (determinista).
+        val topGenre: String? = if (genreCounts.isEmpty()) null else {
+            val maxValue = genreCounts.values.max()
+            genreCounts.entries.filter { it.value == maxValue }.minOf { it.key }
+        }
 
         val blockIds = songs.map { it.id }.toSet()
         val deepCutCount = blockIds.intersect(deepCutIds).size

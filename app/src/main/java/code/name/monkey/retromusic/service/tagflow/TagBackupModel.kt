@@ -244,9 +244,9 @@ private fun requireBoolean(obj: JsonObject, name: String): Boolean? {
 fun suspiciousVaultPath(path: String): Boolean {
     if (path.isNullOrBlank()) return false
     val lower = path.lowercase()
-    return "/vault/".in(lower) ||
+    return lower.contains("/vault/") ||
         lower.endsWith("/vault") ||
-        "/.vault".in(lower) ||
+        lower.contains("/.vault") ||
         java.io.File(path).name.lowercase().startsWith(".vault")
 }
 

@@ -37,12 +37,14 @@ import code.name.monkey.retromusic.TAG_BACKUP_EXPORT
 import code.name.monkey.retromusic.TAG_BACKUP_IMPORT
 import code.name.monkey.retromusic.TAG_BACKUP_UNDO
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.util.PreferenceUtil
+import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import code.name.monkey.retromusic.service.tagflow.RestoreReport
 import code.name.monkey.retromusic.service.tagflow.TagBackup
 import code.name.monkey.retromusic.service.tagflow.TagBackupDecodeResult
@@ -229,7 +231,7 @@ class OtherSettingsFragment : AbsSettingsFragment() {
                     R.string.tag_backup_confirm_message, existentes, omitidasBaul
                 ) else "")
             )
-            .setNegativeButton(R.string.action_cancel, null) { _, _ ->
+            .setNegativeButton(R.string.action_cancel) { _, _ ->
                 pendingImportUri = null
             }
             .setPositiveButton(R.string.tag_backup_confirm) { _, _ ->
