@@ -2,7 +2,8 @@ package code.name.monkey.retromusic.glide.artistimage
 
 import code.name.monkey.retromusic.network.AudioDbService
 import code.name.monkey.retromusic.network.FanartTvService
-import code.name.monkey.retromusic.network.MusicBrainzService
+import code.name.monkey.retromusic.network.MbArtist
+import code.name.monkey.retromusic.network.MbArtistSearchResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -113,11 +114,11 @@ class ArtistImageResolverTest {
 
     @Test
     fun musicbrainz_primerArtistaConId() {
-        val response = MusicBrainzService.MbArtistSearchResponse(
+        val response = MbArtistSearchResponse(
             artists = listOf(
-                MusicBrainzService.MbArtist(id = null, name = "Sin id"),
-                MusicBrainzService.MbArtist(id = "0383dadf-2a4e-4d10-a46a-e9e041da8eb3", name = "Queen"),
-                MusicBrainzService.MbArtist(id = "otro-mbid", name = "Otro")
+                MbArtist(id = null, name = "Sin id"),
+                MbArtist(id = "0383dadf-2a4e-4d10-a46a-e9e041da8eb3", name = "Queen"),
+                MbArtist(id = "otro-mbid", name = "Otro")
             )
         )
         assertEquals(
