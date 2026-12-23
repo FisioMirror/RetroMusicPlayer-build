@@ -807,10 +807,14 @@ class DjSessionActivity : AppCompatActivity() {
             DjVoiceCommands.Command.NowPlaying -> {
                 val song = MusicPlayerRemote.currentSong
                 if (song == Song.emptySong) {
-                    "No hay una canción sonando." to "No hay una canción sonando."
+                    val none = getString(R.string.dj_session_voice_nothing_playing)
+                    none to none
                 } else {
-                    "Suena: ${song.title} — ${song.artistName}" to
-                        "Suena ${song.title} de ${song.artistName}."
+                    getString(
+                        R.string.dj_session_voice_now_playing,
+                        song.title,
+                        song.artistName
+                    ) to "Suena ${song.title} de ${song.artistName}."
                 }
             }
             DjVoiceCommands.Command.OpenVault -> {
@@ -845,7 +849,7 @@ class DjSessionActivity : AppCompatActivity() {
     /** Busca por título en Room (IO) y reproduce; si no hay match, filtra la biblioteca en memoria. */
     private fun playSongByQuery(query: String) {
         binding.tvAnalysisStatus.text =
-            getString(R.string.dj_session_voice_applied, "buscando \"$query\"…")
+            getString(R.string.dj_session_voice_searching, query)
         lifecycleScope.launch {
             val direct = withContext(Dispatchers.IO) {
                 runCatching { songRepository.songs(query) }.getOrDefault(emptyList())
@@ -855,17 +859,13 @@ class DjSessionActivity : AppCompatActivity() {
                     it.artistName.contains(query, ignoreCase = true)
             }
             if (matches.isEmpty()) {
-                binding.tvAnalysisStatus.text = getString(
-                    R.string.dj_session_voice_applied,
-                    "sin resultados para \"$query\""
-                )
+                binding.tvAnalysisStatus.text =
+                    getString(R.string.dj_session_voice_not_found, query)
                 return@launch
             }
             MusicPlayerRemote.openQueue(matches, 0, true)
-            binding.tvAnalysisStatus.text = getString(
-                R.string.dj_session_voice_applied,
-                "▶ ${matches.first().title}"
-            )
+            binding.tvAnalysisStatus.text =
+                getString(R.string.dj_session_voice_playing, matches.first().title)
             speakDjNote("Reproduciendo ${matches.first().title}.")
         }
     }

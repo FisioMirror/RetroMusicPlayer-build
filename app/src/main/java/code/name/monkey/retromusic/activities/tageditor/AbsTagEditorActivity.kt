@@ -29,6 +29,7 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
@@ -48,6 +49,7 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.ArtworkInfo
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.logD
 import code.name.monkey.retromusic.util.logE
 import com.google.android.material.button.MaterialButton
@@ -394,6 +396,29 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         saveFab.backgroundTintList = ColorStateList.valueOf(if (color == 0) Color.GRAY else color)
     }
 
+    /**
+     * Separa las rutas entre escribibles (no están en el baúl privado cifrado) y omitidas (baúl o ruta
+     * nula/vacía). Los URIs se alinean con las rutas seguras por índice, para no romper SAF en Android R+.
+     * Devuelve (rutasSeguras, urisAlineadas, omitidasDelBaúl).
+     */
+    private fun filtrarNoVault(paths: List<String>, uris: List<Uri>): Triple<List<String>, List<Uri>, Int> {
+        val seguras = mutableListOf<String>()
+        val urisSeguras = mutableListOf<Uri>()
+        var omitidas = 0
+        for (i in paths.indices) {
+            val path = paths[i] ?: continue
+            if (path.isBlank()) continue
+            if (VaultCryptoStore.isVaultFile(this, File(path))) {
+                omitidas++
+                continue
+            }
+            val uri = uris.getOrNull(i) ?: continue
+            seguras.add(path)
+            urisSeguras.add(uri)
+        }
+        return Triple(seguras, urisSeguras, omitidas)
+    }
+
     protected fun writeValuesToFiles(
         fieldKeyValueMap: Map<FieldKey, String>,
         artworkInfo: ArtworkInfo?
@@ -403,14 +428,28 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
 
         hideFab()
         logD(fieldKeyValueMap)
+
+        val paths = songPaths ?: emptyList()
+        val uris = getSongUris()
+        val (safePaths, safeUris, vaultOmitidas) = filtrarNoVault(paths, uris)
+        if (safePaths.isEmpty()) {
+            if (paths.isNotEmpty()) {
+                showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+            }
+            return
+        }
+        if (vaultOmitidas > 0) {
+            showToast(getString(R.string.tag_editor_vault_mixed, vaultOmitidas), Toast.LENGTH_SHORT)
+        }
+
         lifecycleScope.launch {
             if (VersionUtils.hasR()) {
                 cacheFiles = TagWriter.writeTagsToFilesR(
                     this@AbsTagEditorActivity, AudioTagInfo(
-                        songPaths,
+                        safePaths,
                         fieldKeyValueMap,
                         artworkInfo,
-                        getSongUris()
+                        safeUris
                     )
                 )
 
@@ -422,7 +461,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             } else {
                 TagWriter.writeTagsToFiles(
                     this@AbsTagEditorActivity, AudioTagInfo(
-                        songPaths,
+                        safePaths,
                         fieldKeyValueMap,
                         artworkInfo
                     )
@@ -480,6 +519,21 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             .setPositiveButton(R.string.batch_tag_undo_apply) { _, _ ->
                 lifecycleScope.launch {
                     val paths = songPaths ?: return@launch
+                    val uris = getSongUris()
+                    val (safePaths, safeUris, vaultOmitidas) = filtrarNoVault(paths, uris)
+                    if (safePaths.isEmpty()) {
+                        if (paths.isNotEmpty()) {
+                            withContext(Dispatchers.Main) {
+                                showToast(R.string.tag_editor_vault_blocked, android.widget.Toast.LENGTH_LONG)
+                            }
+                        }
+                        return@launch
+                    }
+                    if (vaultOmitidas > 0) {
+                        withContext(Dispatchers.Main) {
+                            showToast(getString(R.string.tag_editor_vault_mixed, vaultOmitidas), android.widget.Toast.LENGTH_SHORT)
+                        }
+                    }
                     if (VersionUtils.hasR()) {
                         // A8/scoped storage: el undo en Android 11+ también pasa por SAF
                         // (copia en cache -> MediaStore.createWriteRequest -> copiar al Uri).
@@ -487,12 +541,12 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         cacheFiles.forEach { it.delete() }
                         cacheFiles = TagWriter.writeTagsToFilesR(
                             this@AbsTagEditorActivity,
-                            AudioTagInfo(paths, snapshot, null, getSongUris())
+                            AudioTagInfo(safePaths, snapshot, null, safeUris)
                         )
                         if (cacheFiles.isNotEmpty()) {
                             safUndoPending = true
                             val pendingIntent =
-                                MediaStore.createWriteRequest(contentResolver, getSongUris())
+                                MediaStore.createWriteRequest(contentResolver, safeUris)
                             launcher.launch(IntentSenderRequest.Builder(pendingIntent).build())
                         } else {
                             showToast(
@@ -504,7 +558,7 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         val success = withContext(Dispatchers.IO) {
                             TagWriter.writeTagsToFiles(
                                 this@AbsTagEditorActivity,
-                                AudioTagInfo(paths, snapshot, null)
+                                AudioTagInfo(safePaths, snapshot, null)
                             )
                         }
                         if (success) {
@@ -523,23 +577,38 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     }
 
     private fun writeTags(paths: List<String>?) {
+        val pathList = paths ?: return
+        if (pathList.isEmpty()) return
         lifecycleScope.launch {
+            val uris = getSongUris()
+            val (safePaths, safeUris, vaultOmitidas) = filtrarNoVault(pathList, uris)
+            if (safePaths.isEmpty()) {
+                withContext(Dispatchers.Main) {
+                    showToast(R.string.tag_editor_vault_blocked, android.widget.Toast.LENGTH_LONG)
+                }
+                return@launch
+            }
+            if (vaultOmitidas > 0) {
+                withContext(Dispatchers.Main) {
+                    showToast(getString(R.string.tag_editor_vault_mixed, vaultOmitidas), android.widget.Toast.LENGTH_SHORT)
+                }
+            }
             if (VersionUtils.hasR()) {
                 cacheFiles = TagWriter.writeTagsToFilesR(
                     this@AbsTagEditorActivity, AudioTagInfo(
-                        paths,
+                        safePaths,
                         savedTags,
                         savedArtworkInfo,
-                        getSongUris()
+                        safeUris
                     )
                 )
-                val pendingIntent = MediaStore.createWriteRequest(contentResolver, getSongUris())
+                val pendingIntent = MediaStore.createWriteRequest(contentResolver, safeUris)
 
                 launcher.launch(IntentSenderRequest.Builder(pendingIntent).build())
             } else {
                 TagWriter.writeTagsToFiles(
                     this@AbsTagEditorActivity, AudioTagInfo(
-                        paths,
+                        safePaths,
                         savedTags,
                         savedArtworkInfo
                     )

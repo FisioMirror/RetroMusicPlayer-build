@@ -17,6 +17,7 @@ import code.name.monkey.retromusic.util.MusicUtil.deleteAlbumArt
 import code.name.monkey.retromusic.util.MusicUtil.insertAlbumArt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.audio.exceptions.CannotReadException
 import org.jaudiotagger.audio.exceptions.CannotWriteException
@@ -33,6 +34,15 @@ import java.io.IOException
 class TagWriter {
 
     companion object {
+
+        /**
+         * Devuelve true si [path] apunta a un archivo del baúl privado cifrado.
+         * Paths nulos/vacíos no son del baúl (false para poder contarlos como fallos aparte).
+         */
+        private fun isVaultFile(context: Context, path: String?): Boolean {
+            if (path.isNullOrBlank()) return false
+            return VaultCryptoStore.isVaultFile(context, File(path))
+        }
 
         suspend fun scan(context: Context, toBeScanned: List<String?>?) {
             if (toBeScanned.isNullOrEmpty()) {
@@ -73,7 +83,12 @@ class TagWriter {
                 }
                 var wroteArtwork = false
                 var deletedArtwork = false
-                for (filePath in info.filePaths!!) {
+                val filePaths = info.filePaths ?: emptyList()
+                for (filePath in filePaths) {
+                    if (filePath.isNullOrBlank() || isVaultFile(context, filePath)) {
+                        writeSucceeded = false
+                        continue
+                    }
                     try {
                         val audioFile = AudioFileIO.read(File(filePath))
                         val tag = audioFile.tagOrCreateAndSetDefault
@@ -176,8 +191,12 @@ class TagWriter {
                 var wroteArtwork = false
                 var deletedArtwork = false
 
-                for (index in info.filePaths!!.indices) {
-                    val filePath = info.filePaths[index]
+                val filePaths = info.filePaths ?: emptyList()
+                for (index in filePaths.indices) {
+                    val filePath = filePaths[index]
+                    if (filePath.isBlank() || isVaultFile(context, filePath)) {
+                        continue
+                    }
                     try {
                         val originFile = File(filePath)
                         val cacheFile = File(context.cacheDir, "tag-write-$index-${originFile.name}")

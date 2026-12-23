@@ -567,6 +567,8 @@
     <string name="vault_import_result">%1$d archivos agregados; %2$d no se pudieron agregar</string>
     <string name="vault_load_failed">No se pudo abrir el baúl privado</string>
     <string name="vault_delete_failed">No se pudo eliminar el archivo privado</string>
+    <string name="tag_editor_vault_blocked">Por privacidad, no se pueden editar tags de archivos del baúl privado.</string>
+    <string name="tag_editor_vault_mixed">Por privacidad, se omitieron %1$d archivo(s) del baúl privado y no se escribieron sus tags.</string>
 
     <!-- C1 — identificación por huella acústica (AcoustID) -->
     <string name="action_identify">Identificar canción</string>
@@ -634,7 +636,12 @@
     <string name="dj_session_voice_not_supported">El reconocimiento de voz no está disponible en este dispositivo.</string>
     <string name="dj_session_voice_permission_denied">Permiso de micrófono denegado. Escribí el comando en el campo de texto.</string>
     <string name="dj_session_voice_applied">Comando aplicado: %1$s</string>
-    <string name="dj_session_voice_unknown">Comando no reconocido. Usa: más energía, baja el ritmo, cambia de vibra o siguiente bloque.</string>
+    <string name="dj_session_voice_unknown">Comando no reconocido. Probá: play, pausa, siguiente, volumen 70, aleatorio, «poné Bohemian Rhapsody», más energía o «abrí el baúl».</string>
+    <string name="dj_session_voice_searching">Buscando \"%1$s\"…</string>
+    <string name="dj_session_voice_not_found">No encontré canciones para \"%1$s\".</string>
+    <string name="dj_session_voice_playing">Reproduciendo: %1$s</string>
+    <string name="dj_session_voice_now_playing">Suena: %1$s — %2$s</string>
+    <string name="dj_session_voice_nothing_playing">No hay una canción sonando.</string>
     <string name="dj_session_library_health">Estado de biblioteca</string>
     <string name="dj_session_library_health_working">Revisando metadatos, letras y portadas…</string>
     <string name="dj_session_library_health_result">Biblioteca: %1$d pistas\nSin título/artista/álbum/año/género: %2$d\nSin letra: %3$d\nSin portada: %4$d\nArchivos no legibles: %5$d\n\nEsta revisión solo informa; no modifica ni elimina archivos.</string>

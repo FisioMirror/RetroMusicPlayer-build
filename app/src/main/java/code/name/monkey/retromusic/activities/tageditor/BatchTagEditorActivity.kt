@@ -34,6 +34,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import code.name.monkey.appthemehelper.util.VersionUtils
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.util.TitleCleaner
@@ -254,6 +255,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
             val writeSucceeded = withContext(Dispatchers.IO) {
                 var allSucceeded = true
                 for ((path, pair) in changes) {
+                    if (path.isBlank() || VaultCryptoStore.isVaultFile(this@BatchTagEditorActivity, File(path))) {
+                        allSucceeded = false
+                        continue
+                    }
                     val info = code.name.monkey.retromusic.model.AudioTagInfo(
                         filePaths = listOf(path),
                         fieldKeyValueMap = mapOf(JaudioFieldKey.TITLE to pair.second),
@@ -401,8 +406,23 @@ class BatchTagEditorActivity : AppCompatActivity() {
             return
         }
 
+        val (safeEntries, omitidas) = filtrarNoVault(entries)
+        if (safeEntries.isEmpty()) {
+            if (entries.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+                }
+            }
+            return
+        }
+        if (omitidas > 0) {
+            withContext(Dispatchers.Main) {
+                showToast(getString(R.string.tag_editor_vault_mixed, omitidas), Toast.LENGTH_SHORT)
+            }
+        }
+
         val info = code.name.monkey.retromusic.model.AudioTagInfo(
-            filePaths = selectedPaths.toList(),
+            filePaths = safeEntries.map { it.first },
             fieldKeyValueMap = fieldKeyValueMap,
             artworkInfo = null
         )
@@ -456,9 +476,23 @@ class BatchTagEditorActivity : AppCompatActivity() {
         action: BatchSafAction
     ) {
         lifecycleScope.launch {
+            val (safeEntries, omitidas) = filtrarNoVault(entries)
+            if (safeEntries.isEmpty()) {
+                if (entries.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+                    }
+                }
+                return@launch
+            }
+            if (omitidas > 0) {
+                withContext(Dispatchers.Main) {
+                    showToast(getString(R.string.tag_editor_vault_mixed, omitidas), Toast.LENGTH_SHORT)
+                }
+            }
             val pending = withContext(Dispatchers.IO) {
                 val pairs = mutableListOf<Pair<Uri, File>>()
-                for ((path, changes) in entries) {
+                for ((path, changes) in safeEntries) {
                     val uri = resolveUri(path) ?: continue
                     val info = code.name.monkey.retromusic.model.AudioTagInfo(
                         filePaths = listOf(path),
@@ -515,9 +549,23 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 writeBatchViaSaf(entries, BatchSafAction.UNDO)
                 return@launch
             }
+            val (safeEntries, omitidas) = filtrarNoVault(entries)
+            if (safeEntries.isEmpty()) {
+                if (entries.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+                    }
+                }
+                return@launch
+            }
+            if (omitidas > 0) {
+                withContext(Dispatchers.Main) {
+                    showToast(getString(R.string.tag_editor_vault_mixed, omitidas), Toast.LENGTH_SHORT)
+                }
+            }
             val writeSucceeded = withContext(Dispatchers.IO) {
                 var allSucceeded = true
-                for ((path, originals) in snapshot) {
+                for ((path, originals) in safeEntries) {
                     val info = code.name.monkey.retromusic.model.AudioTagInfo(
                         filePaths = listOf(path),
                         fieldKeyValueMap = originals,
@@ -577,6 +625,26 @@ class BatchTagEditorActivity : AppCompatActivity() {
         JaudioFieldKey.CUSTOM4 -> "Campo personalizado 4"
         JaudioFieldKey.CUSTOM5 -> "Campo personalizado 5"
         else -> field.toString()
+    }
+
+    /**
+     * Separa las entradas entre escribibles (no están en el baúl privado cifrado) y omitidas.
+     * Devuelve (entradasSeguras, omitidasDelBaúl).
+     */
+    private fun filtrarNoVault(
+        entries: List<Pair<String, Map<JaudioFieldKey, String>>>
+    ): Pair<List<Pair<String, Map<JaudioFieldKey, String>>>, Int> {
+        val seguras = mutableListOf<Pair<String, Map<JaudioFieldKey, String>>>()
+        var omitidas = 0
+        for ((path, cambios) in entries) {
+            if (path.isBlank()) continue
+            if (VaultCryptoStore.isVaultFile(this, File(path))) {
+                omitidas++
+                continue
+            }
+            seguras.add(path to cambios)
+        }
+        return Pair(seguras, omitidas)
     }
 
     companion object {
