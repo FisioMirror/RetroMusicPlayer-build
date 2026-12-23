@@ -15,6 +15,8 @@ import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.util.MusicUtil.createAlbumArtFile
 import code.name.monkey.retromusic.util.MusicUtil.deleteAlbumArt
 import code.name.monkey.retromusic.util.MusicUtil.insertAlbumArt
+import code.name.monkey.retromusic.util.SyltEncoder
+import code.name.monkey.retromusic.util.SyltTagCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
@@ -24,10 +26,18 @@ import org.jaudiotagger.audio.exceptions.CannotWriteException
 import org.jaudiotagger.audio.exceptions.InvalidAudioFrameException
 import org.jaudiotagger.audio.exceptions.ReadOnlyFileException
 import org.jaudiotagger.tag.FieldDataInvalidException
+import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.KeyNotFoundException
 import org.jaudiotagger.tag.TagException
 import org.jaudiotagger.tag.images.AndroidArtwork
 import org.jaudiotagger.tag.images.Artwork
+import org.jaudiotagger.tag.id3.AbstractID3v2Tag
+import org.jaudiotagger.tag.id3.ID3v23Frame
+import org.jaudiotagger.tag.id3.ID3v23Tag
+import org.jaudiotagger.tag.id3.ID3v24Frame
+import org.jaudiotagger.tag.id3.ID3v24Tag
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
+import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTag
 import java.io.File
 import java.io.IOException
 
@@ -92,12 +102,14 @@ class TagWriter {
                     try {
                         val audioFile = AudioFileIO.read(File(filePath))
                         val tag = audioFile.tagOrCreateAndSetDefault
+                        var lyricsChanged = false
                         if (info.fieldKeyValueMap != null) {
                             var fieldWriteFailed = false
                             for ((key, newValue) in info.fieldKeyValueMap) {
                                 try {
                                     val currentValue = tag.getFirst(key)
                                     if (currentValue != newValue) {
+                                        if (key == FieldKey.LYRICS) lyricsChanged = true
                                         if (newValue.isEmpty()) {
                                             tag.deleteField(key)
                                         } else {
@@ -123,6 +135,16 @@ class TagWriter {
                             }
                             if (fieldWriteFailed) continue
                         }
+                        // ----- ReplayGain: campos extra no-FieldKey (TXXX / Vorbis comment) -----
+                        if (info.replayGainExtraValues != null) {
+                            escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                        }
+                        // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
+                        actualizarSylt(
+                            tag,
+                            info.fieldKeyValueMap?.get(FieldKey.LYRICS),
+                            lyricsChanged
+                        )
                         if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
                                 tag.deleteArtworkField()
@@ -221,12 +243,14 @@ class TagWriter {
 
                         val audioFile = AudioFileIO.read(cacheFile)
                         val tag = audioFile.tagOrCreateAndSetDefault
+                        var lyricsChanged = false
 
                         if (info.fieldKeyValueMap != null) {
                             for ((key, newValue) in info.fieldKeyValueMap) {
                                 try {
                                     val currentValue = tag.getFirst(key)
                                     if (currentValue != newValue) {
+                                        if (key == FieldKey.LYRICS) lyricsChanged = true
                                         if (newValue.isEmpty()) {
                                             tag.deleteField(key)
                                         } else {
@@ -250,6 +274,16 @@ class TagWriter {
                                 }
                             }
                         }
+                        // ----- ReplayGain: campos extra no-FieldKey (TXXX / Vorbis comment) -----
+                        if (info.replayGainExtraValues != null) {
+                            escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                        }
+                        // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
+                        actualizarSylt(
+                            tag,
+                            info.fieldKeyValueMap?.get(FieldKey.LYRICS),
+                            lyricsChanged
+                        )
                         if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
                                 tag.deleteArtworkField()
@@ -283,4 +317,80 @@ class TagWriter {
                 cacheFiles
             }
     }
+
+        /**
+         * Escribe los campos ReplayGain extra (no son [FieldKey]) según el tipo de tag:
+         * - ID3v2 (MP3): frame TXXX con descripción y texto normalizado.
+         * - Vorbis comment (FLAC/OGG): setField(String, String).
+         * - Otros formatos: no se toca nada (no rompe el guardado).
+         * Si el valor está vacío, no se escribe ni se borra el valor existente.
+         */
+        private fun escribirCamposReplayGain(
+            tag: org.jaudiotagger.tag.Tag,
+            valores: Map<String, String>
+        ) {
+            for ((clave, valor) in valores) {
+                if (valor.isNullOrBlank()) continue
+                try {
+                    when (tag) {
+                        is AbstractID3v2Tag -> {
+                            val frame = when (tag) {
+                                is ID3v23Tag -> ID3v23Frame("TXXX")
+                                is ID3v24Tag -> ID3v24Frame("TXXX")
+                                else -> ID3v24Frame("TXXX")
+                            }
+                            // byte 0 = ISO-8859-1 (suficiente para valores numéricos ReplayGain)
+                            val body = FrameBodyTXXX(0, clave, valor)
+                            frame.setBody(body)
+                            // addFrame es público en ID3v23Tag/ID3v24Tag (agrega sin destruir otros TXXX);
+                            // setFrame (público en AbstractID3v2Tag) cubre el resto de ID3v2.
+                            when (tag) {
+                                is ID3v23Tag -> tag.addFrame(frame)
+                                is ID3v24Tag -> tag.addFrame(frame)
+                                else -> tag.setFrame(frame)
+                            }
+                        }
+                        is VorbisCommentTag -> {
+                            tag.setField(clave, valor)
+                        }
+                        else -> {
+                            Log.d(
+                                "TagWriter",
+                                "ReplayGain no soportado para tag ${tag.javaClass.simpleName}: $clave"
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("TagWriter", "No se pudo escribir ReplayGain $clave", e)
+                }
+            }
+        }
+
+        /**
+         * Letras sincronizadas (SYLT): solo actúa si el campo LYRICS cambió respecto del
+         * valor actual del tag. Si el texto nuevo tiene timestamps LRC (`[mm:ss.xx]`),
+         * escribe un frame ID3v2 SYLT (además del USLT que ya escribe el editor); si es
+         * plano o vacío, quita el SYLT viejo para no mostrar una letra sincronizada obsoleta.
+         * En formatos que no son ID3v2 (FLAC/OGG/MP4) no hace nada.
+         */
+        private fun actualizarSylt(
+            tag: org.jaudiotagger.tag.Tag,
+            lyrics: String?,
+            lyricsChanged: Boolean
+        ) {
+            if (!lyricsChanged || tag !is AbstractID3v2Tag) return
+            try {
+                if (lyrics != null && SyltEncoder.parseLrc(lyrics).isNotEmpty()) {
+                    SyltTagCodec.write(tag, lyrics)
+                } else {
+                    try {
+                        tag.deleteField("SYLT")
+                    } catch (_: Exception) {
+                        // No había SYLT previo.
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("TagWriter", "No se pudo actualizar SYLT", e)
+            }
+        }
 }

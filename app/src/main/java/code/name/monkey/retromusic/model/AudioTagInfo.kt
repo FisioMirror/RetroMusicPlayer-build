@@ -7,5 +7,6 @@ class AudioTagInfo(
     val filePaths: List<String>?,
     val fieldKeyValueMap: Map<FieldKey, String>?,
     val artworkInfo: ArtworkInfo?,
-    val fileUris: List<Uri>? = null
+    val fileUris: List<Uri>? = null,
+    val replayGainExtraValues: Map<String, String>? = null
 )

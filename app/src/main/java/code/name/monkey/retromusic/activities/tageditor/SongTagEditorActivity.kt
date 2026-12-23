@@ -57,6 +57,7 @@ import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.util.ImageUtil
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.RetroColorUtil
+import code.name.monkey.retromusic.util.ReplayGainFormatter
 import code.name.monkey.retromusic.util.logD
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -159,6 +160,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.customTag3Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.customTag4Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.customTag5Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.replayGainTrackGainText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.replayGainTrackPeakText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.quickMetadata?.setOnClickListener { startMetadataSearch() }
         binding.quickIdentify?.setOnClickListener { startIdentification() }
         binding.quickDjAnalyze?.setOnClickListener { startDjAnalyze() }
@@ -183,6 +186,8 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.customTag3Text?.setText(customTag3)
         binding.customTag4Text?.setText(customTag4)
         binding.customTag5Text?.setText(customTag5)
+        binding.replayGainTrackGainText?.setText(replayGainTrackGain)
+        binding.replayGainTrackPeakText?.setText(replayGainTrackPeak)
         logD(songTitle + songYear)
     }
 
@@ -278,12 +283,34 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             customTag5,
             fieldKeyValueMap
         )
+        // ----- ReplayGain: validar y armar mapa de valores extra (no son FieldKey) -----
+        val replayGainExtraValues = mutableMapOf<String, String>()
+        val gainInput = binding.replayGainTrackGainText?.text?.toString().orEmpty()
+        if (gainInput.isNotBlank()) {
+            val gainNormalizado = ReplayGainFormatter.normalizarGain(gainInput)
+            if (gainNormalizado == null) {
+                showToast(R.string.replaygain_track_gain_invalid, Toast.LENGTH_LONG)
+                return
+            }
+            replayGainExtraValues["REPLAYGAIN_TRACK_GAIN"] = gainNormalizado
+        }
+        val peakInput = binding.replayGainTrackPeakText?.text?.toString().orEmpty()
+        if (peakInput.isNotBlank()) {
+            val peakNormalizado = ReplayGainFormatter.normalizarPeak(peakInput)
+            if (peakNormalizado == null) {
+                showToast(R.string.replaygain_track_peak_invalid, Toast.LENGTH_LONG)
+                return
+            }
+            replayGainExtraValues["REPLAYGAIN_TRACK_PEAK"] = peakNormalizado
+        }
         writeValuesToFiles(
-            fieldKeyValueMap, when {
+            fieldKeyValueMap,
+            when {
                 deleteAlbumArt -> ArtworkInfo(id, null)
                 albumArtBitmap == null -> null
                 else -> ArtworkInfo(id, albumArtBitmap!!)
-            }
+            },
+            replayGainExtraValues
         )
     }
 

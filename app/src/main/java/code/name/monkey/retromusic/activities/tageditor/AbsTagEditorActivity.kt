@@ -60,6 +60,8 @@ import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFile
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import org.koin.android.ext.android.inject
 import java.io.File
 
@@ -235,9 +237,49 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     protected val customTag5: String?
         get() = readTagField(FieldKey.CUSTOM5)
 
+    /** Ganancia ReplayGain del track (ej. "-7.25 dB"). */
+    protected val replayGainTrackGain: String?
+        get() = readTagFieldString("REPLAYGAIN_TRACK_GAIN")
+
+    /** Pico ReplayGain del track (ej. "0.98"). */
+    protected val replayGainTrackPeak: String?
+        get() = readTagFieldString("REPLAYGAIN_TRACK_PEAK")
+
     private fun readTagField(fieldKey: FieldKey): String? {
         return try {
             getAudioFile(songPaths!![0]).tagOrCreateAndSetDefault.getFirst(fieldKey)
+        } catch (e: Exception) {
+            logE(e)
+            null
+        }
+    }
+
+    /**
+     * Lee un campo de tag por su clave literal (útil para campos no estándar como
+     * ReplayGain que no tienen [FieldKey] asociado).
+     *
+     * - En Vorbis comment (FLAC/OGG) la clave es plana y `getFirst(clave)` la encuentra.
+     * - En ID3v2 (MP3) los ReplayGain viven en frames `TXXX` con descripción = clave, y
+     *   `getFirst(String)` de jaudiotagger no los resuelve por descripción: se recorren los
+     *   frames `TXXX` y se compara `description` sin distinguir mayúsculas.
+     */
+    protected fun readTagFieldString(clave: String): String? {
+        return try {
+            val tag = getAudioFile(songPaths!![0]).tagOrCreateAndSetDefault
+            val directo = try {
+                tag.getFirst(clave)
+            } catch (_: Exception) {
+                null
+            }
+            if (!directo.isNullOrBlank()) return directo
+            for (field in tag.getFields("TXXX")) {
+                val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX ?: continue
+                if (body.description.equals(clave, ignoreCase = true)) {
+                    val valor = body.text
+                    if (!valor.isNullOrBlank()) return valor
+                }
+            }
+            null
         } catch (e: Exception) {
             logE(e)
             null
@@ -421,7 +463,8 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
 
     protected fun writeValuesToFiles(
         fieldKeyValueMap: Map<FieldKey, String>,
-        artworkInfo: ArtworkInfo?
+        artworkInfo: ArtworkInfo?,
+        replayGainExtraValues: Map<String, String>? = null
     ) {
         individualTagUndoSnapshot = readIndividualTagSnapshot()
         hideSoftKeyboard()
@@ -449,7 +492,8 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                         safePaths,
                         fieldKeyValueMap,
                         artworkInfo,
-                        safeUris
+                        safeUris,
+                        replayGainExtraValues
                     )
                 )
 
@@ -463,7 +507,9 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
                     this@AbsTagEditorActivity, AudioTagInfo(
                         safePaths,
                         fieldKeyValueMap,
-                        artworkInfo
+                        artworkInfo,
+                        null,
+                        replayGainExtraValues
                     )
                 )
             }

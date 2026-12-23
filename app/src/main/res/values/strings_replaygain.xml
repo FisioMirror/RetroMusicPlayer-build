@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ReplayGain: campo de ganancia del track -->
+    <string name="replaygain_track_gain">ReplayGain track (dB)</string>
+    <string name="replaygain_track_gain_hint">-7.25 dB</string>
+    <string name="replaygain_track_gain_invalid">Valor de ReplayGain inválido. Ejemplo: -7.25 dB (rango -60 a +20 dB).</string>
+
+    <!-- ReplayGain: pico del track -->
+    <string name="replaygain_track_peak">ReplayGain pico del track</string>
+    <string name="replaygain_track_peak_hint">0.98</string>
+    <string name="replaygain_track_peak_invalid">Pico de ReplayGain inválido. Ejemplo: 0.98 (rango mayor a 0 y menor o igual a 2).</string>
+</resources>
