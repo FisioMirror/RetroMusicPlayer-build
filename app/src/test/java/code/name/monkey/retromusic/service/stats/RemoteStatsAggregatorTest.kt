@@ -58,17 +58,16 @@ class RemoteStatsAggregatorTest {
 
     @Test
     fun camposBlankIgnoradosPorCampoIndependientemente() {
-        // artista blank → no cuenta para artistas, pero sí para track y album.
+        // Un campo blank no se cuenta en SU categoría, pero el listen sí cuenta en las demás.
         val stats = RemoteStatsAggregator.aggregate(listOf(
-            listen(100, "", "Track 1", "Album 1"),
-            listen(101, "Artista", "", "Album 1"),
-            listen(102, "Artista", "Track 1", ""),
+            listen(100, "", "Track 1", "Album 1"),    // artista blank
+            listen(101, "Artista A", "Track 2", ""),  // álbum blank
         ))
 
-        assertEquals(1, stats.topArtists.size)
-        assertEquals("Artista", stats.topArtists[0].name)
-        assertEquals(2, stats.topTracks.size)
-        assertEquals(2, stats.topAlbums.size)
+        assertEquals(1, stats.topArtists.size)               // solo "Artista A" (blank de listen100 ignorado)
+        assertEquals("Artista A", stats.topArtists[0].name)
+        assertEquals(2, stats.topTracks.size)                // "Track 1" y "Track 2" (cuentan pese a los blanks)
+        assertEquals(1, stats.topAlbums.size)                // solo "Album 1" (blank de listen101 ignorado)
     }
 
     @Test
@@ -95,7 +94,8 @@ class RemoteStatsAggregatorTest {
         ))
 
         assertEquals(2, stats.dailyCounts.size)
-        assertEquals("1974-11-27", stats.dailyCounts[0].name) // día 20000 desde epoch
+        // Día 20000 desde epoch = 2024-10-04 (19723 días a 2024-01-01 + 277 días = 4 de octubre).
+        assertEquals("2024-10-04", stats.dailyCounts[0].name)
         assertEquals(2, stats.dailyCounts[0].count)
         assertEquals(1, stats.dailyCounts[1].count)
     }
