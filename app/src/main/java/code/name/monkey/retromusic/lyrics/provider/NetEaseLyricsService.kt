@@ -44,7 +44,7 @@ interface NetEaseLyricsService {
                 .callFactory(client)
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
-                .create()
+                .create(NetEaseLyricsService::class.java)
         }
     }
 }

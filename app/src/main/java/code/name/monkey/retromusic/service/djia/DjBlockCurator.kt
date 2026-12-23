@@ -1,5 +1,10 @@
 package code.name.monkey.retromusic.service.djia
 
+import code.name.monkey.retromusic.service.djia.DjIaEngine.MixBlock
+import code.name.monkey.retromusic.service.djia.DjIaEngine.MixRules
+import code.name.monkey.retromusic.service.djia.DjIaEngine.Song
+import code.name.monkey.retromusic.service.djia.DjIaEngine.MixAudioFeatures
+
 /**
  * DJ-B6 — Curaduría temporal pura: selecciona bloques de canciones (warm-up / main set /
  * wind-down) cumpliendo una duración objetivo + momento del día + energía/ánimo +

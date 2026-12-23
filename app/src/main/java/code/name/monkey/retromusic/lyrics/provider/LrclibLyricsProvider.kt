@@ -34,8 +34,8 @@ class LrclibLyricsProvider(private val service: LrclibService = LrclibService())
             LrclibTrack()
         }
 
-        val plain = track.plainLyrics.takeIf { it.isNotBlank() }
-        val synced = track.syncedLyrics.takeIf { it.isNotBlank() }
+        val plain = track.plainLyrics?.takeIf { it.isNotBlank() }
+        val synced = track.syncedLyrics?.takeIf { it.isNotBlank() }
 
         return when {
             plain != null || synced != null ->
