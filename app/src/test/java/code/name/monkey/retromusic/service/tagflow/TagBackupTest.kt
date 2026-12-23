@@ -94,8 +94,8 @@ class TagBackupTest {
 
     @Test
     fun decodeRechazaTextoNoJson() {
+        // El texto vacío/blank es EMPTY (ver decodeVacioEsEmpty), no NOT_JSON.
         assertRazon(TagBackupInvalidReason.NOT_JSON, "hola mundo")
-        assertRazon(TagBackupInvalidReason.NOT_JSON, "")
         assertRazon(TagBackupInvalidReason.NOT_JSON, "{")
         assertRazon(TagBackupInvalidReason.NOT_JSON, "[1, 2, 3]")
     }
