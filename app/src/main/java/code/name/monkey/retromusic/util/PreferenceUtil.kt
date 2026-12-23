@@ -84,6 +84,7 @@ import code.name.monkey.retromusic.PROTECT_CONTINUOUS_ALBUMS
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.RECENTLY_PLAYED_CUTOFF
 import code.name.monkey.retromusic.REMEMBER_LAST_TAB
+import code.name.monkey.retromusic.RENAME_LAST_PATTERN
 import code.name.monkey.retromusic.SAF_SDCARD_URI
 import code.name.monkey.retromusic.SAVE_LAST_DIRECTORY
 import code.name.monkey.retromusic.SCREEN_ON_LYRICS
@@ -148,6 +149,20 @@ object PreferenceUtil {
 
     /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
     val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
+
+    /**
+     * DJ-D4 — Último patrón de renombrado aplicado (Modo Cápsula).
+     *
+     * Getter devuelve el valor solo si no está en blanco; setter guarda o borra la
+     * preferencia cuando es null. El saneo (trim / vacío→null / tope 120) lo hace
+     * [code.name.monkey.retromusic.service.djia.sanitizeLastPattern] antes de guardar.
+     */
+    var renameLastPattern: String?
+        get() = sharedPreferences.getString(RENAME_LAST_PATTERN, null)?.takeIf { it.isNotBlank() }
+        set(value) = sharedPreferences.edit {
+            if (value == null || value.isBlank()) remove(RENAME_LAST_PATTERN)
+            else putString(RENAME_LAST_PATTERN, value.trim())
+        }
 
     val defaultCategories = listOf(
         CategoryInfo(CategoryInfo.Category.Home, true),

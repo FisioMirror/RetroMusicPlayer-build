@@ -14,7 +14,10 @@
  */
 package code.name.monkey.retromusic.fragments.settings
 
+import android.app.Activity
 import android.app.Dialog
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -24,24 +27,38 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import code.name.monkey.retromusic.DJ_CAPSULA_EXPORT
+import code.name.monkey.retromusic.DJ_CAPSULA_IMPORT
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.service.djia.CapsuleDecodeResult
+import code.name.monkey.retromusic.service.djia.CapsuleExport
+import code.name.monkey.retromusic.service.djia.CapsuleInvalidReason
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackConfig
 import code.name.monkey.retromusic.service.djia.LlmPackManager
+import code.name.monkey.retromusic.service.djia.CAPSULE_FILE_NAME
+import code.name.monkey.retromusic.service.djia.exportCapsuleToUri
+import code.name.monkey.retromusic.service.djia.importCapsuleFromUri
+import code.name.monkey.retromusic.service.djia.mergeLastPattern
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
-import code.name.monkey.retromusic.repository.AppActivityKind
-import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
+import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
 import org.koin.android.ext.android.inject
 
 /**
@@ -62,6 +79,49 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
     private val appActivityRepository by inject<AppActivityRepository>()
+    private val statsRepository by inject<StatsRepository>()
+
+    /** Lanza el selector de guardado para exportar la cápsula (ACTION_CREATE_DOCUMENT). */
+    private val exportCapsuleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        exportCapsuleToUri(requireContext(), statsRepository, uri)
+                        showToast(getString(R.string.dj_capsula_exported, CAPSULE_FILE_NAME))
+                    } catch (e: Exception) {
+                        showToast(getString(R.string.dj_capsula_error_write, e.message ?: "?"))
+                    }
+                }
+            }
+        }
+    }
+
+    /** Lanza el selector de apertura para importar la cápsula (ACTION_OPEN_DOCUMENT). */
+    private val importCapsuleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val decodeResult = importCapsuleFromUri(requireContext(), uri)
+                        when (decodeResult) {
+                            is CapsuleDecodeResult.Success -> {
+                                val model = decodeResult.model
+                                val previous = PreferenceUtil.renameLastPattern
+                                PreferenceUtil.renameLastPattern = mergeLastPattern(previous, model.rename?.lastPattern)
+                                showToast(resumenImportado(model))
+                            }
+                            is CapsuleDecodeResult.Invalid -> {
+                                showToast(getString(mensajeError(decodeResult.reason)))
+                            }
+                        }
+                    } catch (e: Exception) {
+                        showToast(getString(R.string.dj_capsula_error_read, e.message ?: "?"))
+                    }
+                }
+            }
+        }
+    }
 
     /** Diálogo de progreso; se cierra si el usuario abandona la pantalla. */
     private var progressDialog: Dialog? = null
@@ -107,8 +167,64 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             true
         }
 
+        // DJ-D4 — Modo Cápsula: exportar / importar JSON local (sin nube, sin ZIP, sin baúl).
+        findPreference<Preference>(DJ_CAPSULA_EXPORT)?.setOnPreferenceClickListener {
+            startExportCapsule()
+            true
+        }
+
+        findPreference<Preference>(DJ_CAPSULA_IMPORT)?.setOnPreferenceClickListener {
+            startImportCapsule()
+            true
+        }
+
         setupAudioAi()
         setupNvidiaAi()
+    }
+
+    /** Abre el selector de guardado (SAF) para exportar la cápsula DJ. */
+    private fun startExportCapsule() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            putExtra(Intent.EXTRA_TITLE, CAPSULE_FILE_NAME)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        exportCapsuleLauncher.launch(intent)
+    }
+
+    /** Abre el selector de apertura (SAF) para importar la cápsula DJ. */
+    private fun startImportCapsule() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/json"
+            // Mismo extra que usa SAFUtil para mostrar ubicaciones avanzadas.
+            putExtra("android.content.extra.SHOW_ADVANCED", true)
+        }
+        importCapsuleLauncher.launch(intent)
+    }
+
+    /**
+     * Resumen legible de lo que se importó. El perfil de gustos es solo informativo:
+     * al importar no se recrean play_events ni se toca el baúl privado (Regla 8).
+     */
+    private fun resumenImportado(model: CapsuleExport): String {
+        val artistas = model.taste.topArtists.map { it.name }.joinToString(", ").takeIf { it.isNotEmpty() } ?: "—"
+        val generos = model.taste.topGenres.map { it.name }.joinToString(", ").takeIf { it.isNotEmpty() } ?: "—"
+        return getString(
+            R.string.dj_capsula_imported_detail,
+            artistas,
+            generos,
+            model.taste.longestStreakDays
+        )
+    }
+
+    private fun mensajeError(reason: CapsuleInvalidReason): Int = when (reason) {
+        CapsuleInvalidReason.NOT_JSON -> R.string.dj_capsula_error_not_json
+        CapsuleInvalidReason.WRONG_APP -> R.string.dj_capsula_error_wrong_app
+        CapsuleInvalidReason.UNSUPPORTED_SCHEMA -> R.string.dj_capsula_error_schema
+        CapsuleInvalidReason.VAULT_FORBIDDEN -> R.string.dj_capsula_error_vault_forbidden
+        CapsuleInvalidReason.MISSING_FIELDS -> R.string.dj_capsula_error_missing_fields
     }
 
     /**

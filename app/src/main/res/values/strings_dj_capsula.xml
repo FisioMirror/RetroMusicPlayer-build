@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============================================================
+         DJ-D4 — Modo Cápsula (exportar/importar JSON local, sin nube, sin ZIP).
+         Todos los strings con prefijo dj_capsula_. Archivo propio por feature:
+         no se toca strings.xml ni otros strings_*.xml.
+         Regla 8: la cápsula nunca incluye el baúl privado.
+         ============================================================ -->
+
+    <string name="dj_capsula_category">Modo Cápsula DJ</string>
+
+    <string name="dj_capsula_export">Exportar cápsula DJ</string>
+    <string name="dj_capsula_export_summary">Guarda perfil de gustos y patrón de renombrado en JSON (sin baúl privado)</string>
+
+    <string name="dj_capsula_import">Importar cápsula DJ</string>
+    <string name="dj_capsula_import_summary">Importa perfil y patrón desde un JSON válido (solo lectura informativa)</string>
+
+    <string name="dj_capsula_exported">Cápsula exportada en %1$s</string>
+    <string name="dj_capsula_imported">Cápsula importada correctamente</string>
+    <string name="dj_capsula_imported_detail">Artistas: %1$s · Géneros: %2$s · Racha máxima: %3$s días</string>
+
+    <string name="dj_capsula_error_read">No se pudo leer la cápsula: %1$s</string>
+    <string name="dj_capsula_error_write">No se pudo escribir la cápsula: %1$s</string>
+    <string name="dj_capsula_error_not_json">El archivo no es un JSON válido</string>
+    <string name="dj_capsula_error_wrong_app">Esta cápsula no es de RetroMusicPlayer</string>
+    <string name="dj_capsula_error_schema">Versión de cápsula no soportada</string>
+    <string name="dj_capsula_error_vault_forbidden">La cápsula incluye el baúl privado (no permitido)</string>
+    <string name="dj_capsula_error_missing_fields">Faltan campos obligatorios en la cápsula</string>
+    <string name="dj_capsula_error_unknown">Error inesperado al procesar la cápsula</string>
+
+    <string name="dj_capsula_rule8">El perfil de gustos es solo informativo: al importar no se recrean reproducciones ni se toca el baúl privado.</string>
+</resources>

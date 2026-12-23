@@ -169,4 +169,9 @@ const val NOTIFICATION_COMPACT_STYLE = "notification_compact_style"
 const val NOW_PLAYING_COVER_BIG = "now_playing_cover_big"
 const val DJ_IA_LOW_RAM = "dj_ia_low_ram"
 const val WIDGET_ACCENT_TINT = "widget_accent_tint"
+
+// DJ-D4 — Modo Cápsula (opción C: JSON mínimo local, sin nube, sin ZIP).
+const val RENAME_LAST_PATTERN = "rename_last_pattern"
+const val DJ_CAPSULA_EXPORT = "dj_capsula_export"
+const val DJ_CAPSULA_IMPORT = "dj_capsula_import"
 const val CLEAR_METADATA_CACHE = "clear_metadata_cache"

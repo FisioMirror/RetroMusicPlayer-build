@@ -42,6 +42,7 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RenamePreview
 import code.name.monkey.retromusic.repository.RenameService
 import code.name.monkey.retromusic.repository.RenameStatus
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.logE
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -80,6 +81,9 @@ class RenameFilesActivity : AppCompatActivity() {
         binding.patternEdit.doAfterTextChanged {
             buildPreview()
         }
+
+        // DJ-D4: precarga el último patrón de renombrado si es simple y seguro.
+        precargarUltimoPatron()
 
         buildPreview()
     }
@@ -135,6 +139,9 @@ class RenameFilesActivity : AppCompatActivity() {
                     if (result.applied.isNotEmpty()) {
                         // Avisa a quien lanzó esta activity que hubo cambios.
                         setResult(Activity.RESULT_OK)
+                        // DJ-D4: guarda el último patrón aplicado para el Modo Cápsula.
+                        val pattern = binding.patternEdit.text.toString()
+                        if (pattern.isNotBlank()) PreferenceUtil.renameLastPattern = pattern
                     }
                     adapter.submitList(emptyList())
                     binding.applyButton.isEnabled = false
@@ -170,6 +177,9 @@ class RenameFilesActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_RENAME_SONGS = "extra_rename_songs"
 
+        /** Tope de caracteres para un patrón de renombrado (coincide con CapsuleModel.MAX_PATTERN_CHARS). */
+        private const val MAX_PATTERN_CHARS = 120
+
         /**
          * Crea el intent para lanzar la pantalla de renombrado.
          * @param context contexto para crear el intent.
@@ -181,5 +191,26 @@ class RenameFilesActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }
         }
+    }
+
+    /**
+     * DJ-D4 — Precarga el último patrón de renombrado guardado en [PreferenceUtil.renameLastPattern]
+     * solo si es simple y seguro (sin rutas, sin ".." y dentro del tope de caracteres).
+     * Si no lo es, se deja el campo tal cual y no se modifica nada.
+     */
+    private fun precargarUltimoPatron() {
+        val guardado = PreferenceUtil.renameLastPattern ?: return
+        if (esPatronSimpleySeguro(guardado)) {
+            binding.patternEdit.setText(guardado)
+            binding.patternEdit.setSelection(guardado.length)
+        }
+    }
+
+    private fun esPatronSimpleySeguro(patron: String): Boolean {
+        return patron.isNotBlank() &&
+            patron.length <= MAX_PATTERN_CHARS &&
+            patron !contains "/" &&
+            patron !contains "\\" &&
+            !patron.contains("..")
     }
 }

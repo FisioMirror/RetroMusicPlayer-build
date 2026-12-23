@@ -115,4 +115,23 @@
         android:selectable="false"
         android:title="@string/dj_ia_engine_note" />
 
+    <!-- DJ-D4 — Modo Cápsula: exportar/importar JSON local (sin nube, sin ZIP, sin baúl). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/dj_capsula_category" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_capsula_export"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_capsula_export_summary"
+        android:title="@string/dj_capsula_export"
+        app:icon="@drawable/ic_save" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_capsula_import"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_capsula_import_summary"
+        android:title="@string/dj_capsula_import"
+        app:icon="@drawable/ic_restore" />
+
 </androidx.preference.PreferenceScreen>
