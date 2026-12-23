@@ -179,6 +179,24 @@ object PreferenceUtil {
     val lyricsNetEaseFallback get() = sharedPreferences.getBoolean("lyrics_netease_fallback", false)
 
     /**
+     * YouTube — Descarga de música: opt-in, default OFF. Habilita el buscador y downloader
+     * de YouTube (PoC). Nunca se hardcodean claves de API.
+     */
+    val youtubeDownloadEnabled get() = sharedPreferences.getBoolean("youtube_download_enabled", false)
+
+    /**
+     * YouTube — Calidad de audio por defecto para descargas.
+     */
+    val youtubeDownloadQuality: String
+        get() = sharedPreferences.getString("youtube_download_quality", "MEDIUM")
+
+    /**
+     * YouTube — Carpeta de destino de descargas (null = directorio privado de la app).
+     */
+    val youtubeDownloadFolder: String?
+        get() = sharedPreferences.getString("youtube_download_folder", null)
+
+    /**
      * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].
      * Rango válido -100..0; default -40 dBFS. Solo metadata: nunca recorta audio (Regla 9).
      */

@@ -335,6 +335,19 @@
             </intent-filter>
         </service>
 
+        <!-- YouTube downloader — FOREGROUND_SERVICE para descargas largas de audio. -->
+        <service
+            android:name=".service.youtube.YouTubeDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:label="YouTube Download" />
+
+        <activity
+            android:name=".activities.youtube.YouTubeDownloadActivity"
+            android:exported="false"
+            android:label="Descargar de YouTube"
+            android:theme="@style/Theme.RetroMusic.Dialog" />
+
         <meta-data
             android:name="android.max_aspect"
             android:value="2.1" />
