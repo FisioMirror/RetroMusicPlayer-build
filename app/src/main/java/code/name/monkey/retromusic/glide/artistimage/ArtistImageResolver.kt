@@ -8,6 +8,7 @@ package code.name.monkey.retromusic.glide.artistimage
 import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.network.AudioDbService
 import code.name.monkey.retromusic.network.FanartTvService
+import code.name.monkey.retromusic.network.MbArtistSearchResponse
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.util.ArtistImageKeyProvider
 
@@ -52,16 +53,16 @@ class ArtistImageResolver private constructor(
         }
 
         // (b) Fanart.tv si hay key configurada.
-        if (keyProvider.hasFanartTv() && mbid.isNotBlank()) {
+        if (keyProvider.hasFanartTv() && !mbid.isNullOrBlank()) {
             val fanartUrl = safe {
                 fanartTvService.getArtistImages(mbid, keyProvider.fanartTvApiKey)
             }.let { selectFanartUrl(it) }
-            if (fanartUrl.isNotBlank()) return fanartUrl
+            if (!fanartUrl.isNullOrBlank()) return fanartUrl
         }
 
         // (c) TheAudioDB (clave pública por defecto).
         val audioDbUrl = resolveAudioDb(name, mbid, keyProvider.audioDbApiKey)
-        if (audioDbUrl.isNotBlank()) return audioDbUrl
+        if (!audioDbUrl.isNullOrBlank()) return audioDbUrl
 
         // (d) null → el llamador (fetcher) usa Deezer como fallback.
         return null
@@ -75,7 +76,7 @@ class ArtistImageResolver private constructor(
         // TheAudioDB no expone búsqueda por MBID: se busca por nombre para obtener idArtist.
         val search = safe { audioDbService.searchArtist(name, apiKey) }
         val idArtist = selectAudioDbIdArtist(search, mbid)
-        if (idArtist.isBlank()) return null
+        if (idArtist.isNullOrBlank()) return null
         val backgrounds = safe { audioDbService.getArtistBackground(idArtist, apiKey) }
         val thumbs = safe { audioDbService.getArtistThumb(idArtist, apiKey) }
         val cutouts = safe { audioDbService.getHdCutout(idArtist, apiKey) }
@@ -84,7 +85,7 @@ class ArtistImageResolver private constructor(
 
     // ============================ Helpers internos ============================
 
-    private inline fun <T> safe(block: () -> T): T? = try { block() } catch (e: Exception): T? { null }
+    private suspend fun <T> safe(block: suspend () -> T): T? = try { block() } catch (e: Exception) { null }
 
     companion object {
         fun create(
@@ -119,8 +120,8 @@ fun selectAudioDbUrl(
  * Extrae el MBID del primer artista de MusicBrainz con id no blanco (respuesta ya
  * viene ordenada por score descendente de la API).
  */
-fun selectMusicBrainzMbid(response: MusicBrainzService.MbArtistSearchResponse?): String? =
-    response?.artists?.firstOrNull { it.id.isNotBlank() }?.id
+fun selectMusicBrainzMbid(response: MbArtistSearchResponse?): String? =
+    response?.artists?.firstOrNull { !it.id.isNullOrBlank() }?.id
 
 /**
  * Extrae idArtist de la búsqueda de TheAudioDB, preferiendo el que coincida con [mbid]
@@ -131,7 +132,7 @@ fun selectAudioDbIdArtist(
     mbid: String?
 ): String? {
     val artists = search?.artists ?: return null
-    return if (mbid.isNotBlank()) {
+    return if (!mbid.isNullOrBlank()) {
         artists.firstOrNull { it.strMusicBrainzID == mbid }?.idArtist
             ?: artists.firstOrNull()?.idArtist
     } else {

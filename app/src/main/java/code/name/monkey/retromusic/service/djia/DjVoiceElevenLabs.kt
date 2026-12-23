@@ -34,20 +34,22 @@ import java.util.concurrent.TimeUnit
  */
 class DjVoiceElevenLabs(private val service: ElevenLabsService) {
 
-    /** Voz premade por defecto cuando el usuario no configura un Voice ID. */
-    internal const val DEFAULT_VOICE_ID = "CwhRBWXzGAHq8TQ4Fs17"
+    companion object {
+        /** Voz premade por defecto cuando el usuario no configura un Voice ID. */
+        internal const val DEFAULT_VOICE_ID = "CwhRBWXzGAHq8TQ4Fs17"
 
-    /** Formato de salida solicitado a ElevenLabs. */
-    private const val OUTPUT_FORMAT = "mp3_44100_128"
+        /** Formato de salida solicitado a ElevenLabs. */
+        private const val OUTPUT_FORMAT = "mp3_44100_128"
 
-    /** Tope de entradas en caché de disco. */
-    internal const val MAX_CACHE_ENTRIES = 50
+        /** Tope de entradas en caché de disco. */
+        internal const val MAX_CACHE_ENTRIES = 50
 
-    /** TTL de entradas de caché: 7 días. */
-    internal const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
+        /** TTL de entradas de caché: 7 días. */
+        internal const val CACHE_TTL_MS = 7L * 24 * 60 * 60 * 1000
 
-    /** Timeout de reproducción con MediaPlayer. */
-    private const val PLAY_TIMEOUT_MS = 10_000L
+        /** Timeout de reproducción con MediaPlayer. */
+        private const val PLAY_TIMEOUT_MS = 10_000L
+    }
 
     /**
      * Sintetiza [text] con ElevenLabs y lo reproduce. Devuelve true si se reprodujo,
@@ -112,7 +114,7 @@ class DjVoiceElevenLabs(private val service: ElevenLabsService) {
 
     /** Si hay más de [MAX_CACHE_ENTRIES] archivos MP3, borra los más antiguos. */
     internal fun evictIfOverLimit(cacheDir: File) {
-        val files = cacheDir.listFiles { f -> f.name.endsWith(".mp3") } ?: emptyList()
+        val files: List<File> = cacheDir.listFiles { f -> f.name.endsWith(".mp3") }?.toList() ?: emptyList()
         if (files.size <= MAX_CACHE_ENTRIES) return
         files.sortedBy { it.lastModified() }
             .take(files.size - MAX_CACHE_ENTRIES)

@@ -60,8 +60,8 @@ class ArtistImageFetcher(
                     }
                     if (isCancelled) return@launch
                     withContext(Dispatchers.Main.immediate) {
-                        if (url.isNotBlank()) {
-                            loadFromUrl(url, callback)
+                        if (!url.isNullOrBlank()) {
+                            loadFromUrl(priority, url, callback)
                         } else {
                             loadDeezer(priority, callback)
                         }
@@ -73,7 +73,11 @@ class ArtistImageFetcher(
         }
     }
 
-    private fun loadFromUrl(url: String, callback: DataFetcher.DataCallback<in InputStream>) {
+    private fun loadFromUrl(
+        priority: Priority,
+        url: String,
+        callback: DataFetcher.DataCallback<in InputStream>
+    ) {
         streamFetcher = OkHttpStreamFetcher(okhttp, GlideUrl(url))
         streamFetcher?.loadData(priority, callback)
     }

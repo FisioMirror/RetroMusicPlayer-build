@@ -17,6 +17,7 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import code.name.monkey.retromusic.BuildConfig
 import com.google.gson.annotations.SerializedName
 import java.util.concurrent.TimeUnit
 
