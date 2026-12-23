@@ -54,9 +54,8 @@ import code.name.monkey.retromusic.service.stats.NameCount
 import code.name.monkey.retromusic.service.stats.RemoteStats
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.extensions.colorButtons
+import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
-import java.util.SimpleDateFormat
 import java.util.TimeZone
 
 /**

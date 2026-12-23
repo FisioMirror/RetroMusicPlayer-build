@@ -140,7 +140,7 @@ class RemoteStatsRepository(
 
     /** Lee el cache local (null si no hay o está corrupto). */
     fun cachedStats(): RemoteStats? {
-        val json = prefs.getString(CACHE_KEY) ?: return null
+        val json = prefs.getString(CACHE_KEY, null) ?: return null
         return try {
             gson.fromJson(json, RemoteStats::class.java)
         } catch (_: Exception) {

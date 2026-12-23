@@ -13,9 +13,9 @@
  */
 package code.name.monkey.retromusic.service.stats
 
+import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
-import java.util.SimpleDateFormat
 import java.util.TimeZone
 
 /**
@@ -75,8 +75,7 @@ object RemoteStatsAggregator {
 
         fun topNByCount(map: Map<String, Int>): List<NameCount> =
             map.entries
-                .sortedByDescending { it.value }
-                .thenBy { it.key }
+                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
                 .take(topN.coerceAtLeast(0))
                 .map { NameCount(it.key, it.value) }
 
