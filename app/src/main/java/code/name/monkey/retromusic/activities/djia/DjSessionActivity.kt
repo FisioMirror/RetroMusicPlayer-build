@@ -63,6 +63,7 @@ import code.name.monkey.retromusic.service.djia.DjBlockNarrator
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.DjNoteGenerator
 import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
@@ -123,6 +124,9 @@ class DjSessionActivity : AppCompatActivity() {
     private var pendingTagEditorSong: Song? = null
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
     private var rescuePlan: RescueSessionPlanner.RescuePlan? = null
+    /** IDs de deep cuts y throwbacks de la sesión actual (calculadas en [rebuild]). */
+    private var deepCutIds: Set<Long> = emptySet()
+    private var throwbackIds: Set<Long> = emptySet()
     private var textToSpeech: TextToSpeech? = null
     private var textToSpeechReady = false
     private val djVoiceInput = registerForActivityResult(
@@ -364,11 +368,11 @@ class DjSessionActivity : AppCompatActivity() {
             // DJ-B1 v2: se intenta el LLM local (si está instalado y no hay modo bajo RAM)
             // con timeout corto en Dispatchers.IO; ante cualquier fallo cae en plantilla v1.
             val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-            val deepCutIds = inputs.candidates
+            deepCutIds = inputs.candidates
                 .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
                 .map { it.id }
                 .toSet()
-            val throwbackIds = inputs.candidates
+            throwbackIds = inputs.candidates
                 .filter { it.year > 0 && it.year <= currentYear - 10 }
                 .map { it.id }
                 .toSet()
@@ -452,7 +456,35 @@ class DjSessionActivity : AppCompatActivity() {
             } else {
                 rescuePlan = null
             }
+            // DJ-V-D: nota del DJ como texto visible (activa por defecto, sin TTS ni audio).
+            refreshDjNote()
         }
+    }
+
+    /**
+     * DJ-V-D — Muestra la nota del DJ actual como texto no invasivo en
+     * [binding.tvAnalysisStatus]. Independiente de [PreferenceUtil.djVoiceEnabled]: se
+     * muestra aunque el TTS esté apagado. Nunca reproduce audio ni usa red.
+     */
+    private fun refreshDjNote() {
+        val current = MusicPlayerRemote.currentSong
+        val currentBlock = mixBlocks.firstOrNull { block ->
+            block.songs.any { it.id == current.id }
+        }
+        val phase = currentBlock?.phase
+        val dayPart = DayPartMixPlanner.forNow(System.currentTimeMillis()).dayPart
+        val note = DjNoteGenerator.noteFor(
+            DjNoteGenerator.NoteContext(
+                phase = phase,
+                currentSong = if (current == Song.emptySong) null else current,
+                dayPart = dayPart,
+                avgEnergy = null,
+                avgBpm = null,
+                isDeepCut = currentRules.deepCuts,
+                isThrowback = currentRules.throwbacks
+            )
+        )
+        binding.tvAnalysisStatus.text = note?.text.orEmpty()
     }
 
     /**
