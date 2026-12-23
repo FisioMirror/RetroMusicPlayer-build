@@ -30,7 +30,7 @@ class EnergyBpmAntiFatigueTest {
     fun pick_candidatosVacios_devuelvePickVacioSinLanzar() {
         val pick = EnergyBpmAntiFatigue.pick(emptyList(), current = tf(1))
         assertEquals("songId -1", -1L, pick.songId)
-        assertEquals(0f, pick.energyDelta, 0.001f)
+        assertEquals(0f, pick.energyDelta ?: 0f, 0.001f)
         assertEquals("deltas cero", 0, pick.bpmDelta)
     }
 
@@ -140,7 +140,7 @@ class EnergyBpmAntiFatigueTest {
         val p2 = EnergyBpmAntiFatigue.pick(candidates, current = current)
 
         assertEquals("mismo songId", p1.songId, p2.songId)
-        assertEquals(p1.energyDelta, p2.energyDelta, 0.001f)
+        assertEquals(p1.energyDelta ?: 0f, p2.energyDelta ?: 0f, 0.001f)
         assertEquals("mismo bpmDelta", p1.bpmDelta, p2.bpmDelta)
         assertEquals("mismo reason", p1.reason, p2.reason)
     }
