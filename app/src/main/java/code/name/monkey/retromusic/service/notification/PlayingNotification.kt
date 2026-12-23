@@ -28,6 +28,7 @@ import android.support.v4.media.session.MediaSessionCompat
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
+import androidx.palette.graphics.Palette
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.MainActivity
@@ -119,6 +120,7 @@ class PlayingNotification(
     fun updateMetadata(song: Song, onUpdate: () -> Unit) {
         if (song == Song.emptySong) return
         isVaultTrack = song is VaultSong
+        clearAlbumAccent()
         if (isVaultTrack) {
             val mode = scrobbleKeys.vaultNotificationMode
             val discreet = mode == VaultNotificationMode.DISCREET
@@ -181,6 +183,7 @@ class PlayingNotification(
             ) {
                 override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                     setLargeIcon(resource)
+                    applyAlbumAccent(resource)
                     onUpdate()
                 }
 
@@ -195,6 +198,27 @@ class PlayingNotification(
                     onUpdate()
                 }
             })
+    }
+
+    private fun clearAlbumAccent() {
+        setColor(NotificationCompat.COLOR_DEFAULT)
+        setColorized(false)
+    }
+
+    /**
+     * Opt-in (Ajustes > Personalización > Notificaciones): tiñe la notificación con el color
+     * dominante de la portada. Si la paleta falla o está apagado, quedan los colores del tema.
+     */
+    private fun applyAlbumAccent(bitmap: Bitmap) {
+        if (!PreferenceUtil.notificationAccentFromAlbum) return
+        try {
+            val palette = Palette.from(bitmap).generate()
+            val color = palette.vibrantSwatch?.rgb ?: palette.dominantSwatch?.rgb ?: return
+            setColor(color)
+            setColorized(true)
+        } catch (_: Exception) {
+            clearAlbumAccent()
+        }
     }
 
     private fun setAlbumArtImage(image: Bitmap?) {

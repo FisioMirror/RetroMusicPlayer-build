@@ -141,4 +141,16 @@
             android:summary="@string/pref_summary_lock_screen"
             android:title="@string/pref_title_lock_screen" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/pref_header_notifications">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="notification_accent_from_album"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/pref_summary_notification_accent_from_album"
+            android:title="@string/pref_title_notification_accent_from_album" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 </androidx.preference.PreferenceScreen>

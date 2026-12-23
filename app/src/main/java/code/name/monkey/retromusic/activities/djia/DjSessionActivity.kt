@@ -8,7 +8,9 @@ package code.name.monkey.retromusic.activities.djia
 import android.graphics.Typeface
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -28,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
@@ -44,8 +47,10 @@ import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
 import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
+import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
@@ -68,6 +73,7 @@ import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * DJ-B1/B2/B5 — UI global para Smart Mixes y controles en vivo.
@@ -709,25 +715,171 @@ class DjSessionActivity : AppCompatActivity() {
     private fun applyTypedDjCommand() {
         val command = binding.etDjCommand.text?.toString()?.trim().orEmpty()
         if (command.isBlank()) return
-        val recognized = DjIaEngine.recognizeLiveCommand(command)
+        val parsed = DjVoiceCommands.parse(command)
 
-        if (recognized == null) {
-            binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
+        if (parsed is DjVoiceCommands.Command.PlayQuery) {
+            binding.etDjCommand.setText("")
+            playSongByQuery(parsed.query)
             return
         }
 
-        if (recognized == "siguiente bloque") {
-            playNextBlock()
-        } else {
-            currentRules = DjIaEngine.applyLiveCommand(currentRules, recognized)
-            rebuild()
+        val feedback = executeDjVoiceCommand(parsed)
+        if (feedback == null) {
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
+            return
         }
         binding.etDjCommand.setText("")
-        binding.tvAnalysisStatus.text = getString(
-            R.string.dj_session_voice_applied,
-            recognized
-        )
-        speakDjNote(recognized)
+        binding.tvAnalysisStatus.text = feedback.first
+        speakDjNote(feedback.second)
+    }
+
+    /**
+     * Traduce el comando de voz/texto ya tipificado a la acción real de la app.
+     * Devuelve (texto de estado, nota hablada) o null si el comando no se reconoce.
+     */
+    private fun executeDjVoiceCommand(
+        command: DjVoiceCommands.Command
+    ): Pair<String, String>? {
+        fun applied(label: String, speech: String) =
+            getString(R.string.dj_session_voice_applied, label) to speech
+
+        return when (command) {
+            is DjVoiceCommands.Command.Unknown,
+            is DjVoiceCommands.Command.PlayQuery -> null
+            DjVoiceCommands.Command.PlayPause -> {
+                if (MusicPlayerRemote.isPlaying) {
+                    MusicPlayerRemote.pauseSong()
+                    applied("pausa", "Pausa.")
+                } else {
+                    MusicPlayerRemote.resumePlaying()
+                    applied("reanudar", "Reproduciendo.")
+                }
+            }
+            DjVoiceCommands.Command.Pause -> {
+                MusicPlayerRemote.pauseSong()
+                applied("pausa", "Pausa.")
+            }
+            DjVoiceCommands.Command.Resume -> {
+                MusicPlayerRemote.resumePlaying()
+                applied("reanudar", "Reproduciendo.")
+            }
+            DjVoiceCommands.Command.Next -> {
+                MusicPlayerRemote.playNextSong()
+                applied("siguiente", "Siguiente canción.")
+            }
+            DjVoiceCommands.Command.Previous -> {
+                MusicPlayerRemote.playPreviousSong()
+                applied("anterior", "Canción anterior.")
+            }
+            DjVoiceCommands.Command.VolumeUp -> {
+                adjustDjVolume(AudioManager.ADJUST_RAISE)
+                applied("subir volumen", "Subiendo el volumen.")
+            }
+            DjVoiceCommands.Command.VolumeDown -> {
+                adjustDjVolume(AudioManager.ADJUST_LOWER)
+                applied("bajar volumen", "Bajando el volumen.")
+            }
+            is DjVoiceCommands.Command.VolumeSet -> {
+                setDjVolumePercent(command.percent)
+                applied(
+                    "volumen ${command.percent} %",
+                    "Volumen al ${command.percent} por ciento."
+                )
+            }
+            DjVoiceCommands.Command.ShuffleToggle -> {
+                MusicPlayerRemote.toggleShuffleMode()
+                if (MusicPlayerRemote.shuffleMode != MusicService.SHUFFLE_MODE_NONE) {
+                    applied("aleatorio activado", "Aleatorio activado.")
+                } else {
+                    applied("aleatorio desactivado", "Aleatorio desactivado.")
+                }
+            }
+            DjVoiceCommands.Command.RepeatToggle -> {
+                MusicPlayerRemote.cycleRepeatMode()
+                when (MusicPlayerRemote.repeatMode) {
+                    MusicService.REPEAT_MODE_THIS ->
+                        applied("repetir una", "Repitiendo una canción.")
+                    MusicService.REPEAT_MODE_ALL ->
+                        applied("repetir todas", "Repitiendo la cola.")
+                    else -> applied("repetir desactivado", "Repetición desactivada.")
+                }
+            }
+            DjVoiceCommands.Command.NowPlaying -> {
+                val song = MusicPlayerRemote.currentSong
+                if (song == Song.emptySong) {
+                    "No hay una canción sonando." to "No hay una canción sonando."
+                } else {
+                    "Suena: ${song.title} — ${song.artistName}" to
+                        "Suena ${song.title} de ${song.artistName}."
+                }
+            }
+            DjVoiceCommands.Command.OpenVault -> {
+                startActivity(
+                    Intent(this, MainActivity::class.java)
+                        .putExtra(MainActivity.OPEN_VAULT, true)
+                )
+                applied("abrir el baúl", "Abriendo el baúl.")
+            }
+            DjVoiceCommands.Command.MoreEnergy -> {
+                currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
+                rebuild()
+                applied("más energía", "Subiendo la energía.")
+            }
+            DjVoiceCommands.Command.CalmDown -> {
+                currentRules = DjIaEngine.applyLiveCommand(currentRules, "baja el ritmo")
+                rebuild()
+                applied("baja el ritmo", "Bajando el ritmo.")
+            }
+            DjVoiceCommands.Command.ChangeVibe -> {
+                currentRules = DjIaEngine.applyLiveCommand(currentRules, "cambia de vibra")
+                rebuild()
+                applied("cambia de vibra", "Cambiando de vibra.")
+            }
+            DjVoiceCommands.Command.NextBlock -> {
+                playNextBlock()
+                applied("siguiente bloque", "Pasamos al siguiente bloque.")
+            }
+        }
+    }
+
+    /** Busca por título en Room (IO) y reproduce; si no hay match, filtra la biblioteca en memoria. */
+    private fun playSongByQuery(query: String) {
+        binding.tvAnalysisStatus.text =
+            getString(R.string.dj_session_voice_applied, "buscando \"$query\"…")
+        lifecycleScope.launch {
+            val direct = withContext(Dispatchers.IO) {
+                runCatching { songRepository.songs(query) }.getOrDefault(emptyList())
+            }
+            val matches = if (direct.isNotEmpty()) direct else librarySongs.filter {
+                it.title.contains(query, ignoreCase = true) ||
+                    it.artistName.contains(query, ignoreCase = true)
+            }
+            if (matches.isEmpty()) {
+                binding.tvAnalysisStatus.text = getString(
+                    R.string.dj_session_voice_applied,
+                    "sin resultados para \"$query\""
+                )
+                return@launch
+            }
+            MusicPlayerRemote.openQueue(matches, 0, true)
+            binding.tvAnalysisStatus.text = getString(
+                R.string.dj_session_voice_applied,
+                "▶ ${matches.first().title}"
+            )
+            speakDjNote("Reproduciendo ${matches.first().title}.")
+        }
+    }
+
+    private fun adjustDjVolume(direction: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        audioManager.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, 0)
+    }
+
+    private fun setDjVolumePercent(percent: Int) {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val target = (max * percent / 100f).roundToInt().coerceIn(0, max)
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
     }
 
     private fun startDjVoiceInput() {
@@ -768,15 +920,9 @@ class DjSessionActivity : AppCompatActivity() {
         }
     }
 
-    private fun speakDjNote(command: String) {
+    /** TTS opt-in: lee la nota ya redactada en español; si la voz está apagada, no hace nada. */
+    private fun speakDjNote(note: String) {
         if (!PreferenceUtil.djVoiceEnabled || !textToSpeechReady) return
-        val note = when (command) {
-            "más energía" -> "Subiendo la energía."
-            "baja el ritmo" -> "Bajando el ritmo."
-            "cambia de vibra" -> "Cambiando de vibra."
-            "siguiente bloque" -> "Pasamos al siguiente bloque."
-            else -> "Comando aplicado."
-        }
         textToSpeech?.speak(
             note,
             TextToSpeech.QUEUE_FLUSH,

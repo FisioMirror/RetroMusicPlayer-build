@@ -42,6 +42,7 @@ class MainActivity : AbsCastActivity() {
     companion object {
         const val TAG = "MainActivity"
         const val EXPAND_PANEL = "expand_panel"
+        const val OPEN_VAULT = "open_vault"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,6 +53,11 @@ class MainActivity : AbsCastActivity() {
         AppRater.appLaunched(this)
 
         setupNavigationController()
+
+        if (intent?.getBooleanExtra(OPEN_VAULT, false) == true) {
+            intent?.removeExtra(OPEN_VAULT)
+            openVaultPicker()
+        }
 
         WhatsNewFragment.showChangeLog(this)
     }
@@ -111,6 +117,13 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
+    /** Abre el baúl privado desde otra Activity (p. ej. el comando de voz del DJ). */
+    private fun openVaultPicker() {
+        runCatching {
+            findNavController(R.id.fragment_container).navigate(R.id.vault_picker_fragment)
+        }
+    }
+
     private fun saveTab(id: Int) {
         if (PreferenceUtil.libraryCategory.firstOrNull { it.category.id == id }?.visible == true) {
             PreferenceUtil.lastTab = id
@@ -119,6 +132,10 @@ class MainActivity : AbsCastActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (intent?.getBooleanExtra(OPEN_VAULT, false) == true) {
+            intent?.removeExtra(OPEN_VAULT)
+            openVaultPicker()
+        }
         val expand = intent?.extra<Boolean>(EXPAND_PANEL)?.value ?: false
         if (expand && PreferenceUtil.isExpandPanel) {
             fromNotification = true

@@ -112,7 +112,7 @@ class AudioDspAnalyzerTest {
         val phaseStep = 2.0 * PI * freqHz / sampleRate
         var i = 0
         while (i < n) {
-            samples[i] = (amplitude * sin(phaseStep * i)).toShort()
+            samples[i] = (amplitude * sin(phaseStep * i)).toInt().toShort()
             i++
         }
         return samples

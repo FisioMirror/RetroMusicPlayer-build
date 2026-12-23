@@ -379,6 +379,10 @@ object PreferenceUtil {
 
     val isExpandPanel get() = sharedPreferences.getBoolean(EXPAND_NOW_PLAYING_PANEL, false)
 
+    /** Opt-in: tiñe la notificación con el color dominante de la carátula. */
+    val notificationAccentFromAlbum
+        get() = sharedPreferences.getBoolean("notification_accent_from_album", false)
+
     val isHeadsetPlugged
         get() = sharedPreferences.getBoolean(
             TOGGLE_HEADSET, false
