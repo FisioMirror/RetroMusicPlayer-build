@@ -135,23 +135,24 @@ class ArtistMismatchBatchTest {
 
         val resultado = collect(
             pairs(
-                baja to identified(title = "baja", artist = "Nuevo", score = 70f),
+                baja to identified(title = "baja", artist = "Nuevo", score = 86f),
                 altaA to identified(title = "alta a", artist = "Nuevo", score = 90f),
                 altaB to identified(title = "alta b", artist = "Nuevo", score = 90f),
-                media to identified(title = "media", artist = "Nuevo", score = 85f)
+                media to identified(title = "media", artist = "Nuevo", score = 87f)
             )
         )
 
         assertEquals(4, resultado.size)
-        // score 90: songId 1 antes que 2; luego 85 (songId 3); luego 70 (songId 5).
+        // Todos los scores deben ser >= 85 (umbral de hasHighConfidenceArtistMismatch).
+        // Orden: score 90 (songId 1 antes que 2 por desempate), luego 87 (songId 3), luego 86 (songId 5).
         assertEquals(1L, resultado[0].songId)
         assertEquals(90f, resultado[0].score, 0.001f)
         assertEquals(2L, resultado[1].songId)
         assertEquals(90f, resultado[1].score, 0.001f)
         assertEquals(3L, resultado[2].songId)
-        assertEquals(85f, resultado[2].score, 0.001f)
+        assertEquals(87f, resultado[2].score, 0.001f)
         assertEquals(5L, resultado[3].songId)
-        assertEquals(70f, resultado[3].score, 0.001f)
+        assertEquals(86f, resultado[3].score, 0.001f)
     }
 
     // ------------------------------------------------------------------
