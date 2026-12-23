@@ -211,7 +211,7 @@ object AudioCluster {
 
     /** Score de similitud entre dos pistas en 0f..1f, siempre finito, nunca NaN. */
     private fun pairScore(a: TrackVector, b: TrackVector): Float {
-        val signals = mutableListOf<Float>(6)
+        val signals = ArrayList<Float>(6)
         signals += bpmSignal(a.bpm, b.bpm)
         signals += energySignal(a.energy, b.energy)
         signals += loudnessSignal(a.loudness, b.loudness)

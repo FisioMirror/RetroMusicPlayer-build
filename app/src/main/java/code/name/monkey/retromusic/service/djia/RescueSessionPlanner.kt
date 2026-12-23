@@ -131,8 +131,8 @@ object RescueSessionPlanner {
      * Calcula la severidad de todas las candidatas.
      */
     private fun severityMap(candidates: List<Song>, featuresBySongId: Map<Long, DjIaEngine.MixAudioFeatures>): Map<Long, Int> {
-        return candidates.associateWith { song ->
-            severityOf(song, featuresBySongId[song.id])
+        return candidates.associate { song ->
+            song.id to severityOf(song, featuresBySongId[song.id])
         }
     }
 
@@ -205,8 +205,7 @@ object RescueSessionPlanner {
         )
         if (stage2.songs.isNotEmpty()) {
             val ordered = stage2.songs
-                .sortedByDescending { severity[it.id] ?: 0 }
-                .thenBy { it.id }
+                .sortedWith(compareByDescending<Song> { severity[it.id] ?: 0 }.thenBy { it.id })
                 .take(limit)
             return RescuePlan(
                 songs = ordered,
@@ -219,8 +218,7 @@ object RescueSessionPlanner {
 
         // --- Etapa 3: todas las candidatas, orden por severidad + id (último recurso) ---
         val stage3 = validCandidates
-            .sortedByDescending { severity[it.id] ?: 0 }
-            .thenBy { it.id }
+            .sortedWith(compareByDescending<Song> { severity[it.id] ?: 0 }.thenBy { it.id })
             .take(limit)
         if (stage3.isNotEmpty()) {
             return RescuePlan(
