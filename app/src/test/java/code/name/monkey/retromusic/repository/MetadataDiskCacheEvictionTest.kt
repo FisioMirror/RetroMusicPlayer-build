@@ -18,7 +18,7 @@ class MetadataDiskCacheEvictionTest {
             entry("a", 100, now + 1000),
             entry("b", 200, now + 1000)
         )
-        assertEquals(emptyList(), selectEvictions(entries, 5, now))
+        assertEquals(emptyList<String>(), selectEvictions(entries, 5, now))
     }
 
     @Test
@@ -28,7 +28,7 @@ class MetadataDiskCacheEvictionTest {
             entry("b", 200, now + 1000),
             entry("c", 300, now + 1000)
         )
-        assertEquals(emptyList(), selectEvictions(entries, 3, now))
+        assertEquals(emptyList<String>(), selectEvictions(entries, 3, now))
     }
 
     @Test
@@ -92,7 +92,7 @@ class MetadataDiskCacheEvictionTest {
         val entries = listOf(
             entry("limite", 100, now) // expiresAt == now: no expirada aún
         )
-        assertEquals(emptyList(), selectEvictions(entries, 1, now))
+        assertEquals(emptyList<String>(), selectEvictions(entries, 1, now))
     }
 
     @Test
@@ -101,7 +101,7 @@ class MetadataDiskCacheEvictionTest {
             entry("a", 100, now + 1000),
             entry("b", 200, now + 1000)
         )
-        assertEquals(emptyList(), selectEvictions(entries, 10, now))
+        assertEquals(emptyList<String>(), selectEvictions(entries, 10, now))
     }
 
     @Test

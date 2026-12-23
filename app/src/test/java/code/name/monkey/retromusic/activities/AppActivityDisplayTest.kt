@@ -29,14 +29,14 @@ class AppActivityDisplayTest {
     @Test
     fun cada_kind_mapea_a_titulo_y_detalle_no_genericos() {
         val casos = listOf(
-            AppActivityKind.DJ_ANALYSIS_COMPLETED to R.string.ux1_activity_dj_analysis_complete_title to R.string.ux1_activity_dj_analysis_complete_detail,
-            AppActivityKind.DJ_ANALYSIS_FAILED to R.string.ux1_activity_dj_analysis_failed_title to R.string.ux1_activity_dj_analysis_failed_detail,
-            AppActivityKind.METADATA_SUGGESTION_READY to R.string.ux1_activity_metadata_suggestion_ready_title to R.string.ux1_activity_metadata_suggestion_ready_detail,
-            AppActivityKind.ENRICHMENT_FAILED to R.string.ux1_activity_enrichment_failed_title to R.string.ux1_activity_enrichment_failed_detail,
-            AppActivityKind.ENRICHMENT_NO_MATCH to R.string.ux1_activity_enrichment_no_match_title to R.string.ux1_activity_enrichment_no_match_detail,
-            AppActivityKind.ARTIST_MISMATCH_SUGGESTED to R.string.ux1_activity_artist_mismatch_suggested_title to R.string.ux1_activity_artist_mismatch_suggested_detail,
-            AppActivityKind.MODEL_DOWNLOAD_COMPLETED to R.string.ux1_activity_model_download_complete_title to R.string.ux1_activity_model_download_complete_detail,
-            AppActivityKind.MODEL_DOWNLOAD_FAILED to R.string.ux1_activity_model_download_failed_title to R.string.ux1_activity_model_download_failed_detail,
+            Triple(AppActivityKind.DJ_ANALYSIS_COMPLETED, R.string.ux1_activity_dj_analysis_complete_title, R.string.ux1_activity_dj_analysis_complete_detail),
+            Triple(AppActivityKind.DJ_ANALYSIS_FAILED, R.string.ux1_activity_dj_analysis_failed_title, R.string.ux1_activity_dj_analysis_failed_detail),
+            Triple(AppActivityKind.METADATA_SUGGESTION_READY, R.string.ux1_activity_metadata_suggestion_ready_title, R.string.ux1_activity_metadata_suggestion_ready_detail),
+            Triple(AppActivityKind.ENRICHMENT_FAILED, R.string.ux1_activity_enrichment_failed_title, R.string.ux1_activity_enrichment_failed_detail),
+            Triple(AppActivityKind.ENRICHMENT_NO_MATCH, R.string.ux1_activity_enrichment_no_match_title, R.string.ux1_activity_enrichment_no_match_detail),
+            Triple(AppActivityKind.ARTIST_MISMATCH_SUGGESTED, R.string.ux1_activity_artist_mismatch_suggested_title, R.string.ux1_activity_artist_mismatch_suggested_detail),
+            Triple(AppActivityKind.MODEL_DOWNLOAD_COMPLETED, R.string.ux1_activity_model_download_complete_title, R.string.ux1_activity_model_download_complete_detail),
+            Triple(AppActivityKind.MODEL_DOWNLOAD_FAILED, R.string.ux1_activity_model_download_failed_title, R.string.ux1_activity_model_download_failed_detail),
         )
         casos.forEach { (kind, esperadoTitulo, esperadoDetalle) ->
             // En unit tests locales los campos R.* pueden valer 0 (isIncludeAndroidResources=false),
