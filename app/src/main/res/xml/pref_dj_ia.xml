@@ -178,4 +178,13 @@
         android:summary="@string/dj_a4_min_silence_summary"
         android:title="@string/dj_a4_min_silence_title" />
 
+    <!-- C3 — Escena de sonido ambiente (opt-in, default OFF). Requiere permiso RECORD_AUDIO. -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="scene_ambient_enabled"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/scene_ambient_summary"
+        android:title="@string/scene_ambient_title"
+        app:icon="@drawable/ic_mic" />
+
 </androidx.preference.PreferenceScreen>

@@ -155,6 +155,9 @@ object PreferenceUtil {
     /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
     val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
 
+    /** C3 — Escena de sonido ambiente: opt-in, default OFF. Se lee de prefs (nunca se hardcodea). */
+    val sceneAmbientEnabled get() = sharedPreferences.getBoolean("scene_ambient_enabled", false)
+
     /**
      * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].
      * Rango válido -100..0; default -40 dBFS. Solo metadata: nunca recorta audio (Regla 9).

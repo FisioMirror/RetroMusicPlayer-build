@@ -30,7 +30,7 @@
 | B2 | Letras sincronizadas | SYLT / LRC | ✅/🚧 | LRCLIB + parseo ID3 SYLT | Megalobiz, Musixmatch | Archivos `.lrc` y `FieldKey.LYRICS` funcionan. `LyricUtil.getEmbeddedSyncedLyrics` lee frames `SYLT`, decodifica encoding y convierte timestamps a LRC. **SYLT escritura (23-dic)**: `TagWriter.actualizarSylt` solo actúa si `FieldKey.LYRICS` cambió y el tag es ID3v2 — con timestamps LRC escribe via `SyltTagCodec.write` (v2.4 UTF-8, v2.3 UTF-16 con BOM por línea, `contentType=1`, `timestampFormat=2`, idioma 3 letras default `und`); sin timestamps borra el SYLT previo. Nuevos `util/SyltEncoder.kt` (`parsePayload`/`encodeLrc`) y `util/SyltTagCodec.kt`; tests `SyltEncoderTest` (9 casos) y `SyltTagCodecTest` (8 casos). Queda validar con MP3 reales v2.3/v2.4. **Verificación CI**: run `51228422033` (commit `013aeb26`), verde; APK `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk` |
 | B3 | Descarga online | `LyricsService.kt` sin usar | ✅ | LRCLIB | lyrics.ovh, Megalobiz | **Cableado 21-dic**: `LrclibService` + `MetadataRepository.fetchLyrics` + botón «Buscar metadatos» en `SongTagEditorActivity` (llena el campo de letra, distingue sincronizada/común, instrumental → `[Instrumental]`). **Auditado 21-dic**: `LyricsRestService` (makeitpersonal) existe sin inyectar en Koin; se usa `LrclibService` |
 | B4 | Edición manual | Letra normal y sincronizada | ✅ | Repo | — | Ya existe en RetroMusicPlayer. **Ampliado 23-dic**: switch «Auto-scroll de letras» en Ajustes → Pantalla «Ahora suena» (`lyrics_auto_scroll`, **activado por defecto** para conservar el comportamiento previo; al desactivarlo la letra queda fija) y pausa de 3 s del desplazamiento al tocar/arrastrar (`CoverLrcView.updateTime` + `isAutoScrollPaused`) |
-| B5 | Traducciones | LRC con traducción | 💡 | NetEase (experimental) | — | Legalidad dudosa |
+| B5 | Traducciones | LRC con traducción | 💡 | NetEase (experimental) | — | Legalidad dudosa. **Aclarado 23-dic**: son traducciones de LETRAS (LRC), no de la app; pendiente de decisión del usuario |
 
 ## C. Identificación de audio
 
@@ -38,7 +38,7 @@
 |---|---|---|---|---|---|---|
 | C1 | Huella acústica | Chromaprint/fpcalc → AcoustID → MBID | 🚧 | Chromaprint + AcoustID + diagnóstico de ABI | ACRCloud, AudD | Implementado globalmente y con mensajes de diagnóstico; falta validación real en dispositivo y una alternativa nativa moderna si fpcalc no carga |
 | C2 | Reconocimiento con IA | Identificar canción/artista/género/mood con modelos | ✅ | PANNs/YAMNet local | MERT, CLAP, ACRCloud, AudD | **Auditado 21-dic (completo y cableado)**: MediaPipe `tasks-audio:1.5.0` + `AudioTagService` + `YamnetLabelMap` + **descargador del modelo** (`AudioModelDownloader`, `yamnet.tflite` 4 126 810 B, SHA-256 `4d8b4a53…84faf` recalculado y verificado, magia `TFL3`) con botón en Ajustes → DJ IA. **Botón de análisis cableado**: «Analizar audio con IA» en el editor de canciones, con progreso real y «Usar el género sugerido». El modelo NO va en el APK (se descarga); sin modelo el análisis degrada con aviso |
-| C3 | Reconocimiento del entorno | Micrófono/AudioPlaybackCapture | 💡 | AudioRecord | MediaProjection | Requiere permiso RECORD_AUDIO |
+| C3 | Reconocimiento del entorno | Micrófono/AudioPlaybackCapture | 🚧 | AudioRecord | MediaProjection | Requiere permiso RECORD_AUDIO. **Spec del usuario 23-dic**: identificar la escena sonora y subir/bajar el volumen de reproducción con desvanecimiento (fade); opt-in, default OFF |
 | C4 | Deduplicación por huella | Detectar duplicados no exactos | ✅ | Comparación Hamming | Recording ID AcoustID | **Cableado 21-dic**: `FingerprintDecoder` + `DuplicateScanRepository` + `DuplicateModels`. Escáner offline con caché JSON atómico, umbral Hamming 0.30 configurable, cancelable. **UI cableada 21-dic**: `DuplicateScanActivity` lista grupos de duplicados, acceso desde Herramientas musicales de Home y menú ⋮. La cancelación se propaga al repositorio (`Job` cooperativo). Regla 9: nunca borra ni mueve |
 | C5 | Identificación de archivos sin metadata | Flujo para “no match” | ✅ | AcoustID + MB + editor dedicado | IA audio | `AudioIdentifyActivity` ofrece selección SAF, escaneo de metadatos incompletos, cancelación y apertura del editor; no modifica etiquetas automáticamente |
 | C6 | Detección de artista erróneo | Ej. “Juan Luis Albornoz” vs Pedro Mateo | ✅ | AcoustID + coincidencia exacta de título | IA de audio, búsqueda manual | Detecta discrepancias de alta confianza desde el editor y ofrece aplicar la sugerencia; no corrige ni guarda automáticamente. **Análisis de biblioteca/lote cubierto por A2 (verificado run `51286866890`)**: `ArtistMismatchScanRepository` escanea la biblioteca (AcoustID, excluye baúl, límite 500) y `ArtistMismatchActivity` revisa en lote con Aplicar/Descartar por fila; misma detección `hasHighConfidenceArtistMismatch` del editor. |
@@ -85,7 +85,7 @@
 | G2 | Notificación/lockscreen/Android Auto/widgets | ✅ | No modificar estética. **Ampliado 23-dic**: tinte opt-in de la notificación con el color dominante de la portada (`notification_accent_from_album` en Ajustes → Personalización → Notificaciones; `Palette` local, fallback al tema, reset por pista y en modo discreto del baúl). **Estilo compacto opt-in**: `NOTIFICATION_COMPACT_STYLE` en `Constants.kt`, switch en `res/xml/pref_ui.xml`, `PreferenceUtil.notificationCompactStyle` (default `false`); `PlayingNotification.kt` en modo compacto oculta `largeIcon` y salta la carga de Glide. Los layouts custom `layout_notification_collapsed/expanded.xml` existen en `res/layout` pero PlayingNotification no los infla (no están cableados) |
 | G3 | Temas/apariencia (26 estilos) | ✅ | No modificar |
 | G4 | Playlists, favoritos, historial, play counts | ✅ | Base para Wrapped |
-| G5 | Ecualizador | ⛔/💡 | Hoy delega en panel externo (`AudioSettings` → `stockEqualizer`); EQ interno pendiente. Auditado 21-dic |
+| G5 | Ecualizador | ⛔ | **Descartado por decisión del usuario (23-dic)**: no se implementa EQ interno. Se mantiene el panel del sistema (`AudioSettings` → `stockEqualizer`). Auditado 21-dic |
 | G6 | Búsqueda por voz | ✅ | `RecognizerIntent` |
 | G7 | Backup/restore de biblioteca | ✅ | `BackupFragment` |
 | G8 | Blacklist/filtros | ✅ | `BlacklistStore` activo (`providers/BlacklistStore.java`, `blacklist.db`, usado por `SongRepository`/menús). Auditado 21-dic: `db/BlackListStoreEntity` quedó obsoleta (la migración 23→24 la dropea) |
@@ -96,8 +96,8 @@
 
 | ID | Función | Estado | Notas |
 |---|---|---|---|
-| H1 | Agrupación física por álbum/edición | 🅿️ | Excluida por el usuario en esta fase |
-| H2 | Orden y tags de edición | 🅿️ | Depende de H1 |
+| H1 | Agrupación física por álbum/edición | 🅿️ | Excluida definitivamente por el usuario (23-dic) |
+| H2 | Orden y tags de edición | 🅿️ | Depende de H1 (excluido definitivamente 23-dic) |
 | H3 | Renombrado de archivos por patrón | ✅ | No destructivo, con preview. **Cableado 21-dic**: `RenameService` + `RenameFilesActivity` + `RenamePreviewAdapter`. Preview de cambios antes de aplicar, colisiones detectadas, baúl excluido, MediaStore actualizado. **Entrada de menú cableada 21-dic**: "Renombrar archivos" en el menú de selección múltiple de canciones. **Auditado 21-dic**: también en la selección múltiple general (listas, álbumes, artistas, carpetas) vía `menu_media_selection` |
 
 ## I. Infraestructura / verificación
@@ -105,7 +105,7 @@
 | ID | Función | Estado | Notas |
 |---|---|---|---|
 | I1 | Build en CI (GitHub Actions) | ✅ | `FisioMirror/RetroMusicPlayer` fork + espejo público `FisioMirror/RetroMusicPlayer-build`. Workflow `build-apk.yml` → `app:assembleNormalDebug`. Auditado 21-dic: `android.yml` upstream también corre `./gradlew lint` (abortOnError) y `app:assemble` release |
-| I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes |
+| I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes. **Descartado por el usuario (23-dic)**: sin build local, solo CI de GitHub |
 | I6 | **APK generado** | ✅ | Run [`51062959965`](https://github.com/FisioMirror/RetroMusicPlayer-build/actions/runs/51062959965) (success, snapshot `741dd3b0` = árbol de `23764fa`): APK debug de 86 022 567 bytes, SHA-256 `e64d661e…2e47e9`, en `/public/projects/RetroMusicPlayer-APK/RetroMusicPlayer-audit-funcional-debug-741dd3b0.apk` y en Descargas. Detalle y validación en `docs/AUDIT_FEATURES.md` §6 (se regenera en cada auditoría) |
 | I3 | Tests | 🚧 | JUnit local añadido para `TitleCleaner` y `DjIaEngine`; quedan instrumentación y ejecución bloqueada por la resolución del plugin Gradle |
 | I4 | Rate limiter HTTP | ✅ | AcoustID 3/s, MB 1/s, LRCLIB ~45/min, iTunes/Deezer/NVIDIA AI limitados por servicio. **`network/HttpRateLimiter.kt`**: `acquire()` serializa por servicio y los catálogos iTunes/Deezer respetan sus intervalos con backoff/jitter para 429/503/502/408 y `Retry-After`; scrobbling tiene backoff propio en `ScrobbleDispatcher` |

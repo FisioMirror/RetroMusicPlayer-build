@@ -39,7 +39,7 @@
 | B2 Letras sincronizadas | ✅/🚧 | LRC completo y lectura de frames ID3 SYLT mediante `LyricUtil.getEmbeddedSyncedLyrics` (encoding + timestamp mapeado a LRC) y `TagWriter.actualizarSylt` para escritura: solo actúa si `LYRICS` cambió y el tag es ID3v2 — con timestamps LRC escribe via `SyltTagCodec.write` (v2.4 UTF-8, v2.3 UTF-16 con BOM por línea, `contentType=1`, `timestampFormat=2`, idioma `und`); sin timestamps borra el SYLT previo. Nuevos `util/SyltEncoder.kt` (`SyltEncoder.parsePayload`) y `util/SyltTagCodec.kt`; tests `SyltEncoderTest` (9 casos) y `SyltTagCodecTest` (8 casos). Falta validación con MP3 reales v2.3/v2.4. **Verificación CI**: run `51228422033` (commit `013aeb26`), verde; APK `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk`. |
 | B3 Descarga online | ✅ | `LrclibService` + `MetadataRepository.fetchLyrics` + botón en `SongTagEditorActivity`. `LyricsRestService` (makeitpersonal) quedó sin inyectar. |
 | B4 Edición manual | ✅ | `LyricsFragment` (normal y sincronizada, con SAF en Android R+). |
-| B5 Traducciones | 💡 | No existe. |
+| B5 Traducciones | 💡 | No existe. **Aclarado 23-dic**: son traducciones de LETRAS (LRC, vía NetEase), no de la app; pendiente decisión del usuario. |
 
 ### C. Identificación de audio
 
@@ -47,7 +47,7 @@
 |---|---|---|
 | C1 Huella acústica | 🚧 | `FingerprintService` (fpcalc) + `IdentifyRepository` + `AcoustidService` + `MusicBrainzService` + `IdentifyKeyProvider`; ahora hay entrada global y diagnóstico de ABI. Queda validar el `.so` en dispositivo y añadir una alternativa si fpcalc falla. |
 | C2 Reconocimiento con IA | ✅ | `AudioTagService` (MediaPipe `tasks-audio`), `AudioModelDownloader` (yamnet.tflite por SHA-256), `YamnetLabelMap`, botón «Analizar audio con IA» y ajuste DJ IA. El modelo se descarga (no va en el APK). |
-| C3 Reconocimiento del entorno | 💡 | No existe; requeriría `RECORD_AUDIO` (no está en el manifest). |
+| C3 Reconocimiento del entorno | 🚧 | **Spec usuario 23-dic**: identificar la escena sonora y subir/bajar el volumen de reproducción con desvanecimiento (fade); opt-in default OFF. Requiere `RECORD_AUDIO` (no está en el manifest). |
 | C4 Deduplicación por huella | ✅ | `DuplicateScanRepository` + `DuplicateScanActivity` + `FingerprintDecoder`. **Corregido en auditoría**: el ítem ⋮ no tenía handler, la cancelación no llegaba al repositorio, y las acciones de selección múltiple no incluían batch/renombrado. Regla 9: nunca borra. |
 | C5 Archivos sin metadata | ✅ | `AudioIdentifyActivity`: selección de archivo, escaneo de metadatos incompletos, progreso/cancelación y apertura del editor. No aplica cambios automáticamente. |
 | C6 Artista erróneo | ✅ | Detección acotada al editor por huella AcoustID, título coincidente y score ≥85%; no analiza automáticamente toda la biblioteca. |
@@ -92,7 +92,7 @@
 | G2 Notificación/lockscreen/Auto/widgets | ✅ | `startForeground`, `CastPlayer`; sin cambios. **Estilo compacto opt-in**: `NOTIFICATION_COMPACT_STYLE` en `Constants.kt`, switch en `res/xml/pref_ui.xml`, `PreferenceUtil.notificationCompactStyle` (default `false`); `PlayingNotification.kt` en modo compacto oculta `largeIcon` y salta la carga de Glide. Los layouts custom `layout_notification_collapsed/expanded.xml` existen en `res/layout` pero PlayingNotification no los infla (no están cableados) |
 | G3 Temas (26 estilos) | ✅ | Sin cambios. |
 | G4 Playlists/favoritos/historial/play counts | ✅ | DAOs Room y `PlaylistsUtil`. |
-| G5 Ecualizador | ⛔/💡 | Delega en el panel del sistema (`NavigationUtil.stockEqualizer`); EQ interno pendiente. |
+| G5 Ecualizador | ⛔ | **Descartado por el usuario (23-dic)**: no se implementa EQ interno. Delega en el panel del sistema (`NavigationUtil.stockEqualizer`). |
 | G6 Búsqueda por voz | ✅ | `RecognizerIntent` en `SearchFragment`. |
 | G7 Backup/restore | ✅ | `BackupFragment`/`RestoreActivity`. |
 | G8 Blacklist | ✅ | `providers/BlacklistStore.java` activo; `db/BlackListStoreEntity` quedó obsoleta (la migración 23→24 la dropea). |
@@ -103,7 +103,7 @@
 
 | ID | Veredicto | Nota |
 |---|---|---|
-| H1, H2 | 🅿️ | Excluidas por el usuario. |
+| H1, H2 | 🅿️ | Excluidas definitivamente por el usuario (23-dic). |
 | H3 Renombrado por patrón | ✅ | `RenameService` + `RenameFilesActivity` + `RenamePreviewAdapter`; preview, colisiones, baúl excluido, MediaStore actualizado. **Corregido en auditoría**: la acción ahora está en el menú de selección múltiple general (`menu_media_selection`), no solo dentro de playlists. |
 
 ### I. Infraestructura / verificación
@@ -111,7 +111,7 @@
 | ID | Veredicto | Nota |
 |---|---|---|
 | I1 Build en CI | ✅ | Espejo público `FisioMirror/RetroMusicPlayer-build`, `build-apk.yml` (dispatch + push `dev`). El `android.yml` upstream también corre `./gradlew lint` y `app:assemble` release (no ejecutado en el espejo). |
-| I2 Build local aarch64 | ⛔ | Faltan SDK 36/aapt2 x86-64 y JDK 21 en el dispositivo. |
+| I2 Build local aarch64 | ⛔ | Faltan SDK 36/aapt2 x86-64 y JDK 21 en el dispositivo. **Descartado por el usuario (23-dic)**: solo CI de GitHub. |
 | I3 Tests | 🚧 | JUnit local y tests de `TitleCleaner`/`DjIaEngine`; falta suite Android/instrumentación y ejecución debido al bloqueo de resolución del plugin Gradle. |
 | I4 Rate limiter HTTP | ✅ | `HttpRateLimiter` (MB 1100 ms, LRCLIB 1500 ms, portadas 700 ms, AcoustID 500 ms; retry 429/503/502/408 con backoff+jitter). **Corregido en auditoría**: `IdentifyRepository` no lo usaba; ahora AcoustID y MusicBrainz pasan por el limitador. |
 | I5 Cache metadata/portadas | ✅ | `MetadataDiskCache` guarda metadatos/letras con TTL 30 días en `filesDir`; las portadas usan Glide con caché disco automático. **Acción manual 23-dic**: «Limpiar caché de metadatos y letras» en Ajustes avanzados (`CLEAR_METADATA_CACHE`, `pref_advanced.xml`, `OtherSettingsFragment` con `MetadataDiskCache.clear()` en IO y toast de resultado; strings en `strings_cache_clean.xml`). **Verificada en CI** run `51236207988` (commit `5e95a1ea`), 107 tests; APK `RetroMusicPlayer-cache-clean-debug-5e95a1ea.apk`. Falta caché binaria dedicada y barrido periódico. |

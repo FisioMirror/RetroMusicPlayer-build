@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  C3 — Reconocimiento de escena sonora ambiente (opt-in, default OFF).
+  Strings nuevos en archivo propio (Regla: no tocar strings.xml).
+-->
+<resources>
+    <string name="scene_ambient_title">Escena de sonido ambiente</string>
+    <string name="scene_ambient_summary">Detecta la escena sonora con el micrófono y atenúa la música con desvanecimiento. Off por defecto.</string>
+    <string name="scene_ambient_note">Requiere permiso de micrófono. Solo se activa si vos lo habilitás. No se envía audio a servidores.</string>
+    <string name="scene_estado_desconocido">Desconocido</string>
+    <string name="scene_estado_silencio">Silencio</string>
+    <string name="scene_estado_voz">Voz / conversación</string>
+    <string name="scene_estado_musica">Música de fondo</string>
+    <string name="scene_estado_ruido_calle">Ruido de calle / tráfico</string>
+    <string name="scene_estado_interior">Interior, bajo ruido</string>
+</resources>

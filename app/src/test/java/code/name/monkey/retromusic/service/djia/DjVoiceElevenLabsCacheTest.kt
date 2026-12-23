@@ -160,7 +160,7 @@ class DjVoiceElevenLabsCacheTest {
         voice.saveToCache(dir, "Texto de prueba", "voz1", bytes)
         val expected = File(dir, voice.sha256("Texto de prueba|voz1") + ".mp3")
         assertTrue("archivo de caché creado", expected.exists())
-        assertEquals("contenido coincide", bytes, expected.readBytes())
+        assertTrue("contenido coincide", bytes.contentEquals(expected.readBytes()))
     }
 
     // ---------- validaciones de entrada ----------
