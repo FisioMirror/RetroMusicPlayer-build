@@ -293,6 +293,82 @@ class DjIaEngineTest {
         assertTrue(DjIaEngine.shouldCrossfade(first, second))
     }
 
+    @Test
+    fun smartMixLanguageMatchScoresFull() {
+        val rules = DjIaEngine.MixRules(
+            targetLanguage = "es",
+            maxMinutes = 5,
+            avoidSameArtist = false,
+            avoidSameAlbum = false
+        )
+        val song = song(1, "Cancion")
+        val scores = with(DjIaEngine) {
+            listOf(
+                song.mixScore(rules, 0.5f, DjIaEngine.MixAudioFeatures(language = "es")),
+                song.mixScore(rules, 0.5f, DjIaEngine.MixAudioFeatures(language = "en")),
+                song.mixScore(rules, 0.5f, null),
+                song.mixScore(rules, 0.5f, DjIaEngine.MixAudioFeatures(language = "ES-ES"))
+            )
+        }
+        // Igualdad completa (ignoreCase) y prefijo de 2 letras "ES" == "ES": senal 1f
+        assertEquals(1f, scores[0], 0.001f)
+        assertEquals(1f, scores[3], 0.001f)
+        // Idioma distinto: senal 0f
+        assertEquals(0.6f, scores[1], 0.001f)
+        // Idioma desconocido: senal neutra 0.5f, nunca excluye
+        assertEquals(0.8f, scores[2], 0.001f)
+        assertTrue(scores[0] > scores[2] && scores[2] > scores[1])
+    }
+
+    @Test
+    fun targetLanguageBlancoNoAfectaScoreNiPonderacion() {
+        val song = song(1, "Track")
+        val reglas = DjIaEngine.MixRules(
+            targetEnergy = 0.9f,
+            maxMinutes = 5,
+            avoidSameArtist = false,
+            avoidSameAlbum = false
+        )
+        // targetLanguage = "" (default): no se agrega senal de idioma ni cambia el peso
+        val sinLenguaje = song.mixScore(reglas, 0.9f, DjIaEngine.MixAudioFeatures(language = "es"))
+        val conLenguaje = song.mixScore(
+            reglas.copy(targetLanguage = "es"),
+            0.9f,
+            DjIaEngine.MixAudioFeatures(language = "es")
+        )
+        assertEquals(0.6f, sinLenguaje, 0.001f)
+        assertEquals(0.76f, conLenguaje, 0.001f)
+    }
+
+    @Test
+    fun mixRulesPorDefectoNoCambiaScoresExistentes() {
+        val song = song(1, "Track")
+        val features = DjIaEngine.MixAudioFeatures(bpm = 120, energy = 0.8f, mood = "happy", genre = "rock", year = 2000)
+        val reglas = DjIaEngine.MixRules(
+            targetEnergy = 0.7f,
+            targetMood = DjIaEngine.Mood.HAPPY,
+            targetGenre = "rock",
+            targetDecade = 2000,
+            minBpm = 100,
+            maxBpm = 140
+        )
+        // targetLanguage en blanco: misma senal y mismo peso que antes del campo
+        assertEquals(
+            song.mixScore(reglas, 0.7f, features),
+            song.mixScore(reglas.copy(targetLanguage = ""), 0.7f, features),
+            0.001f
+        )
+        // Features con lenguaje pero reglas en blanco: el lenguaje se ignora por completo
+        val conLenguaje = DjIaEngine.MixAudioFeatures(
+            bpm = 120, energy = 0.8f, mood = "happy", genre = "rock", year = 2000, language = "es"
+        )
+        assertEquals(
+            song.mixScore(reglas, 0.7f, conLenguaje),
+            song.mixScore(reglas, 0.7f, features),
+            0.001f
+        )
+    }
+
     private fun song(id: Long, title: String, duration: Long = 60_000L) = Song(
         id = id,
         title = title,

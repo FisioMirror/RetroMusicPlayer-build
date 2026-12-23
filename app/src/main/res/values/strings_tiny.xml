@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tiny_cover_big_title">Carátula grande en Tiny player</string>
+    <string name="tiny_cover_big_summary">Agranda la portada en el reproductor Tiny; el resto de los estilos no cambia.</string>
+</resources>

@@ -56,6 +56,13 @@
         android:summary="@string/pref_summary_swipe_anywhere_now_playing"
         android:title="@string/pref_title_swipe_anywhere_now_playing" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="now_playing_cover_big"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/tiny_cover_big_summary"
+        android:title="@string/tiny_cover_big_title" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
         android:title="@string/pref_header_album">

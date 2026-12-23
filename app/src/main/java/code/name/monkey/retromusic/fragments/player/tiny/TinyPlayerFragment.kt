@@ -23,6 +23,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.LinearInterpolator
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.getSystemService
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
@@ -143,6 +144,7 @@ class TinyPlayerFragment : AbsPlayerFragment(R.layout.fragment_tiny_player),
             goToArtist(requireActivity())
         }
         playerToolbar().drawAboveSystemBars()
+        applyCoverSize()
     }
 
     private fun setUpSubFragments() {
@@ -150,6 +152,29 @@ class TinyPlayerFragment : AbsPlayerFragment(R.layout.fragment_tiny_player),
         val playerAlbumCoverFragment: PlayerAlbumCoverFragment =
             whichFragment(R.id.playerAlbumCoverFragment)
         playerAlbumCoverFragment.setCallbacks(this)
+    }
+
+    /**
+     * Aplica la carátula grande solo en el estilo Tiny player cuando el usuario
+     * lo habilitó (PreferenceUtil.nowPlayingCoverBig == true). Agranda el
+     * contenedor [playerAlbumCoverFragment] a un cuadrado de hasta ~82 % del
+     * ancho de pantalla (limitado a ~66 % del alto para pantallas chicas),
+     * manteniéndolo centrado; el resto de vistas del layout no se mueven.
+     * Con la opción desactivada (default) no toca nada: el layout queda
+     * exactamente igual que antes.
+     */
+    private fun applyCoverSize() {
+        if (!PreferenceUtil.nowPlayingCoverBig) return
+        val container = binding.playerAlbumCoverFragment
+        val params = container.layoutParams as? ConstraintLayout.LayoutParams ?: return
+        val display = requireContext().resources.displayMetrics
+        var size = (display.widthPixels * 0.82f).toInt()
+        val maxHeight = (display.heightPixels * 0.66f).toInt()
+        if (size > maxHeight) size = maxHeight
+        if (size <= 0) return
+        params.width = size
+        params.height = size
+        container.layoutParams = params
     }
 
     private fun setUpPlayerToolbar() {

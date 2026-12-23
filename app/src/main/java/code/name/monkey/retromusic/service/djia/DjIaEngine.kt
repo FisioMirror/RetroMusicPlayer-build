@@ -124,7 +124,8 @@ object DjIaEngine {
         val targetGenre: String = "",
         val targetDecade: Int? = null,
         val minBpm: Int? = null,
-        val maxBpm: Int? = null
+        val maxBpm: Int? = null,
+        val targetLanguage: String = ""
     )
 
     data class MixResult(
@@ -147,7 +148,8 @@ object DjIaEngine {
         val energy: Float = 0f,
         val mood: String = "",
         val genre: String = "",
-        val year: Int = -1
+        val year: Int = -1,
+        val language: String = ""
     )
 
     /**
@@ -309,6 +311,14 @@ object DjIaEngine {
                 else -> 0f
             }
         }
+        if (rules.targetLanguage.isNotBlank()) {
+            val lang = features?.language?.takeIf(String::isNotBlank)
+            requestedSignals += when {
+                lang == null -> 0.5f
+                lang.matchesLanguage(rules.targetLanguage) -> 1f
+                else -> 0f
+            }
+        }
 
         val preferenceScore = if (requestedSignals.isEmpty()) {
             0.5f
@@ -317,12 +327,19 @@ object DjIaEngine {
         }
         val preferenceWeight = if (
             rules.targetMood != Mood.UNKNOWN || rules.targetGenre.isNotBlank() ||
-            rules.targetDecade != null || rules.minBpm != null || rules.maxBpm != null
+            rules.targetDecade != null || rules.minBpm != null || rules.maxBpm != null ||
+            rules.targetLanguage.isNotBlank()
         ) 0.4f else 0f
         val energyWeight = 1f - preferenceWeight
         return energyScore(targetEnergy, features) * energyWeight +
             preferenceScore * preferenceWeight
     }
+
+    /** Coincidencia de idioma: igualdad completa (ignoreCase) o prefijo de 2 letras igual. */
+    private fun String.matchesLanguage(other: String): Boolean =
+        equals(other, ignoreCase = true) ||
+            (length >= 2 && other.length >= 2 &&
+                substring(0, 2).equals(other.substring(0, 2), ignoreCase = true))
 
     /** Título de sesión por plantillas (Plan C: sin LLM). */
     fun sessionTitle(rules: MixRules, songCount: Int): String {

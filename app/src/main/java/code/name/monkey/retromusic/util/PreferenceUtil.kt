@@ -70,6 +70,7 @@ import code.name.monkey.retromusic.MATERIAL_YOU
 import code.name.monkey.retromusic.NEW_BLUR_AMOUNT
 import code.name.monkey.retromusic.NEXT_SLEEP_TIMER_ELAPSED_REALTIME
 import code.name.monkey.retromusic.NOTIFICATION_COMPACT_STYLE
+import code.name.monkey.retromusic.NOW_PLAYING_COVER_BIG
 import code.name.monkey.retromusic.NOW_PLAYING_SCREEN_ID
 import code.name.monkey.retromusic.PAUSE_HISTORY
 import code.name.monkey.retromusic.PAUSE_ON_ZERO_VOLUME
@@ -388,6 +389,10 @@ object PreferenceUtil {
     /** Opt-in: muestra la notificación en un estilo más compacto y minimal (sin carátula grande). */
     val notificationCompactStyle
         get() = sharedPreferences.getBoolean(NOTIFICATION_COMPACT_STYLE, false)
+
+    /** Opt-in: carátula grande solo en el estilo Tiny player. Valor por defecto: false. */
+    val nowPlayingCoverBig
+        get() = sharedPreferences.getBoolean(NOW_PLAYING_COVER_BIG, false)
 
     val isHeadsetPlugged
         get() = sharedPreferences.getBoolean(
