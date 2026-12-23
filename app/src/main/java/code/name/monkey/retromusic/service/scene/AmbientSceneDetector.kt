@@ -99,7 +99,7 @@ class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSc
         val sampleRate = config.sampleRateHz
         val frameMs = config.windowMs.coerceAtLeast(100)
         val minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val bufferSize = maxOf(minBuffer, sampleRate * frameMs / 1000 * 2)
+        val bufferSize = maxOf(minBuffer.toLong(), sampleRate * frameMs / 1000 * 2).toInt()
 
         while (listening) {
             if (!paused) {
@@ -132,7 +132,7 @@ class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSc
             bufferSize
         ).apply { startRecording() }
 
-        val samples = ShortArray(sampleRate * frameMs / 1000)
+        val samples = ShortArray((sampleRate * frameMs / 1000).toInt())
         var read = 0
         while (read < samples.size && listening) {
             read += audioRecord!!.read(samples, read, samples.size - read)
@@ -250,7 +250,7 @@ class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSc
     )
 
     private fun shortToBytes(v: Short): ByteArray = byteArrayOf(
-        (v and 0xFF).toByte(),
-        ((v shr 8) and 0xFF).toByte()
+        (v.toInt() and 0xFF).toByte(),
+        ((v.toInt() shr 8) and 0xFF).toByte()
     )
 }
