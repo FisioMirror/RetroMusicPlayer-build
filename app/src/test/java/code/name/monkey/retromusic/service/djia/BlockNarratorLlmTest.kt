@@ -98,7 +98,8 @@ class BlockNarratorLlmTest {
         val sucio = DjBlockNarrator.BlockNarrative("  Tít\nulo  ", "jus\nti\nficación  ", "llm")
         val limpia = BlockNarratorLlm.sanitize(sucio)
         assertEquals("título sin saltos", "Tít ulo", limpia.title)
-        assertEquals("justificación sin saltos", "justificación", limpia.justification)
+        // sanitize reemplaza cada corrida de saltos por UN espacio (no los elimina): "jus\nti\nficación" -> "jus ti ficación".
+        assertEquals("justificación sin saltos", "jus ti ficación", limpia.justification)
         assertEquals("source se conserva", "llm", limpia.source)
     }
 
