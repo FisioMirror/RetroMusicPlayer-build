@@ -188,7 +188,7 @@ object PreferenceUtil {
      * YouTube — Calidad de audio por defecto para descargas.
      */
     val youtubeDownloadQuality: String
-        get() = sharedPreferences.getString("youtube_download_quality", "MEDIUM")
+        get() = sharedPreferences.getString("youtube_download_quality", "MEDIUM") ?: "MEDIUM"
 
     /**
      * YouTube — Carpeta de destino de descargas (null = directorio privado de la app).

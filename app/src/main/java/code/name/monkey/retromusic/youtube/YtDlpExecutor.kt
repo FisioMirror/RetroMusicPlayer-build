@@ -44,6 +44,9 @@ class YtDlpExecutor(private val context: Context) {
             return YouTubeDownloadResult(
                 success = false,
                 outputFile = null,
+                title = null,
+                artist = null,
+                album = null,
                 errorMessage = "yt-dlp binario no encontrado. Agregar assets/yt-dlp/yt-dlp para arm64-v8a/armeabi-v7a"
             )
         }
@@ -84,6 +87,9 @@ class YtDlpExecutor(private val context: Context) {
                     YouTubeDownloadResult(
                         success = true,
                         outputFile = mp3File,
+                        title = null,
+                        artist = null,
+                        album = null,
                         errorMessage = null,
                         durationMs = 0
                     )
@@ -91,7 +97,11 @@ class YtDlpExecutor(private val context: Context) {
                     YouTubeDownloadResult(
                         success = false,
                         outputFile = null,
-                        errorMessage = "yt-dlp falló (exit $exitCode): $output"
+                        title = null,
+                        artist = null,
+                        album = null,
+                        errorMessage = "yt-dlp falló (exit $exitCode): $output",
+                        durationMs = 0
                     )
                 }
             }
@@ -99,7 +109,11 @@ class YtDlpExecutor(private val context: Context) {
             YouTubeDownloadResult(
                 success = false,
                 outputFile = null,
-                errorMessage = "Error ejecutando yt-dlp: ${e.message}"
+                title = null,
+                artist = null,
+                album = null,
+                errorMessage = "Error ejecutando yt-dlp: ${e.message ?: "Error desconocido"}",
+                durationMs = 0
             )
         }
     }

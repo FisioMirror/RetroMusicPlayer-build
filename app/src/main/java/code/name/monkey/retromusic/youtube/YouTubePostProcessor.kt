@@ -26,7 +26,6 @@ import java.io.File
  */
 object YouTubePostProcessor {
 
-    private val tagWriter = TagWriter()
     private val coverArt = CoverArtService()
     private val lrclib = LrclibService()
 
@@ -60,7 +59,7 @@ object YouTubePostProcessor {
         if (year != null) fields[FieldKey.YEAR] = year.toString()
         if (genre?.isNotBlank() == true) fields[FieldKey.GENRE] = genre
 
-        val tagOk = tagWriter.writeTagFields(context, file, fields)
+        val tagOk = TagWriter.writeTagFields(context, file, fields)
         if (!tagOk) success = false
 
         // 2. Buscar y aplicar portada con CoverArtService
@@ -85,8 +84,8 @@ object YouTubePostProcessor {
             null
         }
 
-        val plainLyrics = lrclibResult?.plainLyrics.takeIf { it.isNotBlank() }
-        val syncedLyrics = lrclibResult?.syncedLyrics.takeIf { it.isNotBlank() }
+        val plainLyrics = lrclibResult?.plainLyrics?.takeIf { it.isNotBlank() }
+        val syncedLyrics = lrclibResult?.syncedLyrics?.takeIf { it.isNotBlank() }
 
         // 4. Cachear metadatos en MetadataDiskCache (I5)
         try {

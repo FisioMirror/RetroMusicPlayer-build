@@ -31,12 +31,12 @@ interface YouTubeSearchProvider {
      * @param maxResults tope de resultados (default 20)
      * @return lista de resultados, vacía si no hay coincidencias o error
      */
-    suspend fun search(query: String, maxResults: Int = 20): List<YouTubeSearchResult>
+    suspend fun search(query: String, maxResults: Int): List<YouTubeSearchResult>
 }
 
 /** Implementación stub que devuelve resultados de ejemplo. Para pruebas y desarrollo. */
 object StubSearchProvider : YouTubeSearchProvider {
-    override suspend fun search(query: String, maxResults: Int = 20): List<YouTubeSearchResult> {
+    override suspend fun search(query: String, maxResults: Int): List<YouTubeSearchResult> {
         return listOf(
             YouTubeSearchResult(
                 videoId = "dQw4w9WgXcQ",
@@ -52,9 +52,20 @@ object StubSearchProvider : YouTubeSearchProvider {
 
 /** Implementación real con NewPipe Extractor (dependencia GPLv3 vía JitPack — TODO: agregar). */
 class NewPipeSearchProvider : YouTubeSearchProvider {
-    override suspend fun search(query: String, maxResults: Int = 20): List<YouTubeSearchResult> {
-        // TODO: integrar NewPipe Extractor (com.github.teamsNewPipe...) vía JitPack
+    override suspend fun search(query: String, maxResults: Int): List<YouTubeSearchResult> {
+        // TODO: integrar NewPipe Extractor (com.github.teamnewpipe:NewPipeExtractor:v0.27.1) vía JitPack
         // Licencia GPLv3 — revisar compatibilidad con el resto del proyecto.
         return StubSearchProvider.search(query, maxResults)
     }
 }
+
+/** Resultado de una descarga de YouTube. */
+data class YouTubeDownloadResult(
+    val success: Boolean,
+    val outputFile: java.io.File?,
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val errorMessage: String?,
+    val durationMs: Long = 0
+)

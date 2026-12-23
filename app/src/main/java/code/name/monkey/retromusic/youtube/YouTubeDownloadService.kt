@@ -6,7 +6,6 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import code.name.monkey.retromusic.R
-import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,7 +33,7 @@ class YouTubeDownloadService : Service() {
         val qualityName = intent.getStringExtra("quality") ?: "MEDIUM"
         val quality = AudioQuality.values().firstOrNull { it.name == qualityName } ?: AudioQuality.MEDIUM
 
-        startForeground(1, buildNotification("Iniciando…", 0f))
+        startForeground(1, buildNotification("Iniciando…", 0f).build())
 
         currentJob?.cancel()
         currentJob = scope.launch {
@@ -45,12 +44,20 @@ class YouTubeDownloadService : Service() {
 
                 if (result.success) {
                     updateNotification("Descarga completa", 1f)
-                    YouTubePostProcessor.process(result.outputFile!!, this@YouTubeDownloadService)
+                    YouTubePostProcessor.process(
+                        result.outputFile ?: return@launch,
+                        this@YouTubeDownloadService,
+                        result.title ?: "Descarga de YouTube",
+                        result.artist ?: "",
+                        result.album,
+                        null, // year
+                        null  // genre
+                    )
                 } else {
-                    updateNotification("Error: ${result.errorMessage}", 0f)
+                    updateNotification("Error: ${result.errorMessage ?: "Error desconocido"}", 0f)
                 }
             } catch (e: Exception) {
-                updateNotification("Error: ${e.message}", 0f)
+                updateNotification("Error: ${e.message ?: "Error desconocido"}", 0f)
             }
             stopForeground(true)
             stopSelf()
@@ -77,11 +84,10 @@ class YouTubeDownloadService : Service() {
             .setContentText(text)
             .setProgress(100, (progress * 100).toInt(), false)
             .setOngoing(true)
-            .build()
     }
 
     private fun updateNotification(text: String, progress: Float) {
-        notificationManager.notify(1, buildNotification(text, progress))
+        notificationManager.notify(1, buildNotification(text, progress).build())
     }
 
     override fun onDestroy() {
