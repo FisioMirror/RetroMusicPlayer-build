@@ -17,6 +17,15 @@ class DjIaEngineTest {
     }
 
     @Test
+    fun recognizesTextAndVoiceLiveCommands() {
+        assertEquals("más energía", DjIaEngine.recognizeLiveCommand("Por favor, más energía"))
+        assertEquals("baja el ritmo", DjIaEngine.recognizeLiveCommand("Can we calm down"))
+        assertEquals("cambia de vibra", DjIaEngine.recognizeLiveCommand("cambia de vibra"))
+        assertEquals("siguiente bloque", DjIaEngine.recognizeLiveCommand("siguiente bloque ahora"))
+        assertEquals(null, DjIaEngine.recognizeLiveCommand("pon una canción romántica"))
+    }
+
+    @Test
     fun detectsVersionLabelsWithoutUsingNetwork() {
         val live = DjIaEngine.detectVersion("Song", "Live at Arena")
         val acoustic = DjIaEngine.detectVersion("Song (Acoustic)")
@@ -52,6 +61,67 @@ class DjIaEngineTest {
         )
 
         assertEquals(remix.id, result.songs.first().id)
+    }
+
+    @Test
+    fun smartMixRanksKnownMatchesAndKeepsUnknownMetadataNeutral() {
+        val rules = DjIaEngine.MixRules(
+            targetMood = DjIaEngine.Mood.HAPPY,
+            targetGenre = "rock",
+            targetDecade = 1990,
+            minBpm = 110,
+            maxBpm = 130
+        )
+        val matching = songWithYear(10, "Happy", 1996)
+        val unknown = songWithYear(11, "Unknown tags", -1)
+        val mismatching = songWithYear(12, "Triste", 1984)
+
+        val scores = with(DjIaEngine) {
+            listOf(
+                matching.mixScore(
+                    rules,
+                    targetEnergy = 0.65f,
+                    features = DjIaEngine.MixAudioFeatures(
+                        bpm = 120,
+                        mood = "happy",
+                        genre = "alternative rock"
+                    )
+                ),
+                unknown.mixScore(rules, 0.65f, null),
+                mismatching.mixScore(
+                    rules,
+                    targetEnergy = 0.65f,
+                    features = DjIaEngine.MixAudioFeatures(
+                        bpm = 90,
+                        mood = "sad",
+                        genre = "pop"
+                    )
+                )
+            )
+        }
+
+        assertTrue(scores[0] > scores[1])
+        assertTrue(scores[1] > scores[2])
+    }
+
+    @Test
+    fun smartMixDoesNotExcludeTracksWithUnknownRequestedTags() {
+        val unknown = songWithYear(20, "Unknown tags", -1)
+        val result = DjIaEngine.buildMix(
+            candidates = listOf(unknown),
+            rules = DjIaEngine.MixRules(
+                targetMood = DjIaEngine.Mood.ROMANTIC,
+                targetGenre = "jazz",
+                targetDecade = 1980,
+                minBpm = 100,
+                maxBpm = 140,
+                maxMinutes = 5,
+                avoidSameArtist = false,
+                avoidSameAlbum = false
+            )
+        )
+
+        assertEquals(listOf(unknown.id), result.songs.map { it.id })
     }
 
     @Test
@@ -173,6 +243,22 @@ class DjIaEngineTest {
         trackNumber = 1,
         year = 2020,
         duration = duration,
+        data = "",
+        dateModified = 0L,
+        albumId = id,
+        albumName = title,
+        artistId = id,
+        artistName = title,
+        composer = null,
+        albumArtist = null
+    )
+
+    private fun songWithYear(id: Long, title: String, year: Int) = Song(
+        id = id,
+        title = title,
+        trackNumber = 1,
+        year = year,
+        duration = 60_000L,
         data = "",
         dateModified = 0L,
         albumId = id,

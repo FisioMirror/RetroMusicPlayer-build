@@ -23,7 +23,10 @@ import code.name.monkey.retromusic.network.MbRecording
 import code.name.monkey.retromusic.network.MbSearchRecord
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
+import code.name.monkey.retromusic.network.OnlineTrackCandidate
+import code.name.monkey.retromusic.util.TitleCleaner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.text.Normalizer
@@ -46,8 +49,8 @@ data class TrackMetadata(
 )
 
 /**
- * A4/B3/A5 — Orquesta búsqueda textual (MusicBrainz), letras (LRCLIB) y portadas
- * (CAA → Deezer → iTunes) para el reproductor local.
+ * A4/B3/A5 — Orquesta metadata textual (MusicBrainz → iTunes → Deezer), letras
+ * (LRCLIB) y portadas (CAA → Deezer → iTunes) para el reproductor local.
  *
  * Reglas:
  * - Todo se ejecuta en [Dispatchers.IO] y nunca lanza excepciones hacia la UI: error = null.
@@ -55,7 +58,7 @@ data class TrackMetadata(
  *   mínimo por servicio (MusicBrainz ~1 req/s, LRCLIB ~45/min) y reintenta con backoff
  *   exponencial + jitter cuando la API pide tolerancia (429/503/502/408), respetando
  *   `Retry-After`. Si tras los intentos sigue mal, devolvemos null y la UI degrada.
- * - Caché en memoria LRU de 32 entradas: la caché persistente (Room) entra con el núcleo DJ IA.
+ * - Caché LRU en memoria y en disco privado para no repetir consultas.
  * - Las claves se normalizan (lowercase + trim, sin acentos) para no duplicar por mayúsculas.
  */
 class MetadataRepository(
@@ -82,7 +85,9 @@ class MetadataRepository(
         durationSeconds: Int? = null
     ): TrackMetadata? = withContext(Dispatchers.IO) {
         if (title.isBlank()) return@withContext null
-        val key = cacheKey(title, artist, null, durationSeconds)
+        val searchTitle = TitleCleaner.clean(title)
+        val searchArtist = artist.trim()
+        val key = cacheKey(searchTitle, searchArtist, null, durationSeconds)
         metadataCache.get(key)?.let { return@withContext it }
         diskCache?.getMetadata(key)?.let {
             metadataCache.put(key, it)
@@ -92,18 +97,26 @@ class MetadataRepository(
         try {
             // limit=5 (el default del servicio es 1) para poder elegir por scoring.
             // I4: cada llamada pasa por el limitador (MusicBrainz pide ~1 req/s).
-            val response = HttpRateLimiter.withRetryOnRateLimit {
-                HttpRateLimiter.acquire(
-                    HttpRateLimiter.MUSICBRAINZ,
-                    HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
-                )
-                mbSearch.searchRecordings(buildMbQuery(title, artist), limit = 5)
-            } ?: return@withContext null
+            val response = try {
+                HttpRateLimiter.withRetryOnRateLimit {
+                    HttpRateLimiter.acquire(
+                        HttpRateLimiter.MUSICBRAINZ,
+                        HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
+                    )
+                    mbSearch.searchRecordings(buildMbQuery(searchTitle, searchArtist), limit = 5)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: return@withContext searchAlternativeTracks(searchTitle, searchArtist, durationSeconds, key)
             val candidates = response.results.orEmpty()
-            val best = candidates.maxByOrNull { scoreMb(it, title, artist, durationSeconds) }
-                ?: return@withContext null
-            if (best.id.isNullOrBlank()) return@withContext null
-            if (scoreMb(best, title, artist, durationSeconds) <= 0.5) return@withContext null
+            val best = candidates.maxByOrNull {
+                scoreMb(it, searchTitle, searchArtist, durationSeconds)
+            } ?: return@withContext searchAlternativeTracks(searchTitle, searchArtist, durationSeconds, key)
+            if (best.id.isNullOrBlank() || scoreMb(best, searchTitle, searchArtist, durationSeconds) <= 0.5) {
+                return@withContext searchAlternativeTracks(searchTitle, searchArtist, durationSeconds, key)
+            }
 
             // Enriquecimiento best-effort: si falla (o nos bannean), nos quedamos con
             // lo que dio la búsqueda. El 429 ya lo absorbe el limitador devolviendo null.
@@ -115,6 +128,8 @@ class MetadataRepository(
                     )
                     mb.getRecording(best.id!!)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -123,7 +138,7 @@ class MetadataRepository(
                 it.name ?: it.artist?.name
             }?.takeIf { it.isNotBlank() }
                 ?: best.artistCredit?.firstOrNull()?.let { it.name ?: it.artist?.name }
-                ?: artist.takeIf { it.isNotBlank() }
+                ?: searchArtist.takeIf { it.isNotBlank() }
 
             val release = enriched?.releases?.firstOrNull()
             val genre = enriched?.genres
@@ -141,16 +156,18 @@ class MetadataRepository(
                     )
                     covers.fetchBestCover(
                         mbid = best.id,
-                        title = enriched?.title?.takeIf { it.isNotBlank() } ?: best.title ?: title,
+                        title = enriched?.title?.takeIf { it.isNotBlank() } ?: best.title ?: searchTitle,
                         artist = artistName
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
 
             val metadata = TrackMetadata(
-                title = enriched?.title?.takeIf { it.isNotBlank() } ?: best.title ?: title,
+                title = enriched?.title?.takeIf { it.isNotBlank() } ?: best.title ?: searchTitle,
                 artist = artistName,
                 album = release?.title?.takeIf { it.isNotBlank() }
                     ?: best.releases?.firstOrNull()?.title,
@@ -166,8 +183,10 @@ class MetadataRepository(
             metadataCache.put(key, metadata)
             diskCache?.putMetadata(key, metadata)
             metadata
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: HttpException) {
-            // Otros errores HTTP: el limitador ya intentó los rate-limit; acá sólo degradamos.
+            // La búsqueda alternativa ya tuvo oportunidad antes de llegar acá.
             null
         } catch (e: Exception) {
             null
@@ -337,6 +356,78 @@ class MetadataRepository(
                 diff <= 2.0 -> 1.0
                 diff <= 10.0 -> 0.3
                 else -> -0.5
+            }
+        }
+        return score
+    }
+
+    /**
+     * TagFlow parity — iTunes and Deezer provide independent candidate matches when MusicBrainz
+     * has no confident result. Candidates are cached only after title/artist/duration scoring.
+     */
+    private suspend fun searchAlternativeTracks(
+        title: String,
+        artist: String,
+        durationSeconds: Int?,
+        key: String
+    ): TrackMetadata? {
+        val best = covers.searchTrackCandidates(title, artist)
+            .mapNotNull { candidate ->
+                val score = scoreAlternative(candidate, title, artist, durationSeconds)
+                if (score < 3.0) return@mapNotNull null
+                candidate to score
+            }
+            .maxByOrNull { it.second }
+            ?.first
+            ?: return null
+        val metadata = TrackMetadata(
+            title = best.title ?: title,
+            artist = best.artist ?: artist.takeIf(String::isNotBlank),
+            album = best.album,
+            year = best.year,
+            genre = best.genre,
+            mbid = null,
+            coverUrl = best.coverUrl,
+            lyrics = null,
+            syncedLyrics = null,
+            wordSynced = false,
+            source = best.source
+        )
+        metadataCache.put(key, metadata)
+        diskCache?.putMetadata(key, metadata)
+        return metadata
+    }
+
+    private fun scoreAlternative(
+        candidate: OnlineTrackCandidate,
+        title: String,
+        artist: String,
+        durationSeconds: Int?
+    ): Double {
+        val wantedTitle = normalize(title)
+        val foundTitle = normalize(candidate.title)
+        if (wantedTitle.isBlank() || foundTitle.isBlank()) return 0.0
+        var score = when {
+            wantedTitle == foundTitle -> 3.0
+            wantedTitle.contains(foundTitle) || foundTitle.contains(wantedTitle) -> 1.5
+            else -> 0.0
+        }
+        if (score == 0.0) return score
+
+        val wantedArtist = normalize(artist)
+        val foundArtist = normalize(candidate.artist)
+        score += when {
+            wantedArtist.isBlank() || foundArtist.isBlank() -> 0.5
+            wantedArtist == foundArtist -> 2.0
+            wantedArtist.contains(foundArtist) || foundArtist.contains(wantedArtist) -> 1.0
+            else -> -2.0
+        }
+        if (durationSeconds != null && candidate.durationSeconds != null) {
+            val difference = abs(candidate.durationSeconds - durationSeconds)
+            score += when {
+                difference <= 2 -> 2.0
+                difference <= 10 -> 0.5
+                else -> -1.0
             }
         }
         return score

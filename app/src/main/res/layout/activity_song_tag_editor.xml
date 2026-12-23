@@ -111,6 +111,73 @@
 
             </com.google.android.material.textfield.TextInputLayout>
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/tag_editor_quick_tools_title"
+                android:textAppearance="@style/TextViewHeadline6" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/quickMetadata"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/tag_editor_quick_metadata"
+                    android:textAppearance="@style/TextViewButton"
+                    app:icon="@drawable/ic_website" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/quickIdentify"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/tag_editor_quick_identify"
+                    android:textAppearance="@style/TextViewButton"
+                    app:icon="@drawable/ic_search" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/quickDjAnalyze"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/tag_editor_quick_dj"
+                    android:textAppearance="@style/TextViewButton"
+                    app:icon="@drawable/ic_dashboard" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/quickAudioAnalyze"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="@string/tag_editor_quick_audio"
+                    android:textAppearance="@style/TextViewButton"
+                    app:icon="@drawable/ic_equalizer" />
+            </LinearLayout>
+
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/albumArtistContainer"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"

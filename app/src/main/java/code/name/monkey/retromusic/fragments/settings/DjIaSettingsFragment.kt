@@ -19,6 +19,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.preference.Preference
@@ -31,6 +34,9 @@ import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackConfig
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,6 +60,8 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val packManager by inject<LlmPackManager>()
     private val djAdapter by inject<LlmDjAdapter>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
+    private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val appActivityRepository by inject<AppActivityRepository>()
 
     /** Diálogo de progreso; se cierra si el usuario abandona la pantalla. */
     private var progressDialog: Dialog? = null
@@ -93,6 +101,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         }
 
         setupAudioAi()
+        setupNvidiaAi()
     }
 
     /**
@@ -107,6 +116,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         for (key in listOf(KEY_AUDIO_STATUS, KEY_AUDIO_DOWNLOAD, KEY_AUDIO_REMOVE)) {
             findPreference<Preference>(key)?.isVisible = supported
         }
+
         if (!supported) return
 
         updateAudioAiStatus()
@@ -118,6 +128,93 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             confirmAudioAiDelete()
             true
         }
+    }
+
+    private fun setupNvidiaAi() {
+        val preference = findPreference<Preference>(KEY_NVIDIA_AI) ?: return
+        updateNvidiaAiStatus(preference)
+        preference.setOnPreferenceClickListener {
+            configureNvidiaAiKey()
+            true
+        }
+    }
+
+    private fun updateNvidiaAiStatus(preference: Preference) {
+        preference.summary = getString(
+            if (nvidiaAiKeyProvider.hasApiKey()) {
+                R.string.nvidia_ai_key_configured
+            } else {
+                R.string.nvidia_ai_key_not_configured
+            }
+        )
+    }
+
+    private fun configureNvidiaAiKey() {
+        val ctx = context ?: return
+        val keyInput = EditText(ctx).apply {
+            hint = getString(R.string.nvidia_ai_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, padding, padding, padding)
+            addView(keyInput)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.nvidia_ai_title)
+            .setMessage(R.string.nvidia_ai_key_dialog)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.nvidia_ai_key_save, null)
+        if (nvidiaAiKeyProvider.hasApiKey()) {
+            dialog.setNeutralButton(R.string.nvidia_ai_key_remove) { _, _ ->
+                confirmRemoveNvidiaAiKey()
+            }
+        }
+        dialog.show().apply {
+            getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = keyInput.text.toString()
+                if (value.isBlank()) {
+                    keyInput.error = getString(R.string.nvidia_ai_key_required)
+                    return@setOnClickListener
+                }
+                try {
+                    nvidiaAiKeyProvider.apiKey = value
+                    showToast(R.string.nvidia_ai_key_saved, Toast.LENGTH_LONG)
+                    dismiss()
+                    findPreference<Preference>(KEY_NVIDIA_AI)?.let(::updateNvidiaAiStatus)
+                } catch (e: Exception) {
+                    keyInput.error = getString(
+                        R.string.nvidia_ai_key_save_failed,
+                        e.message ?: e.javaClass.simpleName
+                    )
+                }
+            }
+        }.colorButtons()
+    }
+
+    private fun confirmRemoveNvidiaAiKey() {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.nvidia_ai_key_remove)
+            .setMessage(R.string.nvidia_ai_key_remove_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                try {
+                    nvidiaAiKeyProvider.clear()
+                    showToast(R.string.nvidia_ai_key_removed, Toast.LENGTH_LONG)
+                    findPreference<Preference>(KEY_NVIDIA_AI)?.let(::updateNvidiaAiStatus)
+                } catch (e: Exception) {
+                    showToast(
+                        getString(R.string.nvidia_ai_key_save_failed, e.message ?: "?"),
+                        Toast.LENGTH_LONG
+                    )
+                }
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun updateAudioAiStatus() {
@@ -153,11 +250,13 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             dialog.dismiss()
             if (result.isSuccess) {
                 showToast(R.string.audio_ai_downloaded, Toast.LENGTH_LONG)
+                recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
             } else {
                 showToast(
                     getString(R.string.audio_ai_download_error, result.exceptionOrNull()?.message ?: "?"),
                     Toast.LENGTH_LONG
                 )
+                recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
             }
             updateAudioAiStatus()
         }
@@ -235,11 +334,13 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             if (progressDialog === dialog) progressDialog = null
             if (result.isSuccess) {
                 showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
+                recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
             } else {
                 showToast(
                     getString(R.string.dj_ia_pack_error, result.exceptionOrNull()?.message ?: "?"),
                     Toast.LENGTH_LONG
                 )
+                recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
             }
             updatePackStatus()
         }
@@ -263,6 +364,17 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .colorButtons()
     }
 
+    private suspend fun recordActivity(kind: AppActivityKind) {
+        try {
+            appActivityRepository.record(kind)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Could not record in-app activity", e)
+            showToast(R.string.app_activity_save_failed, Toast.LENGTH_LONG)
+        }
+    }
+
     /** Al salir de la pantalla liberamos la memoria nativa del modelo si estaba cargada. */
     override fun onDestroyView() {
         super.onDestroyView()
@@ -277,6 +389,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     }
 
     private companion object {
+        const val TAG = "DjIaSettingsFragment"
         const val KEY_STATUS = "dj_ia_pack_status"
         const val KEY_DOWNLOAD = "dj_ia_pack_download"
         const val KEY_DELETE = "dj_ia_pack_delete"
@@ -287,6 +400,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_AUDIO_STATUS = "audio_ai_status"
         const val KEY_AUDIO_DOWNLOAD = "audio_ai_download"
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
+        const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
 
         const val MB = 1024L * 1024L
     }

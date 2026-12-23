@@ -14,7 +14,6 @@
  */
 package code.name.monkey.retromusic.fragments.library
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuInflater
@@ -28,7 +27,7 @@ import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity.getToolbarBackgroundColor
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
-import code.name.monkey.retromusic.activities.DuplicateScanActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.databinding.FragmentLibraryBinding
 import code.name.monkey.retromusic.dialogs.CreatePlaylistDialog
 import code.name.monkey.retromusic.dialogs.ImportPlaylistDialog
@@ -113,16 +112,17 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
                 null,
                 navOptions
             )
-            R.id.action_duplicates -> startActivity(
-                DuplicateScanActivity.newIntent(requireContext())
+            R.id.action_duplicates -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.DUPLICATES
             )
-
-            R.id.action_identify -> startActivity(
-                Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
+            R.id.action_identify -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.IDENTIFY
             )
-
-            R.id.action_dj_sessions -> startActivity(
-                Intent(requireContext(), code.name.monkey.retromusic.activities.djia.DjSessionActivity::class.java)
+            R.id.action_dj_sessions -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.DJ_SESSIONS
+            )
+            R.id.action_app_activity -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.ACTIVITY
             )
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,

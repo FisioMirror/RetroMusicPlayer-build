@@ -39,9 +39,11 @@ import code.name.monkey.retromusic.network.provideOkHttp
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
+import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -70,6 +72,8 @@ val networkModule = module {
     single { CoverArtService() }
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
+    single { NvidiaAiKeyProvider(androidContext()) }
+    single { NvidiaAiMetadataAssistant(get()) }
 
     // E2/E3 — scrobbling. Clientes con timeouts propios y SIN logging de body:
     // las requests llevan el token de ListenBrainz y la session key de Last.fm.
@@ -171,6 +175,8 @@ private val mainModule = module {
     }
 }
 private val dataModule = module {
+    single { AppActivityRepository(androidContext()) }
+
     single {
         RealRepository(
             get(),

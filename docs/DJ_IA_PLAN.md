@@ -1,7 +1,7 @@
 # DJ IA — plan de implementación (RetroMusicPlayer + TagFlow)
 
 **Fecha:** 21-dic-2026 · **Estado:** 🚧 base implementada (inventario vivo en `FEATURE_INVENTORY.md` → «J. DJ IA»)
-**Implementado 21-dic-2026:** motor determinista Plan C (`DjIaEngine`), adaptador LLM local Plan A/B (`LlmDjAdapter`), gestor del Pack descargable (`LlmPackManager` + Ajustes → DJ IA), clasificador YAMNet (`AudioTagService` + `AudioModelDownloader` con botón «Analizar audio con IA» en el editor), tabla Room `dj_audio_features` (migración 26→27). **Pendiente:** UI de sesiones/curaduría, controles en vivo, radar de salud, BPM/loudness (cálculo), voz/STT.
+**Base auditada 21-dic-2026:** motor determinista Plan C (`DjIaEngine`), adaptador LLM local Plan A/B (`LlmDjAdapter`), gestor del Pack (`LlmPackManager`), clasificador YAMNet y tabla Room `dj_audio_features`. **Avance posterior en `main`:** `DjSessionActivity` con bloques y controles, Smart Mix con perfiles y filtros ponderados, más enriquecimiento bajo demanda por MusicBrainz/iTunes/Deezer, AcoustID, YAMNet local y NVIDIA AI opcional. **Avance posterior:** STT push-to-talk y campo de texto ya están visibles en `DjSessionActivity`; TTS del sistema quedó opt-in y apagado por defecto. **Pendiente:** filtros por idioma, similitud/vector offline, cálculo DSP de BPM/loudness ausentes, radar y una voz neuronal local, además de build y prueba en dispositivo.
 **Rector:** `PROJECT_RULES.md` (Reglas 2, 5, 6, 7, 8, 9, 10 y 11). Este documento **no modifica** `PROJECT_RULES.md`, Gradle, Kotlin ni XML.
 **Ruta de implementación:** `docs/IMPLEMENTATION_MAP.md`. **Antecedentes:** `docs/PLAN_BC_FUNCIONES_DIFICILES.md` (investigación verificada 21-dic-2026).
 
@@ -37,7 +37,7 @@ Leyenda: A = solución ambiciosa · B = alternativa intermedia · C = mínimo ga
 | **A3** Álbumes continuos | Detección de Live/DJ set/conceptual y desactivar crossfade dentro del álbum | Regla por bandera de álbum en Room | Regla fija por álbum (`album` + `disc`) | **C (regla simple); A refina con heurística de álbum continuo** |
 | **A4** Silencios e intro/outro | Detección por umbrales + marcadores persistentes Room | Marcadores automáticos configurables por umbral | Umbral fijo razonable, sin UI avanzada | **C con umbrales por defecto; A/B añaden ajuste y marcadores editables** |
 | **B1** Sesiones por bloques | LLM nombra y justifica cada bloque | Plantillas con pesos por energía/mood | Bloques fijos (energía arriba, cierre tranquilo, throwbacks, deep cuts) | **C ya; B/GPT opcional para nombres y orden** |
-| **B2** Smart Mixes | Similitud audio + tags + letras | Ponderado género/BPM/año/idioma/mood | Filtros duros por género/década/BPM/idioma | **C ya; B es el punto dulce; A solo con pack instalado** |
+| **B2** Smart Mixes | Similitud audio + tags + letras | Ponderado género/BPM/año/idioma/mood | Reglas locales, datos desconocidos neutrales | **Scoring ponderado en curso; A solo con pack instalado** |
 | **B3** Recomendaciones offline | Vectores audio+tags+letras con coseno en Room | Scoring ponderado género/BPM/año/artista | Aleatorio inteligente anti-fatiga | **B como núcleo; C como fallback; A opt-in** |
 | **B4** Anti-fatiga | Modelo de repetición con decaimiento temporal | Reglas no repetir artista/álbum seguido + balancear duración | Ventana deslizante simple | **B (reglas); C siempre activo como red de seguridad** |
 | **B5** Controles en vivo | Interpretar lenguaje natural con LLM local | Botones «Más energía», «Baja el ritmo», «Cambia de vibra», «Siguiente bloque» | Los mismos cuatro botones con efectos deterministas | **C/B (botones); A solo para frases libres** |
@@ -172,7 +172,8 @@ Los estados por ID (veredicto de la auditoría 21-dic-2026) están en `FEATURE_I
 **Detalles**
 
 - **DJ-B1:** los cuatro bloques son la columna vertebral. Cada bloque lleva una meta de energía y una dur objetivo; el LLM solo decora con un nombre (`Subida`, `Bajada`, `Throwbacks`, `Deep cuts`).
-- **DJ-B2:** los cinco ejes son género, década, BPM, idioma y mood; los perfiles concretos son **gym, madrugada, enfoque, fiesta**. Con tags incompletos (caso Music2: 869 año/pista de 1270) el scoring debe tolerar campos vacíos sin excluir pistas.
+- **DJ-B2:** los ejes objetivo son género, década, BPM, idioma y mood; los perfiles concretos son **gym, madrugada, enfoque, fiesta**. En la primera oleada se implementan género, década, BPM y mood con pesos por perfil; idioma queda pendiente. Los datos ausentes aportan señal neutral y nunca excluyen pistas.
+- **DJ-META-AI:** reutilizar primero las capacidades existentes: MusicBrainz con fallback iTunes/Deezer, AcoustID, YAMNet local y editor de tags. NVIDIA AI es opt-in, usa API key cifrada localmente y requiere confirmación por consulta; se envían solo los tags locales mostrados, nunca resultados de búsqueda, audio, rutas ni letras. No se afirma que la propuesta cloud esté verificada: «Buscar online» queda disponible como contraste independiente. Toda sugerencia se revisa antes de guardar. No copiar código de TagFlow sin licencia compatible verificada.
 - **DJ-B3:** los vectores del Plan A se guardan en Room y se comparan por coseno; el Plan B usa scoring ponderado y es suficiente; el Plan C garantiza variedad aunque no haya metadata.
 - **DJ-B4:** anti-fatiga = no repetir artista/álbum seguido, espaciar repeticiones y balancear duraciones. Se aplica **después** del scoring, como filtro final, para que no se pueda desactivar por error.
 - **DJ-B5:** los cuatro controles en vivo deben funcionar sin modelo; si hay pack, el control de texto libre se añade como extra, nunca como reemplazo de los botones.
@@ -182,7 +183,7 @@ Los estados por ID (veredicto de la auditoría 21-dic-2026) están en `FEATURE_I
 
 | Situación | Elección |
 |---|---|
-| Sin pack / offline / metadata incompleta | **C** (bloques fijos + filtros duros + anti-fatiga) |
+| Sin pack / offline / metadata incompleta | **C** (reglas locales + señales neutrales para metadata desconocida + anti-fatiga) |
 | Metadata razonable, miles de pistas | **B** (scoring ponderado) |
 | Pack LLM instalado y se quiere narrativa | **A** (nombres, explicaciones, texto libre) |
 | Usuario pide sesión de duración exacta | **B/C** planificador por duración |

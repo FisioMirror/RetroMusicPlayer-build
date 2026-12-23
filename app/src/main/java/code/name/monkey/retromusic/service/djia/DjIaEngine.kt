@@ -120,7 +120,11 @@ object DjIaEngine {
         val avoidSameArtist: Boolean = true,
         val avoidSameAlbum: Boolean = true,
         val deepCuts: Boolean = false,            // priorizar canciones poco reproducidas
-        val throwbacks: Boolean = false           // priorizar años antiguos
+        val throwbacks: Boolean = false,          // priorizar años antiguos
+        val targetGenre: String = "",
+        val targetDecade: Int? = null,
+        val minBpm: Int? = null,
+        val maxBpm: Int? = null
     )
 
     data class MixResult(
@@ -142,7 +146,8 @@ object DjIaEngine {
         val bpm: Int = -1,
         val energy: Float = 0f,
         val mood: String = "",
-        val genre: String = ""
+        val genre: String = "",
+        val year: Int = -1
     )
 
     /**
@@ -172,20 +177,12 @@ object DjIaEngine {
         val blocks = mutableListOf<MixBlock>()
 
         fun ordered(targetEnergy: Float) = remaining.sortedWith(
-            compareBy<Song> { -it.energyScore(targetEnergy, featuresBySongId[it.id]) }
+            compareBy<Song> {
+                -it.mixScore(rules, targetEnergy, featuresBySongId[it.id])
+            }
                 .thenBy { if (rules.deepCuts) (playCountByName[it.artistName.lowercase()] ?: 0) else 0 }
                 .thenBy { if (rules.throwbacks) it.year else -it.year }
         )
-
-        fun moodMatches(song: Song): Boolean {
-            if (rules.targetMood == Mood.UNKNOWN) return true
-            val featureMood = featuresBySongId[song.id]?.mood
-                ?.uppercase()
-                ?.let { runCatching { Mood.valueOf(it) }.getOrNull() }
-            val detectedMood = featureMood?.takeIf { it != Mood.UNKNOWN }
-                ?: analyzeLyrics("${song.title} ${song.albumName}").mood
-            return detectedMood == Mood.UNKNOWN || detectedMood == rules.targetMood
-        }
 
         phaseTargets.forEachIndexed { index, (phase, targetEnergy) ->
             val blockSongs = mutableListOf<Song>()
@@ -196,10 +193,8 @@ object DjIaEngine {
                     val fatigueSafe = (!rules.avoidSameArtist || lastArtist == -1L ||
                         song.artistId != lastArtist) &&
                         (!rules.avoidSameAlbum || lastAlbum == -1L || song.albumId != lastAlbum)
-                    val moodSafe = moodMatches(song)
-                    if (!fatigueSafe || !moodSafe) skippedByRule += song.id
-                    fatigueSafe && moodSafe &&
-                        song.duration <= durationLimitMs - accumulatedMs
+                    if (!fatigueSafe) skippedByRule += song.id
+                    fatigueSafe && song.duration <= durationLimitMs - accumulatedMs
                 } ?: break
                 remaining.remove(next)
                 blockSongs += next
@@ -218,10 +213,8 @@ object DjIaEngine {
                     val fatigueSafe = (!rules.avoidSameArtist || lastArtist == -1L ||
                         song.artistId != lastArtist) &&
                         (!rules.avoidSameAlbum || lastAlbum == -1L || song.albumId != lastAlbum)
-                    val moodSafe = moodMatches(song)
-                    if (!fatigueSafe || !moodSafe) skippedByRule += song.id
-                    fatigueSafe && moodSafe &&
-                        song.duration <= durationLimitMs - accumulatedMs
+                    if (!fatigueSafe) skippedByRule += song.id
+                    fatigueSafe && song.duration <= durationLimitMs - accumulatedMs
                 } ?: break
                 remaining.remove(next)
                 extraSongs += next
@@ -268,6 +261,69 @@ object DjIaEngine {
         return 1f - kotlin.math.abs(rough - target)
     }
 
+    /**
+     * Mix preferences rank known matches without excluding tracks whose tags are missing.
+     * Unknown attributes contribute the neutral midpoint, so incomplete libraries still mix.
+     */
+    internal fun Song.mixScore(
+        rules: MixRules,
+        targetEnergy: Float,
+        features: MixAudioFeatures?
+    ): Float {
+        val requestedSignals = mutableListOf<Float>()
+
+        if (rules.targetMood != Mood.UNKNOWN) {
+            val detected = features?.mood
+                ?.uppercase()
+                ?.let { runCatching { Mood.valueOf(it) }.getOrNull() }
+                ?.takeIf { it != Mood.UNKNOWN }
+                ?: analyzeLyrics("$title $albumName").mood.takeIf { it != Mood.UNKNOWN }
+            requestedSignals += when {
+                detected == null -> 0.5f
+                detected == rules.targetMood -> 1f
+                else -> 0f
+            }
+        }
+        if (rules.targetGenre.isNotBlank()) {
+            val genre = features?.genre?.takeIf(String::isNotBlank)
+            requestedSignals += when {
+                genre == null -> 0.5f
+                genre.contains(rules.targetGenre, ignoreCase = true) -> 1f
+                else -> 0f
+            }
+        }
+        val candidateYear = features?.year?.takeIf { it > 0 } ?: year
+        if (rules.targetDecade != null) {
+            requestedSignals += when {
+                candidateYear <= 0 -> 0.5f
+                candidateYear / 10 * 10 == rules.targetDecade -> 1f
+                else -> 0f
+            }
+        }
+        if (rules.minBpm != null || rules.maxBpm != null) {
+            val bpm = features?.bpm?.takeIf { it > 0 }
+            requestedSignals += when {
+                bpm == null -> 0.5f
+                (rules.minBpm == null || bpm >= rules.minBpm) &&
+                    (rules.maxBpm == null || bpm <= rules.maxBpm) -> 1f
+                else -> 0f
+            }
+        }
+
+        val preferenceScore = if (requestedSignals.isEmpty()) {
+            0.5f
+        } else {
+            requestedSignals.average().toFloat()
+        }
+        val preferenceWeight = if (
+            rules.targetMood != Mood.UNKNOWN || rules.targetGenre.isNotBlank() ||
+            rules.targetDecade != null || rules.minBpm != null || rules.maxBpm != null
+        ) 0.4f else 0f
+        val energyWeight = 1f - preferenceWeight
+        return energyScore(targetEnergy, features) * energyWeight +
+            preferenceScore * preferenceWeight
+    }
+
     /** Título de sesión por plantillas (Plan C: sin LLM). */
     fun sessionTitle(rules: MixRules, songCount: Int): String {
         val moodPart = when (rules.targetMood) {
@@ -293,6 +349,17 @@ object DjIaEngine {
         "baja el ritmo", "calm down" -> rules.copy(targetEnergy = (rules.targetEnergy - 0.2f).coerceAtLeast(0f))
         "cambia de vibra", "change vibe" -> rules.copy(targetMood = Mood.values().random())
         else -> rules
+    }
+
+    fun recognizeLiveCommand(command: String): String? {
+        val normalized = command.lowercase().trim()
+        return when {
+            listOf("más energía", "mas energia", "more energy").any(normalized::contains) -> "más energía"
+            listOf("baja el ritmo", "calm down", "más tranquilo").any(normalized::contains) -> "baja el ritmo"
+            listOf("cambia de vibra", "change vibe").any(normalized::contains) -> "cambia de vibra"
+            listOf("siguiente bloque", "next block").any(normalized::contains) -> "siguiente bloque"
+            else -> null
+        }
     }
 
     /**

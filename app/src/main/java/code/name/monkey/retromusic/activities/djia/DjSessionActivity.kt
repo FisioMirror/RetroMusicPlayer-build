@@ -6,24 +6,51 @@
 package code.name.monkey.retromusic.activities.djia
 
 import android.graphics.Typeface
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
+import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
+import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.IdentifyRepository
+import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
+import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.service.identify.AudioTagService
+import code.name.monkey.retromusic.service.identify.YamnetLabelMap
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
+import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.TitleCleaner
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +62,7 @@ import org.koin.android.ext.android.inject
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
+import java.util.Locale
 
 /**
  * DJ-B1/B2/B5 — UI global para Smart Mixes y controles en vivo.
@@ -46,12 +74,38 @@ class DjSessionActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDjSessionBinding
     private val songRepository by inject<SongRepository>()
+    private val appActivityRepository by inject<AppActivityRepository>()
     private val audioFeaturesDao by inject<DjAudioFeaturesDao>()
+    private val metadataRepository by inject<MetadataRepository>()
+    private val identifyRepository by inject<IdentifyRepository>()
+    private val identifyKeys by inject<IdentifyKeyProvider>()
+    private val audioModelDownloader by inject<AudioModelDownloader>()
+    private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
+    private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
     private var mixBlocks: List<DjIaEngine.MixBlock> = emptyList()
     private var featureScanJob: Job? = null
+    private var enrichmentJob: Job? = null
+    private var healthScanJob: Job? = null
+    private var pendingTagEditorSong: Song? = null
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
+    private var textToSpeech: TextToSpeech? = null
+    private var textToSpeechReady = false
+    private val djVoiceInput = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val phrase = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!phrase.isNullOrBlank()) {
+                binding.etDjCommand.setText(phrase)
+                applyTypedDjCommand()
+            }
+        }
+    }
     private var currentRules = DjIaEngine.MixRules(
         targetMood = DjIaEngine.Mood.ENERGETIC,
         targetEnergy = 0.85f,
@@ -67,12 +121,35 @@ class DjSessionActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.listSongs.adapter = adapter
         binding.btnAnalyzeTags.setOnClickListener {
+            if (enrichmentJob?.isActive == true) return@setOnClickListener
             if (featureScanJob?.isActive == true) {
                 featureScanJob?.cancel()
                 binding.tvAnalysisStatus.text = getString(R.string.identify_cancelled)
             } else {
                 analyzeAudioTags()
             }
+        }
+        binding.btnProfiles.setOnClickListener { showProfiles() }
+        binding.btnFilters.setOnClickListener { showMixFilters() }
+        binding.btnEnrichMetadata.setOnClickListener {
+            if (featureScanJob?.isActive == true) return@setOnClickListener
+            if (enrichmentJob?.isActive == true) {
+                enrichmentJob?.cancel()
+                binding.tvAnalysisStatus.text = getString(R.string.identify_cancelled)
+            } else {
+                selectSongForEnrichment()
+            }
+        }
+        binding.btnLibraryHealth.setOnClickListener {
+            if (healthScanJob?.isActive == true) {
+                healthScanJob?.cancel()
+                binding.tvAnalysisStatus.text = getString(R.string.identify_cancelled)
+            } else {
+                scanLibraryHealth()
+            }
+        }
+        binding.btnOpenTagEditor.setOnClickListener {
+            pendingTagEditorSong?.let(::openSongTagEditor)
         }
 
         binding.chipModes.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -100,6 +177,13 @@ class DjSessionActivity : AppCompatActivity() {
         binding.btnNextBlock.setOnClickListener {
             playNextBlock()
         }
+        binding.btnDjMic.setOnClickListener { startDjVoiceInput() }
+        binding.btnDjVoiceSend.setOnClickListener { applyTypedDjCommand() }
+        binding.etDjCommand.setOnEditorActionListener { _, _, _ ->
+            applyTypedDjCommand()
+            true
+        }
+        if (PreferenceUtil.djVoiceEnabled) initDjVoice()
         binding.btnPlay.setOnClickListener {
             val songs = adapter.itemsSnapshot()
             if (songs.isEmpty()) return@setOnClickListener
@@ -120,6 +204,49 @@ class DjSessionActivity : AppCompatActivity() {
     private fun setRules(mood: DjIaEngine.Mood, energy: Float) {
         currentRules = currentRules.copy(targetMood = mood, targetEnergy = energy)
         rebuild()
+    }
+
+    private fun showProfiles() {
+        val profileLabels = arrayOf(
+            getString(R.string.dj_session_profile_gym),
+            getString(R.string.dj_session_profile_midnight),
+            getString(R.string.dj_session_profile_focus),
+            getString(R.string.dj_session_profile_party)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_profile_title)
+            .setItems(profileLabels) { _, selected ->
+                currentRules = when (selected) {
+                    0 -> currentRules.copy(
+                        targetMood = DjIaEngine.Mood.ENERGETIC,
+                        targetEnergy = 0.9f,
+                        minBpm = 120,
+                        maxBpm = 180
+                    )
+                    1 -> currentRules.copy(
+                        targetMood = DjIaEngine.Mood.CALM,
+                        targetEnergy = 0.3f,
+                        minBpm = 60,
+                        maxBpm = 110
+                    )
+                    2 -> currentRules.copy(
+                        targetMood = DjIaEngine.Mood.CALM,
+                        targetEnergy = 0.4f,
+                        minBpm = 70,
+                        maxBpm = 120
+                    )
+                    else -> currentRules.copy(
+                        targetMood = DjIaEngine.Mood.HAPPY,
+                        targetEnergy = 0.8f,
+                        minBpm = 100,
+                        maxBpm = 160
+                    )
+                }
+                rebuild()
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
     }
 
     private fun rebuild() {
@@ -180,9 +307,639 @@ class DjSessionActivity : AppCompatActivity() {
         binding.btnNextBlock.isEnabled = nextBlockIndex < mixBlocks.lastIndex
     }
 
+    private fun showMixFilters() {
+        val genreInput = EditText(this).apply {
+            hint = getString(R.string.dj_session_filter_genre)
+            setText(currentRules.targetGenre)
+        }
+        val decadeInput = EditText(this).apply {
+            hint = getString(R.string.dj_session_filter_decade)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            currentRules.targetDecade?.let { setText(it.toString()) }
+        }
+        val minBpmInput = EditText(this).apply {
+            hint = getString(R.string.dj_session_filter_min_bpm)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            currentRules.minBpm?.let { setText(it.toString()) }
+        }
+        val maxBpmInput = EditText(this).apply {
+            hint = getString(R.string.dj_session_filter_max_bpm)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            currentRules.maxBpm?.let { setText(it.toString()) }
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, 0, padding, 0)
+            listOf(genreInput, decadeInput, minBpmInput, maxBpmInput).forEach { input ->
+                addView(
+                    input,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                )
+            }
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_filter_title)
+            .setMessage(R.string.dj_session_filter_note)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(R.string.dj_session_filter_clear) { _, _ ->
+                currentRules = currentRules.copy(
+                    targetGenre = "",
+                    targetDecade = null,
+                    minBpm = null,
+                    maxBpm = null
+                )
+                rebuild()
+            }
+            .setPositiveButton(R.string.dj_session_filter_apply, null)
+            .show()
+            .colorButtons()
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val decade = decadeInput.text.toString().trim().takeIf(String::isNotEmpty)?.toIntOrNull()
+            val minBpm = minBpmInput.text.toString().trim().takeIf(String::isNotEmpty)?.toIntOrNull()
+            val maxBpm = maxBpmInput.text.toString().trim().takeIf(String::isNotEmpty)?.toIntOrNull()
+            if (
+                decadeInput.text.isNotBlank() &&
+                (decade == null || decade !in 1900..2100 || decade % 10 != 0)
+            ) {
+                decadeInput.error = getString(R.string.dj_session_filter_invalid_decade)
+                return@setOnClickListener
+            }
+            if (
+                (minBpmInput.text.isNotBlank() && minBpm == null) ||
+                (maxBpmInput.text.isNotBlank() && maxBpm == null) ||
+                listOfNotNull(minBpm, maxBpm).any { it !in 40..250 } ||
+                (minBpm != null && maxBpm != null && minBpm > maxBpm)
+            ) {
+                maxBpmInput.error = getString(R.string.dj_session_filter_invalid_bpm)
+                return@setOnClickListener
+            }
+            currentRules = currentRules.copy(
+                targetGenre = genreInput.text.toString().trim(),
+                targetDecade = decade,
+                minBpm = minBpm,
+                maxBpm = maxBpm
+            )
+            dialog.dismiss()
+            rebuild()
+        }
+    }
+
+    private fun selectSongForEnrichment() {
+        val songs = adapter.itemsSnapshot().filter(::needsMetadata)
+        if (songs.isEmpty()) {
+            pendingTagEditorSong = null
+            binding.btnOpenTagEditor.visibility = View.GONE
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_enrich_none)
+            return
+        }
+        val labels = songs.map { song ->
+            "${song.title} — ${song.artistName} · ${song.albumName}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_enrich_pick_track)
+            .setItems(labels) { _, index -> showEnrichmentMethods(songs[index]) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun needsMetadata(song: Song): Boolean {
+        val features = audioFeatures[song.id]
+        return features?.genre.isNullOrBlank() ||
+            song.year <= 0 ||
+            features?.bpm?.let { it <= 0 } != false ||
+            features?.mood.isNullOrBlank() ||
+            song.title.isBlank() ||
+            song.artistName.isBlank()
+    }
+
+    private fun showEnrichmentMethods(song: Song) {
+        binding.btnOpenTagEditor.visibility = View.GONE
+        pendingTagEditorSong = null
+        if (isVaultSong(song)) return
+        pendingTagEditorSong = song
+        val methods = arrayOf(
+            getString(R.string.dj_session_enrich_online),
+            getString(R.string.dj_session_enrich_fingerprint),
+            getString(R.string.dj_session_enrich_local_ai),
+            getString(R.string.dj_session_enrich_cloud_ai)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_enrich_method)
+            .setItems(methods) { _, index ->
+                when (index) {
+                    0 -> searchOnlineMetadata(song)
+                    1 -> identifyByFingerprint(song)
+                    2 -> analyzeWithLocalAi(song)
+                    3 -> requestNvidiaAi(song)
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun searchOnlineMetadata(song: Song) {
+        runEnrichment(song, R.string.dj_session_enrich_working) {
+            val metadata = withContext(Dispatchers.IO) {
+                metadataRepository.searchByText(
+                    TitleCleaner.clean(song.title),
+                    song.artistName,
+                    (song.duration / 1000L).toInt().takeIf { it > 0 }
+                )
+            }
+            if (metadata == null) {
+                showTagEditorFallback(song, getString(R.string.dj_session_enrich_no_match))
+                recordActivity(AppActivityKind.ENRICHMENT_NO_MATCH)
+                return@runEnrichment
+            }
+            showMetadataProposal(song, metadata)
+        }
+    }
+
+    private fun identifyByFingerprint(song: Song) {
+        if (!identifyKeys.hasAppKey()) {
+            showTagEditorFallback(
+                song,
+                getString(R.string.dj_session_enrich_fingerprint_key)
+            )
+            return
+        }
+        val file = readableLibraryFile(song) ?: return
+        runEnrichment(song, R.string.dj_session_enrich_working) {
+            val result = withContext(Dispatchers.IO) { identifyRepository.identify(file) }
+            val track = result.track
+            if (!result.ok || track == null) {
+                showTagEditorFallback(
+                    song,
+                    result.error ?: getString(R.string.dj_session_enrich_no_match)
+                )
+                recordActivity(AppActivityKind.ENRICHMENT_NO_MATCH)
+                return@runEnrichment
+            }
+            val details = buildString {
+                appendLine("${track.title ?: song.title} — ${track.artist ?: song.artistName}")
+                appendLine("${track.album ?: song.albumName} · ${track.year ?: song.year}")
+                append("${track.genre ?: "—"} · ${track.score.toInt()}% AcoustID")
+            }
+            updateSessionFeatures(song.id, genre = track.genre, year = track.year)
+            showProposal(
+                song = song,
+                source = "AcoustID + MusicBrainz",
+                details = details,
+                title = track.title,
+                artist = track.artist,
+                album = track.album,
+                year = track.year,
+                genre = track.genre
+            )
+        }
+    }
+
+    private fun analyzeWithLocalAi(song: Song) {
+        if (!audioModelDownloader.isAvailable()) {
+            showTagEditorFallback(
+                song,
+                getString(R.string.dj_session_enrich_no_model)
+            )
+            return
+        }
+        val file = readableLibraryFile(song) ?: return
+        runEnrichment(song, R.string.dj_session_enrich_local_working) {
+            val result = withContext(Dispatchers.IO) {
+                AudioTagService.init(applicationContext)
+                try {
+                    AudioTagService.classify(file)
+                } finally {
+                    AudioTagService.release()
+                }
+            }
+            if (!result.available) {
+                showTagEditorFallback(
+                    song,
+                    result.error ?: getString(R.string.audio_ai_no_labels)
+                )
+                recordActivity(AppActivityKind.ENRICHMENT_NO_MATCH)
+                return@runEnrichment
+            }
+            val genre = result.labels.firstOrNull { it.category == YamnetLabelMap.GENRE }
+            val mood = result.labels.firstOrNull { it.category == YamnetLabelMap.MOOD }
+            if (genre == null && mood == null) {
+                showTagEditorFallback(song, getString(R.string.audio_ai_no_labels))
+                recordActivity(AppActivityKind.ENRICHMENT_NO_MATCH)
+                return@runEnrichment
+            }
+            val details = result.labels
+                .take(8)
+                .joinToString("\n") { "${it.category}: ${it.name} (${(it.score * 100).toInt()}%)" }
+            updateSessionFeatures(
+                song.id,
+                genre = genre?.name,
+                mood = mood?.name
+            )
+            showProposal(
+                song = song,
+                source = "YAMNet local",
+                details = details,
+                genre = genre?.name
+            )
+        }
+    }
+
+    private fun requestNvidiaAi(song: Song) {
+        if (!nvidiaAiKeyProvider.hasApiKey()) {
+            showNvidiaKeyDialog { requestNvidiaAi(song) }
+            return
+        }
+        val sentFields = listOf(
+            "Título: ${song.title}",
+            "Artista: ${song.artistName}",
+            "Álbum: ${song.albumName}",
+            audioFeatures[song.id]?.genre
+                ?.takeIf(String::isNotBlank)
+                ?.let { "Género: $it" },
+            song.year.takeIf { it > 0 }?.let { "Año: $it" }
+        ).filterNotNull().joinToString("\n")
+        val consentMessage = getString(R.string.dj_session_enrich_cloud_consent) +
+            "\n\n$sentFields"
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_enrich_cloud_ai)
+            .setMessage(consentMessage)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ -> suggestWithNvidia(song) }
+            .show()
+            .colorButtons()
+    }
+
+    private fun showNvidiaKeyDialog(onSaved: () -> Unit) {
+        val input = EditText(this).apply {
+            hint = getString(R.string.nvidia_ai_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, padding, padding, padding)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.nvidia_ai_title)
+            .setMessage(R.string.nvidia_ai_key_dialog)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.nvidia_ai_key_save, null)
+            .show()
+            .apply {
+                getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val key = input.text.toString()
+                    if (key.isBlank()) {
+                        input.error = getString(R.string.nvidia_ai_key_required)
+                        return@setOnClickListener
+                    }
+                    try {
+                        nvidiaAiKeyProvider.apiKey = key
+                        dismiss()
+                        onSaved()
+                    } catch (e: Exception) {
+                        input.error = getString(
+                            R.string.nvidia_ai_key_save_failed,
+                            e.message ?: e.javaClass.simpleName
+                        )
+                    }
+                }
+            }
+            .colorButtons()
+    }
+
+    private fun suggestWithNvidia(song: Song) {
+        runEnrichment(song, R.string.dj_session_enrich_working) {
+            val suggestion = withContext(Dispatchers.IO) {
+                nvidiaAiAssistant.suggest(
+                    song,
+                    audioFeatures[song.id]?.genre
+                )
+            }.getOrElse { throw it }
+            val details = buildString {
+                appendLine("Título: ${suggestion.title ?: "—"}")
+                appendLine("Artista: ${suggestion.artist ?: "—"}")
+                appendLine("Álbum: ${suggestion.album ?: "—"}")
+                appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
+                append(getString(R.string.dj_session_enrich_cloud_unverified))
+            }
+            updateSessionFeatures(
+                song.id,
+                genre = suggestion.genre,
+                year = suggestion.year
+            )
+            showProposal(
+                song = song,
+                source = "NVIDIA AI",
+                details = details,
+                title = suggestion.title,
+                artist = suggestion.artist,
+                album = suggestion.album,
+                year = suggestion.year,
+                genre = suggestion.genre
+            )
+        }
+    }
+
+    private suspend fun showMetadataProposal(song: Song, metadata: TrackMetadata) {
+        val details = buildString {
+            appendLine("Título: ${metadata.title ?: "—"}")
+            appendLine("Artista: ${metadata.artist ?: "—"}")
+            appendLine("Álbum: ${metadata.album ?: "—"}")
+            appendLine("Año: ${metadata.year ?: "—"} · Género: ${metadata.genre ?: "—"}")
+            append("Fuente: ${metadata.source}")
+        }
+        updateSessionFeatures(song.id, genre = metadata.genre, year = metadata.year)
+        showProposal(
+            song = song,
+            source = metadata.source,
+            details = details,
+            title = metadata.title,
+            artist = metadata.artist,
+            album = metadata.album,
+            year = metadata.year,
+            genre = metadata.genre
+        )
+    }
+
+    private fun updateSessionFeatures(
+        songId: Long,
+        genre: String? = null,
+        mood: String? = null,
+        year: Int? = null
+    ) {
+        val previous = audioFeatures[songId] ?: DjIaEngine.MixAudioFeatures()
+        audioFeatures = audioFeatures + (
+            songId to previous.copy(
+                genre = genre?.takeIf(String::isNotBlank) ?: previous.genre,
+                mood = mood?.takeIf(String::isNotBlank) ?: previous.mood,
+                year = year?.takeIf { it > 0 } ?: previous.year
+            )
+        )
+        binding.tvAnalysisStatus.text = getString(R.string.dj_session_enrich_saved_for_mix)
+        rebuild()
+    }
+
+    private fun applyTypedDjCommand() {
+        val command = binding.etDjCommand.text?.toString()?.trim().orEmpty()
+        if (command.isBlank()) return
+        val recognized = DjIaEngine.recognizeLiveCommand(command)
+
+        if (recognized == null) {
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
+            return
+        }
+
+        if (recognized == "siguiente bloque") {
+            playNextBlock()
+        } else {
+            currentRules = DjIaEngine.applyLiveCommand(currentRules, recognized)
+            rebuild()
+        }
+        binding.etDjCommand.setText("")
+        binding.tvAnalysisStatus.text = getString(
+            R.string.dj_session_voice_applied,
+            recognized
+        )
+        speakDjNote(recognized)
+    }
+
+    private fun startDjVoiceInput() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(
+                RecognizerIntent.EXTRA_PROMPT,
+                getString(R.string.dj_session_voice_hint)
+            )
+        }
+        try {
+            djVoiceInput.launch(intent)
+        } catch (e: ActivityNotFoundException) {
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_not_supported)
+        }
+    }
+
+    private fun initDjVoice() {
+        textToSpeech = TextToSpeech(this) { status ->
+            textToSpeechReady = status == TextToSpeech.SUCCESS
+            if (textToSpeechReady) {
+                textToSpeech?.language = Locale.getDefault()
+            }
+        }
+    }
+
+    private fun speakDjNote(command: String) {
+        if (!PreferenceUtil.djVoiceEnabled || !textToSpeechReady) return
+        val note = when (command) {
+            "más energía" -> "Subiendo la energía."
+            "baja el ritmo" -> "Bajando el ritmo."
+            "cambia de vibra" -> "Cambiando de vibra."
+            "siguiente bloque" -> "Pasamos al siguiente bloque."
+            else -> "Comando aplicado."
+        }
+        textToSpeech?.speak(
+            note,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "dj-command-${System.currentTimeMillis()}"
+        )
+    }
+
+    private suspend fun showProposal(
+        song: Song,
+        source: String,
+        details: String,
+        title: String? = null,
+        artist: String? = null,
+        album: String? = null,
+        year: Int? = null,
+        genre: String? = null
+    ) {
+        recordActivity(AppActivityKind.METADATA_SUGGESTION_READY)
+        val suggestion = listOfNotNull(title, artist, album, year?.toString(), genre).isNotEmpty()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_enrich_metadata)
+            .setMessage(getString(R.string.dj_session_enrich_result, source, details))
+            .setNegativeButton(R.string.action_cancel, null)
+            .apply {
+                if (suggestion) {
+                    setPositiveButton(R.string.dj_session_enrich_open_editor) { _, _ ->
+                        openSongTagEditor(song, title, artist, album, year, genre)
+                    }
+                }
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun runEnrichment(song: Song, progressMessage: Int, block: suspend () -> Unit) {
+        enrichmentJob = lifecycleScope.launch {
+            binding.btnEnrichMetadata.text = getString(R.string.dj_session_cancel_analysis)
+            binding.btnAnalyzeTags.isEnabled = false
+            binding.btnProfiles.isEnabled = false
+            binding.btnFilters.isEnabled = false
+            binding.tvAnalysisStatus.text = getString(progressMessage)
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showTagEditorFallback(
+                    song,
+                    e.message ?: getString(R.string.dj_session_enrich_no_match)
+                )
+                recordActivity(AppActivityKind.ENRICHMENT_FAILED)
+            } finally {
+                binding.btnEnrichMetadata.text = getString(R.string.dj_session_enrich_metadata)
+                binding.btnAnalyzeTags.isEnabled = true
+                binding.btnProfiles.isEnabled = true
+                binding.btnFilters.isEnabled = true
+                enrichmentJob = null
+            }
+        }
+    }
+
+    private fun readableLibraryFile(song: Song): File? {
+        val file = File(song.data)
+        if (isVaultSong(song)) return null
+        if (!file.isFile || !file.canRead()) {
+            showTagEditorFallback(song, getString(R.string.dj_session_enrich_no_match))
+            return null
+        }
+        return file
+    }
+
+    private fun scanLibraryHealth() {
+        healthScanJob = lifecycleScope.launch {
+            binding.btnLibraryHealth.text = getString(R.string.dj_session_cancel_analysis)
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_library_health_working)
+            var missingMetadata = 0
+            var missingLyrics = 0
+            var missingCover = 0
+            var unreadable = 0
+            val songs = withContext(Dispatchers.IO) {
+                if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
+                librarySongs.filter {
+                    !VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
+                }
+            }
+
+            try {
+                withContext(Dispatchers.IO) {
+                    for (song in songs) {
+                        ensureActive()
+                        val file = File(song.data)
+                        if (!file.isFile || !file.canRead()) {
+                            unreadable++
+                            continue
+                        }
+                        try {
+                            val tag = AudioFileIO.read(file).tagOrCreateAndSetDefault
+                            val title = runCatching { tag.getFirst(FieldKey.TITLE) }.getOrNull()
+                            val artist = runCatching { tag.getFirst(FieldKey.ARTIST) }.getOrNull()
+                            val album = runCatching { tag.getFirst(FieldKey.ALBUM) }.getOrNull()
+                            val year = runCatching { tag.getFirst(FieldKey.YEAR) }.getOrNull()
+                            val genre = runCatching { tag.getFirst(FieldKey.GENRE) }.getOrNull()
+                            if (listOf(title, artist, album, year, genre).any {
+                                    it.isNullOrBlank()
+                                }) {
+                                missingMetadata++
+                            }
+                            val lyrics = runCatching {
+                                tag.getFirst(FieldKey.LYRICS)
+                            }.getOrNull()
+                            if (lyrics.isNullOrBlank()) missingLyrics++
+                            if (runCatching { tag.firstArtwork }.getOrNull() == null) {
+                                missingCover++
+                            }
+                        } catch (e: Exception) {
+                            unreadable++
+                        }
+                    }
+                }
+
+                ensureActive()
+                val message = getString(
+                    R.string.dj_session_library_health_result,
+                    songs.size,
+                    missingMetadata,
+                    missingLyrics,
+                    missingCover,
+                    unreadable
+                )
+                binding.tvAnalysisStatus.text = message
+                MaterialAlertDialogBuilder(this@DjSessionActivity)
+                    .setTitle(R.string.dj_session_library_health)
+                    .setMessage(message)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                    .colorButtons()
+            } catch (e: CancellationException) {
+                binding.tvAnalysisStatus.text = getString(R.string.identify_cancelled)
+            } finally {
+                binding.btnLibraryHealth.text = getString(R.string.dj_session_library_health)
+                healthScanJob = null
+            }
+        }
+    }
+
+    private fun showTagEditorFallback(song: Song, reason: String) {
+        if (isVaultSong(song)) {
+            pendingTagEditorSong = null
+            binding.btnOpenTagEditor.visibility = View.GONE
+            return
+        }
+        pendingTagEditorSong = song
+        binding.tvAnalysisStatus.text = getString(
+            R.string.dj_session_enrich_editor_hint,
+            reason
+        )
+        binding.btnOpenTagEditor.visibility = View.VISIBLE
+    }
+
+    private fun openSongTagEditor(
+        song: Song,
+        title: String? = null,
+        artist: String? = null,
+        album: String? = null,
+        year: Int? = null,
+        genre: String? = null
+    ) {
+        val intent = Intent(this, SongTagEditorActivity::class.java)
+            .putExtra(AbsTagEditorActivity.EXTRA_ID, song.id)
+        title?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_TITLE, it) }
+        artist?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_ARTIST, it) }
+        album?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_ALBUM, it) }
+        year?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_YEAR, it) }
+        genre?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_GENRE, it) }
+        startActivity(intent)
+    }
+
+    private fun isVaultSong(song: Song): Boolean {
+        if (!VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) return false
+        binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
+        return true
+    }
+
     private fun analyzeAudioTags() {
         featureScanJob = lifecycleScope.launch {
             binding.btnAnalyzeTags.text = getString(R.string.dj_session_cancel_analysis)
+            binding.btnEnrichMetadata.isEnabled = false
+            binding.btnProfiles.isEnabled = false
+            binding.btnFilters.isEnabled = false
             try {
                 val songs = withContext(Dispatchers.IO) {
                     if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
@@ -246,14 +1003,19 @@ class DjSessionActivity : AppCompatActivity() {
                 } else {
                     getString(R.string.dj_session_analysis_none)
                 }
+                recordActivity(AppActivityKind.DJ_ANALYSIS_COMPLETED)
                 rebuild()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 android.util.Log.e(TAG, "Could not analyze library audio tags", e)
                 binding.tvAnalysisStatus.text = getString(R.string.dj_session_analysis_failed)
+                recordActivity(AppActivityKind.DJ_ANALYSIS_FAILED)
             } finally {
                 binding.btnAnalyzeTags.text = getString(R.string.dj_session_analyze_tags)
+                binding.btnEnrichMetadata.isEnabled = true
+                binding.btnProfiles.isEnabled = true
+                binding.btnFilters.isEnabled = true
                 featureScanJob = null
             }
         }
@@ -271,6 +1033,27 @@ class DjSessionActivity : AppCompatActivity() {
         identifiers.firstNotNullOfOrNull { identifier ->
             runCatching { tag.getFirst(identifier) }.getOrNull()?.takeIf(String::isNotBlank)
         }
+
+    private suspend fun recordActivity(kind: AppActivityKind) {
+        try {
+            appActivityRepository.record(kind)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Could not record in-app activity", e)
+            Toast.makeText(this, R.string.app_activity_save_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onDestroy() {
+        featureScanJob?.cancel()
+        enrichmentJob?.cancel()
+        healthScanJob?.cancel()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
+        super.onDestroy()
+    }
 
     private companion object {
         const val BATCH_SIZE = 50

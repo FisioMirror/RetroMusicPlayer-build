@@ -14,7 +14,6 @@
  */
 package code.name.monkey.retromusic.fragments.home
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.*
 import android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM
@@ -32,7 +31,7 @@ import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ColorUtil
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.*
-import code.name.monkey.retromusic.activities.DuplicateScanActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.adapter.HomeAdapter
 import code.name.monkey.retromusic.databinding.FragmentHomeBinding
 import code.name.monkey.retromusic.dialogs.CreatePlaylistDialog
@@ -102,12 +101,16 @@ class HomeFragment :
     }
 
     private fun adjustPlaylistButtons() {
-        val buttons =
-            listOf(binding.history, binding.lastAdded, binding.topPlayed, binding.actionShuffle)
-        buttons.maxOf { it.lineCount }.let { maxLineCount ->
-            buttons.forEach { button ->
-                // Set the highest line count to every button for consistency
-                button.setLines(maxLineCount)
+        listOf(
+            listOf(binding.history, binding.lastAdded),
+            listOf(binding.topPlayed, binding.actionShuffle),
+            listOf(binding.quickIdentify, binding.quickDjSessions),
+            listOf(binding.quickDuplicates, binding.quickStats)
+        ).forEach { row ->
+            row.maxOf { it.lineCount }.let { maxLineCount ->
+                row.forEach { button ->
+                    button.setLines(maxLineCount)
+                }
             }
         }
     }
@@ -128,6 +131,21 @@ class HomeFragment :
                 bundleOf(EXTRA_PLAYLIST_TYPE to LAST_ADDED_PLAYLIST)
             )
             setSharedAxisYTransitions()
+        }
+        binding.quickIdentify.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.IDENTIFY)
+        }
+        binding.quickDjSessions.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DJ_SESSIONS)
+        }
+        binding.quickDuplicates.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DUPLICATES)
+        }
+        binding.quickStats.setOnClickListener {
+            findNavController().navigate(R.id.stats_fragment, null, navOptions)
+        }
+        binding.quickActivity.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ACTIVITY)
         }
 
         binding.topPlayed.setOnClickListener {
@@ -192,6 +210,11 @@ class HomeFragment :
         binding.lastAdded.elevatedAccentColor()
         binding.topPlayed.elevatedAccentColor()
         binding.actionShuffle.elevatedAccentColor()
+        binding.quickIdentify.elevatedAccentColor()
+        binding.quickDjSessions.elevatedAccentColor()
+        binding.quickDuplicates.elevatedAccentColor()
+        binding.quickStats.elevatedAccentColor()
+        binding.quickActivity.elevatedAccentColor()
     }
 
     private fun checkForMargins() {
@@ -303,16 +326,18 @@ class HomeFragment :
                 navOptions
             )
 
-            R.id.action_duplicates -> startActivity(
-                DuplicateScanActivity.newIntent(requireContext())
+            R.id.action_duplicates -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.DUPLICATES
             )
 
-            R.id.action_identify -> startActivity(
-                Intent(requireContext(), code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity::class.java)
+            R.id.action_identify -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.IDENTIFY
             )
-
-            R.id.action_dj_sessions -> startActivity(
-                Intent(requireContext(), code.name.monkey.retromusic.activities.djia.DjSessionActivity::class.java)
+            R.id.action_dj_sessions -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.DJ_SESSIONS
+            )
+            R.id.action_app_activity -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.ACTIVITY
             )
 
             R.id.action_import_playlist -> ImportPlaylistDialog().show(

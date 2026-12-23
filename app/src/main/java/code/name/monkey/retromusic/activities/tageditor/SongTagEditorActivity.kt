@@ -36,6 +36,9 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifiedTrack
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.hasHighConfidenceArtistMismatch
 import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
@@ -75,6 +78,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
     private val songRepository by inject<SongRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
+    private val appActivityRepository by inject<AppActivityRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
     private val metadataRepository by inject<MetadataRepository>()
     private val djAdapter by inject<LlmDjAdapter>()
@@ -86,9 +90,42 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setUpViews()
+        applyIncomingMetadataSuggestion()
         setSupportActionBar(binding.toolbar)
         binding.appBarLayout?.statusBarForeground =
             MaterialShapeDrawable.createWithElevationOverlay(this)
+    }
+
+    private fun applyIncomingMetadataSuggestion() {
+        var changed = false
+        intent.getStringExtra(EXTRA_SUGGESTED_TITLE)?.let {
+            binding.songText.setText(it)
+            changed = true
+        }
+        intent.getStringExtra(EXTRA_SUGGESTED_ARTIST)?.let {
+            binding.artistText.setText(it)
+            changed = true
+        }
+        intent.getStringExtra(EXTRA_SUGGESTED_ALBUM)?.let {
+            binding.albumText.setText(it)
+            changed = true
+        }
+        intent.getStringExtra(EXTRA_SUGGESTED_GENRE)?.let {
+            binding.genreText.setText(it)
+            changed = true
+        }
+        if (intent.hasExtra(EXTRA_SUGGESTED_YEAR)) {
+            binding.yearText.setText(intent.getIntExtra(EXTRA_SUGGESTED_YEAR, 0).toString())
+            changed = true
+        }
+        listOf(
+            EXTRA_SUGGESTED_TITLE,
+            EXTRA_SUGGESTED_ARTIST,
+            EXTRA_SUGGESTED_ALBUM,
+            EXTRA_SUGGESTED_YEAR,
+            EXTRA_SUGGESTED_GENRE
+        ).forEach(intent::removeExtra)
+        if (changed) dataChanged()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -122,6 +159,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.customTag3Text.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.customTag4Text.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.customTag5Text.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.quickMetadata.setOnClickListener { startMetadataSearch() }
+        binding.quickIdentify.setOnClickListener { startIdentification() }
+        binding.quickDjAnalyze.setOnClickListener { startDjAnalyze() }
+        binding.quickAudioAnalyze.setOnClickListener { startAudioAnalysis() }
     }
 
     private fun fillViewsWithFileTags() {
@@ -381,13 +422,33 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         val title = track.title ?: "?"
         val artist = track.artist ?: "?"
         val album = track.album ?: "?"
-        val msg = getString(R.string.identify_result, artist, album, track.score.toInt()) +
-            "\n$title"
+        val artistMismatch = hasHighConfidenceArtistMismatch(
+            binding.songText.text.toString(),
+            binding.artistText.text.toString(),
+            track
+        )
+        val msg = if (artistMismatch) {
+            getString(
+                R.string.identify_artist_mismatch,
+                binding.artistText.text.toString().trim(),
+                artist,
+                track.score.toInt()
+            ) + "\n$title — $album"
+        } else {
+            getString(R.string.identify_result, artist, album, track.score.toInt()) +
+                "\n$title"
+        }
+        if (artistMismatch) {
+            lifecycleScope.launch { recordActivity(AppActivityKind.ARTIST_MISMATCH_SUGGESTED) }
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.identify_title)
             .setMessage(msg)
             .setNegativeButton(R.string.action_cancel, null)
-            .setPositiveButton(R.string.identify_apply) { _, _ ->
+            .setPositiveButton(
+                if (artistMismatch) R.string.identify_artist_mismatch_apply
+                else R.string.identify_apply
+            ) { _, _ ->
                 binding.songText.setText(title)
                 binding.artistText.setText(artist)
                 if (track.album != null) binding.albumText.setText(album)
@@ -398,6 +459,17 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             }
             .show()
             .colorButtons()
+    }
+
+    private suspend fun recordActivity(kind: AppActivityKind) {
+        try {
+            appActivityRepository.record(kind)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "Could not record in-app activity", e)
+            showToast(R.string.app_activity_save_failed, Toast.LENGTH_LONG)
+        }
     }
 
     // ---------- A4/B3/A5: metadatos, letra y portada online ----------
@@ -689,6 +761,11 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
     companion object {
         val TAG: String = SongTagEditorActivity::class.java.simpleName
+        const val EXTRA_SUGGESTED_TITLE = "extra_suggested_title"
+        const val EXTRA_SUGGESTED_ARTIST = "extra_suggested_artist"
+        const val EXTRA_SUGGESTED_ALBUM = "extra_suggested_album"
+        const val EXTRA_SUGGESTED_YEAR = "extra_suggested_year"
+        const val EXTRA_SUGGESTED_GENRE = "extra_suggested_genre"
     }
 
     override val editorImage: ImageView

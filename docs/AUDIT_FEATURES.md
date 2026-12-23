@@ -22,7 +22,7 @@
 | ID | Veredicto | Evidencia / nota |
 |---|---|---|
 | A1 Limpieza de títulos | ✅ | **Completado en auditoría**: `util/TitleCleaner.kt` + botón «Limpiar títulos» en `BatchTagEditorActivity` (preview + undo). Antes solo existían los scripts externos de TagFlow. |
-| A2 Corrección de artista | 🚧 | Edición manual en `SongTagEditorActivity` + búsqueda MusicBrainz (`startMetadataSearch`); falta detección automática (es C6). |
+| A2 Corrección de artista | 🚧 | `SongTagEditorActivity` alerta cuando AcoustID propone otro artista con score ≥85% y el título coincide; exige revisión y solo rellena el editor al aceptar, nunca guarda tags automáticamente. Falta la revisión en lote. |
 | A3 Álbum/año/track/disco | ✅ | `SongTagEditorActivity`, `AlbumTagEditorActivity`, `MetadataRepository` (año MB). |
 | A4 Editor avanzado | 🚧 | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; edición individual y por lotes de BPM, comentario y `CUSTOM1`–`CUSTOM5`. ReplayGain aún no está expuesto. |
 | A5 Portadas máxima calidad | ✅ | `CoverArtService.fetchBestCover` (CAA → Deezer → iTunes) cableado a «Buscar metadatos». |
@@ -50,7 +50,7 @@
 | C3 Reconocimiento del entorno | 💡 | No existe; requeriría `RECORD_AUDIO` (no está en el manifest). |
 | C4 Deduplicación por huella | ✅ | `DuplicateScanRepository` + `DuplicateScanActivity` + `FingerprintDecoder`. **Corregido en auditoría**: el ítem ⋮ no tenía handler, la cancelación no llegaba al repositorio, y las acciones de selección múltiple no incluían batch/renombrado. Regla 9: nunca borra. |
 | C5 Archivos sin metadata | ✅ | `AudioIdentifyActivity`: selección de archivo, escaneo de metadatos incompletos, progreso/cancelación y apertura del editor. No aplica cambios automáticamente. |
-| C6 Artista erróneo | 💡 | No existe. |
+| C6 Artista erróneo | 🚧 | Detección acotada al editor por huella AcoustID, título coincidente y score ≥85%; no analiza automáticamente toda la biblioteca. |
 
 ### D. Estadísticas y Wrapped
 
@@ -144,15 +144,15 @@
 | DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` aprovecha energía/mood persistidos en tags para ordenar; faltan scoring/filtros completos por género/década/BPM/idioma. |
 | DJ-B3 Recomendaciones offline | 🚧 | Smart Mix global puntúa por energía; faltan vectores y recomendaciones dedicadas. |
 | DJ-B4 Anti-fatiga | 🚧 | La sesión global aplica reglas anti-fatiga; falta ponderar el historial con decaimiento temporal. |
-| DJ-B5 Controles en vivo | ✅ | Cuatro controles activos en `DjSessionActivity`; texto libre/STT siguen pendientes. |
+| DJ-B5 Controles en vivo | 🚧 | Cuatro controles activos, campo de texto y STT push-to-talk; falta validación en dispositivo y lenguaje libre complejo. |
 | DJ-B6 Curaduría temporal | 🚧 | `maxMinutes` en `buildMix`; falta planificador por momento del día. |
 | DJ-C1 Clasificador local | ✅ | `AudioTagService` + `AudioModelDownloader` + `YamnetLabelMap` + botón en editor y Ajustes (modelo descargable; en API<28 se oculta). |
 | DJ-C2 Versiones/duplicados | 🚧 | `detectVersion` + dedup C4; sin clustering de audio. |
 | DJ-D1 Perfil de gustos | 🚧 | Eventos y stats listos (con género/duración); sin pesos aprendidos. |
-| DJ-D2 Radar de salud | 💡 | No existe. |
+| DJ-D2 Radar de salud | 🚧 | `Estado de biblioteca` informa metadatos incompletos, letra, portada y archivos no legibles; excluye el baúl. Faltan bitrate/nombres sucios/score. |
 | DJ-D3 Sesión de rescate | 💡 | No existe. |
 | DJ-D4 Modo Cápsula | 💡 | No existe. |
-| DJ-V-A…E y DJ-V-STT | 💡 | Voz/STT no implementados; el selector de voz no existe y no hay dependencias TTS. |
+| DJ-V-A…E y DJ-V-STT | 🚧 | Campo y STT push-to-talk visibles; TTS del sistema opt-in apagado por defecto. Falta voz neuronal local y validación de dispositivo. |
 
 ---
 
@@ -170,7 +170,7 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 
 ## 4. Gaps documentados que quedan (no se implementaron en esta pasada)
 
-- **A2/C6**: detección automática de artista erróneo (Shazam/IA + MusicBrainz cross-check).
+- **A2/C6**: ampliar la detección de discrepancias al análisis revisable por lote; el editor individual ya ofrece sugerencias de alta confianza vía AcoustID.
 - **A4**: ReplayGain y edición de nombres arbitrarios de campos custom; BPM, comentario y cinco slots `CUSTOM1`–`CUSTOM5` ya se editan individualmente y por lotes.
 - **A7**: backup/restauración portátil de solo tags (el undo individual ya existe).
 - **A8**: validación final de escritura por SAF/MediaStore en archivos reales sin path legible.
@@ -178,22 +178,35 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 - **C1**: validar fpcalc en dispositivo y sustituirlo por una alternativa moderna si la ABI antigua no carga.
 - **I3**: ampliar la suite Android/instrumentación y ejecutar las pruebas locales JUnit.
 - **I5**: caché binaria dedicada de portadas y barrido periódico (ya existe metadatos/letras con TTL y caché disco Glide).
-- **DJ**: adaptativo A1, cálculo A2 (la tabla existe), A3/A4, UI de sesiones y controles B1–B6, clustering C2, pesos D1, radar/cápsula D2–D4 y voz/STT.
+- **DJ**: adaptativo A1, cálculo DSP A2 (la tabla existe), A3/A4, filtros por idioma y similitud offline B2/B3, clustering C2, pesos D1, radar/cápsula D2–D4 y voz/STT. La UI de sesión, perfiles, filtros ponderados disponibles y controles deterministas ya se añadieron después de esta auditoría; ver addendum §7.
 - **E1**: verificar en dispositivo real que Pano Scrobbler recibe los broadcasts.
 - **G5**: ecualizador interno. **G8**: la entidad Room `BlackListStoreEntity` quedó obsoleta (se puede limpiar en otra pasada).
 
 ## 5. Cómo probar lo corregido en el teléfono
 
-1. **Duplicados**: Home → ⋮ → «Duplicados por huella» → «Escanear duplicados». Durante el escaneo, «Cancelar» debe cortar el progreso (no sigue procesando en segundo plano).
+1. **Duplicados**: Home → «Herramientas musicales» → «Duplicados por huella» → «Escanear duplicados». Durante el escaneo, «Cancelar» debe cortar el progreso (no sigue procesando en segundo plano).
 2. **Tags avanzados**: abrir el editor individual y el editor por lotes; probar BPM, comentario y `CUSTOM1`–`CUSTOM5`, confirmar el preview, aplicar y probar «Deshacer» por archivo.
 3. **Limpieza de títulos**: seleccionar varias canciones (o un álbum) → menú de selección → «Editar tags de varios» → «Limpiar títulos». Ver el preview, aplicar y probar «Deshacer».
 4. **Renombrar**: seleccionar varias canciones → «Renombrar archivos» (además de playlists, ahora también en álbumes/artistas/carpetas).
-5. **Wrapped**: reproducir algunas canciones con género etiquetado → menú ⋮ → Estadísticas → «Top géneros» debe listar géneros; la tarjeta de emociones debe moverse del vacío.
+5. **Wrapped**: reproducir algunas canciones con género etiquetado → Home → «Herramientas musicales» → Estadísticas → «Top géneros» debe listar géneros; la tarjeta de emociones debe moverse del vacío.
 6. **Scrobbling**: Ajustes → Scrobbling, cargar token de ListenBrainz (o claves Last.fm) → reproducir una canción completa y confirmar en el perfil; una canción del baúl no debe enviarse salvo opt-in.
-7. **AcoustID**: editor de una canción → «Identificar con AcoustID» con key cargada; la UI debe mostrar el error de límite en vez de colgarse si el servicio responde 429.
+7. **AcoustID**: editor de una canción → botón visible «Identificar» con key cargada; la UI debe mostrar el error de límite en vez de colgarse si el servicio responde 429.
+8. **Herramientas visibles**: Home → «Herramientas musicales»; abrir Identificar, Sesiones DJ, Duplicados, Estadísticas y Actividad. En el editor individual, probar los botones Buscar datos, Identificar, Análisis DJ y Analizar audio; cada uno debe abrir el mismo flujo que su opción anterior del menú ⋮.
 
 ## 6. Verificación de compilación y entrega
 
 - Build de auditoría (espejo `FisioMirror/RetroMusicPlayer-build`, workflow `build-apk.yml`, `app:assembleNormalDebug`): **pendiente de cierre** — el run, el commit y el SHA-256 del APK se registran acá al terminar la compilación.
 - El primer dispatch (run `50964863435`) falló por una **falla transitoria de resolución del plugin KSP** (`com.google.devtools.ksp:2.1.21-2.0.1`, no encontrado en los repositorios) antes de compilar; se relanzó sin cambios de código.
 - `./gradlew lint` y `app:assemble` release (los de `android.yml`) **no** se ejecutaron en el espejo: siguen pendientes de verificación.
+
+## 7. Addendum — Smart Mixes y enriquecimiento (main)
+
+Esta sección registra trabajo posterior a la base auditada arriba; no sustituye sus resultados ni declara la nueva oleada compilada.
+
+- `DjSessionActivity` ofrece perfiles Gym/Madrugada/Enfoque/Fiesta, filtros de género/década/BPM/mood y orden ponderado. Las pistas con atributos ausentes reciben puntuación neutral y no se descartan.
+- El enriquecimiento manual reutiliza MusicBrainz con fallback iTunes/Deezer, AcoustID y YAMNet local. NVIDIA AI es opcional: API key del usuario protegida con Android Keystore y confirmación por consulta; solo recibe los tags locales mostrados, no resultados de búsquedas, audio, rutas ni letras. Las propuestas cloud quedan explícitamente sin verificar; se revisan en el editor y nunca se escriben solas.
+- Home muestra accesos directos a identificación, Sesiones DJ, duplicados, estadísticas y Actividad; el editor de canciones deja a la vista búsqueda de metadatos, identificación por huella y análisis local/DJ. Los accesos y el menú reutilizan un lanzador compartido para no divergir de destino.
+- Si el enriquecimiento DJ no encuentra datos, mantiene la pista en la mezcla con scoring neutral y expone «Abrir editor de tags», desde donde se pueden probar las acciones visibles de metadata/huella/audio sin abandonar el flujo.
+- DJ IA incluye campo de texto visible y botón push-to-talk para los cuatro comandos principales; reconoce frases deterministas y nunca escucha en segundo plano. El TTS usa la voz del sistema únicamente cuando se activa en Ajustes → DJ IA; de no existir voz adecuada, permanece en modo nota/silencio.
+- UX1 añade una bandeja local accesible desde Home y el menú, con marcas de lectura y borrado confirmado. Guarda solo tipos de evento y marcas de tiempo en historial atómico limitado a 100 entradas; integra análisis/enriquecimiento DJ y descargas de modelos, sin conservar tags, nombres ni rutas. Falta integrar respaldos y scrobbling.
+- Permanecen pendientes el eje idioma, similitud offline/vectorial y cálculo DSP de BPM/loudness no presentes en tags. Build y pruebas de esta oleada aún no están verificados por el bloqueo de resolución de plugins Gradle descrito en la sesión de implementación.

@@ -24,10 +24,9 @@ import kotlin.random.Random
 /**
  * I4 — Limitador de velocidad y reintentos para las APIs de metadatos.
  *
- * Sin esto, editar una carpeta grande nos banshea: MusicBrainz pide ~1 req/s y
- * LRCLIB unos 45 req/min, y ambos devuelven 429/503 (a veces con `Retry-After`)
- * cuando los superás. Acá se centraliza la cortesía para que ningún llamador
- * tenga que recordarla.
+ * Sin esto, editar una carpeta grande nos banshea: MusicBrainz pide ~1 req/s,
+ * LRCLIB unos 45 req/min, y los catálogos iTunes/Deezer también limitan consultas.
+ * Se centraliza la cortesía y los reintentos para no inundar servicios externos.
  *
  * Dos piezas:
  *  - [acquire]: espera el intervalo mínimo entre llamadas de una misma clave
@@ -44,6 +43,9 @@ object HttpRateLimiter {
     const val LRCLIB = "lrclib"
     const val COVER_ART = "coverart"
     const val ACOUSTID = "acoustid"
+    const val ITUNES = "itunes"
+    const val DEEZER = "deezer"
+    const val NVIDIA_AI = "nvidia_ai"
 
     /** MusicBrainz: 1 req/s es su guía oficial. */
     const val MUSICBRAINZ_INTERVAL_MS = 1100L
@@ -53,6 +55,9 @@ object HttpRateLimiter {
 
     /** Cover Art Archive / Deezer / iTunes: más tolerantes, pero no los inundamos. */
     const val COVER_ART_INTERVAL_MS = 700L
+    const val ITUNES_INTERVAL_MS = 700L
+    const val DEEZER_INTERVAL_MS = 700L
+    const val NVIDIA_AI_INTERVAL_MS = 1100L
 
     /** AcoustID: recomienda ≤3 req/s; 400 ms entre llamadas deja margen. */
     const val ACOUSTID_INTERVAL_MS = 500L

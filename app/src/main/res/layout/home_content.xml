@@ -24,6 +24,10 @@
         android:id="@+id/abs_playlists"
         layout="@layout/abs_playlists" />
 
+    <include
+        android:id="@+id/quick_tools"
+        layout="@layout/item_quick_tools" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -67,7 +67,24 @@
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
+        android:title="@string/nvidia_ai_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="nvidia_ai_metadata"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/nvidia_ai_summary"
+        android:title="@string/nvidia_ai_key_manage" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
         android:title="@string/dj_ia_settings_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:key="dj_ia_voice_enabled"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_ia_voice_summary"
+        android:title="@string/dj_ia_voice_title"
+        app:icon="@drawable/ic_mic" />
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
         android:key="dj_ia_note"

@@ -37,7 +37,7 @@
 | ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
 | A1 | Limpieza de títulos | jaudiotagger batch + regex (`TitleCleaner`, quita `(Official Video)`, `[LYRICS]`, `320kbps`, `HD`, `Official Audio`) | **Implementado**: botón «Limpiar títulos» en `BatchTagEditorActivity` con preview y undo por snapshot; patrones configurables queda como mejora | ✅ · 🟢 |
-| A2 | Corregir artista | MusicBrainz `recording/?query=` + Deezer search; puntuar por título+duración | Score de confianza; modo batch "auto-corregir si score>umbral"; log de cambios | 🚧 · 🟡 |
+| A2 | Corregir artista | AcoustID fingerprint + coincidencia exacta del título y score ≥85% | Aviso revisable en el editor; confirmación explícita, sin escritura automática, evento local sin datos de canción; falta modo lote | 🚧 · 🟡 |
 | A3 | Álbum/año/track/disco | MusicBrainz release-group por MBID; fallback Deezer/iTunes | Auto-rellenar campos vacíos desde el mejor match; normalizar año/track | ✅/🟡 |
 | A4 | **Editor avanzado** | jaudiotagger: campos existentes + ReplayGain (`TXXX:replaygain_track_gain`), BPM (`TXXX:TBPM`/`TBPM`), comment, custom (`FieldKey` extra) | **Batch + diff/preview + undo implementados** (`BatchTagEditorActivity`, accesible desde la selección múltiple); faltan ReplayGain, BPM, comment y custom; autocompletar álbum/artista/género desde MusicBrainz | 🚧 · 🟡 |
 | A5 | Portadas máxima calidad | CAA `coverartarchive.org/release/{mbid}/front-500` → Deezer `cover_xl` (1000px) → iTunes (600/1000px) | Cadena de fallback automática; resize; quitar portada; desde galería; cache disco TTL (pendiente, I5) | ✅ · 🟡 |
@@ -75,7 +75,7 @@
 | C3 | Reconocimiento del entorno | `AudioRecord` (mic) o `AudioPlaybackCapture` (API 29+) | Botón "reconocer" que graba ~10s; permiso `RECORD_AUDIO`; opt-in | 💡 · 🔴 |
 | C4 | Dedup por huella | Chromaprint (C1) + **distancia Hamming** entre fingerprints (`FingerprintDecoder`, umbral 0.30) | **Implementado**: `DuplicateScanRepository` + `DuplicateScanActivity` (menú ⋮), cancelación cooperativa; nunca borra ni mueve (Regla 9) | ✅ · 🟡 |
 | C5 | Archivos sin metadata | Flujo C1→AcoustID→MB para "no match" | **Parcial**: aviso de «sin coincidencias» en el editor; falta la pantalla/cola de "sin identificar" y reintento con IA (C2) | 🚧 · 🟡 |
-| C6 | Artista erróneo | IA (C2) + MusicBrainz cross-check | Detectar discrepancia artista-tag vs artista-recording; sugerir corrección | 💡 · 🟡 |
+| C6 | Artista erróneo | AcoustID identifica por huella; discrepancia de artista solo si coincide título y score ≥85% | Sugerir artista alternativo en el editor y esperar confirmación; análisis completo de biblioteca sigue pendiente | 🚧 · 🟡 |
 
 **Dependencias C (a agregar):**
 - `implementation("com.github.QuickLyric:fpcalc-android:1.0.1")` — **integrado** (JitPack ya está en `settings.gradle.kts`).
@@ -158,7 +158,7 @@
 | DJ-A2 | BPM / key / LUFS | C: tags ID3/Vorbis + energía por densidad/pico; B: ventana 30–45 s; A: DSP en background | Tabla `dj_audio_features` creada (migración 26→27, vacía); falta el cálculo y persistir al escanear; muestrear para bibliotecas grandes | 🚧 · 🟡 |
 | DJ-A3 | Álbumes continuos | Regla por `album`+`disc`: sin crossfade dentro del álbum | Añadir heurística para Live/DJ set/conceptual | 💡 · 🟢 |
 | DJ-A4 | Silencios e intro/outro | Umbrales fijos como default; marcadores en metadata, nunca borrar audio | A/B: umbrales configurables y marcadores editables | 💡 · 🟢 |
-| DJ-B1–B2 | Bloques + Smart Mixes | Bloques fijos y filtros duros (género/década/BPM/idioma/mood); B: scoring ponderado | `DjSessionActivity` muestra bloques Calentamiento/Pico/Cierre y controla salto entre ellos; filtros por género/década/BPM/idioma y perfiles gym/madrugada/enfoque/fiesta pendientes | 🚧 · 🟡 |
+| DJ-B1–B2 | Bloques + Smart Mixes | Bloques locales y scoring ponderado; metadata desconocida neutral | `DjSessionActivity`: perfiles gym/madrugada/enfoque/fiesta, filtros de género/década/BPM/mood; idioma pendiente. Enriquecimiento manual: MusicBrainz→iTunes→Deezer, AcoustID, YAMNet local y NVIDIA AI opt-in; build pendiente | 🚧 · 🟡 |
 | DJ-B3–B4 | Similitud + anti-fatiga | B: scoring ponderado; C: aleatorio inteligente; anti-fatiga como filtro final | Scoring básico por energía y regla anti-fatiga en `DjIaEngine.buildMix`; faltan vectores y UI; no repetir artista/álbum seguido, balancear duración | 🚧 · 🟡 |
 | DJ-B5–B6 | Controles en vivo + curaduría temporal | Cuatro botones deterministas; planificador de duración y momento del día | `DjIaEngine.applyLiveCommand` y `maxMinutes` en el motor; faltan botones UI y planificador por momento del día; texto libre solo con LLM | 🚧 · 🟢 |
 | DJ-C1 | Clasificador local | MediaPipe Tasks Audio + YAMNet (4,13 MB, log-mel interno) | **Implementado y cableado**: `AudioTagService` + `AudioModelDownloader` + botón «Analizar audio con IA» en el editor y descarga en Ajustes → DJ IA; minSdk 28 → degrada con aviso en <28; mood = beta | ✅ · 🔴 |
@@ -188,3 +188,9 @@ Fuente de estos hallazgos: `docs/PLAN_BC_FUNCIONES_DIFICILES.md` (verificado 21-
 4. **Rate limits + cache** (I4/I5): interceptor central + caché por MBID/track.
 5. **Verificar antes de "hecho"** (Regla 10): compilar en CI, migraciones Room probadas, probar red offline.
 6. **UI armonizada:** mismos attrs/componentes/tema que RetroMusicPlayer; nada "injertado".
+
+## K. Experiencia y personalización
+
+| ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
+|---|---|---|---|---|
+| UX1 | Bandeja de actividad dentro de la app | Historial local acotado, persistido atómicamente y accesible desde el menú principal | Primer cableado: resultados/errores del análisis, enriquecimiento y descargas de modelos DJ; marcar leídas y borrar con confirmación. Sin títulos/artistas/rutas. Faltan integraciones de backups y scrobbling, además de preferencias por categoría | 🚧 · 🟡 |

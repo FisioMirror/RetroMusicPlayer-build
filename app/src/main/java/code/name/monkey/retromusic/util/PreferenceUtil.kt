@@ -139,6 +139,8 @@ import java.io.File
 object PreferenceUtil {
     private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(App.getContext())
 
+    val djVoiceEnabled get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
+
     val defaultCategories = listOf(
         CategoryInfo(CategoryInfo.Category.Home, true),
         CategoryInfo(CategoryInfo.Category.Songs, true),

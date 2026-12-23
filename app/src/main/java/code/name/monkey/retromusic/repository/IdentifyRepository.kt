@@ -23,6 +23,8 @@ import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.Normalizer
+import java.util.Locale
 
 /** Resultado de identificar un archivo. Nunca expone credenciales ni la huella cruda. */
 data class IdentifyResult(
@@ -43,6 +45,45 @@ data class IdentifiedTrack(
     val score: Float,
     val durationSeconds: Int
 )
+
+internal fun hasHighConfidenceArtistMismatch(
+    currentTitle: String,
+    currentArtist: String,
+    identified: IdentifiedTrack
+): Boolean {
+    val identifiedTitle = identified.title ?: return false
+    val identifiedArtist = identified.artist ?: return false
+    if (identified.score < MIN_ARTIST_MISMATCH_SCORE) return false
+
+    val normalizedCurrentTitle = normalizeIdentity(currentTitle)
+    if (normalizedCurrentTitle.isBlank() ||
+        normalizedCurrentTitle != normalizeIdentity(identifiedTitle)
+    ) {
+        return false
+    }
+
+    val normalizedIdentifiedArtist = normalizeIdentity(identifiedArtist)
+    if (normalizedIdentifiedArtist.isBlank()) return false
+
+    val normalizedCurrentArtist = normalizeIdentity(currentArtist)
+    if (normalizedCurrentArtist.isBlank() || normalizedCurrentArtist == normalizedIdentifiedArtist) {
+        return false
+    }
+    val artistCredits = currentArtist.split(ARTIST_CREDIT_SEPARATOR)
+        .map(::normalizeIdentity)
+        .filter(String::isNotBlank)
+    return normalizedIdentifiedArtist !in artistCredits
+}
+
+private fun normalizeIdentity(value: String): String =
+    Normalizer.normalize(value.trim(), Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+        .lowercase(Locale.ROOT)
+        .filter(Char::isLetterOrDigit)
+
+private const val MIN_ARTIST_MISMATCH_SCORE = 85f
+private val ARTIST_CREDIT_SEPARATOR =
+    Regex("""(?i)\s*(?:[,;]|&|\bfeat(?:uring)?\.?|\bft\.?|\bwith\b|\band\b)\s*""")
 
 /**
  * C1 — Orquesta: huella Chromaprint local → AcoustID → (opcional) MusicBrainz.

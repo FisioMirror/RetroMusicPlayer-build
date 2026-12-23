@@ -149,6 +149,10 @@ No se detectaron MusicBrainz, Discogs ni Last.fm en el APK.
 - Backend propio: `http://automatag.com/api/get_best_match.php?`, `get_fingerprint.php?d=`, `submit.php?`, `feedback.php`, `log.php`, `verify_purchase.php`.
 - Fuentes externas: Deezer (`api.deezer.com/2.0`), iTunes (`itunes.apple.com/search` con país configurable `itunesCountries`), Firebase (Analytics/Crashlytics/Remote Config), AdMob, Google Play Billing.
 
+## 8. Decisión de UX para la bandeja local
+
+La referencia tiene una pestaña de preferencias de notificaciones y un `NotificationService` push de Firebase; no hay evidencia en los recursos/clases revisados de una bandeja local de resultados de operaciones. La bandeja de actividad UX1 es una extensión propia para análisis, enriquecimiento y descargas locales: no replica push/telemetría ni guarda metadata de canciones.
+
 > Corregido respecto al análisis inicial con solo `strings`: **MusicBrainz SÍ está presente** en el APK (clase `MusicbrainzItem`), no solo AcoustID/Chromaprint.
 
 ## 8. Limitaciones del análisis

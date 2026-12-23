@@ -19,4 +19,9 @@ class HomeBinding(
     val recyclerView = homeBinding.homeContent.recyclerView
     val titleWelcome = homeBinding.imageLayout.titleWelcome
     val suggestions = homeBinding.homeContent.suggestions
+    val quickIdentify = homeBinding.homeContent.quickTools.quickIdentify
+    val quickDjSessions = homeBinding.homeContent.quickTools.quickDjSessions
+    val quickDuplicates = homeBinding.homeContent.quickTools.quickDuplicates
+    val quickStats = homeBinding.homeContent.quickTools.quickStats
+    val quickActivity = homeBinding.homeContent.quickTools.quickActivity
 }

@@ -16,15 +16,30 @@ package code.name.monkey.retromusic.network
 
 import android.net.Uri
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 private const val COVER_USER_AGENT = "RetroMusicPlayer-DJIA/1.0 (offline local player)"
+
+data class OnlineTrackCandidate(
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    val year: Int?,
+    val genre: String?,
+    val durationSeconds: Int?,
+    val coverUrl: String?,
+    val source: String
+)
 
 /**
  * A5 — Cadena de fallback de portadas (de mayor a menor fidelidad al release):
@@ -42,6 +57,21 @@ private const val COVER_USER_AGENT = "RetroMusicPlayer-DJIA/1.0 (offline local p
  */
 class CoverArtService private constructor(private val client: OkHttpClient) {
 
+    /**
+     * TagFlow parity — query direct music catalogs when MusicBrainz has no confident match.
+     * iTunes is tried before Deezer; callers score all returned candidates against the local
+     * title, artist, and duration before presenting any suggestion.
+     */
+    suspend fun searchTrackCandidates(title: String, artist: String): List<OnlineTrackCandidate> =
+        withContext(Dispatchers.IO) {
+            if (title.isBlank()) return@withContext emptyList()
+            val term = listOf(title, artist).filter(String::isNotBlank).joinToString(" ")
+            buildList {
+                searchITunesTracks(term).forEach(::add)
+                searchDeezerTracks(term).forEach(::add)
+            }
+        }
+
     suspend fun fetchBestCover(
         mbid: String? = null,
         title: String,
@@ -58,6 +88,8 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
 
             // firstOrNull con validación diferida: se prueba cada URL en orden de la cadena.
             candidates.keys.firstOrNull { isImageUrl(it) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Best-effort: la app funciona sin portada online.
             null
@@ -68,12 +100,15 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
     fun iTunesUrl(term: String): String =
         "https://itunes.apple.com/search?term=${Uri.encode(term)}&entity=album&limit=1"
 
+    private fun iTunesTrackUrl(term: String): String =
+        "https://itunes.apple.com/search?term=${Uri.encode(term)}&entity=song&limit=5"
+
     private suspend fun deezerCoverUrl(title: String, artist: String?): String? {
         // Búsqueda simple por palabras (la sintaxis avanzada `artist:"" track:""` devuelve
         // demasiados vacíos en la práctica). El scoring ya lo hizo MusicBrainz antes de acá.
         val term = listOf(title, artist).filter { !it.isNullOrBlank() }.joinToString(" ")
         val url = "https://api.deezer.com/search?q=${Uri.encode(term)}&limit=1"
-        val json = getJson(url) ?: return null
+        val json = getJson(url, HttpRateLimiter.DEEZER, HttpRateLimiter.DEEZER_INTERVAL_MS) ?: return null
         val album = JsonParser.parseString(json).asJsonObject
             .getAsJsonArray("data")?.firstOrNull()?.asJsonObject
             ?.getAsJsonObject("album") ?: return null
@@ -85,7 +120,11 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
     private suspend fun iTunesArtworkUrl(title: String, artist: String?): String? {
         val term = listOf(title, artist).filter { !it.isNullOrBlank() }.joinToString(" ")
         if (term.isBlank()) return null
-        val json = getJson(iTunesUrl(term)) ?: return null
+        val json = getJson(
+            iTunesUrl(term),
+            HttpRateLimiter.ITUNES,
+            HttpRateLimiter.ITUNES_INTERVAL_MS
+        ) ?: return null
         val artwork = JsonParser.parseString(json).asJsonObject
             .getAsJsonArray("results")?.firstOrNull()?.asJsonObject
             ?.get("artworkUrl100")?.asString?.takeIf { it.isNotBlank() } ?: return null
@@ -93,14 +132,114 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
         return artwork.replace("100x100bb", "1000x1000bb")
     }
 
-    private suspend fun getJson(url: String): String? = try {
-        val request = Request.Builder().url(url).header("User-Agent", COVER_USER_AGENT).build()
-        client.newCall(request).execute().use { response ->
-            if (response.isSuccessful) response.body?.string() else null
+    private suspend fun searchITunesTracks(term: String): List<OnlineTrackCandidate> {
+        val json = getJson(
+            iTunesTrackUrl(term),
+            HttpRateLimiter.ITUNES,
+            HttpRateLimiter.ITUNES_INTERVAL_MS
+        ) ?: return emptyList()
+        return try {
+            JsonParser.parseString(json).asJsonObject
+                .getAsJsonArray("results")
+                ?.mapNotNull { item ->
+                    val track = item.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                    OnlineTrackCandidate(
+                        title = track.stringOrNull("trackName"),
+                        artist = track.stringOrNull("artistName"),
+                        album = track.stringOrNull("collectionName"),
+                        year = track.stringOrNull("releaseDate")?.take(4)?.toIntOrNull(),
+                        genre = track.stringOrNull("primaryGenreName"),
+                        durationSeconds = track.numberOrNull("trackTimeMillis")?.div(1000L)?.toInt(),
+                        coverUrl = track.stringOrNull("artworkUrl100")
+                            ?.replace("100x100bb", "1000x1000bb"),
+                        source = "iTunes"
+                    )
+                }
+                .orEmpty()
+        } catch (e: Exception) {
+            emptyList()
         }
-    } catch (e: Exception) {
-        null
     }
+
+    private suspend fun searchDeezerTracks(term: String): List<OnlineTrackCandidate> {
+        val json = getJson(
+            "https://api.deezer.com/search?q=${Uri.encode(term)}&limit=5",
+            HttpRateLimiter.DEEZER,
+            HttpRateLimiter.DEEZER_INTERVAL_MS
+        ) ?: return emptyList()
+        return try {
+            JsonParser.parseString(json).asJsonObject
+                .getAsJsonArray("data")
+                ?.mapNotNull { item ->
+                    val track = item.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                    val artist = track.get("artist")
+                        ?.takeIf { it.isJsonObject }
+                        ?.asJsonObject
+                    val album = track.get("album")
+                        ?.takeIf { it.isJsonObject }
+                        ?.asJsonObject
+                    OnlineTrackCandidate(
+                        title = track.stringOrNull("title"),
+                        artist = artist?.stringOrNull("name"),
+                        album = album?.stringOrNull("title"),
+                        year = album?.stringOrNull("release_date")?.take(4)?.toIntOrNull(),
+                        genre = null,
+                        durationSeconds = track.numberOrNull("duration")?.toInt(),
+                        coverUrl = album?.stringOrNull("cover_xl")
+                            ?: album?.stringOrNull("cover_big"),
+                        source = "Deezer"
+                    )
+                }
+                .orEmpty()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun getJson(
+        url: String,
+        service: String,
+        intervalMs: Long
+    ): String? {
+        repeat(MAX_ATTEMPTS) { attempt ->
+            HttpRateLimiter.acquire(service, intervalMs)
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", COVER_USER_AGENT)
+                    .build()
+                var retryAfterMs = 0L
+                val body = client.newCall(request).execute().use { response ->
+                    if (response.code in RETRYABLE_CODES) {
+                        retryAfterMs = response.header("Retry-After")
+                            ?.toLongOrNull()
+                            ?.times(1000L)
+                            ?: 0L
+                        null
+                    } else if (response.isSuccessful) {
+                        response.body?.string()
+                    } else {
+                        return null
+                    }
+                }
+                if (retryAfterMs == 0L && body != null) return body
+                if (attempt == MAX_ATTEMPTS - 1) return null
+                val backoffMs = retryAfterMs.takeIf { it > 0L }
+                    ?: BASE_RETRY_MS * (1L shl attempt)
+                delay(backoffMs + Random.nextLong(0L, RETRY_JITTER_MS))
+            } catch (e: IOException) {
+                if (attempt == MAX_ATTEMPTS - 1) return null
+                delay(BASE_RETRY_MS * (1L shl attempt) + Random.nextLong(0L, RETRY_JITTER_MS))
+            }
+        }
+        return null
+    }
+
+    private fun com.google.gson.JsonObject.stringOrNull(key: String): String? =
+        get(key)?.takeIf { !it.isJsonNull }?.asString?.takeIf(String::isNotBlank)
+
+    private fun com.google.gson.JsonObject.numberOrNull(key: String): Long? =
+        get(key)?.takeIf { !it.isJsonNull }?.asLong
 
     /**
      * Valida que la URL sirva una imagen sin cargarla en memoria.
@@ -123,6 +262,8 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
                 false
             }
         }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         false
     }
@@ -137,6 +278,11 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
     }
 
     companion object {
+        private const val MAX_ATTEMPTS = 3
+        private const val BASE_RETRY_MS = 1000L
+        private const val RETRY_JITTER_MS = 400L
+        private val RETRYABLE_CODES = setOf(429, 503, 502, 408)
+
         /** URL directa de Cover Art Archive para un MBID de release. */
         fun caaUrl(mbid: String): String =
             "https://coverartarchive.org/release/${mbid.trim()}/front-500"
