@@ -210,18 +210,18 @@ class VaultRepository(
         } catch (e: Exception) {
             -1L
         }
+    }
 
-        private fun getDuration(uri: Uri): Long {
-            val retriever = MediaMetadataRetriever()
-            return try {
-                retriever.setDataSource(context, uri)
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                    ?.toLongOrNull() ?: -1L
-            } catch (_: Exception) {
-                -1L
-            } finally {
-                retriever.release()
-            }
+    private fun getDuration(uri: Uri): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: -1L
+        } catch (_: Exception) {
+            -1L
+        } finally {
+            retriever.release()
         }
     }
 

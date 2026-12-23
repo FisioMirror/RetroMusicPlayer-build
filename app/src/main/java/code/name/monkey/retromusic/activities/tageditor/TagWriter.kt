@@ -152,8 +152,6 @@ class TagWriter {
                 }
                 writeSucceeded
             }
-        }
-
         @RequiresApi(Build.VERSION_CODES.R)
         suspend fun writeTagsToFilesR(context: Context, info: AudioTagInfo): List<File> =
             withContext(Dispatchers.IO) {

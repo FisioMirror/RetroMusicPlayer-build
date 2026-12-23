@@ -138,8 +138,8 @@ class AudioIdentifyActivity : AppCompatActivity() {
         }
     }
 
-    private fun copyToCache(uri: Uri): File? =
-        try {
+    private fun copyToCache(uri: Uri): File? {
+        return try {
             val name = "identify-${System.currentTimeMillis()}.audio"
             val target = File(cacheDir, name)
             contentResolver.openInputStream(uri)?.use { input ->
@@ -321,7 +321,7 @@ private class IdentifyResultAdapter(
         }
     }
 
-    private class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val title: TextView = view.findViewById(android.R.id.text1)
         val detail: TextView = view.findViewById(android.R.id.text2)
     }

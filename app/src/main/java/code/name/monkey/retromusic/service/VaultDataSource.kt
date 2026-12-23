@@ -36,7 +36,7 @@ class VaultDataSource(private val context: Context) : DataSource.Factory {
 
     override fun createDataSource(): DataSource = RoutedDataSource(context.applicationContext)
 
-    private class RoutedDataSource(context: Context) : DataSource {
+    private class RoutedDataSource(private val context: Context) : DataSource {
         private val defaultFactory = DefaultDataSource.Factory(context)
         private val transferListeners = mutableListOf<TransferListener>()
         private var delegate: DataSource? = null

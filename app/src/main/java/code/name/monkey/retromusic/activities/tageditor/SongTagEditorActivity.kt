@@ -152,13 +152,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.discNumberText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.lyricsText.appHandleColor().doAfterTextChanged { dataChanged() }
         binding.songComposerText.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.bpmText.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.commentText.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.customTag1Text.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.customTag2Text.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.customTag3Text.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.customTag4Text.appHandleColor().doAfterTextChanged { dataChanged() }
-        binding.customTag5Text.appHandleColor().doAfterTextChanged { dataChanged() }
+        binding.bpmText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.commentText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.customTag1Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.customTag2Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.customTag3Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.customTag4Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.customTag5Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.quickMetadata.setOnClickListener { startMetadataSearch() }
         binding.quickIdentify.setOnClickListener { startIdentification() }
         binding.quickDjAnalyze.setOnClickListener { startDjAnalyze() }
@@ -176,13 +176,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.discNumberText.setText(discNumber)
         binding.lyricsText.setText(lyrics)
         binding.songComposerText.setText(composer)
-        binding.bpmText.setText(bpm)
-        binding.commentText.setText(comment)
-        binding.customTag1Text.setText(customTag1)
-        binding.customTag2Text.setText(customTag2)
-        binding.customTag3Text.setText(customTag3)
-        binding.customTag4Text.setText(customTag4)
-        binding.customTag5Text.setText(customTag5)
+        binding.bpmText?.setText(bpm)
+        binding.commentText?.setText(comment)
+        binding.customTag1Text?.setText(customTag1)
+        binding.customTag2Text?.setText(customTag2)
+        binding.customTag3Text?.setText(customTag3)
+        binding.customTag4Text?.setText(customTag4)
+        binding.customTag5Text?.setText(customTag5)
         logD(songTitle + songYear)
     }
 
@@ -236,40 +236,45 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         fieldKeyValueMap[FieldKey.LYRICS] = binding.lyricsText.text.toString()
         fieldKeyValueMap[FieldKey.ALBUM_ARTIST] = binding.albumArtistText.text.toString()
         fieldKeyValueMap[FieldKey.COMPOSER] = binding.songComposerText.text.toString()
-        addAdvancedField(FieldKey.BPM, binding.bpmText.text.toString(), bpm, fieldKeyValueMap)
+        addAdvancedField(
+            FieldKey.BPM,
+            binding.bpmText?.text?.toString() ?: bpm.orEmpty(),
+            bpm,
+            fieldKeyValueMap
+        )
         addAdvancedField(
             FieldKey.COMMENT,
-            binding.commentText.text.toString(),
+            binding.commentText?.text?.toString() ?: comment.orEmpty(),
             comment,
             fieldKeyValueMap
         )
         addAdvancedField(
             FieldKey.CUSTOM1,
-            binding.customTag1Text.text.toString(),
+            binding.customTag1Text?.text?.toString() ?: customTag1.orEmpty(),
             customTag1,
             fieldKeyValueMap
         )
         addAdvancedField(
             FieldKey.CUSTOM2,
-            binding.customTag2Text.text.toString(),
+            binding.customTag2Text?.text?.toString() ?: customTag2.orEmpty(),
             customTag2,
             fieldKeyValueMap
         )
         addAdvancedField(
             FieldKey.CUSTOM3,
-            binding.customTag3Text.text.toString(),
+            binding.customTag3Text?.text?.toString() ?: customTag3.orEmpty(),
             customTag3,
             fieldKeyValueMap
         )
         addAdvancedField(
             FieldKey.CUSTOM4,
-            binding.customTag4Text.text.toString(),
+            binding.customTag4Text?.text?.toString() ?: customTag4.orEmpty(),
             customTag4,
             fieldKeyValueMap
         )
         addAdvancedField(
             FieldKey.CUSTOM5,
-            binding.customTag5Text.text.toString(),
+            binding.customTag5Text?.text?.toString() ?: customTag5.orEmpty(),
             customTag5,
             fieldKeyValueMap
         )
