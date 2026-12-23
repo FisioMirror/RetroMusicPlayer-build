@@ -316,7 +316,6 @@ class TagWriter {
                 }
                 cacheFiles
             }
-    }
 
         /**
          * Escribe los campos ReplayGain extra (no son [FieldKey]) según el tipo de tag:
@@ -393,4 +392,5 @@ class TagWriter {
                 Log.e("TagWriter", "No se pudo actualizar SYLT", e)
             }
         }
+    }
 }
