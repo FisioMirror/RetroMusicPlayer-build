@@ -33,6 +33,14 @@
             android:text="@string/identify_scan_missing" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnScanArtists"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/artist_mismatch_scan_button" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancelScan"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"

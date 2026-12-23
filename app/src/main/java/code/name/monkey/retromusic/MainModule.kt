@@ -258,6 +258,14 @@ private val dataModule = module {
         IdentifyRepository(get(), get(), get())
     }
 
+    // A2 — revisión en lote de discrepancias de artista (AcoustID + MusicBrainz).
+    single {
+        ArtistMismatchScanRepository(
+            androidContext(),
+            get<IdentifyRepository>()
+        )
+    }
+
     // C4 — deduplicación por huella acústica (Hamming).
     single {
         DuplicateScanRepository(

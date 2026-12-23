@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artist_mismatch_scan_button">Revisar artistas en lote</string>
+    <string name="artist_mismatch_title">Revisar artistas en lote</string>
+    <string name="artist_mismatch_scanning">Escaneando… %1$d/%2$d</string>
+    <string name="artist_mismatch_cancelled">Escaneo cancelado</string>
+    <string name="artist_mismatch_none_found">Sin discrepancias encontradas</string>
+    <string name="artist_mismatch_found">%1$d artista(s) con posible artista incorrecto</string>
+    <string name="artist_mismatch_empty">No se encontraron discrepancias</string>
+    <string name="artist_mismatch_keys_missing">Configurá las claves de AcoustID/MusicBrainz en Preferencias → DJ IA antes de revisar artistas.</string>
+    <string name="artist_mismatch_error">Error: %1$s</string>
+    <string name="artist_mismatch_error_unknown">Error inesperado</string>
+    <string name="artist_mismatch_row_detail">%1$s → %2$s</string>
+    <string name="artist_mismatch_row_score">%1$d%%</string>
+    <string name="artist_mismatch_btn_apply">Aplicar artista</string>
+    <string name="artist_mismatch_btn_dismiss">Descartar</string>
+    <string name="artist_mismatch_applied">Artista aplicado</string>
+    <string name="artist_mismatch_apply_failed">No se pudo aplicar el artista</string>
+    <string name="artist_mismatch_summary">%1$d artistas aplicados</string>
+</resources>

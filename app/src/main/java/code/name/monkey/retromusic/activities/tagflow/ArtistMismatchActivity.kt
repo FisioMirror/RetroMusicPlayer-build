@@ -1,0 +1,315 @@
+/*
+ * Copyright (c) 2026 RetroMusicPlayer contributors.
+ *
+ * Licensed under the GNU General Public License v3
+ *
+ * This is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ */
+package code.name.monkey.retromusic.activities.tagflow
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.databinding.ActivityArtistMismatchBinding
+import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.ArtistMismatch
+import code.name.monkey.retromusic.repository.ArtistMismatchScanRepository
+import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.activities.tageditor.TagWriter
+import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jaudiotagger.tag.FieldKey
+import org.koin.android.ext.android.inject
+import java.io.File
+
+/**
+ * A2 — Pantalla de revisión en lote de discrepancias de artista.
+ *
+ * Escanea la biblioteca (o los IDs recibidos en [EXTRA_SONG_IDS]) con
+ * [ArtistMismatchScanRepository] y muestra cada posible artista incorrecto para que el
+ * usuario decida fila a fila: [Aplicar artista] escribe el tag (nunca automático) y
+ * [Descartar] solo quita la fila en memoria.
+ *
+ * Regla del inventario: NUNCA se escriben etiquetas sin un toque explícito del usuario.
+ */
+class ArtistMismatchActivity : AppCompatActivity() {
+
+    /** IDs de canciones a revisar; si falta o está vacía, se escanea toda la biblioteca. */
+    internal const val EXTRA_SONG_IDS = "code.name.monkey.retromusic.EXTRA_SONG_IDS"
+
+    private lateinit var binding: ActivityArtistMismatchBinding
+    private val scanRepository by inject<ArtistMismatchScanRepository>()
+    private val repository by inject<Repository>()
+    private val appActivityRepository by inject<AppActivityRepository>()
+    private val identifyKeys by inject<IdentifyKeyProvider>()
+
+    private val adapter = ArtistMismatchAdapter()
+    private var scanJob: kotlinx.coroutines.Job? = null
+    private var scanning = false
+    private var appliedCount = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityArtistMismatchBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        setSupportActionBar(binding.toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.title = getString(R.string.artist_mismatch_title)
+
+        binding.list.adapter = adapter
+        binding.list.layoutManager = LinearLayoutManager(this)
+        adapter.onApply = ::onApplyArtist
+        adapter.onDismiss = ::onDismissArtist
+
+        binding.btnCancel.setOnClickListener {
+            if (scanning) {
+                scanRepository.cancel()
+                scanJob?.cancel()
+                setScanning(false)
+                binding.tvStatus.text = getString(R.string.artist_mismatch_cancelled)
+                binding.btnCancel.text = getString(android.R.string.ok)
+                binding.btnCancel.setOnClickListener { finish() }
+            } else {
+                finish()
+            }
+        }
+        binding.toolbar.setNavigationOnClickListener { finishWithSummary() }
+
+        startScan()
+    }
+
+    private fun startScan() {
+        if (identifyKeys.appKey.isBlank()) {
+            setScanning(false)
+            binding.tvStatus.text = getString(R.string.artist_mismatch_keys_missing)
+            binding.btnCancel.text = getString(android.R.string.ok)
+            binding.btnCancel.setOnClickListener { finish() }
+            return
+        }
+
+        setScanning(true)
+        binding.tvStatus.text = getString(R.string.artist_mismatch_scanning, 0, 0)
+        binding.list.visibility = View.GONE
+        binding.tvEmpty.visibility = View.GONE
+
+        val requestedIds = intent.getLongArrayExtra(EXTRA_SONG_IDS)
+
+        scanJob = lifecycleScope.launch {
+            try {
+                val allSongs = repository.allSongs()
+                val songs = if (requestedIds != null && requestedIds.isNotEmpty()) {
+                    val wanted = requestedIds.toSet()
+                    allSongs.filter { it.id in wanted }.sortedBy { it.id }
+                } else {
+                    allSongs.sortedBy { it.id }
+                }
+
+                val mismatches = scanRepository.scan(songs) { done, total ->
+                    runOnUiThread {
+                        binding.tvStatus.text = getString(
+                            R.string.artist_mismatch_scanning, done, total
+                        )
+                    }
+                }
+
+                runOnUiThread {
+                    setScanning(false)
+                    showResults(mismatches)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                runOnUiThread {
+                    setScanning(false)
+                    binding.tvStatus.text = getString(R.string.artist_mismatch_cancelled)
+                    binding.btnCancel.text = getString(android.R.string.ok)
+                    binding.btnCancel.setOnClickListener { finish() }
+                }
+                throw e
+            } catch (e: Exception) {
+                runOnUiThread {
+                    setScanning(false)
+                    binding.tvStatus.text = getString(
+                        R.string.artist_mismatch_error, e.message ?: getString(R.string.artist_mismatch_error_unknown)
+                    )
+                    binding.btnCancel.text = getString(android.R.string.ok)
+                    binding.btnCancel.setOnClickListener { finish() }
+                }
+            }
+        }
+    }
+
+    private fun showResults(mismatches: List<ArtistMismatch>) {
+        adapter.submit(mismatches)
+        if (mismatches.isEmpty()) {
+            binding.tvEmpty.text = getString(R.string.artist_mismatch_empty)
+            binding.tvEmpty.visibility = View.VISIBLE
+            binding.list.visibility = View.GONE
+            binding.tvStatus.text = getString(R.string.artist_mismatch_none_found)
+        } else {
+            binding.tvEmpty.visibility = View.GONE
+            binding.list.visibility = View.VISIBLE
+            binding.tvStatus.text = getString(
+                R.string.artist_mismatch_found, mismatches.size
+            )
+        }
+    }
+
+    private fun updateEmptyState() {
+        if (adapter.itemCount == 0) {
+            binding.tvEmpty.text = getString(R.string.artist_mismatch_empty)
+            binding.tvEmpty.visibility = View.VISIBLE
+            binding.list.visibility = View.GONE
+        }
+    }
+
+    /** Usuario tocó [Aplicar artista]: escribe el tag y registra la actividad. Nunca es automático. */
+    private fun onApplyArtist(mismatch: ArtistMismatch) {
+        val file = File(mismatch.path)
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                TagWriter.writeTagFields(
+                    this@ArtistMismatchActivity,
+                    file,
+                    mapOf(FieldKey.ARTIST to mismatch.suggestedArtist)
+                )
+            }
+            runOnUiThread {
+                if (ok) {
+                    adapter.removeBySongId(mismatch.songId)
+                    appliedCount++
+                    showToast(R.string.artist_mismatch_applied, Toast.LENGTH_SHORT)
+                    updateEmptyState()
+                    try {
+                        recordActivity(AppActivityKind.ARTIST_MISMATCH_SUGGESTED)
+                    } catch (_: Exception) {
+                        // No bloquea la UI si falla el registro de actividad.
+                    }
+                } else {
+                    showToast(R.string.artist_mismatch_apply_failed, Toast.LENGTH_LONG)
+                }
+            }
+        }
+    }
+
+    /** Usuario tocó [Descartar]: quita la fila solo en memoria (no persiste "descartado"). */
+    private fun onDismissArtist(mismatch: ArtistMismatch) {
+        adapter.removeBySongId(mismatch.songId)
+        updateEmptyState()
+    }
+
+    private fun finishWithSummary() {
+        if (appliedCount > 0) {
+            showToast(getString(R.string.artist_mismatch_summary, appliedCount), Toast.LENGTH_LONG)
+        }
+        finish()
+    }
+
+    override fun onBackPressed() {
+        finishWithSummary()
+    }
+
+    private fun setScanning(value: Boolean) {
+        scanning = value
+        binding.progress.isIndeterminate = value
+        binding.progress.visibility = if (value) View.VISIBLE else View.GONE
+        binding.btnCancel.isEnabled = true
+        binding.btnCancel.text = if (value) getString(R.string.action_cancel) else getString(android.R.string.ok)
+    }
+
+    private suspend fun recordActivity(kind: AppActivityKind) {
+        try {
+            appActivityRepository.record(kind)
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "No se pudo registrar la actividad en la app", e)
+        }
+    }
+
+    companion object {
+        const val TAG = "ArtistMismatchActivity"
+
+        fun newIntent(context: android.content.Context, songIds: LongArray? = null): Intent =
+            Intent(context, ArtistMismatchActivity::class.java).apply {
+                songIds?.let { putExtra(EXTRA_SONG_IDS, it) }
+            }
+    }
+
+    /** Adaptador de filas: una fila por discrepancia con título, detalle, score y dos acciones. */
+    private class ArtistMismatchAdapter :
+        RecyclerView.Adapter<ArtistMismatchAdapter.ViewHolder>() {
+
+        private val items = mutableListOf<ArtistMismatch>()
+        var onApply: ((ArtistMismatch) -> Unit)? = null
+        var onDismiss: ((ArtistMismatch) -> Unit)? = null
+
+        fun submit(newItems: List<ArtistMismatch>) {
+            items.clear()
+            items.addAll(newItems)
+            notifyDataSetChanged()
+        }
+
+        /** Quita la fila de [songId] (solo en memoria). */
+        fun removeBySongId(songId: Long) {
+            val index = items.indexOfFirst { it.songId == songId }
+            if (index >= 0) {
+                items.removeAt(index)
+                notifyItemRemoved(index)
+            }
+        }
+
+        override val itemCount: Int
+            get() = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
+            ViewHolder(
+                LayoutInflater.from(parent.context).inflate(
+                    R.layout.item_artist_mismatch, parent, false
+                )
+            )
+
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val mismatch = items[position]
+            holder.bind(mismatch)
+        }
+
+        inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            private val title: TextView = view.findViewById(R.id.tvTitle)
+            private val detail: TextView = view.findViewById(R.id.tvDetail)
+            private val score: TextView = view.findViewById(R.id.tvScore)
+            private val btnApply: Button = view.findViewById(R.id.btnApply)
+            private val btnDismiss: Button = view.findViewById(R.id.btnDismiss)
+
+            fun bind(mismatch: ArtistMismatch) {
+                title.text = mismatch.title
+                detail.text = getString(
+                    R.string.artist_mismatch_row_detail,
+                    mismatch.currentArtist,
+                    mismatch.suggestedArtist
+                )
+                score.text = getString(R.string.artist_mismatch_row_score, mismatch.score.toInt())
+
+                btnApply.setOnClickListener { onApply?.invoke(mismatch) }
+                btnDismiss.setOnClickListener { onDismiss?.invoke(mismatch) }
+            }
+        }
+    }
+}

@@ -152,6 +152,7 @@
         <activity android:name=".activities.DuplicateScanActivity" />
         <activity android:name=".activities.AppActivityActivity" />
         <activity android:name=".activities.identify.AudioIdentifyActivity" />
+        <activity android:name=".activities.tagflow.ArtistMismatchActivity" />
         <activity android:name=".activities.djia.DjSessionActivity" />
         <activity android:name=".activities.RenameFilesActivity" />
         <activity android:name=".activities.SupportDevelopmentActivity" />
