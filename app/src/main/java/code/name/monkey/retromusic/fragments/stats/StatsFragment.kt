@@ -35,10 +35,14 @@ import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TopGenreRow
+import code.name.monkey.retromusic.service.djia.DayPart
+import code.name.monkey.retromusic.service.djia.TasteProfile
+import code.name.monkey.retromusic.service.djia.TasteWeight
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.util.LibraryHealthReport
 import code.name.monkey.retromusic.util.scanLibraryHealth
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -212,6 +216,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
         // Panel de salud: análisis explícito, nunca automático al abrir.
         binding.btnAnalyzeHealth.setOnClickListener { runHealthScan() }
+
+        // Perfil de gustos (DJ-D1): análisis manual, nunca automático; excluye el baúl.
+        binding.btnTasteProfile.setOnClickListener { runTasteProfile() }
     }
 
     /**
@@ -389,6 +396,85 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
             .setMessage(sections.joinToString("\n\n"))
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    /** Ventana del perfil de gustos: últimos 90 días. */
+    private val tasteProfileWindowMs = 90L * 24L * 60L * 60L * 1000L
+
+    /**
+     * DJ-D1 — Perfil de gustos local (contadores simples).
+     *
+     * Lee los últimos 90 días de `play_events` en modo público (Regla 8: nunca el baúl),
+     * calcula [TasteProfile] en [Dispatchers.IO] y muestra el resultado en un diálogo.
+     * Se ejecuta a pedido del usuario, nunca al abrir la pantalla.
+     */
+    private fun runTasteProfile() {
+        val now = System.currentTimeMillis()
+        val from = now - tasteProfileWindowMs
+        binding.btnTasteProfile.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            val profile = withContext(Dispatchers.IO) {
+                val events = statsRepository.getEvents(from, now, includeVault = false)
+                TasteProfile.fromEvents(events, nowMs = now)
+            }
+            binding.btnTasteProfile.isEnabled = true
+            showTasteProfile(profile)
+        }
+    }
+
+    /** Diálogo con el resumen del perfil de gustos. */
+    private fun showTasteProfile(profile: TasteProfile) {
+        if (profile.totalEvents == 0) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.stats_taste_title)
+                .setMessage(R.string.stats_taste_empty)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
+        val sections = ArrayList<String>()
+        sections += getString(R.string.stats_taste_window)
+        sections += getString(
+            R.string.stats_taste_events,
+            profile.totalEvents,
+            profile.completedEvents,
+            profile.quickSkippedEvents
+        )
+        sections += getString(R.string.stats_taste_top_artists) + "\n" +
+            formatTasteWeights(profile.topArtists)
+        sections += getString(R.string.stats_taste_top_genres) + "\n" +
+            formatTasteWeights(profile.topGenres)
+        profile.mainDayPart?.let { part ->
+            sections += getString(R.string.stats_taste_daypart, dayPartLabel(part))
+        }
+        sections += getString(
+            R.string.stats_taste_streaks,
+            profile.currentStreakDays,
+            profile.longestStreakDays,
+            profile.activeDays
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.stats_taste_title)
+            .setMessage(sections.joinToString("\n\n"))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    private fun formatTasteWeights(weights: List<TasteWeight>): String =
+        if (weights.isEmpty()) {
+            getString(R.string.stats_taste_none)
+        } else {
+            weights.joinToString("\n") {
+                val value = String.format(Locale.ROOT, "%.1f", it.weight)
+                "• ${it.name} ($value)"
+            }
+        }
+
+    private fun dayPartLabel(part: DayPart): String = when (part) {
+        DayPart.MADRUGADA -> getString(R.string.stats_taste_daypart_madrugada)
+        DayPart.MANANA -> getString(R.string.stats_taste_daypart_manana)
+        DayPart.TARDE -> getString(R.string.stats_taste_daypart_tarde)
+        DayPart.NOCHE -> getString(R.string.stats_taste_daypart_noche)
     }
 
     // ════════════════════════════════════════════════════════════════════════════════

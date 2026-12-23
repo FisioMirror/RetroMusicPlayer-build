@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DJ-D1: perfil de gustos local (contadores simples, sin nube). -->
+    <string name="stats_taste_title">Perfil de gustos (DJ)</string>
+    <string name="stats_taste_summary">Contadores locales de tus últimas reproducciones: artistas y géneros con más afinidad, franja horaria y rachas. No incluye el baúl privado.</string>
+    <string name="stats_taste_action">Ver perfil de gustos</string>
+    <string name="stats_taste_empty">Todavía no hay reproducciones suficientes en los últimos 90 días.</string>
+    <string name="stats_taste_window">Últimos 90 días · sin baúl privado</string>
+    <string name="stats_taste_events">Reproducciones: %1$d (completas %2$d · skips rápidos %3$d)</string>
+    <string name="stats_taste_top_artists">Artistas con más afinidad:</string>
+    <string name="stats_taste_top_genres">Géneros con más afinidad:</string>
+    <string name="stats_taste_daypart">Franja horaria principal: %1$s</string>
+    <string name="stats_taste_streaks">Rachas: actual %1$d días · máxima %2$d días · días activos %3$d</string>
+    <string name="stats_taste_none">Sin datos suficientes</string>
+    <string name="stats_taste_daypart_madrugada">Madrugada (0–5 h)</string>
+    <string name="stats_taste_daypart_manana">Mañana (6–11 h)</string>
+    <string name="stats_taste_daypart_tarde">Tarde (12–17 h)</string>
+    <string name="stats_taste_daypart_noche">Noche (18–23 h)</string>
+</resources>
