@@ -48,6 +48,9 @@ import java.io.File
  * normalizados a minúsculas.
  * @param versionCount canciones que [DjIaEngine.detectVersion] marcaría como versión
  * (Live/Acoustic/Remix/Instrumental).
+ * @param dirtyTitleSamples hasta [MAX_HEALTH_SAMPLES] ejemplos "título → título limpio".
+ * @param versionSamples hasta [MAX_HEALTH_SAMPLES] ejemplos "título — tipo de versión".
+ * @param duplicateSamples hasta [MAX_HEALTH_SAMPLES] ejemplos "título — artista (× copias)".
  */
 data class LibraryHealthReport(
     val totalSongs: Int = 0,
@@ -62,7 +65,13 @@ data class LibraryHealthReport(
     val dirtyTitleCount: Int = 0,
     val cleanDuplicateCount: Int = 0,
     val versionCount: Int = 0,
+    val dirtyTitleSamples: List<String> = emptyList(),
+    val versionSamples: List<String> = emptyList(),
+    val duplicateSamples: List<String> = emptyList(),
 )
+
+/** Tope de ejemplos por categoría en el informe (para no inflar memoria ni la UI). */
+private const val MAX_HEALTH_SAMPLES = 10
 
 /**
  * Escanea la biblioteca y devuelve un [LibraryHealthReport]. Solo lectura: no modifica tags,
@@ -98,6 +107,22 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
         val versionCount = validSongs.count {
             DjIaEngine.detectVersion(it.title, it.albumName).label != "Original"
         }
+        val dirtyTitleSamples = validSongs.mapNotNull { song ->
+            val clean = TitleCleaner.clean(song.title)
+            if (clean != song.title) "${song.title} → $clean" else null
+        }.distinct().take(MAX_HEALTH_SAMPLES)
+        val versionSamples = validSongs.mapNotNull { song ->
+            val label = DjIaEngine.detectVersion(song.title, song.albumName).label
+            if (label != "Original") "${song.title} — $label" else null
+        }.distinct().take(MAX_HEALTH_SAMPLES)
+        val duplicateSamples = validSongs
+            .groupBy { Pair(it.title.lowercase(), it.artistName.lowercase()) }
+            .filterValues { it.size > 1 }
+            .values
+            .take(MAX_HEALTH_SAMPLES)
+            .map { group ->
+                "${group.first().title} — ${group.first().artistName} (×${group.size})"
+            }
 
         var missingMetadata = 0
         var missingLyrics = 0
@@ -159,5 +184,8 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
             dirtyTitleCount = dirtyTitleCount,
             cleanDuplicateCount = cleanDuplicateCount,
             versionCount = versionCount,
+            dirtyTitleSamples = dirtyTitleSamples,
+            versionSamples = versionSamples,
+            duplicateSamples = duplicateSamples,
         )
     }

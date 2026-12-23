@@ -38,6 +38,7 @@ import code.name.monkey.retromusic.repository.TopGenreRow
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.util.LibraryHealthReport
 import code.name.monkey.retromusic.util.scanLibraryHealth
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -331,6 +332,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
      */
     private fun runHealthScan() {
         binding.btnAnalyzeHealth.isEnabled = false
+        binding.btnHealthDetails.visibility = View.GONE
         binding.tvHealthStatus.text = getString(R.string.stats_health_analyzing)
         binding.tvHealthResult.text = ""
 
@@ -358,8 +360,35 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 report.cleanDuplicateCount,
                 report.versionCount
             )
+            val hasSamples = report.dirtyTitleSamples.isNotEmpty() ||
+                report.versionSamples.isNotEmpty() ||
+                report.duplicateSamples.isNotEmpty()
+            binding.btnHealthDetails.visibility = if (hasSamples) View.VISIBLE else View.GONE
+            binding.btnHealthDetails.setOnClickListener { showHealthSamples(report) }
             binding.btnAnalyzeHealth.isEnabled = true
         }
+    }
+
+    /** Muestra hasta 10 ejemplos por categoría del último análisis de salud. */
+    private fun showHealthSamples(report: LibraryHealthReport) {
+        val sections = ArrayList<String>()
+        if (report.dirtyTitleSamples.isNotEmpty()) {
+            sections += getString(R.string.stats_health_samples_dirty) + "\n" +
+                report.dirtyTitleSamples.joinToString("\n") { "• $it" }
+        }
+        if (report.versionSamples.isNotEmpty()) {
+            sections += getString(R.string.stats_health_samples_version) + "\n" +
+                report.versionSamples.joinToString("\n") { "• $it" }
+        }
+        if (report.duplicateSamples.isNotEmpty()) {
+            sections += getString(R.string.stats_health_samples_duplicate) + "\n" +
+                report.duplicateSamples.joinToString("\n") { "• $it" }
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.stats_health_details)
+            .setMessage(sections.joinToString("\n\n"))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     // ════════════════════════════════════════════════════════════════════════════════

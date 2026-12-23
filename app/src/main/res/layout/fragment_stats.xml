@@ -388,6 +388,15 @@
                         android:layout_height="wrap_content"
                         android:textAppearance="?attr/textAppearanceBody1" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_health_details"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/stats_health_details"
+                        android:visibility="gone" />
+
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

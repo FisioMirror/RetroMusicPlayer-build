@@ -6,6 +6,10 @@
     <string name="stats_health_analyze">Analizar</string>
     <string name="stats_health_analyzing">Analizando…</string>
     <string name="stats_health_ready">Listo.</string>
+    <string name="stats_health_details">Ver ejemplos</string>
+    <string name="stats_health_samples_dirty">Títulos con sufijos basura (título → limpio):</string>
+    <string name="stats_health_samples_version">Posibles versiones (título — tipo):</string>
+    <string name="stats_health_samples_duplicate">Duplicados por título + artista (× copias):</string>
 
     <string name="stats_health_result">Total de canciones: %1$d
 Sin año: %2$d
