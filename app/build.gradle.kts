@@ -95,6 +95,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+        coreLibraryDesugaringEnabled = true
     }
     kotlinOptions {
         jvmTarget = "21"
@@ -197,6 +198,7 @@ dependencies {
     // B6 — YouTube downloader: NewPipe Extractor para búsqueda sin API key (GPLv3, vía JitPack).
     // Coordenada verificada: com.github.teamnewpipe:NewPipeExtractor:v0.27.1 (JitPack)
     // o net.newpipe:extractor:0.27.1 (Maven Central). Requiere coreLibraryDesugaring para minSdk 24.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
 }
 
