@@ -15,6 +15,7 @@ package code.name.monkey.retromusic.util
 
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,12 @@ import java.io.File
  * @param missingGenre sin género en el tag.
  * @param missingBpm sin BPM en el tag (o <= 0).
  * @param unreadable archivos inexistentes/no legibles o con error al leer el tag.
+ * @param dirtyTitleCount canciones cuyo título [TitleCleaner.clean] modificaría (sufijos
+ * basura tipo "Official Video", "320K").
+ * @param cleanDuplicateCount copias sobrantes por título limpio ([TitleCleaner]) + artista
+ * normalizados a minúsculas.
+ * @param versionCount canciones que [DjIaEngine.detectVersion] marcaría como versión
+ * (Live/Acoustic/Remix/Instrumental).
  */
 data class LibraryHealthReport(
     val totalSongs: Int = 0,
@@ -52,6 +59,9 @@ data class LibraryHealthReport(
     val missingGenre: Int = 0,
     val missingBpm: Int = 0,
     val unreadable: Int = 0,
+    val dirtyTitleCount: Int = 0,
+    val cleanDuplicateCount: Int = 0,
+    val versionCount: Int = 0,
 )
 
 /**
@@ -77,6 +87,17 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
         val distinctKeys =
             validSongs.map { Pair(it.title.lowercase(), it.artistName.lowercase()) }.toSet()
         val duplicateCount = total - distinctKeys.size
+
+        // Tareas DJ-D2/DJ-C2 sin tocar disco: títulos "sucios", duplicados por título limpio
+        // y posibles versiones alternativas (Live/Acoustic/Remix/Instrumental).
+        val dirtyTitleCount = validSongs.count { TitleCleaner.clean(it.title) != it.title }
+        val cleanKeys = validSongs
+            .map { Pair(TitleCleaner.clean(it.title).lowercase(), it.artistName.lowercase()) }
+            .toSet()
+        val cleanDuplicateCount = total - cleanKeys.size
+        val versionCount = validSongs.count {
+            DjIaEngine.detectVersion(it.title, it.albumName).label != "Original"
+        }
 
         var missingMetadata = 0
         var missingLyrics = 0
@@ -135,5 +156,8 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
             missingGenre = missingGenre,
             missingBpm = missingBpm,
             unreadable = unreadable,
+            dirtyTitleCount = dirtyTitleCount,
+            cleanDuplicateCount = cleanDuplicateCount,
+            versionCount = versionCount,
         )
     }

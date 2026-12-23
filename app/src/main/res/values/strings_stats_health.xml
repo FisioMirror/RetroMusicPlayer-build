@@ -15,7 +15,10 @@ Sin género: %5$d
 Sin BPM: %6$d
 Sin letra: %7$d
 Sin portada: %8$d
-Archivos no legibles: %9$d</string>
+Archivos no legibles: %9$d
+Títulos con sufijos basura (Official Video, 320K…): %10$d
+Duplicados por título limpio + artista: %11$d
+Posibles versiones (Live/Acoustic/Remix/Instrumental): %12$d</string>
 
     <string name="stats_health_note">
         Solo lee etiquetas de audio (título, artista, álbum, año, género, BPM, letra y portada)

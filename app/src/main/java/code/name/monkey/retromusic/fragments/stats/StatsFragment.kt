@@ -353,7 +353,10 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 report.missingBpm,
                 report.missingLyrics,
                 report.missingCover,
-                report.unreadable
+                report.unreadable,
+                report.dirtyTitleCount,
+                report.cleanDuplicateCount,
+                report.versionCount
             )
             binding.btnAnalyzeHealth.isEnabled = true
         }
