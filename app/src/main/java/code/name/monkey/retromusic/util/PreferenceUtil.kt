@@ -42,6 +42,8 @@ import code.name.monkey.retromusic.COLORED_APP_SHORTCUTS
 import code.name.monkey.retromusic.CROSS_FADE_DURATION
 import code.name.monkey.retromusic.CUSTOM_FONT
 import code.name.monkey.retromusic.DESATURATED_COLOR
+import code.name.monkey.retromusic.DJ_A4_MIN_SILENCE_MS
+import code.name.monkey.retromusic.DJ_A4_THRESHOLD_DB
 import code.name.monkey.retromusic.DJ_IA_LOW_RAM
 import code.name.monkey.retromusic.ENABLE_SEARCH_PLAYLIST
 import code.name.monkey.retromusic.EXPAND_NOW_PLAYING_PANEL
@@ -149,6 +151,26 @@ object PreferenceUtil {
 
     /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
     val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
+
+    /**
+     * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].
+     * Rango válido -100..0; default -40 dBFS. Solo metadata: nunca recorta audio (Regla 9).
+     */
+    var djA4ThresholdDb: Int
+        get() = sharedPreferences.getInt(DJ_A4_THRESHOLD_DB, -40).coerceIn(-100, 0)
+        set(value) = sharedPreferences.edit {
+            putInt(DJ_A4_THRESHOLD_DB, value.coerceIn(-100, 0))
+        }
+
+    /**
+     * DJ-A4 — Duración mínima (ms) de un pasaje en silencio para marcarlo.
+     * Rango válido 0..10000; default 500 ms.
+     */
+    var djA4MinSilenceMs: Int
+        get() = sharedPreferences.getInt(DJ_A4_MIN_SILENCE_MS, 500).coerceIn(0, 10_000)
+        set(value) = sharedPreferences.edit {
+            putInt(DJ_A4_MIN_SILENCE_MS, value.coerceIn(0, 10_000))
+        }
 
     /**
      * DJ-D4 — Último patrón de renombrado aplicado (Modo Cápsula).

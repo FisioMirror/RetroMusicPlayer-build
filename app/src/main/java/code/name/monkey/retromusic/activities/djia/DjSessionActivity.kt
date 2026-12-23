@@ -35,9 +35,12 @@ import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
+import code.name.monkey.retromusic.db.DjIntroOutroMarkerDao
+import code.name.monkey.retromusic.db.DjIntroOutroMarkerEntity
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.AppActivityKind
@@ -50,6 +53,8 @@ import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
 import code.name.monkey.retromusic.service.djia.ArtistFatigueDecay
 import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
+import code.name.monkey.retromusic.service.djia.SilenceDetector
+import code.name.monkey.retromusic.service.djia.SilenceEdgeMerger
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DayPart
@@ -95,6 +100,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val songRepository by inject<SongRepository>()
     private val appActivityRepository by inject<AppActivityRepository>()
     private val audioFeaturesDao by inject<DjAudioFeaturesDao>()
+    private val djIntroOutroMarkerDao by inject<DjIntroOutroMarkerDao>()
     private val metadataRepository by inject<MetadataRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
@@ -162,6 +168,7 @@ class DjSessionActivity : AppCompatActivity() {
                 analyzeAudioTags()
             }
         }
+        binding.btnAnalyzeSilence.setOnClickListener { analyzeSilenceForCurrentSong() }
         binding.btnProfiles.setOnClickListener { showProfiles() }
         binding.btnFilters.setOnClickListener { showMixFilters() }
         binding.btnEnrichMetadata.setOnClickListener {
@@ -428,6 +435,158 @@ class DjSessionActivity : AppCompatActivity() {
                 rescuePlan = null
                 binding.tvSession.text = getString(R.string.dj_session_no_songs)
             }
+            .show()
+            .colorButtons()
+    }
+
+    // ==================================================================
+    // DJ-A4 — Silencios e intro/outro (solo metadata; nunca recorta audio, Regla 9)
+    // ==================================================================
+
+    /**
+     * Analiza los silencios de la pista en reproducción (cabeza y cola, ~30 s cada una)
+     * y guarda los marcadores de intro/outro en Room. El análisis es manual (botón),
+     * nunca automático, y no modifica el archivo de audio.
+     */
+    private fun analyzeSilenceForCurrentSong() {
+        val song = runCatching { MusicPlayerRemote.currentSong }.getOrNull()
+        if (song == null || song.id <= 0L || song.data.isBlank()) {
+            showToast(getString(R.string.dj_a4_no_song))
+            return
+        }
+        if (VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) {
+            showToast(getString(R.string.dj_a4_vault_skip))
+            return
+        }
+        binding.tvAnalysisStatus.text = getString(R.string.dj_a4_analyzing)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val config = SilenceDetector.Config(
+                        thresholdDb = PreferenceUtil.djA4ThresholdDb.toFloat(),
+                        minSilenceMs = PreferenceUtil.djA4MinSilenceMs
+                    )
+                    val head = AudioPcmDecoder.decodeToPcm16(song.data, DJ_A4_HEAD_SECONDS)
+                    val tail = AudioPcmDecoder.decodeToPcm16Tail(song.data, DJ_A4_TAIL_SECONDS)
+                    val headMarkers = head?.let {
+                        SilenceDetector.detectPcm16(it.pcm, it.sampleRate, it.channels, config)
+                    }
+                    val tailMarkers = tail?.let {
+                        SilenceDetector.detectPcm16(it.pcm, it.sampleRate, it.channels, config)
+                    }
+                    val merged = SilenceEdgeMerger.merge(
+                        song.duration, headMarkers, tailMarkers, DJ_A4_TAIL_SECONDS
+                    )
+                    djIntroOutroMarkerDao.upsert(
+                        DjIntroOutroMarkerEntity(
+                            songId = song.id,
+                            introMs = merged.introMs,
+                            outroMs = merged.outroMs,
+                            durationMs = merged.durationMs,
+                            internalSilences = SilenceDetector.encodeRanges(
+                                headMarkers?.internalSilences ?: emptyList()
+                            ),
+                            thresholdDb = merged.effectiveThresholdDb,
+                            minSilenceMs = PreferenceUtil.djA4MinSilenceMs,
+                            confidence = merged.confidence,
+                            source = "dsp",
+                            analyzedAt = System.currentTimeMillis()
+                        )
+                    )
+                    merged
+                }
+            }
+            result.onSuccess { merged ->
+                binding.tvAnalysisStatus.text = ""
+                showSilenceResultDialog(song, merged)
+            }.onFailure {
+                binding.tvAnalysisStatus.text = getString(R.string.dj_a4_error)
+                showToast(getString(R.string.dj_a4_error))
+            }
+        }
+    }
+
+    /** DJ-A4: muestra el resultado del análisis y ofrece la edición manual de marcadores. */
+    private fun showSilenceResultDialog(song: Song, markers: SilenceEdgeMerger.EdgeMarkers) {
+        val introText = if (markers.introMs > 0L) {
+            getString(R.string.dj_a4_intro_line, SilenceEdgeMerger.formatMs(markers.introMs))
+        } else {
+            getString(R.string.dj_a4_intro_none)
+        }
+        val tailSilence = SilenceEdgeMerger.tailSilenceMs(markers)
+        val outroText = if (tailSilence > 0L) {
+            getString(R.string.dj_a4_outro_line, SilenceEdgeMerger.formatMs(tailSilence))
+        } else {
+            getString(R.string.dj_a4_outro_none)
+        }
+        val message = buildString {
+            append(introText)
+            append('\n')
+            append(outroText)
+            append('\n')
+            append(getString(R.string.dj_a4_confidence_line, (markers.confidence * 100).toInt()))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_a4_result_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.dj_a4_edit) { _, _ ->
+                showSilenceEditDialog(song, markers)
+            }
+            .setNegativeButton(android.R.string.close, null)
+            .show()
+            .colorButtons()
+    }
+
+    /**
+     * DJ-A4: edita manualmente el silencio inicial y final (en ms). Convierte la duración de
+     * cola a `outroMs` absoluto (inicio del silencio final) y marca la fila como `manual`.
+     */
+    private fun showSilenceEditDialog(song: Song, markers: SilenceEdgeMerger.EdgeMarkers) {
+        val durationMs = markers.durationMs.coerceAtLeast(0L)
+        val introInput = EditText(this).apply {
+            hint = getString(R.string.dj_a4_edit_intro)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(markers.introMs.toString())
+        }
+        val outroInput = EditText(this).apply {
+            hint = getString(R.string.dj_a4_edit_outro)
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(SilenceEdgeMerger.tailSilenceMs(markers).toString())
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (resources.displayMetrics.density * 24).toInt()
+            setPadding(pad, pad, pad, 0)
+            addView(introInput)
+            addView(outroInput)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_a4_result_title)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val introMs = introInput.text.toString().toLongOrNull()
+                val tailMs = outroInput.text.toString().toLongOrNull()
+                if (introMs == null || tailMs == null ||
+                    introMs < 0L || tailMs < 0L ||
+                    introMs > durationMs || tailMs > durationMs ||
+                    introMs + tailMs > durationMs
+                ) {
+                    showToast(getString(R.string.dj_a4_edit_invalid))
+                } else {
+                    lifecycleScope.launch {
+                        withContext(Dispatchers.IO) {
+                            djIntroOutroMarkerDao.updateManual(
+                                songId = song.id,
+                                introMs = introMs,
+                                outroMs = durationMs - tailMs,
+                                editedAt = System.currentTimeMillis()
+                            )
+                        }
+                        showToast(getString(R.string.dj_a4_saved))
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
             .show()
             .colorButtons()
     }
@@ -1490,6 +1649,9 @@ class DjSessionActivity : AppCompatActivity() {
         const val DSP_ANALYSIS_SECONDS = 20
         const val SIMILAR_QUEUE_LIMIT = 25
         const val PLAY_COUNT_WINDOW_MS = 30L * 24L * 60L * 60L * 1000L
+        /** DJ-A4: segundos de cabeza y cola analizados para intro/outro (costo acotado). */
+        const val DJ_A4_HEAD_SECONDS = 30
+        const val DJ_A4_TAIL_SECONDS = 30
         const val TAG = "DjSessionActivity"
     }
 }

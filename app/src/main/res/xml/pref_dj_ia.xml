@@ -134,4 +134,21 @@
         android:title="@string/dj_capsula_import"
         app:icon="@drawable/ic_restore" />
 
+    <!-- DJ-A4 — Silencios e intro/outro: umbrales configurables (solo metadata). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/dj_a4_category" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_a4_threshold_db"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_a4_threshold_summary"
+        android:title="@string/dj_a4_threshold_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_a4_min_silence_ms"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_a4_min_silence_summary"
+        android:title="@string/dj_a4_min_silence_title" />
+
 </androidx.preference.PreferenceScreen>

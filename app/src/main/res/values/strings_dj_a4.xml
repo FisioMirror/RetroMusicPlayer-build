@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-A4 — Silencios e intro/outro: marcadores como metadata (nunca se recorta audio, Regla 9). -->
+<resources>
+    <string name="dj_a4_category">Silencios e intro/outro</string>
+    <string name="dj_a4_analyze_silence">Analizar silencios (intro/outro)</string>
+    <string name="dj_a4_analyzing">Analizando silencios…</string>
+    <string name="dj_a4_result_title">Silencios e intro/outro</string>
+    <string name="dj_a4_intro_line">Intro: %1$s</string>
+    <string name="dj_a4_intro_none">Intro: la pista empieza con sonido</string>
+    <string name="dj_a4_outro_line">Outro: %1$s de silencio final</string>
+    <string name="dj_a4_outro_none">Outro: la pista termina con sonido</string>
+    <string name="dj_a4_internal_line">Silencios internos en los primeros %1$d s: %2$d</string>
+    <string name="dj_a4_confidence_line">Confianza de detección: %1$d%%</string>
+    <string name="dj_a4_edit">Editar marcadores</string>
+    <string name="dj_a4_edit_intro">Intro (ms)</string>
+    <string name="dj_a4_edit_outro">Outro (ms)</string>
+    <string name="dj_a4_saved">Marcadores guardados</string>
+    <string name="dj_a4_error">No se pudo analizar el silencio de esta pista</string>
+    <string name="dj_a4_no_song">No hay ninguna pista para analizar</string>
+    <string name="dj_a4_vault_skip">El análisis de silencios no se aplica a pistas del baúl</string>
+    <string name="dj_a4_threshold_title">Umbral de silencio (dBFS)</string>
+    <string name="dj_a4_threshold_summary">Los frames por debajo de este nivel se consideran silencio. Predeterminado: -40 dBFS.</string>
+    <string name="dj_a4_min_silence_title">Silencio mínimo (ms)</string>
+    <string name="dj_a4_min_silence_summary">Un pasaje en silencio debe durar al menos esto para marcarse. Predeterminado: 500 ms.</string>
+    <string name="dj_a4_invalid_value">Ingresa un número entre %1$d y %2$d</string>
+    <string name="dj_a4_edit_invalid">Intro y outro no pueden ser negativos ni superar la duración de la pista</string>
+</resources>

@@ -82,6 +82,17 @@
         android:layout_marginEnd="16dp"
         android:text="@string/dj_session_analyze_tags" />
 
+    <!-- DJ-A4 — Análisis de silencios e intro/outro (solo metadata; nunca recorta audio). -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAnalyzeSilence"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/dj_a4_analyze_silence" />
+
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

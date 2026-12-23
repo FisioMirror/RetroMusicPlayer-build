@@ -31,6 +31,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import code.name.monkey.retromusic.DJ_A4_MIN_SILENCE_MS
+import code.name.monkey.retromusic.DJ_A4_THRESHOLD_DB
 import code.name.monkey.retromusic.DJ_CAPSULA_EXPORT
 import code.name.monkey.retromusic.DJ_CAPSULA_IMPORT
 import code.name.monkey.retromusic.R
@@ -178,8 +180,72 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             true
         }
 
+        // DJ-A4 — Umbrales de silencio e intro/outro (solo metadata; nunca recorta audio).
+        findPreference<Preference>(DJ_A4_THRESHOLD_DB)?.setOnPreferenceClickListener {
+            editA4IntPreference(
+                key = DJ_A4_THRESHOLD_DB,
+                titleRes = R.string.dj_a4_threshold_title,
+                current = PreferenceUtil.djA4ThresholdDb,
+                min = -100,
+                max = 0
+            )
+            true
+        }
+
+        findPreference<Preference>(DJ_A4_MIN_SILENCE_MS)?.setOnPreferenceClickListener {
+            editA4IntPreference(
+                key = DJ_A4_MIN_SILENCE_MS,
+                titleRes = R.string.dj_a4_min_silence_title,
+                current = PreferenceUtil.djA4MinSilenceMs,
+                min = 0,
+                max = 10_000
+            )
+            true
+        }
+
         setupAudioAi()
         setupNvidiaAi()
+    }
+
+    /**
+     * DJ-A4 — Diálogo de edición numérica para una preferencia (umbral dBFS o ms).
+     * Valida el rango y guarda vía [PreferenceUtil]; si el valor es inválido, avisa y no guarda.
+     */
+    private fun editA4IntPreference(key: String, titleRes: Int, current: Int, min: Int, max: Int) {
+        val ctx = context ?: return
+        val input = EditText(ctx).apply {
+            inputType = if (min < 0) {
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
+            } else {
+                InputType.TYPE_CLASS_NUMBER
+            }
+            setText(current.toString())
+            setSelection(text.length)
+        }
+        val pad = (resources.displayMetrics.density * 24).toInt()
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(titleRes)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val value = input.text.toString().toIntOrNull()
+                if (value == null || value < min || value > max) {
+                    ctx.showToast(ctx.getString(R.string.dj_a4_invalid_value, min, max))
+                } else {
+                    when (key) {
+                        DJ_A4_THRESHOLD_DB -> PreferenceUtil.djA4ThresholdDb = value
+                        DJ_A4_MIN_SILENCE_MS -> PreferenceUtil.djA4MinSilenceMs = value
+                    }
+                    invalidateSettings()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .colorButtons()
     }
 
     /** Abre el selector de guardado (SAF) para exportar la cápsula DJ. */

@@ -25,7 +25,18 @@ object AudioPcmDecoder {
     private const val TIMEOUT_US = 10_000L
     private const val MAX_DECODE_MS = 8_000L
 
-    fun decodeToPcm16(path: String, maxSeconds: Int = 20): PcmData? {
+    /** Decodifica hasta [maxSeconds] segundos desde el inicio del archivo. */
+    fun decodeToPcm16(path: String, maxSeconds: Int = 20): PcmData? =
+        decode(path, maxSeconds, fromEnd = false)
+
+    /**
+     * DJ-A4 — Decodifica los últimos [tailSeconds] segundos del archivo (cola), para medir el
+     * outro. Si el archivo es más corto o no se conoce la duración, devuelve lo que haya.
+     */
+    fun decodeToPcm16Tail(path: String, tailSeconds: Int = 30): PcmData? =
+        decode(path, tailSeconds, fromEnd = true)
+
+    private fun decode(path: String, maxSeconds: Int, fromEnd: Boolean): PcmData? {
         if (path.isBlank() || maxSeconds <= 0) return null
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
@@ -47,6 +58,19 @@ object AudioPcmDecoder {
             val format = audioFormat
             if (trackIndex < 0 || format == null) return null
             extractor.selectTrack(trackIndex)
+            if (fromEnd) {
+                // DJ-A4: saltar al inicio del segmento final (duración - tailSeconds).
+                val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
+                    format.getLong(MediaFormat.KEY_DURATION)
+                } else {
+                    0L
+                }
+                if (durationUs > 0) {
+                    val startUs = (durationUs - maxSeconds.toLong() * 1_000_000L)
+                        .coerceAtLeast(0L)
+                    extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                }
+            }
             val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
             if (mime.isBlank()) return null
             var sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
