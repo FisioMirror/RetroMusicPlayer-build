@@ -80,7 +80,7 @@
 | ID | Función | Estado | Notas |
 |---|---|---|---|
 | G1 | Reproducción Media3/ExoPlayer | ✅ | `MusicService`, `RetroExoPlayer` |
-| G2 | Notificación/lockscreen/Android Auto/widgets | ✅ | No modificar estética |
+| G2 | Notificación/lockscreen/Android Auto/widgets | ✅ | No modificar estética. **Ampliado 23-dic**: tinte opt-in de la notificación con el color dominante de la portada (`notification_accent_from_album` en Ajustes → Personalización → Notificaciones; `Palette` local, fallback al tema, reset por pista y en modo discreto del baúl) |
 | G3 | Temas/apariencia (26 estilos) | ✅ | No modificar |
 | G4 | Playlists, favoritos, historial, play counts | ✅ | Base para Wrapped |
 | G5 | Ecualizador | ⛔/💡 | Hoy delega en panel externo (`AudioSettings` → `stockEqualizer`); EQ interno pendiente. Auditado 21-dic |
@@ -157,7 +157,7 @@
 | DJ-B2 | Smart Mixes | Mezclas por género, década, BPM, idioma y mood (gym, madrugada, enfoque, fiesta) | 🚧 | Similitud audio + tags + letras | B: scoring ponderado; C: reglas locales con datos desconocidos neutrales | `DjSessionActivity`: perfiles y filtros ponderados de género/década/BPM/mood; tags ausentes no excluyen pistas. Enriquece bajo demanda con MusicBrainz→iTunes→Deezer, AcoustID, YAMNet local y NVIDIA opcional con consentimiento. Si falla, ofrece abrir el editor; la pista permanece neutral. Falta idioma y similitud/vector offline; compilación pendiente |
 | DJ-B3 | Recomendaciones offline | Similitud sin red | 🚧 | Vectores audio+tags+letras con coseno en Room | B: scoring ponderado · C: aleatorio inteligente anti-fatiga | Todo local; sin llamadas externas. `buildMix` puntúa energía de tags persistidos; faltan vectores de similitud y recomendaciones dedicadas |
 | DJ-B4 | Reglas anti-fatiga | No repetir artista/álbum seguido; balancear duración | 🚧 | Modelo con decaimiento temporal | B: reglas explícitas · C: ventana deslizante | Filtro anti-fatiga activo en `DjSessionActivity` y siempre aplicado; falta decaimiento temporal del historial |
-| DJ-B5 | Controles en vivo | «Más energía», «Baja el ritmo», «Cambia de vibra», «Siguiente bloque» | 🚧 | Interpretar lenguaje natural con LLM local | B/C: los cuatro botones con efectos deterministas | Los cuatro controles están activos en `DjSessionActivity`; además hay campo visible, STT push-to-talk y reconocimiento determinista de frases. Falta validación en dispositivo y LLM para frases libres complejas |
+| DJ-B5 | Controles en vivo | «Más energía», «Baja el ritmo», «Cambia de vibra», «Siguiente bloque» | 🚧 | Interpretar lenguaje natural con LLM local | B/C: los cuatro botones con efectos deterministas | Los cuatro controles están activos en `DjSessionActivity`; además hay campo visible, STT push-to-talk y reconocimiento determinista de frases. **Ampliado 23-dic**: `DjVoiceCommands` (parser puro es/en, 20 tests JUnit) ejecuta también transporte (play/pausa/siguiente/anterior), volumen (subir/bajar/N %), aleatorio, repetir, «qué está sonando», reproducción por título («poné X» → `SongRepository.songs(query)` + fallback en biblioteca) y «abrí el baúl» (extra `open_vault` en `MainActivity`). Falta validación en dispositivo y LLM para frases libres complejas |
 | DJ-B6 | Curaduría temporal | Sesiones de duración exacta (ej. «45 min para correr») y por momento del día | 🚧 | LLM arma sesión con narrativa | B: planificador duración+momento · C: corte por duración acumulada | Gate: duración objetivo cumplida. **Auditado 21-dic**: `maxMinutes` respetado en `DjIaEngine.buildMix`; falta planificador por momento del día |
 
 ### J.C — Análisis de géneros y letras (C1–C2)
@@ -187,7 +187,7 @@
 | DJ-V-C | ElevenLabs API | API de nube **opcional y DESACTIVADA por defecto** | 💡 | Solo con **API Key del usuario en Preferencias**, cachear audio, **nunca hardcodear** | Opt-in explícito; red y costo bajo responsabilidad del usuario |
 | DJ-V-D | Nota del DJ | Subtítulos / tarjeta en cápsula esmerilada estilo iOS, sin audio | 🚧 | Estado visible en `tvAnalysisStatus` y texto no invasivo | Activa por defecto incluso si TTS está apagado |
 | DJ-V-E | Silencio puro | Sin audio, con *ducking* preparado | ✅ | Selector en **Apagado por defecto** | TTS opt-in en Ajustes → DJ IA; STT no inicia escucha continua |
-| DJ-V-STT | STT opcional | Push-to-talk manual para «más energía», «cambia de vibra», «siguiente bloque» | 🚧 | Botón visible en DJ; fallback a campo de texto | Usa el reconocimiento del sistema y un parser determinista; sin escuchar en segundo plano |
+| DJ-V-STT | STT opcional | Push-to-talk manual para «más energía», «cambia de vibra», «siguiente bloque» | ✅ | Botón visible en DJ; fallback a campo de texto | Usa el reconocimiento del sistema y `DjVoiceCommands` (parser determinista, acento/mayúsculas-insensible); sin escuchar en segundo plano. **Integrado 23-dic** en `DjSessionActivity.applyTypedDjCommand()`: transporte, volumen, modos, búsqueda por título, baúl y sesión; TTS sigue opt-in (`dj_ia_voice_enabled`) y apagado por defecto |
 
 **Referencia completa:** `docs/DJ_IA_PLAN.md` (matrices A/B/C por bloque, riesgos, roadmap «núcleo en APK → LLM → voz» y criterios de verificación).
 

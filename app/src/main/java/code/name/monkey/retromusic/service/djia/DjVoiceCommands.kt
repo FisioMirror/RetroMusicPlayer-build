@@ -117,8 +117,14 @@ object DjVoiceCommands {
         val numero = tokens.firstOrNull { it.matches(Regex("\\d+")) }?.toIntOrNull()
         if (numero != null) return Command.VolumeSet(numero.coerceIn(0, 100))
 
-        val up = listOf("subi", "mas", "up", "arriba", "sube", "suba", "louder")
-        val down = listOf("baja", "bajá", "baje", "menos", "down", "abajo", "quieter", "bajar")
+        val up = listOf(
+            "subi", "subile", "subime", "sube", "suba", "suban",
+            "mas", "up", "arriba", "louder", "aumenta", "aumentar"
+        )
+        val down = listOf(
+            "baja", "bajale", "bajalo", "baje", "bajen", "menos",
+            "down", "abajo", "quieter", "bajar", "disminui", "disminuir"
+        )
         if (up.any { tokens.contains(it) }) return Command.VolumeUp
         if (down.any { tokens.contains(it) }) return Command.VolumeDown
         return null

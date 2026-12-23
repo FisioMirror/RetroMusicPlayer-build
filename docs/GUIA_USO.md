@@ -125,6 +125,29 @@ Es el que usa *Analizar audio con IA* del editor de canciones. Es el modelo ofic
 ⚠️ En Android 7 y anterior esta sección **no aparece**: MediaPipe necesita Android 9 o
 superior, y bajar 4 MB de un modelo que no se puede usar sería desperdiciar espacio.
 
+### Sesión DJ: hablar o escribir comandos
+
+En la pantalla de sesión DJ hay un campo de texto y un botón de micrófono (push-to-talk).
+El micrófono solo se activa al tocarlo, pide permiso la primera vez y nunca escucha en
+segundo plano. El comando se interpreta **en el dispositivo** con un parser determinista
+(no usa red ni LLM) y tolera acentos, mayúsculas y frases largas como las del dictado.
+
+Comandos que entiende (español e inglés):
+
+| Querés… | Decí o escribí |
+|---|---|
+| Reproducir / pausar | «play», «pausa», «reanudar», «continuar» |
+| Cambiar de tema | «siguiente», «anterior», «siguiente bloque» |
+| Controlar volumen | «volumen 70», «subí el volumen», «bajá el volumen», «louder» |
+| Modos | «aleatorio», «repetir» (cicla una/todas/ninguna) |
+| Buscar y reproducir | «poné Bohemian Rhapsody», «play Imagine» |
+| Sesión DJ | «más energía», «baja el ritmo», «cambia de vibra» |
+| Estado y baúl | «qué está sonando», «abrí el baúl» |
+
+La respuesta se muestra como texto de estado. Si activás **Voz del DJ** (Ajustes → DJ IA,
+apagada por defecto), además la lee el sintetizador del sistema; si no, queda solo el
+subtítulo. Los comandos de sesión («más energía», etc.) siguen teniendo sus botones.
+
 ### Privacidad
 
 Ninguno de estos análisis sube nada a la nube. Todo ocurre en el dispositivo.
