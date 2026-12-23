@@ -190,13 +190,13 @@ class DjVoiceElevenLabs(private val service: ElevenLabsService) {
                 }
                 mp.setOnPreparedListener { prepared ->
                     prepared.start()
-                    continuation.resume(true)
+                    continuation.resumeWith(Result.success(true))
                 }
                 mp.setOnCompletionListener { completed ->
                     completed.release()
                 }
                 mp.setOnErrorListener { _, _, _ ->
-                    continuation.resume(false)
+                    continuation.resumeWith(Result.success(false))
                     true
                 }
                 continuation.invokeOnCancellation {
@@ -207,7 +207,7 @@ class DjVoiceElevenLabs(private val service: ElevenLabsService) {
                     mp.prepareAsync()
                 } catch (e: Exception) {
                     mp.release()
-                    continuation.resume(false)
+                    continuation.resumeWith(Result.success(false))
                 }
             }
         } ?: false
