@@ -193,6 +193,10 @@ dependencies {
     implementation(libs.tankery.circularSeekBar)
 
     implementation(libs.androidx.exoplayer)
+
+    // B6 — YouTube downloader: NewPipe Extractor para búsqueda sin API key (GPLv3, vía JitPack).
+    // Coordenadas verificar en https://jitpack.io/#teamsNewPipe/NewPipeExtractor
+    implementation("com.github.teamsNewPipe:NewPipeExtractor:0.5.1")
 }
 
 fun getProperties(fileName: String): Properties? {

@@ -1,31 +1,28 @@
 package code.name.monkey.retromusic.youtube
 
-/**
- * Resultado de una descarga de YouTube.
- */
-data class YouTubeDownloadResult(
-    val success: Boolean,
-    val outputFile: java.io.File?,
-    val errorMessage: String?,
-    val durationMs: Long = 0
-)
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
 
 /**
  * Ejecutor de descargas con yt-dlp (Opción C principal).
  *
- * El binario yt-dlp se embalsa en `assets/` y se descompila a `filesDir/` al arranque.
+ * El binario yt-dlp se embalsa en `assets/yt-dlp/` y se descompila a `filesDir/` al arranque.
  * Se requiere ffmpeg para conversión de audio (--extract-audio --audio-format mp3).
  *
- * TODO: agregar binarios yt-dlp + ffmpeg para Android (arm64-v8a, armeabi-v7a) a assets/.
+ * Para usar en producción real, agregar los binarios precompilados de yt-dlp y ffmpeg
+ * para Android (arm64-v8a, armeabi-v7a) a `src/main/assets/yt-dlp/`.
  */
-class YtDlpExecutor(private val context: android.content.Context) {
+class YtDlpExecutor(private val context: Context) {
 
-    private val ytDlpBinary: java.io.File by lazy {
-        java.io.File(context.filesDir, "yt-dlp")
+    private val ytDlpBinary: File by lazy {
+        extractAsset("yt-dlp/yt-dlp", "yt-dlp")
     }
 
-    private val ffmpegBinary: java.io.File by lazy {
-        java.io.File(context.filesDir, "ffmpeg")
+    private val ffmpegBinary: File by lazy {
+        extractAsset("yt-dlp/ffmpeg", "ffmpeg")
     }
 
     /**
@@ -39,30 +36,99 @@ class YtDlpExecutor(private val context: android.content.Context) {
     suspend fun download(
         url: String,
         quality: AudioQuality,
-        outputDir: java.io.File
+        outputDir: File
     ): YouTubeDownloadResult {
-        // TODO: verificar que yt-dlp y ffmpeg existen en filesDir
-        // TODO: ejecutar: yt-dlp -f ${quality.format} --extract-audio --audio-format mp3 -o <output> <url>
-        return YouTubeDownloadResult(
-            success = false,
-            outputFile = null,
-            errorMessage = "yt-dlp no implementado aún — agregar binarios a assets/"
-        )
+        outputDir.mkdirs()
+
+        if (!ytDlpBinary.exists()) {
+            return YouTubeDownloadResult(
+                success = false,
+                outputFile = null,
+                errorMessage = "yt-dlp binario no encontrado. Agregar assets/yt-dlp/yt-dlp para arm64-v8a/armeabi-v7a"
+            )
+        }
+
+        val outputTemplate = File(outputDir, "%(title)s.%(ext)s").absolutePath
+
+        val command = buildList {
+            add(ytDlpBinary.absolutePath)
+            add("--no-warnings")
+            add("-f")
+            add(quality.format)
+            add("--extract-audio")
+            add("--audio-format")
+            add("mp3")
+            add("--audio-quality")
+            add("0")
+            add("--ffmpeg-location")
+            add(ffmpegBinary.absolutePath)
+            add("-o")
+            add(outputTemplate)
+            add("--")
+            add(url)
+        }
+
+        return try {
+            withContext(Dispatchers.IO) {
+                val process = ProcessBuilder(command)
+                    .directory(outputDir)
+                    .redirectErrorStream(true)
+                    .start()
+
+                val output = readFully(process.inputStream)
+                val exitCode = process.waitFor()
+
+                if (exitCode == 0) {
+                    // Encontrar el archivo MP3 generado
+                    val mp3File = findMp3(outputDir)
+                    YouTubeDownloadResult(
+                        success = true,
+                        outputFile = mp3File,
+                        errorMessage = null,
+                        durationMs = 0
+                    )
+                } else {
+                    YouTubeDownloadResult(
+                        success = false,
+                        outputFile = null,
+                        errorMessage = "yt-dlp falló (exit $exitCode): $output"
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            YouTubeDownloadResult(
+                success = false,
+                outputFile = null,
+                errorMessage = "Error ejecutando yt-dlp: ${e.message}"
+            )
+        }
     }
-}
 
-/**
- * Extractor de audio tipo NewPipe (Opción A, fallback).
- *
- * Extrae la URL directa del stream de audio parseando la API interna "innertube" de YouTube.
- * Se usa cuando yt-dlp falla (firma rota, etc.).
- *
- * TODO: implementar parseo de innertube o usar NewPipe Extractor vía JitPack.
- */
-class YouTubeExtractor(private val context: android.content.Context) {
+    private fun extractAsset(assetName: String, outName: String): File {
+        val outFile = File(context.filesDir, outName)
+        if (outFile.exists()) return outFile
 
-    suspend fun extractAudioUrl(videoUrl: String): String? {
-        // TODO: implementar extracción de stream de audio desde innertube
-        return null
+        context.assets.open(assetName).use { input ->
+            outFile.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        }
+        outFile.setExecutable(true, false)
+        return outFile
+    }
+
+    private fun readFully(input: InputStream): String {
+        val buffer = ByteArray(8192)
+        val builder = StringBuilder()
+        var read: Int
+        while ({ read = input.read(buffer); read >= 0 }()) {
+            builder.append(String(buffer, 0, read))
+        }
+        return builder.toString()
+    }
+
+    private fun findMp3(dir: File): File? {
+        dir.listFiles { f -> f.extension.equals("mp3", ignoreCase = true) }
+            ?.maxByOrNull { it.lastModified() }
     }
 }

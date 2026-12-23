@@ -68,13 +68,16 @@ object EnergyBpmAntiFatigue {
         }
 
         // 2. Calcular deltas y filtrar por tope máximo si se provee.
+        val maxBpmDelta = config.maxBpmDelta
+        val maxEnergyDelta = config.maxEnergyDelta
+
         val scored: List<Pair<TrackFeatures, Pair<Float, Int>>> = candidates.mapNotNull { tf ->
             val energyDelta = if (tf.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(tf.energy - current.energy)
             val bpmDelta = if (tf.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(tf.bpm - current.bpm)
 
             // Respetar tope máximo de salto (si se provee).
-            val maxOk = if (config.maxBpmDelta != null && bpmDelta >= 0 && bpmDelta > config.maxBpmDelta) false else true
-            val maxEnergyOk = if (config.maxEnergyDelta != null && energyDelta >= 0f && energyDelta > config.maxEnergyDelta) false else true
+            val maxOk = if (maxBpmDelta != null && bpmDelta >= 0 && bpmDelta > maxBpmDelta) false else true
+            val maxEnergyOk = if (maxEnergyDelta != null && energyDelta >= 0f && energyDelta > maxEnergyDelta) false else true
             if (!maxOk || !maxEnergyOk) return@mapNotNull null
 
             Pair(tf, Pair(energyDelta, bpmDelta))

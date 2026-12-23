@@ -1,6 +1,9 @@
 package code.name.monkey.retromusic.service.djia
 
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.djia.DjIaEngine.MixAudioFeatures
+import code.name.monkey.retromusic.service.djia.DjIaEngine.MixRules
+import code.name.monkey.retromusic.service.djia.DjIaEngine.Mood
 
 /**
  * DJ-B2 — Generador puro de Smart Mixes determinista.
@@ -86,8 +89,12 @@ object SmartMixGenerator {
     /** Título determinista de la mezcla (mood + duración + conteo). */
     private fun sessionTitle(rules: MixRules, count: Int): String {
         val moodPart = when (rules.targetMood) {
-            Mood.HAPPY -> "Feliz", Mood.SAD -> "Triste", Mood.CALM -> "Calma",
-            Mood.ENERGETIC -> "Energía", Mood.AGGRESSIVE -> "Fuerte", Mood.ROMANTIC -> "Romántico",
+            Mood.HAPPY -> "Feliz",
+            Mood.SAD -> "Triste",
+            Mood.CALM -> "Calma",
+            Mood.ENERGETIC -> "Energía",
+            Mood.AGGRESSIVE -> "Fuerte",
+            Mood.ROMANTIC -> "Romántico",
             Mood.UNKNOWN -> ""
         }
         return "${if (moodPart.isNotEmpty()) moodPart + " · " else ""}${rules.maxMinutes} min · $count canciones"

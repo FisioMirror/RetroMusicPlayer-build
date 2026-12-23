@@ -1,6 +1,8 @@
 package code.name.monkey.retromusic.youtube
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -19,7 +21,7 @@ import kotlinx.coroutines.launch
  *
  * Flujo:
  * 1. Usuario escribe una búsqueda (ej. "Queen Bohemian Rhapsody")
- * 2. Se muestran resultados con miniatura, título, artista y duración
+ * 2. Se muestran resultados con título, artista y duración
  * 3. Usuario selecciona una canción y elige calidad de audio
  * 4. Se inicia la descarga en YouTubeDownloadService
  */
@@ -33,13 +35,13 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
 
     private val scope = CoroutineScope(Dispatchers.Main)
-    private val searchProvider = StubSearchProvider // TODO: cambiar a NewPipeSearchProvider cuando se agregue la dependencia
+    private val searchProvider = NewPipeSearchProvider() // TODO: cambiar a implementación real cuando se agregue la dependencia
 
     private var lastResults: List<YouTubeSearchResult> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_youtube_download) // TODO: crear layout XML
+        setContentView(R.layout.activity_youtube_download)
 
         searchInput = findViewById(R.id.yt_search_input)
         searchButton = findViewById(R.id.yt_search_button)
@@ -72,7 +74,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
                 val quality = AudioQuality.values()[qualitySpinner.selectedItemPosition]
                 val url = "https://www.youtube.com/watch?v=${selected.videoId}"
 
-                val intent = android.content.Intent(this, YouTubeDownloadService::class.java)
+                val intent = Intent(this, YouTubeDownloadService::class.java)
                 intent.putExtra("url", url)
                 intent.putExtra("quality", quality.name)
                 startService(intent)
@@ -86,5 +88,11 @@ class YouTubeDownloadActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+    }
+
+    companion object {
+        fun start(context: Context) {
+            context.startActivity(Intent(context, YouTubeDownloadActivity::class.java))
+        }
     }
 }
