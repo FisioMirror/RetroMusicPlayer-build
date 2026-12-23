@@ -143,7 +143,6 @@ class DjNoteGeneratorTest {
     @Test
     fun longuitudMaximaRespetaTope() {
         val largo = "A".repeat(200)
-        val notaLarga = DjNote("texto", "k")
         // La prioridad canción acorta a 80; verificar con título muy largo.
         val cancion = song(9, largo, "Artista")
         val note = DjNoteGenerator.noteFor(context(song = cancion))
