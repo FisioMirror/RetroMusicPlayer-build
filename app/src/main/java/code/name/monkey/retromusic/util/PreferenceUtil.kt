@@ -149,6 +149,9 @@ object PreferenceUtil {
 
     val djVoiceEnabled get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
 
+    /** Opt-in: usa ElevenLabs (API de nube) para las notas de voz del DJ en lugar del TTS del sistema. Default: false. */
+    val djVoiceElevenLabsEnabled get() = sharedPreferences.getBoolean("dj_voice_elevenlabs_enabled", false)
+
     /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
     val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
 

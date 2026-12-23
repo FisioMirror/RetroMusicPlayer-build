@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-V-C — Voz ElevenLabs (opt-in, API de nube). Prefijo dj_voice_el_ para evitar duplicados. -->
+<resources>
+    <string name="dj_voice_el_elevenlabs_title">Voz ElevenLabs (opt-in)</string>
+    <string name="dj_voice_el_elevenlabs_summary">Síntesis neuronal de ElevenLabs para las notas del DJ. Usa la API de nube; solo activa si tenés API Key propia. Desactivado por defecto.</string>
+    <string name="dj_voice_el_api_key_title">API Key de ElevenLabs</string>
+    <string name="dj_voice_el_api_key_summary">Tu clave de API de ElevenLabs. Se guarda solo en este dispositivo; el APK nunca la incluye.</string>
+    <string name="dj_voice_el_api_key_configured">Clave configurada</string>
+    <string name="dj_voice_el_api_key_not_configured">Clave no configurada</string>
+    <string name="dj_voice_el_api_key_dialog_title">API Key de ElevenLabs</string>
+    <string name="dj_voice_el_api_key_dialog_message">Ingresá tu API Key de ElevenLabs (sk_…). Se guarda en preferencias privadas de esta app y nunca se hardcodea en el APK.</string>
+    <string name="dj_voice_el_api_key_hint">sk_…</string>
+    <string name="dj_voice_el_api_key_save">Guardar</string>
+    <string name="dj_voice_el_api_key_required">La clave no puede estar vacía</string>
+    <string name="dj_voice_el_api_key_save_failed">No se pudo guardar la clave: %1$s</string>
+    <string name="dj_voice_el_api_key_saved">API Key guardada</string>
+    <string name="dj_voice_el_api_key_removed">API Key eliminada</string>
+    <string name="dj_voice_el_api_key_remove">Eliminar clave</string>
+    <string name="dj_voice_el_api_key_remove_confirm">¿Eliminar la API Key de ElevenLabs?</string>
+    <string name="dj_voice_el_voice_id_title">Voice ID (opcional)</string>
+    <string name="dj_voice_el_voice_id_summary">Voice ID de ElevenLabs. Dejá vacío para usar la voz premade por defecto.</string>
+    <string name="dj_voice_el_voice_id_hint">Voice ID</string>
+    <string name="dj_voice_el_voice_id_configured">Voice ID: %1$s</string>
+    <string name="dj_voice_el_voice_id_default">Voz premade por defecto</string>
+    <string name="dj_voice_el_cloud_warning">Esta función consume la API de nube de ElevenLabs. Es opcional, está desactivada por defecto, y el uso de red y cualquier costo son responsabilidad del usuario.</string>
+</resources>

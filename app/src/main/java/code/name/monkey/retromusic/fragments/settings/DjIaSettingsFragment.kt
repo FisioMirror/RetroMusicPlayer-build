@@ -52,6 +52,7 @@ import code.name.monkey.retromusic.service.djia.exportCapsuleToUri
 import code.name.monkey.retromusic.service.djia.importCapsuleFromUri
 import code.name.monkey.retromusic.service.djia.mergeLastPattern
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.CoroutineScope
@@ -80,6 +81,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val djAdapter by inject<LlmDjAdapter>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val elevenLabsKeyProvider by inject<ElevenLabsKeyProvider>()
     private val appActivityRepository by inject<AppActivityRepository>()
     private val statsRepository by inject<StatsRepository>()
 
@@ -205,6 +207,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
         setupAudioAi()
         setupNvidiaAi()
+        setupElevenLabs()
     }
 
     /**
@@ -403,6 +406,155 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
                 }
             }
             .show()
+            .colorButtons()
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // DJ-V-C — ElevenLabs (opt-in, API de nube)
+    // ═══════════════════════════════════════════════════════════════════════════════
+
+    private fun setupElevenLabs() {
+        // Switch de opt-in: manejado por el framework de preferencias (default false).
+        findPreference<Preference>(KEY_ELEVENLABS_ENABLED)?.let { p ->
+            p.summary = getString(R.string.dj_voice_el_elevenlabs_summary)
+        }
+
+        // API Key: abrir diálogo de texto al hacer clic.
+        val keyPref = findPreference<Preference>(KEY_ELEVENLABS_API_KEY) ?: return
+        updateElevenLabsKeyStatus(keyPref)
+        keyPref.setOnPreferenceClickListener {
+            configureElevenLabsKey()
+            true
+        }
+
+        // Voice ID: abrir diálogo de texto al hacer clic.
+        val voicePref = findPreference<Preference>(KEY_ELEVENLABS_VOICE_ID) ?: return
+        updateElevenLabsVoiceStatus(voicePref)
+        voicePref.setOnPreferenceClickListener {
+            configureElevenLabsVoiceId()
+            true
+        }
+    }
+
+    private fun updateElevenLabsKeyStatus(preference: Preference) {
+        preference.summary = getString(
+            if (elevenLabsKeyProvider.hasKey()) {
+                R.string.dj_voice_el_api_key_configured
+            } else {
+                R.string.dj_voice_el_api_key_not_configured
+            }
+        )
+    }
+
+    private fun updateElevenLabsVoiceStatus(preference: Preference) {
+        val voiceId = elevenLabsKeyProvider.voiceId
+        preference.summary = if (voiceId.isNotBlank()) {
+            getString(R.string.dj_voice_el_voice_id_configured, voiceId)
+        } else {
+            getString(R.string.dj_voice_el_voice_id_default)
+        }
+    }
+
+    private fun configureElevenLabsKey() {
+        val ctx = context ?: return
+        val keyInput = EditText(ctx).apply {
+            hint = getString(R.string.dj_voice_el_api_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, padding, padding, padding)
+            addView(keyInput)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.dj_voice_el_api_key_dialog_title)
+            .setMessage(getString(R.string.dj_voice_el_api_key_dialog_message) +
+                "\n\n" + getString(R.string.dj_voice_el_cloud_warning))
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.dj_voice_el_api_key_save, null)
+        if (elevenLabsKeyProvider.hasKey()) {
+            dialog.setNeutralButton(R.string.dj_voice_el_api_key_remove) { _, _ ->
+                confirmRemoveElevenLabsKey()
+            }
+        }
+        dialog.show().apply {
+            getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = keyInput.text.toString()
+                if (value.isBlank()) {
+                    keyInput.error = getString(R.string.dj_voice_el_api_key_required)
+                    return@setOnClickListener
+                }
+                try {
+                    elevenLabsKeyProvider.apiKey = value
+                    showToast(R.string.dj_voice_el_api_key_saved, Toast.LENGTH_LONG)
+                    dismiss()
+                    findPreference<Preference>(KEY_ELEVENLABS_API_KEY)?.let(::updateElevenLabsKeyStatus)
+                } catch (e: Exception) {
+                    keyInput.error = getString(
+                        R.string.dj_voice_el_api_key_save_failed,
+                        e.message ?: e.javaClass.simpleName
+                    )
+                }
+            }
+        }.colorButtons()
+    }
+
+    private fun confirmRemoveElevenLabsKey() {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.dj_voice_el_api_key_remove)
+            .setMessage(R.string.dj_voice_el_api_key_remove_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                try {
+                    elevenLabsKeyProvider.clear()
+                    showToast(R.string.dj_voice_el_api_key_removed, Toast.LENGTH_LONG)
+                    findPreference<Preference>(KEY_ELEVENLABS_API_KEY)?.let(::updateElevenLabsKeyStatus)
+                    findPreference<Preference>(KEY_ELEVENLABS_VOICE_ID)?.let(::updateElevenLabsVoiceStatus)
+                } catch (e: Exception) {
+                    showToast(
+                        getString(R.string.dj_voice_el_api_key_save_failed, e.message ?: "?"),
+                        Toast.LENGTH_LONG
+                    )
+                }
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun configureElevenLabsVoiceId() {
+        val ctx = context ?: return
+        val voiceInput = EditText(ctx).apply {
+            hint = getString(R.string.dj_voice_el_voice_id_hint)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            elevenLabsKeyProvider.voiceId.takeIf { it.isNotBlank() }?.let { setText(it) }
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, padding, padding, padding)
+            addView(voiceInput)
+        }
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.dj_voice_el_voice_id_title)
+            .setMessage(getString(R.string.dj_voice_el_voice_id_summary))
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+            .apply {
+                getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                    val value = voiceInput.text.toString().trim()
+                    elevenLabsKeyProvider.voiceId = value
+                    showToast(R.string.dj_voice_el_api_key_saved, Toast.LENGTH_LONG)
+                    dismiss()
+                    findPreference<Preference>(KEY_ELEVENLABS_VOICE_ID)?.let(::updateElevenLabsVoiceStatus)
+                }
+            }
             .colorButtons()
     }
 
@@ -669,6 +821,11 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_AUDIO_DOWNLOAD = "audio_ai_download"
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
         const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
+
+        // DJ-V-C — ElevenLabs (opt-in, API de nube).
+        const val KEY_ELEVENLABS_ENABLED = "dj_voice_elevenlabs_enabled"
+        const val KEY_ELEVENLABS_API_KEY = "dj_voice_elevenlabs_api_key"
+        const val KEY_ELEVENLABS_VOICE_ID = "dj_voice_elevenlabs_voice_id"
 
         const val MB = 1024L * 1024L
     }

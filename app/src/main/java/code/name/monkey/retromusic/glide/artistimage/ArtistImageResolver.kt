@@ -1,0 +1,140 @@
+/*
+ * Copyright (c) 2026 RetroMusicPlayer contributors.
+ *
+ * Licensed under the GNU General Public License v3
+ */
+package code.name.monkey.retromusic.glide.artistimage
+
+import code.name.monkey.retromusic.model.Artist
+import code.name.monkey.retromusic.network.AudioDbService
+import code.name.monkey.retromusic.network.FanartTvService
+import code.name.monkey.retromusic.network.MusicBrainzService
+import code.name.monkey.retromusic.util.ArtistImageKeyProvider
+
+/**
+ * Resuelve la URL de la imagen de un artista probando varias fuentes en orden de prioridad:
+ *
+ * 1. Fanart.tv (fondos / logos / HD) — sólo si el usuario configuró su API key.
+ * 2. TheAudioDB (fondos / thumbnails / cutouts HD) — clave pública "123" por defecto.
+ * 3. Deezer (flujo actual, sin cambios; devuelve null y el fetcher lo maneja).
+ *
+ * El MBID del artista se resuelve vía MusicBrainz y se cachea por `artistId` para no repetir
+ * la búsqueda. Toda la selección de URL/fuente es pura y testeable ([selectFanartUrl],
+ * [selectAudioDbUrl], [selectMusicBrainzMbid], [selectAudioDbIdArtist]); solo la orquestación
+ * (red) suspende.
+ */
+class ArtistImageResolver private constructor(
+    private val musicBrainzService: MusicBrainzService,
+    private val fanartTvService: FanartTvService,
+    private val audioDbService: AudioDbService,
+    private val keyProvider: ArtistImageKeyProvider
+) {
+
+    /** Cache de MBID por artistId. null = ya se buscó y no hubo resultado. */
+    private val mbidCache = mutableMapOf<Long, String?>()
+
+    /**
+     * Resuelve la mejor URL de imagen para [artist]. Suspende (llamar desde un hilo/corrutina
+     * adecuado). Devuelve null si ninguna fuente tuvo resultado; el llamador decide el fallback.
+     * Nunca lanza: las excepciones de red se tragan y se pasa a la siguiente fuente.
+     */
+    suspend fun resolve(artist: Artist): String? {
+        val name = artist.name
+        if (name.isBlank()) return null
+
+        // (a) Resolver MBID vía MusicBrainz (cacheado por artistId).
+        val mbid = mbidCache[artist.id] ?: run {
+            val resolved = selectMusicBrainzMbid(
+                safe { musicBrainzService.searchArtist("artist:$name", "json") }
+            )
+            mbidCache[artist.id] = resolved
+            resolved
+        }
+
+        // (b) Fanart.tv si hay key configurada.
+        if (keyProvider.hasFanartTv() && mbid.isNotBlank()) {
+            val fanartUrl = safe {
+                fanartTvService.getArtistImages(mbid, keyProvider.fanartTvApiKey)
+            }.let { selectFanartUrl(it) }
+            if (fanartUrl.isNotBlank()) return fanartUrl
+        }
+
+        // (c) TheAudioDB (clave pública por defecto).
+        val audioDbUrl = resolveAudioDb(name, mbid, keyProvider.audioDbApiKey)
+        if (audioDbUrl.isNotBlank()) return audioDbUrl
+
+        // (d) null → el llamador (fetcher) usa Deezer como fallback.
+        return null
+    }
+
+    private suspend fun resolveAudioDb(
+        name: String,
+        mbid: String?,
+        apiKey: String
+    ): String? {
+        // TheAudioDB no expone búsqueda por MBID: se busca por nombre para obtener idArtist.
+        val search = safe { audioDbService.searchArtist(name, apiKey) }
+        val idArtist = selectAudioDbIdArtist(search, mbid)
+        if (idArtist.isBlank()) return null
+        val backgrounds = safe { audioDbService.getArtistBackground(idArtist, apiKey) }
+        val thumbs = safe { audioDbService.getArtistThumb(idArtist, apiKey) }
+        val cutouts = safe { audioDbService.getHdCutout(idArtist, apiKey) }
+        return selectAudioDbUrl(backgrounds, thumbs, cutouts)
+    }
+
+    // ============================ Helpers internos ============================
+
+    private inline fun <T> safe(block: () -> T): T? = try { block() } catch (e: Exception): T? { null }
+
+    companion object {
+        fun create(
+            musicBrainzService: MusicBrainzService,
+            fanartTvService: FanartTvService,
+            audioDbService: AudioDbService,
+            keyProvider: ArtistImageKeyProvider
+        ): ArtistImageResolver =
+            ArtistImageResolver(musicBrainzService, fanartTvService, audioDbService, keyProvider)
+    }
+}
+
+// ============================ Parte pura (testeable, nivel superior) ============================
+
+/** Elige la mejor URL de Fanart.tv: fondos/logos/HD primero, luego thumbnails/portadas. */
+fun selectFanartUrl(response: FanartTvService.FanartTvResponse?): String? =
+    response?.urls()?.firstOrNull { it.isNotBlank() }
+
+/** Elige la mejor URL de TheAudioDB: backgrounds, thumbs, cutouts (en ese orden). */
+fun selectAudioDbUrl(
+    backgrounds: AudioDbService.AudioDbImageResponse?,
+    thumbs: AudioDbService.AudioDbImageResponse?,
+    cutouts: AudioDbService.AudioDbImageResponse?
+): String? {
+    backgrounds?.urls()?.firstOrNull { it.isNotBlank() }?.let { return it }
+    thumbs?.urls()?.firstOrNull { it.isNotBlank() }?.let { return it }
+    cutouts?.urls()?.firstOrNull { it.isNotBlank() }?.let { return it }
+    return null
+}
+
+/**
+ * Extrae el MBID del primer artista de MusicBrainz con id no blanco (respuesta ya
+ * viene ordenada por score descendente de la API).
+ */
+fun selectMusicBrainzMbid(response: MusicBrainzService.MbArtistSearchResponse?): String? =
+    response?.artists?.firstOrNull { it.id.isNotBlank() }?.id
+
+/**
+ * Extrae idArtist de la búsqueda de TheAudioDB, preferiendo el que coincida con [mbid]
+ * si se conoce, o el primero por defecto.
+ */
+fun selectAudioDbIdArtist(
+    search: AudioDbService.AudioDbSearchResponse?,
+    mbid: String?
+): String? {
+    val artists = search?.artists ?: return null
+    return if (mbid.isNotBlank()) {
+        artists.firstOrNull { it.strMusicBrainzID == mbid }?.idArtist
+            ?: artists.firstOrNull()?.idArtist
+    } else {
+        artists.firstOrNull()?.idArtist
+    }
+}

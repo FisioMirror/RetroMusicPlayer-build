@@ -49,7 +49,12 @@ data class MbArtistCredit(
 
 data class MbArtist(
     @SerializedName("id") val id: String? = null,
-    @SerializedName("name") val name: String? = null
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("score") val score: Int? = null
+)
+
+data class MbArtistSearchResponse(
+    @SerializedName("artists") val artists: List<MbArtist>? = null
 )
 
 data class MbRelease(
@@ -72,6 +77,14 @@ interface MusicBrainzService {
         @Query("fmt") fmt: String = "json",
         @Header("User-Agent") userAgent: String = "RetroMusicPlayer-DJIA/1.0 (offline local player)"
     ): MbRecording
+
+    /** Búsqueda de artista por nombre: `query=artist:{nombre}&fmt=json`. Devuelve el MBID. */
+    @GET("ws/2/artist")
+    suspend fun searchArtist(
+        @Query("query") query: String,
+        @Query("fmt") fmt: String = "json",
+        @Header("User-Agent") userAgent: String = "RetroMusicPlayer-DJIA/1.0 (offline local player)"
+    ): MbArtistSearchResponse
 
     companion object {
         operator fun invoke(): MusicBrainzService {

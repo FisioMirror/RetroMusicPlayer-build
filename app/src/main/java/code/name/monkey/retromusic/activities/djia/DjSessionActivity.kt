@@ -66,6 +66,7 @@ import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjNoteGenerator
 import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
+import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.djia.TrackSimilarity
@@ -74,6 +75,7 @@ import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
@@ -112,6 +114,8 @@ class DjSessionActivity : AppCompatActivity() {
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val elevenLabsKeyProvider by inject<ElevenLabsKeyProvider>()
+    private val djVoiceElevenLabs by inject<DjVoiceElevenLabs>()
     private val djAdapter by inject<LlmDjAdapter>()
     private val statsRepository by inject<StatsRepository>()
     private val adapter = DjSessionAdapter()
@@ -1363,15 +1367,27 @@ class DjSessionActivity : AppCompatActivity() {
         }
     }
 
-    /** TTS opt-in: lee la nota ya redactada en español; si la voz está apagada, no hace nada. */
+    /** TTS opt-in: lee la nota con ElevenLabs (si opt-in + key) o con el TTS del sistema. */
     private fun speakDjNote(note: String) {
-        if (!PreferenceUtil.djVoiceEnabled || !textToSpeechReady) return
-        textToSpeech?.speak(
-            note,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            "dj-command-${System.currentTimeMillis()}"
-        )
+        lifecycleScope.launch {
+            if (PreferenceUtil.djVoiceElevenLabsEnabled && elevenLabsKeyProvider.hasKey()) {
+                val voiceId = elevenLabsKeyProvider.voiceId
+                val spoke = djVoiceElevenLabs.speak(
+                    this@DjSessionActivity,
+                    note,
+                    voiceId,
+                    elevenLabsKeyProvider.apiKey
+                )
+                if (spoke) return@launch
+            }
+            if (!PreferenceUtil.djVoiceEnabled || !textToSpeechReady) return@launch
+            textToSpeech?.speak(
+                note,
+                TextToSpeech.QUEUE_FLUSH,
+                null,
+                "dj-command-${System.currentTimeMillis()}"
+            )
+        }
     }
 
     private suspend fun showProposal(

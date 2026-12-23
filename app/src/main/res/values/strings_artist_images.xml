@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A6 — Claves de API para fuentes de imágenes de artista (fondos, logos, HD).
+         Las claves las ingresa el usuario en Preferencias → Imágenes; nunca van hardcodeadas. -->
+
+    <string name="artist_img_sources_title">Fuentes de imágenes de artista</string>
+
+    <string name="artist_img_fanarttv_title">Clave API de Fanart.tv</string>
+    <string name="artist_img_fanarttv_summary">Clave personal para fondos y logos HD de artista (fanart.tv)</string>
+    <string name="artist_img_fanarttv_dialog_title">Configurar clave de Fanart.tv</string>
+    <string name="artist_img_fanarttv_dialog_hint">api_key de fanart.tv</string>
+    <string name="artist_img_fanarttv_saved">Clave de Fanart.tv guardada</string>
+
+    <string name="artist_img_audiodb_title">Clave API de TheAudioDB</string>
+    <string name="artist_img_audiodb_summary">Clave de TheAudioDB (por defecto "123", pública y genérica)</string>
+    <string name="artist_img_audiodb_dialog_title">Configurar clave de TheAudioDB</string>
+    <string name="artist_img_audiodb_dialog_hint">api_key de TheAudioDB</string>
+    <string name="artist_img_audiodb_saved">Clave de TheAudioDB guardada</string>
+</resources>

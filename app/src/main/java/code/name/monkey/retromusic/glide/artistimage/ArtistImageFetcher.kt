@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.glide.artistimage
 import android.content.Context
 import code.name.monkey.retromusic.model.Data
 import code.name.monkey.retromusic.model.DeezerResponse
+import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.network.DeezerService
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -11,6 +12,10 @@ import com.bumptech.glide.integration.okhttp3.OkHttpStreamFetcher
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.data.DataFetcher
 import com.bumptech.glide.load.model.GlideUrl
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import retrofit2.Call
 import retrofit2.Callback
@@ -24,12 +29,15 @@ class ArtistImageFetcher(
     private val context: Context,
     private val deezerService: DeezerService,
     val model: ArtistImage,
-    private val okhttp: OkHttpClient
+    private val okhttp: OkHttpClient,
+    private val resolver: ArtistImageResolver
 ) : DataFetcher<InputStream> {
 
     private var streamFetcher: OkHttpStreamFetcher? = null
     private var response: Call<DeezerResponse>? = null
     private var isCancelled: Boolean = false
+    private val scope = CoroutineScope(Dispatchers.IO)
+    private var resolveJob: kotlinx.coroutines.Job? = null
 
     override fun getDataClass(): Class<InputStream> {
         return InputStream::class.java
@@ -44,49 +52,76 @@ class ArtistImageFetcher(
             if (!MusicUtil.isArtistNameUnknown(model.artist.name) &&
                 PreferenceUtil.isAllowedToDownloadMetadata(context)
             ) {
-                val artists = model.artist.name.split(",", "&")
-                response = deezerService.getArtistImage(artists[0])
-                response?.enqueue(object : Callback<DeezerResponse> {
-                    override fun onResponse(
-                        call: Call<DeezerResponse>,
-                        response: Response<DeezerResponse>
-                    ) {
-                        if (!response.isSuccessful) {
-                            throw IOException("Request failed with code: " + response.code())
-                        }
-
-                        if (isCancelled) {
-                            callback.onDataReady(null)
-                            return
-                        }
-
-                        try {
-                            val deezerResponse = response.body()
-                            val imageUrl =
-                                deezerResponse?.data?.get(0)?.let { getHighestQuality(it) }
-                            // Fragile way to detect a place holder image returned from Deezer:
-                            // ex: "https://e-cdns-images.dzcdn.net/images/artist//250x250-000000-80-0-0.jpg"
-                            // the double slash implies no artist identified
-                            val placeHolder = imageUrl?.contains("/images/artist//") ?: false
-                            if (!placeHolder) {
-                                streamFetcher = OkHttpStreamFetcher(okhttp, GlideUrl(imageUrl))
-                                streamFetcher?.loadData(priority, callback)
-                            } else {
-                                callback.onDataReady(getFallbackAlbumImage())
-                            }
-                        } catch (e: Exception) {
-                            callback.onDataReady(getFallbackAlbumImage())
+                resolveJob = scope.launch {
+                    val url = try {
+                        resolver.resolve(model.artist)
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (isCancelled) return@launch
+                    withContext(Dispatchers.Main.immediate) {
+                        if (url.isNotBlank()) {
+                            loadFromUrl(url, callback)
+                        } else {
+                            loadDeezer(priority, callback)
                         }
                     }
-
-                    override fun onFailure(call: Call<DeezerResponse>, t: Throwable) {
-                        callback.onDataReady(getFallbackAlbumImage())
-                    }
-                })
+                }
             } else callback.onDataReady(null)
         } catch (e: Exception) {
             callback.onLoadFailed(e)
         }
+    }
+
+    private fun loadFromUrl(url: String, callback: DataFetcher.DataCallback<in InputStream>) {
+        streamFetcher = OkHttpStreamFetcher(okhttp, GlideUrl(url))
+        streamFetcher?.loadData(priority, callback)
+    }
+
+    /** Flujo Deezer actual (sin cambios). */
+    private fun loadDeezer(
+        priority: Priority,
+        callback: DataFetcher.DataCallback<in InputStream>
+    ) {
+        val artists = model.artist.name.split(",", "&")
+        response = deezerService.getArtistImage(artists[0])
+        response?.enqueue(object : Callback<DeezerResponse> {
+            override fun onResponse(
+                call: Call<DeezerResponse>,
+                response: Response<DeezerResponse>
+            ) {
+                if (!response.isSuccessful) {
+                    throw IOException("Request failed with code: " + response.code())
+                }
+
+                if (isCancelled) {
+                    callback.onDataReady(null)
+                    return
+                }
+
+                try {
+                    val deezerResponse = response.body()
+                    val imageUrl =
+                        deezerResponse?.data?.get(0)?.let { getHighestQuality(it) }
+                    // Fragile way to detect a place holder image returned from Deezer:
+                    // ex: "https://e-cdns-images.dzcdn.net/images/artist//250x250-000000-80-0-0.jpg"
+                    // the double slash implies no artist identified
+                    val placeHolder = imageUrl?.contains("/images/artist//") ?: false
+                    if (!placeHolder) {
+                        streamFetcher = OkHttpStreamFetcher(okhttp, GlideUrl(imageUrl))
+                        streamFetcher?.loadData(priority, callback)
+                    } else {
+                        callback.onDataReady(getFallbackAlbumImage())
+                    }
+                } catch (e: Exception) {
+                    callback.onDataReady(getFallbackAlbumImage())
+                }
+            }
+
+            override fun onFailure(call: Call<DeezerResponse>, t: Throwable) {
+                callback.onDataReady(getFallbackAlbumImage())
+            }
+        })
     }
 
     private fun getFallbackAlbumImage(): InputStream? {
@@ -118,11 +153,13 @@ class ArtistImageFetcher(
     }
 
     override fun cleanup() {
+        resolveJob?.cancel()
         streamFetcher?.cleanup()
     }
 
     override fun cancel() {
         isCancelled = true
+        resolveJob?.cancel()
         response?.cancel()
         streamFetcher?.cancel()
     }

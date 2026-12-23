@@ -30,9 +30,12 @@ import code.name.monkey.retromusic.fragments.playlists.PlaylistDetailsViewModel
 import code.name.monkey.retromusic.model.Genre
 import code.name.monkey.retromusic.network.AcoustidService
 import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.ElevenLabsService
 import code.name.monkey.retromusic.network.LastFmScrobbleService
 import code.name.monkey.retromusic.network.ListenBrainzService
 import code.name.monkey.retromusic.network.LrclibService
+import code.name.monkey.retromusic.network.AudioDbService
+import code.name.monkey.retromusic.network.FanartTvService
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.provideDefaultCache
@@ -43,8 +46,11 @@ import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
+import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
+import code.name.monkey.retromusic.util.ArtistImageKeyProvider
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
@@ -70,6 +76,10 @@ val networkModule = module {
     // C1 — identificación por huella (clientes propios: timeouts distintos a Last.fm).
     single { AcoustidService() }
     single { MusicBrainzService() }
+    // A6 — imágenes de artista: Fanart.tv (key del usuario) y TheAudioDB (clave pública "123").
+    single { FanartTvService(FanartTvService.createDefaultClient()) }
+    single { AudioDbService(AudioDbService.createDefaultClient()) }
+    single { ArtistImageKeyProvider(androidContext()) }
     // A4/B3/A5 — metadatos online: clientes propios con timeouts distintos a Last.fm.
     single { LrclibService() }
     single { CoverArtService() }
@@ -83,6 +93,11 @@ val networkModule = module {
     single { ListenBrainzService() }
     single { LastFmScrobbleService() }
     single { ScrobbleKeyProvider(androidContext()) }
+
+    // DJ-V-C — ElevenLabs API (opcional, opt-in del usuario; la clave nunca va en el APK).
+    single { ElevenLabsService() }
+    single { ElevenLabsKeyProvider(androidContext()) }
+    single { DjVoiceElevenLabs(get()) }
 
     // DJ IA — Plan A: motor LLM local descargable (Pack DJ-LLM). El adaptador es un
     // singleton porque el modelo nativo no debe cargarse dos veces; la carga es lazy.

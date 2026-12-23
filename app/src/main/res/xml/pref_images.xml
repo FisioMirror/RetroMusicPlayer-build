@@ -17,4 +17,24 @@
         android:key="auto_download_images_policy"
         android:layout="@layout/list_item_view"
         android:title="@string/pref_title_auto_download_artist_images" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/artist_img_sources_title">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="artist_img_fanarttv_key"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/artist_img_fanarttv_summary"
+            android:title="@string/artist_img_fanarttv_title"
+            app:icon="@drawable/ic_save" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="artist_img_audiodb_key"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/artist_img_audiodb_summary"
+            android:title="@string/artist_img_audiodb_title"
+            app:icon="@drawable/ic_save" />
+
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 </androidx.preference.PreferenceScreen>

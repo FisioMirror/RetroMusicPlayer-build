@@ -10,12 +10,14 @@
  * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
  * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See the GNU General Public License for more details.
- *
  */
 package code.name.monkey.retromusic.glide.artistimage
 
 import android.content.Context
+import code.name.monkey.retromusic.network.AudioDbService
 import code.name.monkey.retromusic.network.DeezerService
+import code.name.monkey.retromusic.network.FanartTvService
+import code.name.monkey.retromusic.network.MusicBrainzService
 import com.bumptech.glide.load.Options
 import com.bumptech.glide.load.model.ModelLoader
 import com.bumptech.glide.load.model.ModelLoader.LoadData
@@ -31,7 +33,8 @@ import java.util.concurrent.TimeUnit
 class ArtistImageLoader(
     val context: Context,
     private val deezerService: DeezerService,
-    private val okhttp: OkHttpClient
+    private val okhttp: OkHttpClient,
+    private val resolver: ArtistImageResolver
 ) : ModelLoader<ArtistImage, InputStream> {
 
     override fun buildLoadData(
@@ -42,7 +45,7 @@ class ArtistImageLoader(
     ): LoadData<InputStream> {
         return LoadData(
             ObjectKey(model.artist.name),
-            ArtistImageFetcher(context, deezerService, model, okhttp)
+            ArtistImageFetcher(context, deezerService, model, okhttp, resolver)
         )
     }
 
@@ -55,7 +58,7 @@ class Factory(
     val context: Context
 ) : ModelLoaderFactory<ArtistImage, InputStream> {
 
-    private var deezerService = DeezerService.invoke(
+    private val deezerService = DeezerService.invoke(
         DeezerService.createDefaultOkHttpClient(context)
             .connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
@@ -64,11 +67,27 @@ class Factory(
             .build()
     )
 
-    private var okHttp = OkHttpClient.Builder()
+    private val okHttp = OkHttpClient.Builder()
         .connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
         .readTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
         .writeTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
         .build()
+
+    // Servicios para las nuevas fuentes de imágenes de artista (Fanart.tv / TheAudioDB /
+    // MusicBrainz). Se resuelven el MBID vía MusicBrainz y se prueba Fanart.tv → TheAudioDB → Deezer.
+    private val musicBrainzService = MusicBrainzService.invoke()
+    private val fanartTvClient = FanartTvService.createDefaultClient()
+    private val fanartTvService = FanartTvService.invoke(fanartTvClient)
+    private val audioDbClient = AudioDbService.createDefaultClient()
+    private val audioDbService = AudioDbService.invoke(audioDbClient)
+    private val keyProvider = code.name.monkey.retromusic.util.ArtistImageKeyProvider(context)
+
+    private val resolver = ArtistImageResolver.create(
+        musicBrainzService,
+        fanartTvService,
+        audioDbService,
+        keyProvider
+    )
 
     private fun createLogInterceptor(): Interceptor {
         val interceptor = HttpLoggingInterceptor()
@@ -80,7 +99,8 @@ class Factory(
         return ArtistImageLoader(
             context,
             deezerService,
-            okHttp
+            okHttp,
+            resolver
         )
     }
 

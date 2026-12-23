@@ -115,6 +115,33 @@
         android:selectable="false"
         android:title="@string/dj_ia_engine_note" />
 
+    <!-- DJ-V-C — Voz ElevenLabs (opt-in, API de nube). La clave nunca se hardcodea: el usuario la ingresa en Preferencias. -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/dj_voice_el_elevenlabs_title" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="dj_voice_elevenlabs_enabled"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/dj_voice_el_elevenlabs_summary"
+        android:title="@string/dj_voice_el_elevenlabs_title"
+        app:icon="@drawable/ic_mic" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_voice_elevenlabs_api_key"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_voice_el_api_key_summary"
+        android:title="@string/dj_voice_el_api_key_title"
+        app:icon="@drawable/ic_save" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_voice_elevenlabs_voice_id"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_voice_el_voice_id_summary"
+        android:title="@string/dj_voice_el_voice_id_title"
+        app:icon="@drawable/ic_save" />
+
     <!-- DJ-D4 — Modo Cápsula: exportar/importar JSON local (sin nube, sin ZIP, sin baúl). -->
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
