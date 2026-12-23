@@ -155,8 +155,8 @@ class DjVoiceElevenLabs(private val service: ElevenLabsService) {
      */
     private suspend fun playMp3File(context: Context, file: File): Boolean {
         return withContext(Dispatchers.Main) {
-            playMp3Source(context) { mp ->
-                mp.setDataSource(file.absolutePath)
+            playMp3Source(context) {
+                setDataSource(file.absolutePath)
             }
         }
     }
@@ -166,8 +166,8 @@ class DjVoiceElevenLabs(private val service: ElevenLabsService) {
             // Escribe a un archivo temporal y reproduce desde ahí.
             val tempFile = File(context.cacheDir, "elevenlabs_${System.currentTimeMillis()}.mp3")
             tempFile.outputStream().use { it.write(bytes) }
-            val result = playMp3Source(context) { mp ->
-                mp.setDataSource(tempFile.absolutePath)
+            val result = playMp3Source(context) {
+                setDataSource(tempFile.absolutePath)
             }
             tempFile.delete()
             result
@@ -179,7 +179,7 @@ class DjVoiceElevenLabs(private val service: ElevenLabsService) {
         setup: MediaPlayer.() -> Unit
     ): Boolean =
         withTimeoutOrNull(PLAY_TIMEOUT_MS) {
-            suspendCancellableCoroutine<Boolean> { continuation ->
+            suspendCancellableCoroutine { continuation ->
                 val mp = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
