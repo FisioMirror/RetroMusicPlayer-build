@@ -61,7 +61,9 @@ class ArtistMismatchScanRepository(
         songs: List<Song>,
         onProgress: (done: Int, total: Int) -> Unit
     ): List<ArtistMismatch> = withContext(Dispatchers.IO) {
-        synchronized(jobLock) { scanJob = currentCoroutineContext()[Job] }
+        // El Job se captura ANTES de la sección crítica: `synchronized` no admite suspension points.
+        val job = currentCoroutineContext()[Job]
+        synchronized(jobLock) { scanJob = job }
         try {
             val candidates = songs
                 .filter { isScannable(it) }
@@ -92,8 +94,9 @@ class ArtistMismatchScanRepository(
 
             collect(pairs)
         } finally {
+            val job = currentCoroutineContext()[Job]
             synchronized(jobLock) {
-                if (scanJob == currentCoroutineContext()[Job]) {
+                if (scanJob == job) {
                     scanJob = null
                 }
             }
