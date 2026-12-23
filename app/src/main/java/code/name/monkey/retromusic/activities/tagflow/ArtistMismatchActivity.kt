@@ -31,8 +31,8 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
-import code.name.monkey.retromusic.repository.ArtistMismatch
 import code.name.monkey.retromusic.repository.ArtistMismatchScanRepository
+import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
@@ -54,9 +54,6 @@ import java.io.File
  * Regla del inventario: NUNCA se escriben etiquetas sin un toque explícito del usuario.
  */
 class ArtistMismatchActivity : AppCompatActivity() {
-
-    /** IDs de canciones a revisar; si falta o está vacía, se escanea toda la biblioteca. */
-    internal const val EXTRA_SONG_IDS = "code.name.monkey.retromusic.EXTRA_SONG_IDS"
 
     private lateinit var binding: ActivityArtistMismatchBinding
     private val scanRepository by inject<ArtistMismatchScanRepository>()
@@ -193,18 +190,17 @@ class ArtistMismatchActivity : AppCompatActivity() {
                     mapOf(FieldKey.ARTIST to mismatch.suggestedArtist)
                 )
             }
-            runOnUiThread {
-                if (ok) {
+            if (ok) {
+                runOnUiThread {
                     adapter.removeBySongId(mismatch.songId)
                     appliedCount++
                     showToast(R.string.artist_mismatch_applied, Toast.LENGTH_SHORT)
                     updateEmptyState()
-                    try {
-                        recordActivity(AppActivityKind.ARTIST_MISMATCH_SUGGESTED)
-                    } catch (_: Exception) {
-                        // No bloquea la UI si falla el registro de actividad.
-                    }
-                } else {
+                }
+                // Registro de actividad dentro de la coroutine (es suspend); nunca bloquea la UI.
+                recordActivity(AppActivityKind.ARTIST_MISMATCH_SUGGESTED)
+            } else {
+                runOnUiThread {
                     showToast(R.string.artist_mismatch_apply_failed, Toast.LENGTH_LONG)
                 }
             }
@@ -247,6 +243,9 @@ class ArtistMismatchActivity : AppCompatActivity() {
     companion object {
         const val TAG = "ArtistMismatchActivity"
 
+        /** IDs de canciones a revisar; si falta o está vacía, se escanea toda la biblioteca. */
+        internal const val EXTRA_SONG_IDS = "code.name.monkey.retromusic.EXTRA_SONG_IDS"
+
         fun newIntent(context: android.content.Context, songIds: LongArray? = null): Intent =
             Intent(context, ArtistMismatchActivity::class.java).apply {
                 songIds?.let { putExtra(EXTRA_SONG_IDS, it) }
@@ -276,8 +275,7 @@ class ArtistMismatchActivity : AppCompatActivity() {
             }
         }
 
-        override val itemCount: Int
-            get() = items.size
+        override fun getItemCount(): Int = items.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
             ViewHolder(
@@ -299,13 +297,17 @@ class ArtistMismatchActivity : AppCompatActivity() {
             private val btnDismiss: Button = view.findViewById(R.id.btnDismiss)
 
             fun bind(mismatch: ArtistMismatch) {
+                val context = itemView.context
                 title.text = mismatch.title
-                detail.text = getString(
+                detail.text = context.getString(
                     R.string.artist_mismatch_row_detail,
                     mismatch.currentArtist,
                     mismatch.suggestedArtist
                 )
-                score.text = getString(R.string.artist_mismatch_row_score, mismatch.score.toInt())
+                score.text = context.getString(
+                    R.string.artist_mismatch_row_score,
+                    mismatch.score.toInt()
+                )
 
                 btnApply.setOnClickListener { onApply?.invoke(mismatch) }
                 btnDismiss.setOnClickListener { onDismiss?.invoke(mismatch) }
