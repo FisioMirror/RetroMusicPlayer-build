@@ -5,6 +5,7 @@
  */
 package code.name.monkey.retromusic.service.djia
 
+import code.name.monkey.retromusic.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -280,7 +281,7 @@ class DjBlockNarratorTest {
         )
         assertEquals(2, f.songCount)
         // (0.4 + 0.8) / 2 = 0.6
-        assertEquals(0.6f, f.avgEnergy, 0.001f)
+        assertEquals(0.6f, f.avgEnergy!!, 0.001f)
         // (100 + 140) / 2 = 120
         assertEquals(120, f.avgBpm)
         assertEquals("Rock", f.topGenre)
