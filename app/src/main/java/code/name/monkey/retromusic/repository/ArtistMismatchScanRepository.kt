@@ -22,7 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.coroutineContext
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -38,9 +38,6 @@ class ArtistMismatchScanRepository(
     private val context: Context,
     private val identifyRepository: IdentifyRepository
 ) {
-
-    /** Máximo de canciones a identificar por escaneo (ahorra cupo de AcoustID). */
-    private const val MAX_SCAN_SONGS = 500
 
     private val jobLock = Any()
     /** Job del escaneo en curso (establecido desde [scan] para cancelación cooperativa). */
@@ -64,7 +61,7 @@ class ArtistMismatchScanRepository(
         songs: List<Song>,
         onProgress: (done: Int, total: Int) -> Unit
     ): List<ArtistMismatch> = withContext(Dispatchers.IO) {
-        synchronized(jobLock) { scanJob = coroutineContext[Job] }
+        synchronized(jobLock) { scanJob = currentCoroutineContext()[Job] }
         try {
             val candidates = songs
                 .filter { isScannable(it) }
@@ -77,7 +74,7 @@ class ArtistMismatchScanRepository(
             val pairs = mutableListOf<Pair<Song, IdentifiedTrack>>()
             var done = 0
             for (song in candidates) {
-                coroutineContext.ensureActive()
+                currentCoroutineContext().ensureActive()
                 val result = try {
                     identifyRepository.identify(File(song.data))
                 } catch (e: Exception) {
@@ -96,7 +93,7 @@ class ArtistMismatchScanRepository(
             collect(pairs)
         } finally {
             synchronized(jobLock) {
-                if (scanJob == coroutineContext[Job]) {
+                if (scanJob == currentCoroutineContext()[Job]) {
                     scanJob = null
                 }
             }
@@ -109,5 +106,10 @@ class ArtistMismatchScanRepository(
         val file = File(path)
         if (!file.exists()) return false
         return !VaultCryptoStore.isVaultFile(context, file)
+    }
+
+    private companion object {
+        /** Máximo de canciones a identificar por escaneo (ahorra cupo de AcoustID). */
+        const val MAX_SCAN_SONGS = 500
     }
 }
