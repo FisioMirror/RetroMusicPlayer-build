@@ -144,7 +144,7 @@ class YtDlpExecutor(private val context: Context) {
     }
 
     private fun findMp3(dir: File): File? {
-        dir.listFiles { f -> f.extension.equals("mp3", ignoreCase = true) }
+        return dir.listFiles { f -> f.extension?.equals("mp3", ignoreCase = true) == true }
             ?.maxByOrNull { it.lastModified() }
     }
 }

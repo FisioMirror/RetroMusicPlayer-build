@@ -99,7 +99,7 @@ object EnergyBpmAntiFatigue {
 
         val chosen: Pair<TrackFeatures, Pair<Float, Int>> = if (changed.isNotEmpty()) {
             // Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
-            changed.maxByOrNull { entry ->
+            changed.maxByOrNull { entry: Pair<TrackFeatures, Pair<Float, Int>> ->
                 val (_, deltas) = entry
                 val eDelta = deltas.first
                 val bDelta = deltas.second
@@ -109,7 +109,7 @@ object EnergyBpmAntiFatigue {
             }!!
         } else {
             // Nadie cumple el salto mínimo: elegir el más cercano que sí cambie algo.
-            scored.minByOrNull { entry ->
+            scored.minByOrNull { entry: Pair<TrackFeatures, Pair<Float, Int>> ->
                 val (_, deltas) = entry
                 val eDelta = deltas.first
                 val bDelta = deltas.second
