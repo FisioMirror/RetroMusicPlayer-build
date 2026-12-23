@@ -166,6 +166,19 @@ object PreferenceUtil {
     val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean("dj_a1_adaptive_crossfade", false)
 
     /**
+     * B5 — Letras remotas: opt-in, default OFF. Si está activado, se buscan letras
+     * en LRCLIB (primario) y, como fallback opcional, en NetEase (traducción).
+     * Nunca se hardcodean claves de API.
+     */
+    val lyricsRemoteEnabled get() = sharedPreferences.getBoolean("lyrics_remote_enabled", false)
+
+    /**
+     * B5 — NetEase como fallback para letras + traducción: opt-in, default OFF.
+     * Solo se consulta si [lyricsRemoteEnabled] está activo y LRCLIB no encontró nada.
+     */
+    val lyricsNetEaseFallback get() = sharedPreferences.getBoolean("lyrics_netease_fallback", false)
+
+    /**
      * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].
      * Rango válido -100..0; default -40 dBFS. Solo metadata: nunca recorta audio (Regla 9).
      */
