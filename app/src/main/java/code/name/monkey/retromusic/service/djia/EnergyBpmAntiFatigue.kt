@@ -60,7 +60,7 @@ object EnergyBpmAntiFatigue {
 
         // 1. Si no hay canción actual, elegir la primera válida (más cercana a energía media 0.5).
         if (current == null) {
-            val best = candidates.minByOrNull { tf ->
+            val best = candidates.minByOrNull { tf: TrackFeatures ->
                 val e = if (tf.energy < 0f) 0.5f else tf.energy
                 kotlin.math.abs(e - 0.5f)
             }!!
@@ -71,16 +71,17 @@ object EnergyBpmAntiFatigue {
         val maxBpmDelta = config.maxBpmDelta
         val maxEnergyDelta = config.maxEnergyDelta
 
-        val scored: List<Pair<TrackFeatures, Pair<Float, Int>>> = candidates.mapNotNull { tf ->
+        val scored: MutableList<Pair<TrackFeatures, Pair<Float, Int>>> = mutableListOf()
+        for (tf in candidates) {
             val energyDelta = if (tf.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(tf.energy - current.energy)
             val bpmDelta = if (tf.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(tf.bpm - current.bpm)
 
             // Respetar tope máximo de salto (si se provee).
             val maxOk = if (maxBpmDelta != null && bpmDelta >= 0 && bpmDelta > maxBpmDelta) false else true
             val maxEnergyOk = if (maxEnergyDelta != null && energyDelta >= 0f && energyDelta > maxEnergyDelta) false else true
-            if (!maxOk || !maxEnergyOk) return@mapNotNull null
+            if (!maxOk || !maxEnergyOk) continue
 
-            Pair(tf, Pair(energyDelta, bpmDelta))
+            scored.add(Pair(tf, Pair(energyDelta, bpmDelta)))
         }
 
         if (scored.isEmpty()) {
@@ -90,17 +91,22 @@ object EnergyBpmAntiFatigue {
         }
 
         // 3. Filtrar por salto mínimo (cambio real): energía y/o BPM deben moverse.
-        val changed = scored.filter { (_, deltas) ->
-            val (eDelta, bDelta) = deltas
+        val changed: MutableList<Pair<TrackFeatures, Pair<Float, Int>>> = mutableListOf()
+        for (pair in scored) {
+            val (_, deltas) = pair
+            val eDelta = deltas.first
+            val bDelta = deltas.second
             val energyChanged = eDelta >= 0f && eDelta >= config.minEnergyDelta
-            val bpmChanged = bDelta >= 0 && bDelta >= config.minBpmDelta
-            energyChanged || bpmChanged
+            val bpmChanged = bDelta >= 0 && bpmDelta >= config.minBpmDelta
+            if (energyChanged || bpmChanged) {
+                changed.add(pair)
+            }
         }
 
         val chosen: Pair<TrackFeatures, Pair<Float, Int>> = if (changed.isNotEmpty()) {
             // Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
-            changed.maxByOrNull { entry: Pair<TrackFeatures, Pair<Float, Int>> ->
-                val (_, deltas) = entry
+            changed.maxByOrNull { pair: Pair<TrackFeatures, Pair<Float, Int>> ->
+                val (_, deltas) = pair
                 val eDelta = deltas.first
                 val bDelta = deltas.second
                 val e = if (eDelta < 0f) 0f else eDelta
@@ -109,8 +115,8 @@ object EnergyBpmAntiFatigue {
             }!!
         } else {
             // Nadie cumple el salto mínimo: elegir el más cercano que sí cambie algo.
-            scored.minByOrNull { entry: Pair<TrackFeatures, Pair<Float, Int>> ->
-                val (_, deltas) = entry
+            scored.minByOrNull { pair: Pair<TrackFeatures, Pair<Float, Int>> ->
+                val (_, deltas) = pair
                 val eDelta = deltas.first
                 val bDelta = deltas.second
                 val e = if (eDelta < 0f) 0f else eDelta
@@ -120,7 +126,8 @@ object EnergyBpmAntiFatigue {
         }
 
         val (tf, deltas) = chosen
-        val (eDelta, bDelta) = deltas
+        val eDelta = deltas.first
+        val bDelta = deltas.second
         val reason = buildString {
             if (eDelta >= 0f && eDelta >= config.minEnergyDelta) append("energía ${if (tf.energy > current.energy) "arriba" else "abajo"} ")
             if (bDelta >= 0 && bDelta >= config.minBpmDelta) append("BPM ${if (tf.bpm > current.bpm) "arriba" else "abajo"} ")
