@@ -612,6 +612,8 @@
     <string name="dj_session_filter_clear">Quitar filtros</string>
     <string name="dj_session_filter_invalid_decade">La década debe ser un año terminado en 0, entre 1900 y 2100.</string>
     <string name="dj_session_filter_invalid_bpm">Los BPM deben estar entre 40 y 250 y el mínimo no puede superar el máximo.</string>
+    <string name="dj_session_filter_language">Idioma, por ejemplo es (opcional)</string>
+    <string name="dj_session_filter_invalid_language">Usá un código de idioma de 2 letras (es, en, pt…); también vale es-AR.</string>
     <string name="dj_session_enrich_pick_track">Elegí una canción de la mezcla para completar sus datos.</string>
     <string name="dj_session_enrich_none">La mezcla no tiene canciones que necesiten más metadata.</string>
     <string name="dj_session_enrich_method">Elegí una fuente. Los cambios nunca se guardan automáticamente.</string>

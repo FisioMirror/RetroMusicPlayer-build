@@ -51,6 +51,7 @@ import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
+import code.name.monkey.retromusic.service.djia.LanguageHeuristic
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
@@ -335,6 +336,10 @@ class DjSessionActivity : AppCompatActivity() {
             hint = getString(R.string.dj_session_filter_genre)
             setText(currentRules.targetGenre)
         }
+        val languageInput = EditText(this).apply {
+            hint = getString(R.string.dj_session_filter_language)
+            setText(currentRules.targetLanguage)
+        }
         val decadeInput = EditText(this).apply {
             hint = getString(R.string.dj_session_filter_decade)
             inputType = InputType.TYPE_CLASS_NUMBER
@@ -354,7 +359,7 @@ class DjSessionActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
             setPadding(padding, 0, padding, 0)
-            listOf(genreInput, decadeInput, minBpmInput, maxBpmInput).forEach { input ->
+            listOf(genreInput, languageInput, decadeInput, minBpmInput, maxBpmInput).forEach { input ->
                 addView(
                     input,
                     LinearLayout.LayoutParams(
@@ -372,6 +377,7 @@ class DjSessionActivity : AppCompatActivity() {
             .setNeutralButton(R.string.dj_session_filter_clear) { _, _ ->
                 currentRules = currentRules.copy(
                     targetGenre = "",
+                    targetLanguage = "",
                     targetDecade = null,
                     minBpm = null,
                     maxBpm = null
@@ -401,8 +407,14 @@ class DjSessionActivity : AppCompatActivity() {
                 maxBpmInput.error = getString(R.string.dj_session_filter_invalid_bpm)
                 return@setOnClickListener
             }
+            val languageRaw = languageInput.text.toString().trim().lowercase(Locale.ROOT)
+            if (languageRaw.isNotEmpty() && !languageRaw.matches(Regex("[a-z]{2}(-[a-z]{2})?"))) {
+                languageInput.error = getString(R.string.dj_session_filter_invalid_language)
+                return@setOnClickListener
+            }
             currentRules = currentRules.copy(
                 targetGenre = genreInput.text.toString().trim(),
+                targetLanguage = languageRaw,
                 targetDecade = decade,
                 minBpm = minBpm,
                 maxBpm = maxBpm
@@ -1134,6 +1146,15 @@ class DjSessionActivity : AppCompatActivity() {
                                 genreValue = tag?.getFirst(FieldKey.GENRE),
                                 title = song.title
                             )
+                            // DJ-B2: idioma local por stopwords (letra si existe; si no, título/artista/álbum).
+                            // Vacío = neutral; nunca excluye pistas de la mezcla.
+                            val lyricSample = runCatching { tag?.getFirst(FieldKey.LYRICS) }
+                                .getOrNull().orEmpty()
+                            val language = LanguageHeuristic.detect(lyricSample).ifEmpty {
+                                LanguageHeuristic.detect(
+                                    "${song.title} ${song.artistName} ${song.albumName}"
+                                )
+                            }
                             val hasAudioTags = parsed.bpm > 0 ||
                                 parsed.key.isNotBlank() ||
                                 parsed.loudness != -999f ||
@@ -1177,6 +1198,7 @@ class DjSessionActivity : AppCompatActivity() {
                                 energy = energy,
                                 mood = parsed.mood,
                                 genre = parsed.genre,
+                                language = language,
                                 source = source,
                                 analyzedAt = System.currentTimeMillis()
                             )
@@ -1232,7 +1254,8 @@ class DjSessionActivity : AppCompatActivity() {
             bpm = bpm,
             energy = energy,
             mood = mood,
-            genre = genre
+            genre = genre,
+            language = language
         )
 
     private fun firstAvailableTag(

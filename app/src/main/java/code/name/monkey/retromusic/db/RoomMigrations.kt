@@ -114,3 +114,15 @@ val MIGRATION_26_27 = object : Migration(26, 27) {
         )
     }
 }
+
+/**
+ * DJ-B2 idioma: agrega la columna `language` (código ISO 639-1 detectado por stopwords o vacío)
+ * a las features de audio. Default '' = neutral: no excluye pistas en Smart Mix.
+ */
+val MIGRATION_27_28 = object : Migration(27, 28) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE `dj_audio_features` ADD COLUMN `language` TEXT NOT NULL DEFAULT ''"
+        )
+    }
+}

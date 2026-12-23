@@ -102,7 +102,7 @@ object LanguageHeuristic {
             .lowercase()
 
     private fun tokensOf(text: String): List<String> =
-        TOKEN_REGEX.findAll(normalize(text)).map { it.value }
+        TOKEN_REGEX.findAll(normalize(text)).map { it.value }.toList()
 
     /**
      * Detecta el idioma de [text].

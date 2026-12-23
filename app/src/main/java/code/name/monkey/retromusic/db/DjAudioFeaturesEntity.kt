@@ -51,6 +51,8 @@ data class DjAudioFeaturesEntity(
     val mood: String = "",
     /** Género canónico (de tags o IA). */
     val genre: String = "",
+    /** Código ISO 639-1 detectado localmente (es, en, pt…); vacío si es neutral/desconocido. */
+    val language: String = "",
     /** "tags" | "heuristic" | "dsp" | "ai" — permite saber si hace falta reanalizar. */
     val source: String = "tags",
     @ColumnInfo(name = "analyzed_at")
