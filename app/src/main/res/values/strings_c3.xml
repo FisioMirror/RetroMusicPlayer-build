@@ -13,4 +13,6 @@
     <string name="scene_estado_musica">Música de fondo</string>
     <string name="scene_estado_ruido_calle">Ruido de calle / tráfico</string>
     <string name="scene_estado_interior">Interior, bajo ruido</string>
+    <string name="dj_a1_adaptive_crossfade_title">Crossfade adaptativo</string>
+    <string name="dj_a1_adaptive_crossfade_summary">Ajusta la duración del desvanecimiento según los silencios de inicio/final de cada pista (DJ-A1). Off por defecto: se mantiene el crossfade fijo actual.</string>
 </resources>

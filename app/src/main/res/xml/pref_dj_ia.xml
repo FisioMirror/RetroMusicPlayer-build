@@ -187,4 +187,13 @@
         android:title="@string/scene_ambient_title"
         app:icon="@drawable/ic_mic" />
 
+    <!-- DJ-A1 — Crossfade adaptivo (opt-in, default OFF). Reusa SilenceDetector para ajustar la rampa según inicio/final de pista. -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="dj_a1_adaptive_crossfade"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/dj_a1_adaptive_crossfade_summary"
+        android:title="@string/dj_a1_adaptive_crossfade_title"
+        app:icon="@drawable/ic_mic" />
+
 </androidx.preference.PreferenceScreen>

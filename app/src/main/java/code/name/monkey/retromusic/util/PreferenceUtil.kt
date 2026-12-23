@@ -159,6 +159,13 @@ object PreferenceUtil {
     val sceneAmbientEnabled get() = sharedPreferences.getBoolean("scene_ambient_enabled", false)
 
     /**
+     * DJ-A1 — Crossfade adaptativo: ajusta la duración del fade-in/fade-out según los
+     * marcadores de silencio de [code.name.monkey.retromusic.service.djia.SilenceDetector].
+     * Opt-in, default false (crossfade fijo actual, sin regresión).
+     */
+    val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean("dj_a1_adaptive_crossfade", false)
+
+    /**
      * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].
      * Rango válido -100..0; default -40 dBFS. Solo metadata: nunca recorta audio (Regla 9).
      */
