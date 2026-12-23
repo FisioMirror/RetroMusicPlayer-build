@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============================================================
+         TagFlow — Backup/undo portátil de solo etiquetas (JSON local, sin nube, sin ZIP).
+         Todos los strings con prefijo tag_backup_. Archivo propio por feature:
+         no se toca strings.xml ni otros strings_*.xml.
+         Regla 8: el backup nunca incluye el baúl privado.
+         ============================================================ -->
+
+    <string name="tag_backup_category">Etiquetas (backup y deshacer)</string>
+
+    <string name="tag_backup_export">Exportar etiquetas</string>
+    <string name="tag_backup_export_summary">Copia solo las etiquetas (título, artista, álbum…) a un JSON local; nunca toca el baúl privado</string>
+
+    <string name="tag_backup_import">Importar etiquetas</string>
+    <string name="tag_backup_import_summary">Restaura etiquetas desde un backup JSON previo, con vista previa y deshacer</string>
+
+    <string name="tag_backup_undo">Deshacer última restauración</string>
+    <string name="tag_backup_undo_summary">Vuelve a escribir las etiquetas previas de la última restauración aplicada</string>
+
+    <string name="tag_backup_exported">%1$d etiquetas exportadas</string>
+    <string name="tag_backup_error_export">No se pudo exportar etiquetas: %1$s</string>
+    <string name="tag_backup_error_import">No se pudo importar etiquetas: %1$s</string>
+
+    <string name="tag_backup_preview_title">Vista previa de restauración</string>
+    <string name="tag_backup_preview_message">%1$d canciones · %2$d archivos ya existen</string>
+    <string name="tag_backup_preview_examples">Archivos de ejemplo:%1$s</string>
+    <string name="tag_backup_confirm">¿Restaurar etiquetas?</string>
+    <string name="tag_backup_confirm_message">Se sobrescribirán las etiquetas de %1$d archivos existentes; se omiten %2$d del baúl privado.</string>
+
+    <string name="tag_backup_restoring">Restaurando etiquetas…</string>
+    <string name="tag_backup_restored">%1$d restauradas, %2$d fallaron</string>
+    <string name="tag_backup_restore_nothing">No se pudo restaurar ninguna etiqueta</string>
+
+    <string name="tag_backup_undo_available">Deshacer disponible: %1$d archivos se pueden revertir</string>
+    <string name="tag_backup_undo_not_available">No hay restauración que deshacer</string>
+    <string name="tag_backup_undo_confirm">¿Revertir las etiquetas de la última restauración?</string>
+    <string name="tag_backup_undo_done">%1$d archivos revertidos a las etiquetas previas</string>
+    <string name="tag_backup_undo_nothing">No hay nada que deshacer</string>
+
+    <string name="tag_backup_decode_not_json">El archivo no es un JSON válido</string>
+    <string name="tag_backup_decode_wrong_app">El backup no es de RetroMusicPlayer</string>
+    <string name="tag_backup_decode_schema">Versión de backup no soportada</string>
+    <string name="tag_backup_decode_vault_forbidden">El backup incluye el baúl privado</string>
+    <string name="tag_backup_decode_missing_fields">Faltan campos obligatorios en el backup</string>
+    <string name="tag_backup_decode_empty">El archivo de backup está vacío</string>
+</resources>

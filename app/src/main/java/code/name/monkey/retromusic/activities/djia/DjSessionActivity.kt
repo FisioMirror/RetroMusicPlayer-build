@@ -58,6 +58,7 @@ import code.name.monkey.retromusic.service.djia.SilenceEdgeMerger
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DayPart
+import code.name.monkey.retromusic.service.djia.DjBlockNarrator
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
@@ -85,6 +86,7 @@ import org.koin.android.ext.android.inject
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -111,6 +113,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
     private var mixBlocks: List<DjIaEngine.MixBlock> = emptyList()
+    private var blockNarratives: List<DjBlockNarrator.BlockNarrative> = emptyList()
     private var featureScanJob: Job? = null
     private var enrichmentJob: Job? = null
     private var healthScanJob: Job? = null
@@ -352,17 +355,49 @@ class DjSessionActivity : AppCompatActivity() {
                 playCountBySongId = inputs.songPlayCounts
             )
             mixBlocks = result.blocks
-            adapter.submit(result.blocks) { block ->
-                val title = when (block.phase) {
-                    DjIaEngine.MixPhase.WARM_UP -> R.string.dj_session_block_warm_up
-                    DjIaEngine.MixPhase.MAIN_SET -> R.string.dj_session_block_main_set
-                    DjIaEngine.MixPhase.WIND_DOWN -> R.string.dj_session_block_wind_down
-                }
-                getString(
-                    title,
-                    block.songs.size,
-                    block.songs.sumOf { it.duration } / 60_000L
+            // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
+            // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;
+            // el narrador la trata como neutra y nunca rompe la narrativa.
+            val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+            val deepCutIds = inputs.candidates
+                .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
+                .map { it.id }
+                .toSet()
+            val throwbackIds = inputs.candidates
+                .filter { it.year > 0 && it.year <= currentYear - 10 }
+                .map { it.id }
+                .toSet()
+            blockNarratives = result.blocks.mapIndexed { _, block ->
+                val facts = DjBlockNarrator.factsFrom(
+                    block = block,
+                    phase = block.phase,
+                    featuresBySongId = inputs.features,
+                    deepCutIds = deepCutIds,
+                    throwbackIds = throwbackIds,
+                    dayPart = null
                 )
+                DjBlockNarrator.narrate(facts)
+            }
+            adapter.submit(result.blocks) { block, index ->
+                val narrative = blockNarratives.getOrNull(index)
+                val headerText = if (narrative != null) {
+                    // El header de la fila usa simple_list_item_1 (un solo TextView):
+                    // se muestra "título — justificación" en ese único texto.
+                    "${narrative.title} — ${narrative.justification}"
+                } else {
+                    // Fallback: comportamiento idéntico al de hoy (strings fijos por fase).
+                    val titleRes = when (block.phase) {
+                        DjIaEngine.MixPhase.WARM_UP -> R.string.dj_session_block_warm_up
+                        DjIaEngine.MixPhase.MAIN_SET -> R.string.dj_session_block_main_set
+                        DjIaEngine.MixPhase.WIND_DOWN -> R.string.dj_session_block_wind_down
+                    }
+                    getString(
+                        titleRes,
+                        block.songs.size,
+                        block.songs.sumOf { it.duration } / 60_000L
+                    )
+                }
+                headerText
             }
             binding.tvSession.text = if (result.songs.isEmpty()) {
                 getString(R.string.dj_session_no_songs)
@@ -1666,10 +1701,13 @@ private class DjSessionAdapter :
 
     private val rows = mutableListOf<Row>()
 
-    fun submit(blocks: List<DjIaEngine.MixBlock>, blockTitle: (DjIaEngine.MixBlock) -> String) {
+    fun submit(
+        blocks: List<DjIaEngine.MixBlock>,
+        blockTitle: (DjIaEngine.MixBlock, Int) -> String
+    ) {
         rows.clear()
-        blocks.forEach { block ->
-            rows += Row.Header(blockTitle(block))
+        blocks.forEachIndexed { index, block ->
+            rows += Row.Header(blockTitle(block, index))
             block.songs.forEach { rows += Row.Track(it) }
         }
         notifyDataSetChanged()

@@ -54,6 +54,35 @@ class TagWriter {
             return VaultCryptoStore.isVaultFile(context, File(path))
         }
 
+        /**
+         * Escribe un conjunto de campos de etiqueta en un único archivo, sin escanear medios ni mostrar toasts.
+         * Se usa para restaurar/deshacer backups de solo etiquetas: solo los campos pasados se tocan
+         * (un valor vacío borra el campo existente).
+         * Devuelve true si se leyó, modificó y commitó el archivo sin errores.
+         * Regla 8: nunca escribe en archivos del baúl privado.
+         */
+        suspend fun writeTagFields(context: Context, file: File, fields: Map<FieldKey, String>): Boolean =
+            withContext(Dispatchers.IO) {
+                val path = file.absolutePath
+                if (path.isBlank() || isVaultFile(context, path)) return@withContext false
+                try {
+                    val audioFile = AudioFileIO.read(file)
+                    val tag = audioFile.tagOrCreateAndSetDefault
+                    for ((key, value) in fields) {
+                        if (value.isEmpty()) {
+                            tag.deleteField(key)
+                        } else {
+                            tag.setField(key, value)
+                        }
+                    }
+                    audioFile.commit()
+                    true
+                } catch (e: Exception) {
+                    Log.e("TagWriter", "No se pudieron escribir campos de tag en $path", e)
+                    false
+                }
+            }
+
         suspend fun scan(context: Context, toBeScanned: List<String?>?) {
             if (toBeScanned.isNullOrEmpty()) {
                 Log.i("scan", "scan: Empty")

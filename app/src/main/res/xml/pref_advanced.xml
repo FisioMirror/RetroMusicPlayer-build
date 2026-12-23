@@ -85,6 +85,29 @@
             android:title="@string/cache_clean_title"
             app:icon="@drawable/ic_delete" />
 
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="tag_backup_export"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/tag_backup_export_summary"
+            android:title="@string/tag_backup_export"
+            app:icon="@drawable/ic_backup" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="tag_backup_import"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/tag_backup_import_summary"
+            android:title="@string/tag_backup_import"
+            app:icon="@drawable/ic_file_edit" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="tag_backup_undo"
+            android:layout="@layout/list_item_view"
+            android:selectable="false"
+            android:enabled="false"
+            android:summary="@string/tag_backup_undo_summary"
+            android:title="@string/tag_backup_undo"
+            app:icon="@drawable/ic_redo" />
+
 
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference

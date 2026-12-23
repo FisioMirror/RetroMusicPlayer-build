@@ -176,6 +176,11 @@ const val DJ_CAPSULA_EXPORT = "dj_capsula_export"
 const val DJ_CAPSULA_IMPORT = "dj_capsula_import"
 const val CLEAR_METADATA_CACHE = "clear_metadata_cache"
 
+// TagFlow — Backup/undo portátil de solo etiquetas (JSON local, sin nube, sin ZIP, sin baúl privado).
+const val TAG_BACKUP_EXPORT = "tag_backup_export"
+const val TAG_BACKUP_IMPORT = "tag_backup_import"
+const val TAG_BACKUP_UNDO = "tag_backup_undo"
+
 // DJ-A4 — Silencios e intro/outro (solo metadata; nunca se recorta audio).
 const val DJ_A4_THRESHOLD_DB = "dj_a4_threshold_db"
 const val DJ_A4_MIN_SILENCE_MS = "dj_a4_min_silence_ms"
