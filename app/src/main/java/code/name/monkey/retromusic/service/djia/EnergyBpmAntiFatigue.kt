@@ -68,7 +68,7 @@ object EnergyBpmAntiFatigue {
         }
 
         // 2. Calcular deltas y filtrar por tope máximo si se provee.
-        val scored = candidates.mapNotNull { tf ->
+        val scored: List<Pair<TrackFeatures, Pair<Float, Int>>> = candidates.mapNotNull { tf ->
             val energyDelta = if (tf.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(tf.energy - current.energy)
             val bpmDelta = if (tf.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(tf.bpm - current.bpm)
 
@@ -94,9 +94,10 @@ object EnergyBpmAntiFatigue {
             energyChanged || bpmChanged
         }
 
-        val chosen = if (changed.isNotEmpty()) {
+        val chosen: Pair<TrackFeatures, Pair<Float, Int>> = if (changed.isNotEmpty()) {
             // Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
-            changed.maxByOrNull { (_, deltas) ->
+            changed.maxByOrNull { entry ->
+                val (_, deltas) = entry
                 val (eDelta, bDelta) = deltas
                 val e = if (eDelta < 0f) 0f else eDelta
                 val b = if (bDelta < 0) 0 else bDelta.toFloat()
@@ -104,7 +105,8 @@ object EnergyBpmAntiFatigue {
             }!!
         } else {
             // Nadie cumple el salto mínimo: elegir el más cercano que sí cambie algo.
-            scored.minByOrNull { (_, deltas) ->
+            scored.minByOrNull { entry ->
+                val (_, deltas) = entry
                 val (eDelta, bDelta) = deltas
                 val e = if (eDelta < 0f) 0f else eDelta
                 val b = if (bDelta < 0) 0 else bDelta.toFloat()
