@@ -58,10 +58,10 @@ object PreviewPlayer {
         }
         mp.setOnErrorListener { _, what, extra ->
             onError("MediaPlayer error ($what/$extra)")
-            if (current === it) {
+            if (current === mp) {
                 current = null
             }
-            it.release()
+            mp.release()
             true
         }
         current = mp
