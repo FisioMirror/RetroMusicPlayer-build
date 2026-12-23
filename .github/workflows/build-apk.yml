@@ -22,6 +22,20 @@ jobs:
       - name: Build debug APK (normal)
         run: ./gradlew app:assembleNormalDebug --stacktrace
 
+      # Verificación: corre los tests JUnit locales (DJ IA, parser, identificación, etc.).
+      # El APK ya quedó construido arriba y se sube igual (if: always()), así que un fallo
+      # acá no oculta el binario; sirve para ver los tests en los logs.
+      - name: Run unit tests (normal debug)
+        run: ./gradlew app:testNormalDebugUnitTest --stacktrace
+
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: app/build/reports/tests/**
+          if-no-files-found: ignore
+
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@v4
