@@ -102,7 +102,7 @@
 |---|---|---|---|
 | I1 | Build en CI (GitHub Actions) | ✅ | `FisioMirror/RetroMusicPlayer` fork + espejo público `FisioMirror/RetroMusicPlayer-build`. Workflow `build-apk.yml` → `app:assembleNormalDebug`. Auditado 21-dic: `android.yml` upstream también corre `./gradlew lint` (abortOnError) y `app:assemble` release |
 | I2 | Build local aarch64 | ⛔ | `aapt2` x86-64; JDK 21 y SDK 36 ausentes |
-| I6 | **APK generado** | ✅ | Ver `docs/AUDIT_FEATURES.md` §6 para el run/commit/SHA-256 y la ruta del APK vigente (se regenera en cada auditoría) |
+| I6 | **APK generado** | ✅ | Run [`51062959965`](https://github.com/FisioMirror/RetroMusicPlayer-build/actions/runs/51062959965) (success, snapshot `741dd3b0` = árbol de `23764fa`): APK debug de 86 022 567 bytes, SHA-256 `e64d661e…2e47e9`, en `/public/projects/RetroMusicPlayer-APK/RetroMusicPlayer-audit-funcional-debug-741dd3b0.apk` y en Descargas. Detalle y validación en `docs/AUDIT_FEATURES.md` §6 (se regenera en cada auditoría) |
 | I3 | Tests | 🚧 | JUnit local añadido para `TitleCleaner` y `DjIaEngine`; quedan instrumentación y ejecución bloqueada por la resolución del plugin Gradle |
 | I4 | Rate limiter HTTP | ✅ | AcoustID 3/s, MB 1/s, LRCLIB ~45/min, iTunes/Deezer/NVIDIA AI limitados por servicio. **`network/HttpRateLimiter.kt`**: `acquire()` serializa por servicio y los catálogos iTunes/Deezer respetan sus intervalos con backoff/jitter para 429/503/502/408 y `Retry-After`; scrobbling tiene backoff propio en `ScrobbleDispatcher` |
 | I5 | Cache de metadata/portadas | 🚧 | `MetadataDiskCache` guarda metadatos/letras con TTL de 30 días en `filesDir`; Glide usa caché disco automático para portadas. Falta caché binaria dedicada y limpieza periódica |
