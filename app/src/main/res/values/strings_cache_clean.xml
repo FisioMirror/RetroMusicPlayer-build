@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Acción manual de I5: limpiar la caché privada de metadatos y letras. -->
+    <string name="cache_clean_title">Limpiar caché de metadatos y letras</string>
+    <string name="cache_clean_summary">Borra los metadatos y letras descargados guardados en el dispositivo; se vuelven a pedir cuando hagan falta.</string>
+    <string name="cache_clean_done">Caché de metadatos y letras borrada</string>
+    <string name="cache_clean_failed">No se pudo borrar la caché de metadatos</string>
+</resources>

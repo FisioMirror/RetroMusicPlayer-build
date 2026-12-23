@@ -97,6 +97,7 @@
 | G7 Backup/restore | ✅ | `BackupFragment`/`RestoreActivity`. |
 | G8 Blacklist | ✅ | `providers/BlacklistStore.java` activo; `db/BlackListStoreEntity` quedó obsoleta (la migración 23→24 la dropea). |
 | G9 Carátula grande en Tiny player (opt-in) | ✅ | `NOW_PLAYING_COVER_BIG` en `Constants.kt`; switch en `pref_now_playing_screen.xml`; `PreferenceUtil.nowPlayingCoverBig` (default `false`); strings en `strings_tiny.xml`. `TinyPlayerFragment.applyCoverSize()` agranda el contenedor a cuadrado de ~82 % del ancho (tope ~66 % del alto, centrado) solo si está ON; OFF deja el layout idéntico. **Verificado en CI** run `51232131847` (commit `1c24ad72`), 67 tests en verde; APK `RetroMusicPlayer-idioma-similar-lowram-stats-debug-1c24ad72.apk` |
+| G10 Tinte de acento en widgets (opt-in) | ✅ | `WIDGET_ACCENT_TINT` en `Constants.kt`; switch en `pref_ui.xml`; `PreferenceUtil.widgetAccentTint` (default `false`); strings en `strings_widgets.xml`. Con OFF los 7 widgets quedan idénticos; con ON usan `RetroColorUtil.getMD3AccentColor` en textos/íconos. **Verificado en CI** run `51235371958` (commit `8f017df5`), 67 tests; APK `RetroMusicPlayer-widgets-tinte-debug-8f017df5.apk`. |
 
 ### H. Agrupación y organización
 
@@ -113,7 +114,7 @@
 | I2 Build local aarch64 | ⛔ | Faltan SDK 36/aapt2 x86-64 y JDK 21 en el dispositivo. |
 | I3 Tests | 🚧 | JUnit local y tests de `TitleCleaner`/`DjIaEngine`; falta suite Android/instrumentación y ejecución debido al bloqueo de resolución del plugin Gradle. |
 | I4 Rate limiter HTTP | ✅ | `HttpRateLimiter` (MB 1100 ms, LRCLIB 1500 ms, portadas 700 ms, AcoustID 500 ms; retry 429/503/502/408 con backoff+jitter). **Corregido en auditoría**: `IdentifyRepository` no lo usaba; ahora AcoustID y MusicBrainz pasan por el limitador. |
-| I5 Cache metadata/portadas | 🚧 | `MetadataDiskCache` guarda metadatos/letras con TTL 30 días en `filesDir`; las portadas usan Glide con caché disco automático. Falta caché binaria dedicada y barrido periódico. |
+| I5 Cache metadata/portadas | 🚧 | `MetadataDiskCache` guarda metadatos/letras con TTL 30 días en `filesDir`; las portadas usan Glide con caché disco automático. **Acción manual 23-dic**: «Limpiar caché de metadatos y letras» en Ajustes avanzados (`CLEAR_METADATA_CACHE`, `pref_advanced.xml`, `OtherSettingsFragment` con `MetadataDiskCache.clear()` en IO y toast de resultado; strings en `strings_cache_clean.xml`), pendiente de verificación CI. Falta caché binaria dedicada y barrido periódico. |
 | I6 APK generado | ✅ | Ver `docs/APK_NOTES.md` y la sección 5 de este informe. |
 
 ### J. Nuevas funciones (Wrapped + baúl)
@@ -151,7 +152,7 @@
 | DJ-C1 Clasificador local | ✅ | `AudioTagService` + `AudioModelDownloader` + `YamnetLabelMap` + botón en editor y Ajustes (modelo descargable; en API<28 se oculta). |
 | DJ-C2 Versiones/duplicados | 🚧 | `detectVersion` + dedup C4; sin clustering de audio. |
 | DJ-D1 Perfil de gustos | 🚧 | Eventos y stats listos (con género/duración); sin pesos aprendidos. |
-| DJ-D2 Radar de salud | ✅ (base) | `Estado de biblioteca` en `DjSessionActivity` y panel «Salud de la biblioteca» en Stats (`LibraryHealthScanner.kt`, análisis manual a pedido, solo lectura, excluye el baúl): total, sin año, duplicados, sin metadatos completos, sin género, sin BPM, sin letra, sin portada, no legibles. Versión inicial verificada en CI run `51232131847` (commit `1c24ad72`); ampliación con métricas de tags pendiente del run siguiente. |e/nombres sucios/score. |
+| DJ-D2 Radar de salud | ✅ (base) | `Estado de biblioteca` en `DjSessionActivity` y panel «Salud de la biblioteca» en Stats (`LibraryHealthScanner.kt`, análisis manual a pedido, solo lectura, excluye el baúl): total, sin año, duplicados, sin metadatos completos, sin género, sin BPM, sin letra, sin portada, no legibles, títulos sucios (`TitleCleaner`), duplicados por título limpio y posibles versiones (`DjIaEngine.detectVersion`). Métricas de tags verificadas en CI run `51233536002` (commit `ac351f7a`), 67 tests; las 3 métricas extra (títulos sucios/duplicados limpios/versiones) verificadas en CI run `51234341406` (commit `b786b9d4`), 67 tests. |
 | DJ-D3 Sesión de rescate | 💡 | No existe. |
 | DJ-D4 Modo Cápsula | 💡 | No existe. |
 | DJ-V-A…E y DJ-V-STT | 🚧 | Campo y STT push-to-talk visibles; TTS del sistema opt-in apagado por defecto. **LIMITACIÓN conocida (voz neuronal local)**: `piper-jni 1.4.1` no trae binarios Android (solo debian/macos/windows, sin AAR) y no hay NDK/fork viable; se mantiene el TTS del sistema + voz DJ existente, selector en **Apagado por defecto**. Falta validación de dispositivo. |
@@ -179,7 +180,7 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 - **B2**: validación final de frames ID3 **SYLT** reales en v2.3/v2.4 y timestamp format 1/2.
 - **C1**: validar fpcalc en dispositivo y sustituirlo por una alternativa moderna si la ABI antigua no carga.
 - **I3**: ampliar la suite Android/instrumentación y ejecutar las pruebas locales JUnit.
-- **I5**: caché binaria dedicada de portadas y barrido periódico (ya existe metadatos/letras con TTL y caché disco Glide).
+- **I5**: caché binaria dedicada de portadas y barrido periódico (ya existe metadatos/letras con TTL, caché disco Glide y, desde 23-dic, limpieza manual de la caché de metadatos/letras en Ajustes avanzados).
 - **DJ**: adaptativo A1, cálculo DSP A2 (la tabla existe), A3/A4, filtros por idioma y similitud offline B2/B3, clustering C2, pesos D1, radar/cápsula D2–D4 y voz/STT. La UI de sesión, perfiles, filtros ponderados disponibles y controles deterministas ya se añadieron después de esta auditoría; ver addendum §7.
 - **E1**: verificar en dispositivo real que Pano Scrobbler recibe los broadcasts.
 - **G5**: ecualizador interno. **G8**: la entidad Room `BlackListStoreEntity` quedó obsoleta (se puede limpiar en otra pasada).
@@ -207,8 +208,11 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 - **Antecedentes**: los runs `50960633621` (`DuplicateScanActivity.kt:105`, argumento `Job?`) y `50961668223` (`RenameService.kt:126`, `Unresolved reference 'status'`) fallaron en `:app:compileNormalDebugKotlin` y se corrigieron en commits posteriores; `50962293650` (snapshot `35b29847`) terminó verde antes de los últimos fixes. El run `50964863435` (snapshot `2bbe6c08`) quedó encolado sin runner y su cancelación devolvió 409. El run vigente es `51062959965`.
 - `./gradlew lint`, `test` y `app:assemble` release (los de `android.yml`) **no** se ejecutaron en el espejo: siguen pendientes de verificación.
 - **Run `51228422033`** (commit `013aeb26`, rama `main`): `app:assembleNormalDebug` + `testNormalDebugUnitTest` en verde. Incluye **ReplayGain** en el editor individual y **SYLT** (lectura/escritura ID3v2). **APK archivado**: `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk`.
-- **Tiny player carátula grande** y **DJ IA idioma + similitud offline**: integrados en código y testeados localmente, **pendientes de verificación CI** (no se afirma build/tests verdes todavía).
 - **Run `51232131847`** (commit `1c24ad72`): build debug + 67 tests unitarios en verde. Incluye Tiny carátula grande (G9), idioma + similitud offline con cableado Room v28/filtro/cola similar (DJ-B2/B3), `dj_ia_low_ram` (DJ-LLM-D) y panel de salud en Stats (versión inicial, DJ-D2). **APK archivado**: `RetroMusicPlayer-idioma-similar-lowram-stats-debug-1c24ad72.apk` (sha256 `e15cbd8affa61d0b9de3a12a6b5c714ec7b4f5bd242d5c99d8aeed2e538367d6`).
+- **Run `51233536002`** (commit `ac351f7a`): build debug + 67 tests en verde. Incluye el radar de salud con lectura de tags (sin metadatos completos, sin género, sin BPM, sin letra, sin portada, no legibles). **APK archivado**: `RetroMusicPlayer-radar-tags-debug-ac351f7a.apk` (sha256 `b6544f60ed5531457e3db4c694e129ea1d1aa1f633b110dbc825091d50ba668c`).
+- **Run `51234341406`** (commit `b786b9d4`): build debug + 67 tests en verde. Incluye radar con títulos sucios, duplicados por título limpio y posibles versiones (DJ-D2). **APK archivado**: `RetroMusicPlayer-radar-sucio-versiones-debug-b786b9d4.apk` (sha256 `0394e29dd6d13b6bf2440a365a844611941169d55a21abb5d783916d76235705`).
+- **Run `51235371958`** (commit `8f017df5`): build debug + 67 tests en verde. Incluye el tinte de acento opt-in en los 7 widgets (G10). **APK archivado**: `RetroMusicPlayer-widgets-tinte-debug-8f017df5.apk` (sha256 `039bdead80fa551d777aaf802150f12e2d38c8bc924488bfd95ef19fc548c67b`).
+- **Limpiar caché de metadatos y letras** (I5): acción manual en Ajustes avanzados, **pendiente de verificación CI**.
 
 ## 7. Addendum — Smart Mixes y enriquecimiento (main)
 

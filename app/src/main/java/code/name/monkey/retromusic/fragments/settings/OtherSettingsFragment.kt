@@ -18,15 +18,22 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
 import code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
+import code.name.monkey.retromusic.CLEAR_METADATA_CACHE
 import code.name.monkey.retromusic.LANGUAGE_NAME
 import code.name.monkey.retromusic.LAST_ADDED_CUTOFF
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
+import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
+import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.util.PreferenceUtil
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 /**
@@ -72,6 +79,17 @@ class OtherSettingsFragment : AbsSettingsFragment() {
                         )
                     )
                 }
+            }
+            true
+        }
+        // I5: acción manual para limpiar la caché privada de metadatos y letras (no toca el baúl).
+        findPreference<Preference>(CLEAR_METADATA_CACHE)?.setOnPreferenceClickListener {
+            val appContext = requireContext().applicationContext
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { MetadataDiskCache(appContext).clear() }.isSuccess
+                }
+                showToast(if (ok) R.string.cache_clean_done else R.string.cache_clean_failed)
             }
             true
         }
