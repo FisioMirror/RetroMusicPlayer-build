@@ -542,6 +542,18 @@ object PreferenceUtil {
 
     val isLockScreen get() = sharedPreferences.getBoolean(LOCK_SCREEN, false)
 
+    /** YouTube — Si la función de descarga de YouTube está habilitada. */
+    fun isYouTubeDownloadEnabled(): Boolean =
+        sharedPreferences.getBoolean("youtube_download_enabled", false)
+
+    /** YouTube — Calidad de audio por defecto para descargas. */
+    fun getYouTubeDownloadQuality(): String =
+        sharedPreferences.getString("youtube_download_quality", "MEDIUM") ?: "MEDIUM"
+
+    /** YouTube — Carpeta de destino de descargas (null = directorio privado de la app). */
+    fun getYouTubeDownloadFolder(): String? =
+        sharedPreferences.getString("youtube_download_folder", null)
+
     @Suppress("deprecation")
     fun isAllowedToDownloadMetadata(context: Context): Boolean {
         return when (autoDownloadImagesPolicy) {

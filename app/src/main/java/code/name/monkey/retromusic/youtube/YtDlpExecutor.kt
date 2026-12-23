@@ -135,8 +135,10 @@ class YtDlpExecutor(private val context: Context) {
         val buffer = ByteArray(8192)
         val builder = StringBuilder()
         var read: Int
-        while ({ read = input.read(buffer); read >= 0 }()) {
+        read = input.read(buffer)
+        while (read >= 0) {
             builder.append(String(buffer, 0, read))
+            read = input.read(buffer)
         }
         return builder.toString()
     }
