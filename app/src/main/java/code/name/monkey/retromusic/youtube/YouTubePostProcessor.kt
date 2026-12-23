@@ -56,9 +56,9 @@ object YouTubePostProcessor {
         val fields = mutableMapOf<FieldKey, String>()
         fields[FieldKey.TITLE] = title
         fields[FieldKey.ARTIST] = artist
-        if (album.isNotBlank()) fields[FieldKey.ALBUM] = album
+        if (album?.isNotBlank() == true) fields[FieldKey.ALBUM] = album
         if (year != null) fields[FieldKey.YEAR] = year.toString()
-        if (genre.isNotBlank()) fields[FieldKey.GENRE] = genre
+        if (genre?.isNotBlank() == true) fields[FieldKey.GENRE] = genre
 
         val tagOk = tagWriter.writeTagFields(context, file, fields)
         if (!tagOk) success = false

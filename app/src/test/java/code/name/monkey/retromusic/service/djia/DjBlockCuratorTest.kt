@@ -1,7 +1,9 @@
 package code.name.monkey.retromusic.service.djia
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEmpty
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import code.name.monkey.retromusic.model.Song
@@ -68,7 +70,7 @@ class DjBlockCuratorTest {
         val candidates = (1..6).map { i -> song(id = i.toLong(), duration = 240_000) } // 4 min c/u
         val session = DjBlockCurator.curate(candidates, rules(maxMinutes = 20), nowMs = nowMs, timeZone = TimeZone.getTimeZone("UTC"))
 
-        assertNotEmpty("bloques no vacíos", session.blocks)
+        assertTrue("bloques no vacíos", session.blocks.isNotEmpty())
         assertTrue("dayPart es MADRUGADA", session.dayPart.name == "MADRUGADA")
         assertTrue("total <= 20 min", session.totalMinutes <= 20)
     }

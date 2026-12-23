@@ -2,10 +2,10 @@ package code.name.monkey.retromusic.service.djia
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEmpty
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.djia.DjIaEngine.MixAudioFeatures
 
 /**
  * DJ-B2 — Pruebas puras de [SmartMixGenerator.generate()].
@@ -98,7 +98,7 @@ class SmartMixGeneratorTest {
         )
         val result = SmartMixGenerator.generate(candidates, rules())
 
-        assertNotEmpty("mezcla no vacía", result.songs)
+        assertTrue("mezcla no vacía", result.songs.isNotEmpty())
         assertTrue("título no vacío", result.title.isNotBlank())
         assertTrue("duración >= 0", result.totalMinutes >= 0)
         assertTrue("seed usado", result.seedUsed > 0L)
@@ -152,8 +152,8 @@ class SmartMixGeneratorTest {
         val r2 = SmartMixGenerator.generate(candidates, rules(), seed = 2L)
 
         // Al menos no fallan; pueden coincidir o no según el scoring.
-        assertNotEmpty("r1 no vacía", r1.songs)
-        assertNotEmpty("r2 no vacía", r2.songs)
+        assertTrue("r1 no vacía", r1.songs.isNotEmpty())
+        assertTrue("r2 no vacía", r2.songs.isNotEmpty())
     }
 
     @Test

@@ -63,10 +63,10 @@ class YouTubeDownloadService : Service() {
 
     private fun getOutputDir(): java.io.File {
         val folder = YouTubeDownloadPrefs.youtubeDownloadFolder
-        return if (folder.isNotBlank()) {
-            java.io.File(folder)
-        } else {
+        return if (folder.isNullOrBlank()) {
             java.io.File(externalMediaDirs.firstOrNull() ?: filesDir, "youtube_downloads")
+        } else {
+            java.io.File(folder)
         }.apply { mkdirs() }
     }
 

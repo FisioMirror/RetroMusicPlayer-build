@@ -195,8 +195,9 @@ dependencies {
     implementation(libs.androidx.exoplayer)
 
     // B6 — YouTube downloader: NewPipe Extractor para búsqueda sin API key (GPLv3, vía JitPack).
-    // Coordenadas verificar en https://jitpack.io/#teamsNewPipe/NewPipeExtractor
-    implementation("com.github.teamsNewPipe:NewPipeExtractor:0.5.1")
+    // Coordenada verificada: com.github.teamnewpipe:NewPipeExtractor:v0.27.1 (JitPack)
+    // o net.newpipe:extractor:0.27.1 (Maven Central). Requiere coreLibraryDesugaring para minSdk 24.
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
 }
 
 fun getProperties(fileName: String): Properties? {
