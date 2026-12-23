@@ -74,6 +74,73 @@ data class LibraryHealthReport(
 private const val MAX_HEALTH_SAMPLES = 10
 
 /**
+ * Resumen puro (sin disco ni Android) de las métricas que dependen solo del modelo [Song].
+ * Lo usa [scanLibraryHealth] y lo cubren los tests unitarios.
+ */
+data class LibrarySongSummary(
+    val totalSongs: Int = 0,
+    val missingYear: Int = 0,
+    val duplicateCount: Int = 0,
+    val dirtyTitleCount: Int = 0,
+    val cleanDuplicateCount: Int = 0,
+    val versionCount: Int = 0,
+    val dirtyTitleSamples: List<String> = emptyList(),
+    val versionSamples: List<String> = emptyList(),
+    val duplicateSamples: List<String> = emptyList(),
+)
+
+/**
+ * Calcula el resumen de salud a partir de la lista de canciones (ya sin el baúl privado).
+ * No toca archivos, etiquetas ni base de datos.
+ */
+fun summarizeLibrarySongs(songs: List<Song>): LibrarySongSummary {
+    val total = songs.size
+    val missingYear = songs.count { it.year <= 0 }
+
+    // Duplicados: mismo título + artista, normalizados a minúsculas.
+    // duplicateCount = copias sobrantes (total menos claves distintas).
+    val distinctKeys = songs.map { Pair(it.title.lowercase(), it.artistName.lowercase()) }.toSet()
+    val duplicateCount = total - distinctKeys.size
+
+    // Tareas DJ-D2/DJ-C2 sin tocar disco: títulos "sucios", duplicados por título limpio
+    // y posibles versiones alternativas (Live/Acoustic/Remix/Instrumental).
+    val dirtyTitleCount = songs.count { TitleCleaner.clean(it.title) != it.title }
+    val cleanKeys = songs
+        .map { Pair(TitleCleaner.clean(it.title).lowercase(), it.artistName.lowercase()) }
+        .toSet()
+    val cleanDuplicateCount = total - cleanKeys.size
+    val versionCount = songs.count {
+        DjIaEngine.detectVersion(it.title, it.albumName).label != "Original"
+    }
+    val dirtyTitleSamples = songs.mapNotNull { song ->
+        val clean = TitleCleaner.clean(song.title)
+        if (clean != song.title) "${song.title} → $clean" else null
+    }.distinct().take(MAX_HEALTH_SAMPLES)
+    val versionSamples = songs.mapNotNull { song ->
+        val label = DjIaEngine.detectVersion(song.title, song.albumName).label
+        if (label != "Original") "${song.title} — $label" else null
+    }.distinct().take(MAX_HEALTH_SAMPLES)
+    val duplicateSamples = songs
+        .groupBy { Pair(it.title.lowercase(), it.artistName.lowercase()) }
+        .filterValues { it.size > 1 }
+        .values
+        .take(MAX_HEALTH_SAMPLES)
+        .map { group -> "${group.first().title} — ${group.first().artistName} (×${group.size})" }
+
+    return LibrarySongSummary(
+        totalSongs = total,
+        missingYear = missingYear,
+        duplicateCount = duplicateCount,
+        dirtyTitleCount = dirtyTitleCount,
+        cleanDuplicateCount = cleanDuplicateCount,
+        versionCount = versionCount,
+        dirtyTitleSamples = dirtyTitleSamples,
+        versionSamples = versionSamples,
+        duplicateSamples = duplicateSamples,
+    )
+}
+
+/**
  * Escanea la biblioteca y devuelve un [LibraryHealthReport]. Solo lectura: no modifica tags,
  * archivos ni la base de datos. Cambia a [Dispatchers.IO] por su cuenta y es cancelable.
  *
@@ -88,41 +155,7 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
                 .getOrDefault(false)
         }
 
-        val total = validSongs.size
-        val missingYear = validSongs.count { it.year <= 0 }
-
-        // Duplicados: mismo título + artista, normalizados a minúsculas.
-        // duplicateCount = copias sobrantes (total menos claves distintas).
-        val distinctKeys =
-            validSongs.map { Pair(it.title.lowercase(), it.artistName.lowercase()) }.toSet()
-        val duplicateCount = total - distinctKeys.size
-
-        // Tareas DJ-D2/DJ-C2 sin tocar disco: títulos "sucios", duplicados por título limpio
-        // y posibles versiones alternativas (Live/Acoustic/Remix/Instrumental).
-        val dirtyTitleCount = validSongs.count { TitleCleaner.clean(it.title) != it.title }
-        val cleanKeys = validSongs
-            .map { Pair(TitleCleaner.clean(it.title).lowercase(), it.artistName.lowercase()) }
-            .toSet()
-        val cleanDuplicateCount = total - cleanKeys.size
-        val versionCount = validSongs.count {
-            DjIaEngine.detectVersion(it.title, it.albumName).label != "Original"
-        }
-        val dirtyTitleSamples = validSongs.mapNotNull { song ->
-            val clean = TitleCleaner.clean(song.title)
-            if (clean != song.title) "${song.title} → $clean" else null
-        }.distinct().take(MAX_HEALTH_SAMPLES)
-        val versionSamples = validSongs.mapNotNull { song ->
-            val label = DjIaEngine.detectVersion(song.title, song.albumName).label
-            if (label != "Original") "${song.title} — $label" else null
-        }.distinct().take(MAX_HEALTH_SAMPLES)
-        val duplicateSamples = validSongs
-            .groupBy { Pair(it.title.lowercase(), it.artistName.lowercase()) }
-            .filterValues { it.size > 1 }
-            .values
-            .take(MAX_HEALTH_SAMPLES)
-            .map { group ->
-                "${group.first().title} — ${group.first().artistName} (×${group.size})"
-            }
+        val summary = summarizeLibrarySongs(validSongs)
 
         var missingMetadata = 0
         var missingLyrics = 0
@@ -172,20 +205,20 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
         }
 
         LibraryHealthReport(
-            totalSongs = total,
-            missingYear = missingYear,
-            duplicateCount = duplicateCount,
+            totalSongs = summary.totalSongs,
+            missingYear = summary.missingYear,
+            duplicateCount = summary.duplicateCount,
             missingMetadata = missingMetadata,
             missingLyrics = missingLyrics,
             missingCover = missingCover,
             missingGenre = missingGenre,
             missingBpm = missingBpm,
             unreadable = unreadable,
-            dirtyTitleCount = dirtyTitleCount,
-            cleanDuplicateCount = cleanDuplicateCount,
-            versionCount = versionCount,
-            dirtyTitleSamples = dirtyTitleSamples,
-            versionSamples = versionSamples,
-            duplicateSamples = duplicateSamples,
+            dirtyTitleCount = summary.dirtyTitleCount,
+            cleanDuplicateCount = summary.cleanDuplicateCount,
+            versionCount = summary.versionCount,
+            dirtyTitleSamples = summary.dirtyTitleSamples,
+            versionSamples = summary.versionSamples,
+            duplicateSamples = summary.duplicateSamples,
         )
     }
