@@ -152,5 +152,12 @@
             android:layout="@layout/list_item_view_switch"
             android:summary="@string/pref_summary_notification_accent_from_album"
             android:title="@string/pref_title_notification_accent_from_album" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="notification_compact_style"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/notification_compact_style_summary"
+            android:title="@string/notification_compact_style_title" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 </androidx.preference.PreferenceScreen>

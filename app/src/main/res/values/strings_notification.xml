@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Preferencia opt-in: estilo compacto de notificación de reproducción. -->
+    <string name="notification_compact_style_title">Estilo compacto de notificación</string>
+    <string name="notification_compact_style_summary">Notificación más compacta y minimal: sin carátula grande, más espacio para el título y el artista.</string>
+</resources>

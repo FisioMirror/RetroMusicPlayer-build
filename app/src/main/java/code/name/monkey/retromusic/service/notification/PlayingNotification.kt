@@ -165,39 +165,45 @@ class PlayingNotification(
         // Displays a temporary image while Glide loads the actual album image.
         // This allows us to update the notification immediately
         // without waiting for Glide.
-        setAlbumArtImage(null)
-        onUpdate()
+        if (PreferenceUtil.notificationCompactStyle) {
+            // Estilo compacto (opt-in): sin carátula grande y sin carga Glide.
+            setLargeIcon(null)
+            onUpdate()
+        } else {
+            setAlbumArtImage(null)
+            onUpdate()
 
-        val bigNotificationImageSize = context.resources
-            .getDimensionPixelSize(R.dimen.notification_big_image_size)
-        currentTarget?.let { Glide.with(context).clear(it) }
-        currentTarget = Glide.with(context)
-            .asBitmap()
-            .songCoverOptions(song)
-            .load(RetroGlideExtension.getSongModel(song))
-            //.checkIgnoreMediaStore()
-            .centerCrop()
-            .into(object : CustomTarget<Bitmap>(
-                bigNotificationImageSize,
-                bigNotificationImageSize
-            ) {
-                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                    setLargeIcon(resource)
-                    applyAlbumAccent(resource)
-                    onUpdate()
-                }
+            val bigNotificationImageSize = context.resources
+                .getDimensionPixelSize(R.dimen.notification_big_image_size)
+            currentTarget?.let { Glide.with(context).clear(it) }
+            currentTarget = Glide.with(context)
+                .asBitmap()
+                .songCoverOptions(song)
+                .load(RetroGlideExtension.getSongModel(song))
+                //.checkIgnoreMediaStore()
+                .centerCrop()
+                .into(object : CustomTarget<Bitmap>(
+                    bigNotificationImageSize,
+                    bigNotificationImageSize
+                ) {
+                    override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                        setLargeIcon(resource)
+                        applyAlbumAccent(resource)
+                        onUpdate()
+                    }
 
-                override fun onLoadFailed(errorDrawable: Drawable?) {
-                    super.onLoadFailed(errorDrawable)
-                    setAlbumArtImage(null)
-                    onUpdate()
-                }
+                    override fun onLoadFailed(errorDrawable: Drawable?) {
+                        super.onLoadFailed(errorDrawable)
+                        setAlbumArtImage(null)
+                        onUpdate()
+                    }
 
-                override fun onLoadCleared(placeholder: Drawable?) {
-                    setAlbumArtImage(null)
-                    onUpdate()
-                }
-            })
+                    override fun onLoadCleared(placeholder: Drawable?) {
+                        setAlbumArtImage(null)
+                        onUpdate()
+                    }
+                })
+        }
     }
 
     private fun clearAlbumAccent() {
@@ -285,7 +291,10 @@ class PlayingNotification(
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setLargeIcon(
-                BitmapFactory.decodeResource(context.resources, R.drawable.default_audio_art)
+                if (PreferenceUtil.notificationCompactStyle) null else BitmapFactory.decodeResource(
+                    context.resources,
+                    R.drawable.default_audio_art
+                )
             )
             .addAction(buildFavoriteAction(isFavorite))
             .build()

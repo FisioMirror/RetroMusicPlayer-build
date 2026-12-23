@@ -69,6 +69,7 @@ import code.name.monkey.retromusic.MANAGE_AUDIO_FOCUS
 import code.name.monkey.retromusic.MATERIAL_YOU
 import code.name.monkey.retromusic.NEW_BLUR_AMOUNT
 import code.name.monkey.retromusic.NEXT_SLEEP_TIMER_ELAPSED_REALTIME
+import code.name.monkey.retromusic.NOTIFICATION_COMPACT_STYLE
 import code.name.monkey.retromusic.NOW_PLAYING_SCREEN_ID
 import code.name.monkey.retromusic.PAUSE_HISTORY
 import code.name.monkey.retromusic.PAUSE_ON_ZERO_VOLUME
@@ -383,6 +384,10 @@ object PreferenceUtil {
     /** Opt-in: tiñe la notificación con el color dominante de la carátula. */
     val notificationAccentFromAlbum
         get() = sharedPreferences.getBoolean("notification_accent_from_album", false)
+
+    /** Opt-in: muestra la notificación en un estilo más compacto y minimal (sin carátula grande). */
+    val notificationCompactStyle
+        get() = sharedPreferences.getBoolean(NOTIFICATION_COMPACT_STYLE, false)
 
     val isHeadsetPlugged
         get() = sharedPreferences.getBoolean(
