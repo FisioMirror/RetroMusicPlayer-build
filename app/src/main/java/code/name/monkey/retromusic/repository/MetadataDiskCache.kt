@@ -14,10 +14,14 @@ class MetadataDiskCache(context: Context, private val ttlMillis: Long = 30L * 24
     private val appContext = context.applicationContext
     private val root = File(appContext.filesDir, "metadata-cache").apply { mkdirs() }
 
-    fun getMetadata(key: String): TrackMetadata? =
-        readJson("metadata", key)?.let(::metadataFromJson)
+    /** Serializa acceso a disco: la caché se usa desde varias corrutinas y el tmp/rename no es atómico. */
+    private val lock = Any()
 
-    fun putMetadata(key: String, value: TrackMetadata) {
+    fun getMetadata(key: String): TrackMetadata? = synchronized(lock) {
+        readJson("metadata", key)?.let(::metadataFromJson)
+    }
+
+    fun putMetadata(key: String, value: TrackMetadata) = synchronized(lock) {
         val json = JSONObject().apply {
             put("title", value.title)
             put("artist", value.artist)
@@ -34,13 +38,14 @@ class MetadataDiskCache(context: Context, private val ttlMillis: Long = 30L * 24
         writeJson("metadata", key, json)
     }
 
-    fun getLyrics(key: String): Pair<String, Boolean>? =
+    fun getLyrics(key: String): Pair<String, Boolean>? = synchronized(lock) {
         readJson("lyrics", key)?.let { json ->
             val text = json.optString("text")
             if (text.isBlank()) null else text to json.optBoolean("wordSynced", false)
         }
+    }
 
-    fun putLyrics(key: String, text: String, wordSynced: Boolean) {
+    fun putLyrics(key: String, text: String, wordSynced: Boolean) = synchronized(lock) {
         writeJson(
             "lyrics",
             key,
@@ -51,12 +56,16 @@ class MetadataDiskCache(context: Context, private val ttlMillis: Long = 30L * 24
         )
     }
 
-    fun clear() {
+    fun clear() = synchronized(lock) {
         root.listFiles()?.forEach { it.deleteRecursively() }
         root.mkdirs()
     }
 
-    fun purgeExpired() {
+    fun purgeExpired() = synchronized(lock) {
+        purgeExpiredLocked()
+    }
+
+    private fun purgeExpiredLocked() {
         val now = System.currentTimeMillis()
         root.listFiles()?.forEach { typeDir ->
             if (!typeDir.isDirectory) return@forEach
@@ -68,7 +77,7 @@ class MetadataDiskCache(context: Context, private val ttlMillis: Long = 30L * 24
     }
 
     private fun readJson(type: String, key: String): JSONObject? {
-        purgeExpired()
+        purgeExpiredLocked()
         val file = cacheFile(type, key)
         if (!file.exists()) return null
         val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
@@ -90,6 +99,21 @@ class MetadataDiskCache(context: Context, private val ttlMillis: Long = 30L * 24
         if (file.exists()) file.delete()
         if (!tmp.renameTo(file)) {
             tmp.delete()
+        }
+        trimToSizeLocked()
+    }
+
+    /** Tope de disco: si la caché supera [MAX_BYTES], borra primero los archivos más viejos. */
+    private fun trimToSizeLocked() {
+        val files = root.listFiles()?.flatMap { dir ->
+            if (dir.isDirectory) dir.listFiles()?.toList() ?: emptyList() else emptyList()
+        } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_BYTES) return
+        for (file in files.sortedBy { it.lastModified() }) {
+            if (total <= MAX_BYTES) break
+            total -= file.length()
+            file.delete()
         }
     }
 
@@ -118,4 +142,9 @@ class MetadataDiskCache(context: Context, private val ttlMillis: Long = 30L * 24
 
     private fun JSONObject.optNullable(name: String): String? =
         if (isNull(name)) null else optString(name).takeIf { it.isNotBlank() }
+
+    companion object {
+        /** Tope de la caché en disco: 50 MB. Al superarlo se evictan primero los más viejos. */
+        private const val MAX_BYTES = 50L * 1024L * 1024L
+    }
 }

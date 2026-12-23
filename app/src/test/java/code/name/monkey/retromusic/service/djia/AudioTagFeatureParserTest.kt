@@ -24,6 +24,41 @@ class AudioTagFeatureParserTest {
     }
 
     @Test
+    fun unavailableLoudnessFallsBackToSentinelAndGenreFeedsMood() {
+        val features = AudioTagFeatureParser.parse(
+            bpmValue = "abc",
+            keyValue = "Hm9",
+            trackGain = "n/a",
+            r128TrackGain = "n/a",
+            genreValue = "Rock",
+            title = "Happy dance party"
+        )
+
+        assertEquals(-1, features.bpm)
+        assertEquals("", features.key)
+        assertEquals(-999f, features.loudness, 0.001f)
+        assertEquals("Rock", features.genre)
+        assertEquals("happy", features.mood)
+        assertEquals(0.5f, features.energy, 0.001f)
+    }
+
+    @Test
+    fun r128NegativeValuesAreConvertedToDecibels() {
+        val features = AudioTagFeatureParser.parse(
+            bpmValue = null,
+            keyValue = null,
+            trackGain = null,
+            r128TrackGain = "-256",
+            genreValue = "",
+            title = "Song"
+        )
+
+        assertEquals(-1f, features.loudness, 0.001f)
+        assertEquals("", features.genre)
+        assertEquals("unknown", features.mood)
+    }
+
+    @Test
     fun rejectsInvalidBpmAndUsesR128WhenReplayGainIsAbsent() {
         val features = AudioTagFeatureParser.parse(
             bpmValue = "999",

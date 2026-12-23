@@ -15,9 +15,12 @@
 package code.name.monkey.retromusic.activities.tageditor
 
 import android.app.Activity
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -25,8 +28,12 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.util.TitleCleaner
@@ -70,14 +77,88 @@ class BatchTagEditorActivity : AppCompatActivity() {
     /** Snapshot para undo: path -> campo -> valor original. */
     private val undoSnapshot = LinkedHashMap<String, LinkedHashMap<JaudioFieldKey, String>>()
 
+    /** A8: URIs del lote (opcionales) para escribir por SAF en Android 11+. */
+    private var songUris: List<Uri> = emptyList()
+    private val pathToUri = HashMap<String, Uri>()
+
+    /** Estado del flujo SAF: qué acción se está confirmando y qué copias hay que volcar. */
+    private enum class BatchSafAction { APPLY, UNDO, CLEAN }
+    private var pendingSafAction: BatchSafAction? = null
+    private var pendingSafPairs: List<Pair<Uri, File>> = emptyList()
+    private var pendingSafPaths: List<String> = emptyList()
+    private lateinit var safLauncher: ActivityResultLauncher<IntentSenderRequest>
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityBatchTagEditorBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // A8: en Android 11+ los archivos se escriben vía SAF
+        // (copia en cache -> MediaStore.createWriteRequest -> copiar al Uri).
+        safLauncher = registerForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult()
+        ) { result ->
+            val action = pendingSafAction
+            val pairs = pendingSafPairs
+            val paths = pendingSafPaths
+            pendingSafAction = null
+            pendingSafPairs = emptyList()
+            pendingSafPaths = emptyList()
+            if (result.resultCode != Activity.RESULT_OK) {
+                pairs.forEach { it.second.delete() }
+                return@registerForActivityResult
+            }
+            var copiedAll = pairs.isNotEmpty()
+            for ((uri, file) in pairs) {
+                val copied = try {
+                    contentResolver.openOutputStream(uri, "w")?.use { output ->
+                        file.inputStream().use { input -> input.copyTo(output) }
+                        true
+                    } ?: false
+                } catch (e: Exception) {
+                    Log.e(TAG, "SAF: no se pudo copiar al Uri $uri", e)
+                    false
+                }
+                copiedAll = copiedAll && copied
+                file.delete()
+            }
+            if (!copiedAll) {
+                showToast(R.string.could_not_write_tags_to_file, Toast.LENGTH_LONG)
+                return@registerForActivityResult
+            }
+            when (action) {
+                BatchSafAction.APPLY -> {
+                    adapter.notifyDataSetChanged()
+                    updateUndoButton()
+                    showToast(R.string.batch_tag_applied, Toast.LENGTH_SHORT)
+                }
+                BatchSafAction.UNDO -> {
+                    undoSnapshot.clear()
+                    adapter.notifyDataSetChanged()
+                    updateUndoButton()
+                    showToast(R.string.batch_tag_undone, Toast.LENGTH_SHORT)
+                }
+                BatchSafAction.CLEAN -> {
+                    adapter.notifyDataSetChanged()
+                    updateUndoButton()
+                    showToast(R.string.batch_tag_cleaned, Toast.LENGTH_SHORT)
+                }
+                null -> {}
+            }
+            if (paths.isNotEmpty()) {
+                lifecycleScope.launch { TagWriter.scan(this@BatchTagEditorActivity, paths) }
+            }
+        }
+
         val intent = intent ?: return
         songPaths = intent.getStringArrayListExtra(EXTRA_PATHS) ?: emptyList()
         songTitles = intent.getStringArrayListExtra(EXTRA_TITLES) ?: songPaths.map { File(it).name }
+        songUris = intent.getStringArrayListExtra(EXTRA_URIS)
+            ?.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+            ?: emptyList()
+        songPaths.forEachIndexed { index, path ->
+            songUris.getOrNull(index)?.let { pathToUri[path] = it }
+        }
 
         if (songPaths.isEmpty()) {
             showToast(R.string.batch_tag_empty, Toast.LENGTH_SHORT)
@@ -159,6 +240,14 @@ class BatchTagEditorActivity : AppCompatActivity() {
         undoSnapshot.clear()
         for (path in changes.keys) {
             undoSnapshot[path] = LinkedHashMap(readTags(path))
+        }
+
+        val entries = changes.entries.map { (path, pair) ->
+            path to (mapOf<JaudioFieldKey, String>(JaudioFieldKey.TITLE to pair.second) as Map<JaudioFieldKey, String>)
+        }
+        if (VersionUtils.hasR()) {
+            writeBatchViaSaf(entries, BatchSafAction.CLEAN)
+            return
         }
 
         lifecycleScope.launch {
@@ -305,6 +394,13 @@ class BatchTagEditorActivity : AppCompatActivity() {
             fieldKeyValueMap[field] = value
         }
 
+        val entries = selectedPaths.map { path -> path to fieldKeyValueMap.toMap() }
+
+        if (VersionUtils.hasR()) {
+            writeBatchViaSaf(entries, BatchSafAction.APPLY)
+            return
+        }
+
         val info = code.name.monkey.retromusic.model.AudioTagInfo(
             filePaths = selectedPaths.toList(),
             fieldKeyValueMap = fieldKeyValueMap,
@@ -326,6 +422,74 @@ class BatchTagEditorActivity : AppCompatActivity() {
         }
     }
 
+    /** Resuelve el Uri de MediaStore de un path (primero el que vino del lote, si no consulta). */
+    private fun resolveUri(path: String): Uri? {
+        pathToUri[path]?.let { return it }
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(MediaStore.Audio.Media._ID)
+        return try {
+            contentResolver.query(
+                collection,
+                projection,
+                "${MediaStore.Audio.Media.DATA}=?",
+                arrayOf(path),
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val uri = ContentUris.withAppendedId(collection, cursor.getLong(0))
+                    pathToUri[path] = uri
+                    uri
+                } else null
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "No se pudo resolver el Uri de $path", e)
+            null
+        }
+    }
+
+    /**
+     * A8: escribe por SAF un lote con cambios (posiblemente distintos por archivo).
+     * Prepara copias con tags en cache y pide permiso a MediaStore antes de tocar los originales.
+     */
+    private fun writeBatchViaSaf(
+        entries: List<Pair<String, Map<JaudioFieldKey, String>>>,
+        action: BatchSafAction
+    ) {
+        lifecycleScope.launch {
+            val pending = withContext(Dispatchers.IO) {
+                val pairs = mutableListOf<Pair<Uri, File>>()
+                for ((path, changes) in entries) {
+                    val uri = resolveUri(path) ?: continue
+                    val info = code.name.monkey.retromusic.model.AudioTagInfo(
+                        filePaths = listOf(path),
+                        fieldKeyValueMap = changes,
+                        artworkInfo = null,
+                        fileUris = listOf(uri)
+                    )
+                    val files = TagWriter.writeTagsToFilesR(
+                        this@BatchTagEditorActivity,
+                        info
+                    )
+                    val cache = files.firstOrNull() ?: continue
+                    pairs.add(uri to cache)
+                }
+                pairs
+            }
+            if (pending.isEmpty()) {
+                showToast(R.string.could_not_write_tags_to_file, Toast.LENGTH_LONG)
+                return@launch
+            }
+            pendingSafAction = action
+            pendingSafPairs = pending
+            pendingSafPaths = entries.map { it.first }
+            val request = MediaStore.createWriteRequest(
+                contentResolver,
+                pending.map { it.first }
+            )
+            safLauncher.launch(IntentSenderRequest.Builder(request).build())
+        }
+    }
+
     /** Confirma y ejecuta el undo (re-escribe los valores originales). */
     private fun confirmUndo() {
         AlertDialog.Builder(this)
@@ -344,6 +508,13 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val snapshot = undoSnapshot.mapValues { LinkedHashMap(it.value) }
 
         lifecycleScope.launch {
+            val entries = snapshot.entries.map { (path, originals) ->
+                path to (originals as Map<JaudioFieldKey, String>)
+            }
+            if (VersionUtils.hasR()) {
+                writeBatchViaSaf(entries, BatchSafAction.UNDO)
+                return@launch
+            }
             val writeSucceeded = withContext(Dispatchers.IO) {
                 var allSucceeded = true
                 for ((path, originals) in snapshot) {
@@ -428,12 +599,23 @@ class BatchTagEditorActivity : AppCompatActivity() {
 
         const val EXTRA_PATHS = "batch_tag_paths"
         const val EXTRA_TITLES = "batch_tag_titles"
+        const val EXTRA_URIS = "batch_tag_uris"
 
         fun intent(context: Context, paths: List<String>, titles: List<String>): Intent {
             return Intent(context, BatchTagEditorActivity::class.java).apply {
                 putStringArrayListExtra(EXTRA_PATHS, paths.toCollection(ArrayList()))
                 putStringArrayListExtra(EXTRA_TITLES, titles.toCollection(ArrayList()))
             }
+        }
+
+        /** A8: variante con URIs de MediaStore para poder escribir por SAF en Android 11+. */
+        fun intent(
+            context: Context,
+            paths: List<String>,
+            titles: List<String>,
+            uris: List<Uri>
+        ): Intent = intent(context, paths, titles).apply {
+            putStringArrayListExtra(EXTRA_URIS, uris.map { it.toString() }.toCollection(ArrayList()))
         }
     }
 }

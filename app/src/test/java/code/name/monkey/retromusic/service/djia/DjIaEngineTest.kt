@@ -43,6 +43,62 @@ class DjIaEngineTest {
     }
 
     @Test
+    fun vibeCommandCyclesMoodDeterministicallyAndNeverRepeats() {
+        val rules = DjIaEngine.MixRules(targetMood = DjIaEngine.Mood.HAPPY)
+        val next = DjIaEngine.applyLiveCommand(rules, "cambia de vibra")
+
+        assertEquals(DjIaEngine.Mood.SAD, next.targetMood)
+        assertTrue(next.targetMood != rules.targetMood)
+
+        // Tras recorrer todo el ciclo se vuelve al mood inicial (sin random).
+        var current = rules
+        repeat(DjIaEngine.Mood.values().count { it != DjIaEngine.Mood.UNKNOWN }) {
+            current = DjIaEngine.applyLiveCommand(current, "cambia de vibra")
+        }
+        assertEquals(DjIaEngine.Mood.HAPPY, current.targetMood)
+
+        // Desde UNKNOWN (mood por defecto) arranca en el primer mood del ciclo.
+        val fromUnknown = DjIaEngine.applyLiveCommand(
+            DjIaEngine.MixRules(targetMood = DjIaEngine.Mood.UNKNOWN),
+            "change vibe"
+        )
+        assertEquals(DjIaEngine.Mood.HAPPY, fromUnknown.targetMood)
+    }
+
+    @Test
+    fun sessionTitleCombinesMoodExtrasDurationAndCount() {
+        val title = DjIaEngine.sessionTitle(
+            DjIaEngine.MixRules(
+                targetMood = DjIaEngine.Mood.ENERGETIC,
+                maxMinutes = 30,
+                deepCuts = true
+            ),
+            songCount = 5
+        )
+
+        assertEquals("Sube la energía · Deep cuts · 30 min · 5 canciones", title)
+    }
+
+    @Test
+    fun buildMixHandlesEmptyLibraryAndZeroMinutes() {
+        val empty = DjIaEngine.buildMix(
+            candidates = emptyList(),
+            rules = DjIaEngine.MixRules(maxMinutes = 45)
+        )
+        assertTrue(empty.songs.isEmpty())
+        assertTrue(empty.blocks.isEmpty())
+        assertTrue(empty.title.endsWith("45 min · 0 canciones"))
+
+        val noTime = DjIaEngine.buildMix(
+            candidates = listOf(song(1, "One"), song(2, "Two")),
+            rules = DjIaEngine.MixRules(maxMinutes = 0)
+        )
+        assertTrue(noTime.songs.isEmpty())
+        assertTrue(noTime.blocks.isEmpty())
+        assertTrue(noTime.title.contains("0 min · 0 canciones"))
+    }
+
+    @Test
     fun storedAudioEnergyChangesMixOrdering() {
         val acoustic = song(1, "Acoustic")
         val remix = song(2, "Remix")

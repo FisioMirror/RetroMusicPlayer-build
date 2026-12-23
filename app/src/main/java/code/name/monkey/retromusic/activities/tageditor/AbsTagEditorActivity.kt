@@ -79,6 +79,9 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
     private var cacheFiles = listOf<File>()
     private var individualTagUndoSnapshot: Map<FieldKey, String>? = null
 
+    /** Marca que el próximo [writeToFiles] exitoso viene del undo individual (SAF, Android R+). */
+    private var safUndoPending = false
+
     abstract val bindingInflater: (LayoutInflater) -> VB
 
     private lateinit var launcher: ActivityResultLauncher<IntentSenderRequest>
@@ -476,17 +479,42 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.batch_tag_undo_apply) { _, _ ->
                 lifecycleScope.launch {
-                    val success = withContext(Dispatchers.IO) {
-                        val paths = songPaths ?: return@withContext false
-                        TagWriter.writeTagsToFiles(
+                    val paths = songPaths ?: return@launch
+                    if (VersionUtils.hasR()) {
+                        // A8/scoped storage: el undo en Android 11+ también pasa por SAF
+                        // (copia en cache -> MediaStore.createWriteRequest -> copiar al Uri).
+                        // Antes escribía directo al archivo y fallaba bajo scoped storage.
+                        cacheFiles.forEach { it.delete() }
+                        cacheFiles = TagWriter.writeTagsToFilesR(
                             this@AbsTagEditorActivity,
-                            AudioTagInfo(paths, snapshot, null)
+                            AudioTagInfo(paths, snapshot, null, getSongUris())
                         )
-                    }
-                    if (success) {
-                        individualTagUndoSnapshot = null
-                        showToast(R.string.tag_editor_undo_done, android.widget.Toast.LENGTH_SHORT)
-                        recreate()
+                        if (cacheFiles.isNotEmpty()) {
+                            safUndoPending = true
+                            val pendingIntent =
+                                MediaStore.createWriteRequest(contentResolver, getSongUris())
+                            launcher.launch(IntentSenderRequest.Builder(pendingIntent).build())
+                        } else {
+                            showToast(
+                                R.string.could_not_write_tags_to_file,
+                                android.widget.Toast.LENGTH_LONG
+                            )
+                        }
+                    } else {
+                        val success = withContext(Dispatchers.IO) {
+                            TagWriter.writeTagsToFiles(
+                                this@AbsTagEditorActivity,
+                                AudioTagInfo(paths, snapshot, null)
+                            )
+                        }
+                        if (success) {
+                            individualTagUndoSnapshot = null
+                            showToast(
+                                R.string.tag_editor_undo_done,
+                                android.widget.Toast.LENGTH_SHORT
+                            )
+                            recreate()
+                        }
                     }
                 }
             }
@@ -520,14 +548,18 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
         }
     }
 
-    private lateinit var audioFile: AudioFile
+    private var audioFile: AudioFile? = null
+    private var audioFilePath: String? = null
 
     private fun getAudioFile(path: String): AudioFile {
         return try {
-            if (!this::audioFile.isInitialized) {
+            // Cache por path: antes se guardaba una única instancia y, al abrir otra
+            // canción en la misma Activity (o tras escribir), devolvía datos viejos.
+            if (audioFile == null || audioFilePath != path) {
                 audioFile = AudioFileIO.read(File(path))
+                audioFilePath = path
             }
-            audioFile
+            audioFile!!
         } catch (e: Exception) {
             Log.e(TAG, "Could not read audio file $path", e)
             AudioFile()
@@ -551,7 +583,16 @@ abstract class AbsTagEditorActivity<VB : ViewBinding> : AbsBaseActivity() {
             copiedAll = false
         }
         if (!copiedAll) {
+            safUndoPending = false
             showToast(R.string.could_not_write_tags_to_file, android.widget.Toast.LENGTH_LONG)
+            return
+        }
+        if (safUndoPending) {
+            // Undo individual completado por SAF: limpiar snapshot y refrescar la pantalla.
+            safUndoPending = false
+            individualTagUndoSnapshot = null
+            showToast(R.string.tag_editor_undo_done, android.widget.Toast.LENGTH_SHORT)
+            recreate()
             return
         }
         lifecycleScope.launch {

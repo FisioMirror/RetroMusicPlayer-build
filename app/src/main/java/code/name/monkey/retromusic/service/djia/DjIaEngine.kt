@@ -347,7 +347,12 @@ object DjIaEngine {
     fun applyLiveCommand(rules: MixRules, command: String): MixRules = when (command.lowercase().trim()) {
         "más energía", "mas energia", "more energy" -> rules.copy(targetEnergy = (rules.targetEnergy + 0.2f).coerceAtMost(1f))
         "baja el ritmo", "calm down" -> rules.copy(targetEnergy = (rules.targetEnergy - 0.2f).coerceAtLeast(0f))
-        "cambia de vibra", "change vibe" -> rules.copy(targetMood = Mood.values().random())
+        // Determinista (sin random): pasa al siguiente mood del ciclo, nunca repite el actual.
+        "cambia de vibra", "change vibe" -> {
+            val cycle = Mood.values().filter { it != Mood.UNKNOWN }
+            val nextIndex = (cycle.indexOf(rules.targetMood) + 1).mod(cycle.size)
+            rules.copy(targetMood = cycle[nextIndex])
+        }
         else -> rules
     }
 

@@ -21,6 +21,9 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- DJ-V-STT: push-to-talk manual del DJ (RecognizerIntent). Solo se pide en runtime
+         cuando el usuario toca el botón de voz; nunca hay escucha continua. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />

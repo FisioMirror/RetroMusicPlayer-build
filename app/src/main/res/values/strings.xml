@@ -627,6 +627,7 @@
     <string name="dj_session_voice_mic">Hablar</string>
     <string name="dj_session_voice_send">Enviar</string>
     <string name="dj_session_voice_not_supported">El reconocimiento de voz no está disponible en este dispositivo.</string>
+    <string name="dj_session_voice_permission_denied">Permiso de micrófono denegado. Escribí el comando en el campo de texto.</string>
     <string name="dj_session_voice_applied">Comando aplicado: %1$s</string>
     <string name="dj_session_voice_unknown">Comando no reconocido. Usa: más energía, baja el ritmo, cambia de vibra o siguiente bloque.</string>
     <string name="dj_session_library_health">Estado de biblioteca</string>

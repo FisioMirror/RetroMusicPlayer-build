@@ -215,11 +215,13 @@ class TagWriter {
                                         }
                                     }
                                 } catch (e: FieldDataInvalidException) {
+                                    cacheFiles.forEach { it.delete() }
                                     withContext(Dispatchers.Main) {
                                         context.showToast(R.string.could_not_write_tags_to_file)
                                     }
                                     return@withContext listOf<File>()
                                 } catch (e: KeyNotFoundException) {
+                                    cacheFiles.forEach { it.delete() }
                                     withContext(Dispatchers.Main) {
                                         context.showToast(R.string.could_not_write_tags_to_file)
                                     }

@@ -75,8 +75,12 @@ object SongsMenuHelper : KoinComponent {
                 val paths = songs.mapNotNull { it.data }
                 val titles = songs.map { it.title ?: "" }
                 if (paths.isNotEmpty()) {
+                    // A8: pasar también los URIs de MediaStore para escribir por SAF en Android 11+.
+                    val uris = songs.filter { it.data != null }.map {
+                        MusicUtil.getSongFileUri(it.id)
+                    }
                     activity.startActivity(
-                        BatchTagEditorActivity.intent(activity, paths, titles)
+                        BatchTagEditorActivity.intent(activity, paths, titles, uris)
                     )
                 }
                 return true

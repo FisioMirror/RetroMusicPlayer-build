@@ -6,8 +6,10 @@
 package code.name.monkey.retromusic.activities.djia
 
 import android.graphics.Typeface
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -22,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
@@ -104,6 +107,18 @@ class DjSessionActivity : AppCompatActivity() {
                 binding.etDjCommand.setText(phrase)
                 applyTypedDjCommand()
             }
+        }
+    }
+
+    /** DJ-V-STT: permiso de micrófono pedido solo al tocar el botón de voz (nunca continuo). */
+    private val micPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchVoiceRecognizer()
+        } else {
+            binding.tvAnalysisStatus.text =
+                getString(R.string.dj_session_voice_permission_denied)
         }
     }
     private var currentRules = DjIaEngine.MixRules(
@@ -714,6 +729,16 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun startDjVoiceInput() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        launchVoiceRecognizer()
+    }
+
+    private fun launchVoiceRecognizer() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -950,13 +975,15 @@ class DjSessionActivity : AppCompatActivity() {
                     for ((index, song) in songs.withIndex()) {
                         currentCoroutineContext().ensureActive()
                         try {
-                            val tag = AudioFileIO.read(File(song.data)).tagOrCreateDefault
+                            // Regla 9: solo lectura. `tag` (no `tagOrCreateDefault`) evita que
+                            // jaudiotagger cree o modifique etiquetas en archivos del usuario.
+                            val tag = AudioFileIO.read(File(song.data)).tag
                             val parsed = AudioTagFeatureParser.parse(
-                                bpmValue = tag.getFirst(FieldKey.BPM),
+                                bpmValue = tag?.getFirst(FieldKey.BPM),
                                 keyValue = firstAvailableTag(tag, "INITIALKEY", "INITIAL_KEY", "KEY"),
                                 trackGain = firstAvailableTag(tag, "REPLAYGAIN_TRACK_GAIN"),
                                 r128TrackGain = firstAvailableTag(tag, "R128_TRACK_GAIN"),
-                                genreValue = tag.getFirst(FieldKey.GENRE),
+                                genreValue = tag?.getFirst(FieldKey.GENRE),
                                 title = song.title
                             )
                             val hasAudioTags = parsed.bpm > 0 ||
@@ -1029,10 +1056,15 @@ class DjSessionActivity : AppCompatActivity() {
             genre = genre
         )
 
-    private fun firstAvailableTag(tag: org.jaudiotagger.tag.Tag, vararg identifiers: String): String? =
-        identifiers.firstNotNullOfOrNull { identifier ->
+    private fun firstAvailableTag(
+        tag: org.jaudiotagger.tag.Tag?,
+        vararg identifiers: String
+    ): String? {
+        if (tag == null) return null
+        return identifiers.firstNotNullOfOrNull { identifier ->
             runCatching { tag.getFirst(identifier) }.getOrNull()?.takeIf(String::isNotBlank)
         }
+    }
 
     private suspend fun recordActivity(kind: AppActivityKind) {
         try {
