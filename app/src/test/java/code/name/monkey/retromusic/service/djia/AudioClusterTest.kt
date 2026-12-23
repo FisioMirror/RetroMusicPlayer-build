@@ -2,7 +2,6 @@ package code.name.monkey.retromusic.service.djia
 
 import code.name.monkey.retromusic.service.djia.AudioCluster.Reason
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertEmpty
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -175,7 +174,7 @@ class AudioClusterTest {
 
     @Test
     fun listaConMenosDeDosPistasNoGeneraCluster() {
-        assertEmpty(AudioCluster.cluster(listOf(v(1))))
-        assertEmpty(AudioCluster.cluster(listOf(v(1), v(2, title = "Diferente"))))
+        assertTrue(AudioCluster.cluster(listOf(v(1))).isEmpty())
+        assertTrue(AudioCluster.cluster(listOf(v(1), v(2, title = "Diferente"))).isEmpty())
     }
 }
