@@ -28,10 +28,14 @@ import code.name.monkey.retromusic.databinding.ActivityAudioIdentifyBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifyResult
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
+import code.name.monkey.retromusic.service.tagflow.pickPreview
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,9 +55,11 @@ class AudioIdentifyActivity : AppCompatActivity() {
     private val identifyRepository by inject<IdentifyRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
     private val songRepository by inject<SongRepository>()
-    private val adapter = IdentifyResultAdapter { result ->
-        result.songId?.let { openTagEditor(it) }
-    }
+    private val covers by inject<CoverArtService>()
+    private val adapter = IdentifyResultAdapter(
+        onOpen = { result -> result.songId?.let { openTagEditor(it) } },
+        onPreview = { result -> previewTrack(result.title, result.artist) }
+    )
     private var scanJob: Job? = null
 
     private val selectAudio = registerForActivityResult(
@@ -165,6 +171,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                         songId = null,
                         title = getString(R.string.identify_no_match),
                         detail = result.error ?: getString(R.string.identify_no_match),
+                        artist = null,
                         matched = false
                     )
                 )
@@ -183,6 +190,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             track.genre ?: "?",
                             track.score.toInt()
                         ),
+                        artist = track.artist,
                         matched = true
                     )
                 )
@@ -230,6 +238,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             result.track.genre ?: "?",
                             result.track.score.toInt()
                         ),
+                        artist = result.track.artist,
                         matched = true
                     )
                 } else {
@@ -238,6 +247,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                         songId = song.id,
                         title = song.title,
                         detail = result.error ?: getString(R.string.identify_no_match),
+                        artist = song.artistName,
                         matched = false
                     )
                 }
@@ -274,6 +284,44 @@ class AudioIdentifyActivity : AppCompatActivity() {
         )
     }
 
+    /**
+     * A9 — Previsualiza (30 s) el primer preview de Deezer/iTunes para este título/artista,
+     * para confirmar una coincidencia. No descarga nada persistente ni interrumpe la
+     * reproducción principal (el preview se superpone).
+     */
+    private fun previewTrack(title: String?, artist: String?) {
+        if (title.isNullOrBlank() && artist.isNullOrBlank()) return
+        val t = title ?: ""
+        val a = artist ?: ""
+        lifecycleScope.launch {
+            val url = withContext(Dispatchers.IO) {
+                pickPreview(covers.searchTrackCandidates(t, a))
+            }
+            withContext(Dispatchers.Main) {
+                if (url.isNullOrBlank()) {
+                    showToast(R.string.audio_preview_none_available, Toast.LENGTH_LONG)
+                } else {
+                    PreviewPlayer.play(
+                        this@AudioIdentifyActivity,
+                        url,
+                        onStarted = { runOnUiThread { showToast(R.string.audio_preview_playing, Toast.LENGTH_SHORT) } },
+                        onError = { err ->
+                            runOnUiThread {
+                                showToast(
+                                    getString(
+                                        R.string.audio_preview_error,
+                                        err ?: getString(R.string.audio_preview_error_unknown)
+                                    ),
+                                    Toast.LENGTH_LONG
+                                )
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     private fun updateStatus() {
         if (identifyKeys.appKey.isBlank()) {
             binding.tvStatus.text = getString(R.string.identify_not_configured)
@@ -282,6 +330,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         scanJob?.cancel()
+        PreviewPlayer.stop()
         super.onDestroy()
     }
 
@@ -294,11 +343,13 @@ private data class IdentifyListItem(
     val songId: Long?,
     val title: String,
     val detail: String,
+    val artist: String?,
     val matched: Boolean
 )
 
 private class IdentifyResultAdapter(
-    private val onOpen: (IdentifyListItem) -> Unit
+    private val onOpen: (IdentifyListItem) -> Unit,
+    private val onPreview: (IdentifyListItem) -> Unit
 ) : RecyclerView.Adapter<IdentifyResultAdapter.ViewHolder>() {
 
     private val items = mutableListOf<IdentifyListItem>()
@@ -313,7 +364,7 @@ private class IdentifyResultAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
         ViewHolder(LayoutInflater.from(parent.context).inflate(
-            android.R.layout.simple_list_item_2,
+            R.layout.item_identify_result,
             parent,
             false
         ))
@@ -326,10 +377,12 @@ private class IdentifyResultAdapter(
         holder.itemView.setOnClickListener {
             if (item.songId != null) onOpen(item)
         }
+        holder.btnPreview.setOnClickListener { onPreview(item) }
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(android.R.id.text1)
-        val detail: TextView = view.findViewById(android.R.id.text2)
+        val title: TextView = view.findViewById(R.id.title)
+        val detail: TextView = view.findViewById(R.id.detail)
+        val btnPreview: MaterialButton = view.findViewById(R.id.btnPreview)
     }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_preview_button">Previsualizar (30 s)</string>
+    <string name="audio_preview_none_available">Sin preview disponible para esta coincidencia</string>
+    <string name="audio_preview_playing">Reproduciendo preview (30 s)</string>
+    <string name="audio_preview_error">Error al previsualizar: %1$s</string>
+    <string name="audio_preview_error_unknown">Error desconocido</string>
+</resources>
