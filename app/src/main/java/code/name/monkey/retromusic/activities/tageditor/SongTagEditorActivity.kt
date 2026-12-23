@@ -159,10 +159,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.customTag3Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.customTag4Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.customTag5Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
-        binding.quickMetadata.setOnClickListener { startMetadataSearch() }
-        binding.quickIdentify.setOnClickListener { startIdentification() }
-        binding.quickDjAnalyze.setOnClickListener { startDjAnalyze() }
-        binding.quickAudioAnalyze.setOnClickListener { startAudioAnalysis() }
+        binding.quickMetadata?.setOnClickListener { startMetadataSearch() }
+        binding.quickIdentify?.setOnClickListener { startIdentification() }
+        binding.quickDjAnalyze?.setOnClickListener { startDjAnalyze() }
+        binding.quickAudioAnalyze?.setOnClickListener { startAudioAnalysis() }
     }
 
     private fun fillViewsWithFileTags() {

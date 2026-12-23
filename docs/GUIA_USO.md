@@ -114,6 +114,8 @@ Es el "cerebro" del DJ: analiza letras con un modelo de lenguaje y nombrar sesio
   al terminar o al irte a segundo plano.
 - Si la memoria disponible es insuficiente, el DJ **no intenta** cargar el modelo y cae al modo
   determinista automáticamente.
+- **Descargar pack compacto (0.5B)** baja una alternativa liviana (~469 MB) para equipos con poca
+  RAM o como respaldo: se usa sola si el pack principal no entra en memoria o falla al iniciar.
 
 ### Modelo de clasificación de audio (~4 MB)
 

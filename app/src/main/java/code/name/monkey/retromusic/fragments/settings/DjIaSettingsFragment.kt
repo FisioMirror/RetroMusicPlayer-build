@@ -86,12 +86,19 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
     override fun invalidateSettings() {
         updatePackStatus()
+        updateFallbackStatus()
 
         findPreference<Preference>(KEY_STATUS)?.isSelectable = false
         findPreference<Preference>(KEY_NOTE)?.isSelectable = false
+        findPreference<Preference>(KEY_FALLBACK_STATUS)?.isSelectable = false
 
         findPreference<Preference>(KEY_DOWNLOAD)?.setOnPreferenceClickListener {
             if (!packManager.isDownloading) startDownload()
+            true
+        }
+
+        findPreference<Preference>(KEY_FALLBACK_DOWNLOAD)?.setOnPreferenceClickListener {
+            if (!packManager.isDownloading) startFallbackDownload()
             true
         }
 
@@ -346,6 +353,83 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         }
     }
 
+    /** Estado del pack compacto 0.5B (DJ-LLM-B), sin cargarlo en memoria. */
+    private fun updateFallbackStatus() {
+        val status = findPreference<Preference>(KEY_FALLBACK_STATUS) ?: return
+        val installed = packManager.installedFallbackPack()
+        status.summary = if (installed != null) {
+            getString(
+                R.string.dj_ia_pack_fallback_installed,
+                installed.name,
+                installed.length() / MB
+            )
+        } else {
+            getString(R.string.dj_ia_pack_fallback_not_installed)
+        }
+    }
+
+    /**
+     * DJ-LLM-B — descarga del pack compacto 0.5B.
+     *
+     * Mismo flujo que el pack principal (temporal + tamaño + SHA-256), pero
+     * con las constantes FALLBACK_* (~469 MB). Sirve para equipos con poca RAM
+     * y como respaldo automático de `LlmDjAdapter`.
+     */
+    private fun startFallbackDownload() {
+        val ctx = context ?: return
+        val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            setPadding(48, 48, 48, 24)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.dj_ia_pack_fallback_download)
+            .setMessage(R.string.dj_ia_pack_downloading_wait)
+            .setView(progressBar)
+            .setCancelable(false)
+            .show()
+            .colorButtons()
+        progressDialog = dialog
+
+        val free = packManager.availableBytes()
+        if (free > 0 && free < LlmPackConfig.FALLBACK_SIZE) {
+            dialog.dismiss()
+            if (progressDialog === dialog) progressDialog = null
+            showToast(
+                getString(R.string.dj_ia_pack_error, "espacio insuficiente"),
+                Toast.LENGTH_LONG
+            )
+            return
+        }
+
+        workScope.launch {
+            val result = packManager.downloadPack(
+                url = LlmPackConfig.FALLBACK_URL,
+                onProgress = { fraction ->
+                    val percent = (fraction * 100).toInt().coerceIn(0, 100)
+                    mainHandler.post { progressBar.progress = percent }
+                },
+                expectedSize = LlmPackConfig.FALLBACK_SIZE,
+                expectedSha256 = LlmPackConfig.FALLBACK_SHA256,
+                targetName = LlmPackConfig.FALLBACK_FILE
+            )
+            dialog.dismiss()
+            if (progressDialog === dialog) progressDialog = null
+            if (result.isSuccess) {
+                showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
+                recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
+            } else {
+                showToast(
+                    getString(R.string.dj_ia_pack_error, result.exceptionOrNull()?.message ?: "?"),
+                    Toast.LENGTH_LONG
+                )
+                recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
+            }
+            updatePackStatus()
+            updateFallbackStatus()
+        }
+    }
+
     private fun confirmDelete() {
         val ctx = context ?: return
         MaterialAlertDialogBuilder(ctx)
@@ -393,6 +477,8 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_STATUS = "dj_ia_pack_status"
         const val KEY_DOWNLOAD = "dj_ia_pack_download"
         const val KEY_DELETE = "dj_ia_pack_delete"
+        const val KEY_FALLBACK_STATUS = "dj_ia_pack_fallback_status"
+        const val KEY_FALLBACK_DOWNLOAD = "dj_ia_pack_fallback_download"
         const val KEY_NOTE = "dj_ia_note"
 
         // C2 — modelo de clasificación de audio.

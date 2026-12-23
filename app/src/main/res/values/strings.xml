@@ -716,6 +716,11 @@
     <string name="dj_ia_pack_error">No se pudo instalar el pack: %1$s</string>
     <string name="dj_ia_pack_delete_confirm">¿Eliminar el pack y liberar el espacio?</string>
     <string name="dj_ia_pack_deleted">Pack eliminado. Modo determinista activo.</string>
+    <string name="dj_ia_pack_fallback_status">Estado del pack compacto</string>
+    <string name="dj_ia_pack_fallback_not_installed">Sin instalar — respaldo automático cuando falta RAM</string>
+    <string name="dj_ia_pack_fallback_installed">Instalado: %1$s (%2$d MB)</string>
+    <string name="dj_ia_pack_fallback_download">Descargar pack compacto (0.5B)</string>
+    <string name="dj_ia_pack_fallback_summary">Alternativa liviana (~469 MB) para equipos con poca RAM: respuestas más cortas y menos memoria. Se usa sola si el pack principal no entra en RAM o falla al iniciar.</string>
     <string name="dj_ia_low_ram">Memoria disponible insuficiente: se usa el modo determinista.</string>
     <string name="dj_ia_engine_note">El análisis local es el predeterminado. El asistente cloud es opcional, envía solo metadata y pide confirmación en cada uso.</string>
     <string name="nvidia_ai_title">Proveedor NVIDIA AI (opcional)</string>

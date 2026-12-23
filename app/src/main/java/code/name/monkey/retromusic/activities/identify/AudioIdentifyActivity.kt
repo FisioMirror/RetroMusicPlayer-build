@@ -149,6 +149,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
         } catch (_: Exception) {
             null
         }
+    }
 
     private fun renderFileResult(result: IdentifyResult) {
         if (!result.ok || result.track == null) {

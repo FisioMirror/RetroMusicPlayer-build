@@ -34,6 +34,22 @@
         android:title="@string/dj_ia_pack_delete"
         app:icon="@drawable/ic_delete" />
 
+    <!-- DJ-LLM-B: pack 0.5B (~469 MB) para equipos con poca RAM o fallback automático.
+         Antes existía solo en código (FALLBACK_FILE); ahora se puede descargar desde acá. -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_pack_fallback_status"
+        android:layout="@layout/list_item_view"
+        android:selectable="false"
+        android:title="@string/dj_ia_pack_fallback_status"
+        app:icon="@drawable/ic_sd_storage" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_pack_fallback_download"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_ia_pack_fallback_summary"
+        android:title="@string/dj_ia_pack_fallback_download"
+        app:icon="@drawable/ic_save" />
+
     <!-- C2: modelo de clasificación de audio (YAMNet, ~4 MB). Vive acá junto al
          Pack DJ-LLM porque las dos son descargas de modelos del copiloto.
          Se oculta en Android < 9 desde el fragment (MediaPipe tasks exige API 28). -->
