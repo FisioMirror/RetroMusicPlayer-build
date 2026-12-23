@@ -251,8 +251,11 @@ object RescueSessionPlanner {
         val remaining = sorted.toMutableList()
         var lastArtist: String? = null
         while (remaining.isNotEmpty()) {
+            // Con lastArtist == null (arranque, o pista sin artista) se toma la primera disponible;
+            // si no, la primera cuyo artista difiera del último colocado (diversidad determinista).
             val idx = remaining.indexOfFirst {
-                ArtistFatigueDecay.normalizeArtist(it.artistName) != lastArtist
+                lastArtist == null ||
+                    ArtistFatigueDecay.normalizeArtist(it.artistName) != lastArtist
             }
             val pick = if (idx >= 0) remaining.removeAt(idx) else remaining.removeAt(0)
             out.add(pick)
