@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-D2 — Score priorizado del radar de salud (strings propios de la feature). -->
+<resources>
+    <string name="stats_priority_summary">Índice de salud: %1$d/100 · Prioridad: %2$s</string>
+    <string name="stats_priority_none">sin pendientes</string>
+    <string name="stats_priority_details_title">Prioridades y ejemplos</string>
+    <string name="stats_priority_section">Prioridades</string>
+    <string name="stats_priority_item">• %1$s: %2$d</string>
+    <string name="stats_priority_unreadable">No legibles</string>
+    <string name="stats_priority_missing_metadata">Metadatos incompletos</string>
+    <string name="stats_priority_duplicate">Duplicados</string>
+    <string name="stats_priority_clean_duplicate">Duplicados por título limpio</string>
+    <string name="stats_priority_missing_cover">Sin portada</string>
+    <string name="stats_priority_missing_lyrics">Sin letra</string>
+    <string name="stats_priority_missing_genre">Sin género</string>
+    <string name="stats_priority_missing_bpm">Sin BPM</string>
+    <string name="stats_priority_dirty_title">Títulos sucios</string>
+    <string name="stats_priority_missing_year">Sin año</string>
+    <string name="stats_priority_version">Posibles versiones</string>
+</resources>

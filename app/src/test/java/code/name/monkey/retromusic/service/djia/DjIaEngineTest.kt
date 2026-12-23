@@ -80,6 +80,72 @@ class DjIaEngineTest {
     }
 
     @Test
+    fun deepCutsPreferLessPlayedSongsWhenPlayCountsAreKnown() {
+        val hit = song(1, "Hit")
+        val deep = song(2, "Deep")
+        val rules = DjIaEngine.MixRules(
+            targetEnergy = 0.6f,
+            maxMinutes = 5,
+            avoidSameArtist = false,
+            avoidSameAlbum = false,
+            deepCuts = true
+        )
+        val result = DjIaEngine.buildMix(
+            candidates = listOf(hit, deep),
+            rules = rules,
+            playCountBySongId = mapOf(hit.id to 25)
+        )
+        assertEquals(deep.id, result.songs.first().id)
+    }
+
+    @Test
+    fun throwbacksPreferOlderYearsWhenScoresTie() {
+        val modern = songWithYear(1, "Modern", 2020)
+        val classic = songWithYear(2, "Classic", 1980)
+        val base = DjIaEngine.MixRules(
+            targetEnergy = 0.6f,
+            maxMinutes = 5,
+            avoidSameArtist = false,
+            avoidSameAlbum = false
+        )
+        val without = DjIaEngine.buildMix(
+            candidates = listOf(modern, classic),
+            rules = base
+        )
+        assertEquals(modern.id, without.songs.first().id)
+
+        val withThrowbacks = DjIaEngine.buildMix(
+            candidates = listOf(modern, classic),
+            rules = base.copy(throwbacks = true)
+        )
+        assertEquals(classic.id, withThrowbacks.songs.first().id)
+    }
+
+    @Test
+    fun artistFatiguePushesRecentlyPlayedArtistDown() {
+        val recent = song(1, "Recent")
+        val fresh = song(2, "Fresh")
+        val rules = DjIaEngine.MixRules(
+            targetEnergy = 0.6f,
+            maxMinutes = 5,
+            avoidSameArtist = false,
+            avoidSameAlbum = false
+        )
+        val withoutFatigue = DjIaEngine.buildMix(
+            candidates = listOf(recent, fresh),
+            rules = rules
+        )
+        assertEquals(recent.id, withoutFatigue.songs.first().id)
+
+        val withFatigue = DjIaEngine.buildMix(
+            candidates = listOf(recent, fresh),
+            rules = rules,
+            artistFatigue = mapOf("recent" to 0.5f)
+        )
+        assertEquals(fresh.id, withFatigue.songs.first().id)
+    }
+
+    @Test
     fun buildMixHandlesEmptyLibraryAndZeroMinutes() {
         val empty = DjIaEngine.buildMix(
             candidates = emptyList(),

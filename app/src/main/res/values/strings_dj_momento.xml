@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-B6 — Planificador por momento del día (strings propios de la feature). -->
+<resources>
+    <string name="dj_session_profile_daypart">Según el momento del día</string>
+    <string name="dj_session_daypart_applied">Plan «%1$s» aplicado</string>
+    <string name="dj_session_daypart_madrugada">Madrugada (0–5 h)</string>
+    <string name="dj_session_daypart_manana">Mañana (6–11 h)</string>
+    <string name="dj_session_daypart_tarde">Tarde (12–17 h)</string>
+    <string name="dj_session_daypart_noche">Noche (18–23 h)</string>
+</resources>

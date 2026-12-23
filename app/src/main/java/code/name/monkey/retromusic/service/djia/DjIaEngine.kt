@@ -157,12 +157,18 @@ object DjIaEngine {
      * hacia [rules.targetEnergy] y respeta duración exacta. 100% local.
      *
      * @param playCountByName veces reproducidas (para deep cuts / throwbacks).
+     * @param artistFatigue penalización suave por artista (clave normalizada, 0..1) calculada
+     *   con [ArtistFatigueDecay] sobre el historial reciente; vacía por defecto.
+     * @param playCountBySongId veces reproducidas por canción (deep cuts con historial real);
+     *   los ids ausentes caen al conteo por artista de [playCountByName].
      */
     fun buildMix(
         candidates: List<Song>,
         rules: MixRules,
         playCountByName: Map<String, Int> = emptyMap(),
-        featuresBySongId: Map<Long, MixAudioFeatures> = emptyMap()
+        featuresBySongId: Map<Long, MixAudioFeatures> = emptyMap(),
+        artistFatigue: Map<String, Float> = emptyMap(),
+        playCountBySongId: Map<Long, Int> = emptyMap()
     ): MixResult {
         var lastArtist = -1L
         var lastAlbum = -1L
@@ -178,11 +184,24 @@ object DjIaEngine {
         val phaseShares = listOf(0.2f, 0.6f, 0.2f)
         val blocks = mutableListOf<MixBlock>()
 
+        fun deepCutBonus(song: Song): Float {
+            if (!rules.deepCuts) return 0f
+            val plays = playCountBySongId[song.id] ?: return 0f
+            if (plays <= 0) return 0f
+            return 0.05f * plays.coerceAtMost(10)
+        }
+
         fun ordered(targetEnergy: Float) = remaining.sortedWith(
             compareBy<Song> {
-                -it.mixScore(rules, targetEnergy, featuresBySongId[it.id])
+                -(it.mixScore(rules, targetEnergy, featuresBySongId[it.id]) -
+                    ArtistFatigueDecay.penaltyFor(artistFatigue, it.artistName) -
+                    deepCutBonus(it))
             }
-                .thenBy { if (rules.deepCuts) (playCountByName[it.artistName.lowercase()] ?: 0) else 0 }
+                .thenBy {
+                    if (rules.deepCuts) {
+                        playCountBySongId[it.id] ?: (playCountByName[it.artistName.lowercase()] ?: 0)
+                    } else 0
+                }
                 .thenBy { if (rules.throwbacks) it.year else -it.year }
         )
 

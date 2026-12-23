@@ -39,6 +39,7 @@ import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TasteWeight
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.util.LibraryHealthPriority
 import code.name.monkey.retromusic.util.LibraryHealthReport
 import code.name.monkey.retromusic.util.scanLibraryHealth
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -367,10 +368,21 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 report.cleanDuplicateCount,
                 report.versionCount
             )
+            val priority = LibraryHealthPriority.priorities(report)
+            val topPriority = priority.items.firstOrNull()?.let { priorityItemLabel(it.id) }
+                ?: getString(R.string.stats_priority_none)
+            binding.tvHealthResult.append(
+                "\n" + getString(
+                    R.string.stats_priority_summary,
+                    priority.scorePercent,
+                    topPriority
+                )
+            )
             val hasSamples = report.dirtyTitleSamples.isNotEmpty() ||
                 report.versionSamples.isNotEmpty() ||
                 report.duplicateSamples.isNotEmpty()
-            binding.btnHealthDetails.visibility = if (hasSamples) View.VISIBLE else View.GONE
+            binding.btnHealthDetails.visibility =
+                if (hasSamples || priority.items.isNotEmpty()) View.VISIBLE else View.GONE
             binding.btnHealthDetails.setOnClickListener { showHealthSamples(report) }
             binding.btnAnalyzeHealth.isEnabled = true
         }
@@ -379,6 +391,13 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     /** Muestra hasta 10 ejemplos por categoría del último análisis de salud. */
     private fun showHealthSamples(report: LibraryHealthReport) {
         val sections = ArrayList<String>()
+        val priority = LibraryHealthPriority.priorities(report)
+        if (priority.items.isNotEmpty()) {
+            sections += getString(R.string.stats_priority_section) + "\n" +
+                priority.items.joinToString("\n") { item ->
+                    getString(R.string.stats_priority_item, priorityItemLabel(item.id), item.count)
+                }
+        }
         if (report.dirtyTitleSamples.isNotEmpty()) {
             sections += getString(R.string.stats_health_samples_dirty) + "\n" +
                 report.dirtyTitleSamples.joinToString("\n") { "• $it" }
@@ -392,10 +411,28 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 report.duplicateSamples.joinToString("\n") { "• $it" }
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.stats_health_details)
+            .setTitle(R.string.stats_priority_details_title)
             .setMessage(sections.joinToString("\n\n"))
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    /** Etiqueta visible de cada categoría del índice de salud priorizado (DJ-D2). */
+    private fun priorityItemLabel(id: String): String = when (id) {
+        LibraryHealthPriority.ID_UNREADABLE -> getString(R.string.stats_priority_unreadable)
+        LibraryHealthPriority.ID_MISSING_METADATA ->
+            getString(R.string.stats_priority_missing_metadata)
+        LibraryHealthPriority.ID_DUPLICATE -> getString(R.string.stats_priority_duplicate)
+        LibraryHealthPriority.ID_CLEAN_DUPLICATE ->
+            getString(R.string.stats_priority_clean_duplicate)
+        LibraryHealthPriority.ID_MISSING_COVER -> getString(R.string.stats_priority_missing_cover)
+        LibraryHealthPriority.ID_MISSING_LYRICS -> getString(R.string.stats_priority_missing_lyrics)
+        LibraryHealthPriority.ID_MISSING_GENRE -> getString(R.string.stats_priority_missing_genre)
+        LibraryHealthPriority.ID_MISSING_BPM -> getString(R.string.stats_priority_missing_bpm)
+        LibraryHealthPriority.ID_DIRTY_TITLE -> getString(R.string.stats_priority_dirty_title)
+        LibraryHealthPriority.ID_MISSING_YEAR -> getString(R.string.stats_priority_missing_year)
+        LibraryHealthPriority.ID_VERSION -> getString(R.string.stats_priority_version)
+        else -> id
     }
 
     /** Ventana del perfil de gustos: últimos 90 días. */

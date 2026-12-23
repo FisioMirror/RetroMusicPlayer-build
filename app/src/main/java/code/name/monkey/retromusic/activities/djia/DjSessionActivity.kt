@@ -20,6 +20,7 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -44,11 +45,15 @@ import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
+import code.name.monkey.retromusic.service.djia.ArtistFatigueDecay
 import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
+import code.name.monkey.retromusic.service.djia.DayPart
+import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
@@ -95,6 +100,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val statsRepository by inject<StatsRepository>()
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
     private var mixBlocks: List<DjIaEngine.MixBlock> = emptyList()
@@ -237,7 +243,8 @@ class DjSessionActivity : AppCompatActivity() {
             getString(R.string.dj_session_profile_gym),
             getString(R.string.dj_session_profile_midnight),
             getString(R.string.dj_session_profile_focus),
-            getString(R.string.dj_session_profile_party)
+            getString(R.string.dj_session_profile_party),
+            getString(R.string.dj_session_profile_daypart)
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dj_session_profile_title)
@@ -261,12 +268,25 @@ class DjSessionActivity : AppCompatActivity() {
                         minBpm = 70,
                         maxBpm = 120
                     )
-                    else -> currentRules.copy(
+                    3 -> currentRules.copy(
                         targetMood = DjIaEngine.Mood.HAPPY,
                         targetEnergy = 0.8f,
                         minBpm = 100,
                         maxBpm = 160
                     )
+                    else -> {
+                        // DJ-B6: perfil sugerido según la hora local actual.
+                        val suggestion = DayPartMixPlanner.forNow(System.currentTimeMillis())
+                        Toast.makeText(
+                            this,
+                            getString(
+                                R.string.dj_session_daypart_applied,
+                                dayPartLabel(suggestion.dayPart)
+                            ),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        DayPartMixPlanner.apply(currentRules, suggestion.dayPart)
+                    }
                 }
                 rebuild()
             }
@@ -275,19 +295,52 @@ class DjSessionActivity : AppCompatActivity() {
             .colorButtons()
     }
 
+    /** Etiqueta visible para la franja horaria del planificador DJ-B6. */
+    private fun dayPartLabel(part: DayPart): String = when (part) {
+        DayPart.MADRUGADA -> getString(R.string.dj_session_daypart_madrugada)
+        DayPart.MANANA -> getString(R.string.dj_session_daypart_manana)
+        DayPart.TARDE -> getString(R.string.dj_session_daypart_tarde)
+        DayPart.NOCHE -> getString(R.string.dj_session_daypart_noche)
+    }
+
     private fun rebuild() {
         lifecycleScope.launch(Dispatchers.Main) {
-            val (candidates, features) = withContext(Dispatchers.IO) {
+            val inputs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
                     audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
                 }
-                librarySongs to audioFeatures
+                val now = System.currentTimeMillis()
+                // DJ-B4: penalización suave por artista escuchado en las últimas horas.
+                val recentEvents = statsRepository.getEvents(
+                    now - ArtistFatigueDecay.DEFAULT_WINDOW_MS,
+                    now,
+                    includeVault = false
+                )
+                // DJ-B1: conteos de reproducción reales (últimos 30 días) para deep cuts.
+                val historyEvents = statsRepository.getEvents(
+                    now - PLAY_COUNT_WINDOW_MS,
+                    now,
+                    includeVault = false
+                )
+                MixInputs(
+                    candidates = librarySongs,
+                    features = audioFeatures,
+                    fatigue = ArtistFatigueDecay.penalties(recentEvents, now),
+                    songPlayCounts = historyEvents.groupingBy { it.songId }.eachCount(),
+                    artistPlayCounts = historyEvents
+                        .mapNotNull { ArtistFatigueDecay.normalizeArtist(it.artist) }
+                        .groupingBy { it }
+                        .eachCount()
+                )
             }
             val result = DjIaEngine.buildMix(
-                candidates,
+                inputs.candidates,
                 currentRules,
-                featuresBySongId = features
+                playCountByName = inputs.artistPlayCounts,
+                featuresBySongId = inputs.features,
+                artistFatigue = inputs.fatigue,
+                playCountBySongId = inputs.songPlayCounts
             )
             mixBlocks = result.blocks
             adapter.submit(result.blocks) { block ->
@@ -357,11 +410,27 @@ class DjSessionActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_NUMBER
             currentRules.maxBpm?.let { setText(it.toString()) }
         }
+        val deepCutsBox = CheckBox(this).apply {
+            text = getString(R.string.dj_session_filter_deep_cuts)
+            isChecked = currentRules.deepCuts
+        }
+        val throwbacksBox = CheckBox(this).apply {
+            text = getString(R.string.dj_session_filter_throwbacks)
+            isChecked = currentRules.throwbacks
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
             setPadding(padding, 0, padding, 0)
-            listOf(genreInput, languageInput, decadeInput, minBpmInput, maxBpmInput).forEach { input ->
+            listOf(
+                genreInput,
+                languageInput,
+                decadeInput,
+                minBpmInput,
+                maxBpmInput,
+                deepCutsBox,
+                throwbacksBox
+            ).forEach { input ->
                 addView(
                     input,
                     LinearLayout.LayoutParams(
@@ -382,7 +451,9 @@ class DjSessionActivity : AppCompatActivity() {
                     targetLanguage = "",
                     targetDecade = null,
                     minBpm = null,
-                    maxBpm = null
+                    maxBpm = null,
+                    deepCuts = false,
+                    throwbacks = false
                 )
                 rebuild()
             }
@@ -419,7 +490,9 @@ class DjSessionActivity : AppCompatActivity() {
                 targetLanguage = languageRaw,
                 targetDecade = decade,
                 minBpm = minBpm,
-                maxBpm = maxBpm
+                maxBpm = maxBpm,
+                deepCuts = deepCutsBox.isChecked,
+                throwbacks = throwbacksBox.isChecked
             )
             dialog.dismiss()
             rebuild()
@@ -1341,10 +1414,20 @@ class DjSessionActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Datos de entrada para [rebuild]: biblioteca, features e historial de reproducción. */
+    private data class MixInputs(
+        val candidates: List<Song>,
+        val features: Map<Long, DjIaEngine.MixAudioFeatures>,
+        val fatigue: Map<String, Float>,
+        val songPlayCounts: Map<Long, Int>,
+        val artistPlayCounts: Map<String, Int>
+    )
+
     private companion object {
         const val BATCH_SIZE = 50
         const val DSP_ANALYSIS_SECONDS = 20
         const val SIMILAR_QUEUE_LIMIT = 25
+        const val PLAY_COUNT_WINDOW_MS = 30L * 24L * 60L * 60L * 1000L
         const val TAG = "DjSessionActivity"
     }
 }

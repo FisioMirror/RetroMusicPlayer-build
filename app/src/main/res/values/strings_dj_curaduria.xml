@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-B1 — Selección visible de deep cuts / throwbacks en los filtros de sesión. -->
+<resources>
+    <string name="dj_session_filter_deep_cuts">Deep cuts (priorizar canciones poco escuchadas)</string>
+    <string name="dj_session_filter_throwbacks">Throwbacks (priorizar años viejos)</string>
+</resources>
