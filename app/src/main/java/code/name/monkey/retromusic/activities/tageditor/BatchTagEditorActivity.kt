@@ -409,16 +409,12 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val (safeEntries, omitidas) = filtrarNoVault(entries)
         if (safeEntries.isEmpty()) {
             if (entries.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
-                }
+                showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
             }
             return
         }
         if (omitidas > 0) {
-            withContext(Dispatchers.Main) {
-                showToast(getString(R.string.tag_editor_vault_mixed, omitidas), Toast.LENGTH_SHORT)
-            }
+            showToast(getString(R.string.tag_editor_vault_mixed, omitidas), Toast.LENGTH_SHORT)
         }
 
         val info = code.name.monkey.retromusic.model.AudioTagInfo(
