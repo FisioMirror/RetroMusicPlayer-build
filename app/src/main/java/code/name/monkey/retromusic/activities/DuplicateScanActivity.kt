@@ -30,6 +30,9 @@ import code.name.monkey.retromusic.databinding.ActivityDuplicateScanBinding
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.DuplicateGroup
 import code.name.monkey.retromusic.repository.DuplicateScanRepository
+import code.name.monkey.retromusic.service.djia.AudioCluster
+import code.name.monkey.retromusic.service.djia.AudioCluster.Cluster
+import code.name.monkey.retromusic.service.djia.AudioCluster.Reason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +55,8 @@ class DuplicateScanActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDuplicateScanBinding
     private val duplicateScanRepository by inject<DuplicateScanRepository>()
     private val adapter = DuplicateGroupAdapter()
+    /** Adaptador de la sección de agrupamiento por sonido (C2). */
+    private val clusterAdapter = DuplicateClusterAdapter()
 
     /** Coroutine propio: se cancela al salir para no seguir escaneando con la vista muerta. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -69,6 +74,7 @@ class DuplicateScanActivity : AppCompatActivity() {
         supportActionBar?.title = getString(R.string.duplicate_scan_title)
 
         binding.listGroups.adapter = adapter
+        binding.listAudioClusters.adapter = clusterAdapter
 
         binding.btnScan.setOnClickListener { startScan() }
         binding.btnCancel.setOnClickListener {
@@ -123,6 +129,24 @@ class DuplicateScanActivity : AppCompatActivity() {
 
             adapter.submit(result.groups)
 
+            // C2 — mostrar agrupamiento por sonido de las canciones encontradas en el escaneo.
+            val clusterSongs = result.groups
+                .flatMap { it.allSongs.map { it.song } }
+                .distinctBy { it.id }
+            val clusters = duplicateScanRepository.audioClustersForSongs(clusterSongs)
+            binding.tvAudioClustersTitle.text = if (clusters.isNotEmpty()) {
+                getString(R.string.dj_cluster_section_title)
+            } else {
+                getString(R.string.dj_cluster_none)
+            }
+            binding.tvAudioClustersTitle.visibility = View.VISIBLE
+            binding.listAudioClusters.visibility = if (clusters.isNotEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+            clusterAdapter.submit(clusters)
+
             if (result.cancelled) {
                 binding.tvStatus.text = getString(R.string.duplicate_cancelled)
             } else if (result.groups.isEmpty()) {
@@ -176,6 +200,46 @@ private class DuplicateGroupAdapter :
         holder.text1.text = "${representative.song.title} - ${representative.song.artistName}"
         holder.text2.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""}"
     }
+
+    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val text1: TextView = view.findViewById(android.R.id.text1)
+        val text2: TextView = view.findViewById(android.R.id.text2)
+    }
+}
+
+/** Adaptador de clusters de audio: una fila por cluster con motivo y cantidad de pistas. */
+private class DuplicateClusterAdapter :
+    RecyclerView.Adapter<DuplicateClusterAdapter.ViewHolder>() {
+
+    private val items = mutableListOf<Cluster>()
+
+    fun submit(newItems: List<Cluster>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(android.R.layout.simple_list_item_2, parent, false)
+        return ViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val cluster = items[position]
+        val context = holder.itemView.context
+        holder.text1.text = reasonString(context, cluster.reason)
+        holder.text2.text = "${context.getString(R.string.dj_cluster_tracks, cluster.trackIds.size)} · ${(cluster.score * 100).toInt()}% similitud"
+    }
+
+    private fun reasonString(context: android.content.Context, reason: Reason): String =
+        when (reason) {
+            Reason.DUPLICATE_BITRATE -> context.getString(R.string.dj_cluster_reason_duplicate_bitrate)
+            Reason.VERSION_VARIANT -> context.getString(R.string.dj_cluster_reason_version_variant)
+            Reason.AUDIO_SIMILAR -> context.getString(R.string.dj_cluster_reason_audio_similar)
+        }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val text1: TextView = view.findViewById(android.R.id.text1)

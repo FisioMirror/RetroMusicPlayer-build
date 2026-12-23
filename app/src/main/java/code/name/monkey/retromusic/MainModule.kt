@@ -8,7 +8,9 @@ import code.name.monkey.retromusic.db.MIGRATION_24_25
 import code.name.monkey.retromusic.db.MIGRATION_25_26
 import code.name.monkey.retromusic.db.MIGRATION_26_27
 import code.name.monkey.retromusic.db.MIGRATION_27_28
+import code.name.monkey.retromusic.db.MIGRATION_28_29
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
+import code.name.monkey.retromusic.db.DjIntroOutroMarkerDao
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.repository.StatsRepository
@@ -103,7 +105,7 @@ private val roomModule = module {
 
     single {
         Room.databaseBuilder(androidContext(), RetroDatabase::class.java, "playlist.db")
-            .addMigrations(MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28)
+            .addMigrations(MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29)
             .build()
     }
 
@@ -130,6 +132,10 @@ private val roomModule = module {
     factory {
         get<RetroDatabase>().djAudioFeaturesDao()
     } bind DjAudioFeaturesDao::class
+
+    factory {
+        get<RetroDatabase>().djIntroOutroMarkerDao()
+    } bind DjIntroOutroMarkerDao::class
 
     single {
         // El 3er parámetro es el push del scrobbler (E2/E3/E4): al completarse una

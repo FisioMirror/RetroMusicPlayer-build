@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.identify.FingerprintDecoder
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.util.logE
@@ -167,6 +168,30 @@ class DuplicateScanRepository(
 
     /** Umbral del último escaneo (útil para mostrarlo en la UI). */
     fun lastThreshold(): Float = lastThreshold
+
+    /**
+     * C2 — Agrupa [songs] por similitud de audio (versiones Live/Acústico/Remix e iguales con
+     * distinto bitrate) sin borrar nada. Los features ausentes (BPM, energía, loudness, etc.)
+     * se tratan como neutrales y nunca excluyen una candidata.
+     *
+     * @param threshold score mínimo (0..1) para que dos pistas formen un mismo cluster.
+     *                  Default: [AudioCluster.DEFAULT_THRESHOLD] = 0.75.
+     */
+    suspend fun audioClustersForSongs(
+        songs: List<Song>,
+        threshold: Float = AudioCluster.DEFAULT_THRESHOLD
+    ): List<AudioCluster.Cluster> = withContext(Dispatchers.IO) {
+        val vectors = songs.map { song ->
+            AudioCluster.trackVector(
+                songId = song.id,
+                title = song.title,
+                artist = song.artistName,
+                durationMs = song.duration,
+                year = song.year
+            )
+        }
+        AudioCluster.cluster(vectors, threshold)
+    }
 
     /** Cancela un escaneo en curso (llamar desde la UI). No borra nada. */
     fun cancel() {

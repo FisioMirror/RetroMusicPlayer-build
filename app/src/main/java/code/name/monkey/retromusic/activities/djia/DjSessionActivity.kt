@@ -55,6 +55,7 @@ import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
@@ -109,6 +110,7 @@ class DjSessionActivity : AppCompatActivity() {
     private var healthScanJob: Job? = null
     private var pendingTagEditorSong: Song? = null
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
+    private var rescuePlan: RescueSessionPlanner.RescuePlan? = null
     private var textToSpeech: TextToSpeech? = null
     private var textToSpeechReady = false
     private val djVoiceInput = registerForActivityResult(
@@ -367,7 +369,67 @@ class DjSessionActivity : AppCompatActivity() {
             }
             binding.btnPlay.isEnabled = result.songs.isNotEmpty()
             binding.btnNextBlock.isEnabled = result.blocks.size > 1
+
+            // DJ-D3: Sesión de rescate cuando la mezcla normal está vacía o muy corta
+            // y hay biblioteca. Nunca se reproduce automáticamente; es una oferta explícita.
+            if (result.songs.size < RescueSessionPlanner.MIN_SONGS && inputs.candidates.isNotEmpty()) {
+                val plan = RescueSessionPlanner.plan(
+                    candidates = inputs.candidates,
+                    rules = currentRules,
+                    featuresBySongId = inputs.features
+                )
+                if (plan.songs.isNotEmpty()) {
+                    rescuePlan = plan
+                    val reasonText = when (plan.reason) {
+                        RescueSessionPlanner.RescueReason.EMPTY_MIX ->
+                            getString(R.string.dj_rescue_reason_empty)
+                        RescueSessionPlanner.RescueReason.TOO_FEW_SONGS ->
+                            getString(R.string.dj_rescue_reason_few, plan.totalCandidates)
+                        RescueSessionPlanner.RescueReason.NO_CANDIDATES ->
+                            getString(R.string.dj_rescue_reason_no_candidates)
+                    }
+                    binding.tvSession.text = getString(
+                        R.string.dj_rescue_summary,
+                        plan.songs.size,
+                        reasonText
+                    )
+                    binding.btnPlay.isEnabled = false
+                    showRescueDialog(plan, reasonText)
+                } else {
+                    rescuePlan = null
+                    binding.tvSession.text = getString(R.string.dj_session_no_songs)
+                    binding.btnPlay.isEnabled = false
+                }
+            } else {
+                rescuePlan = null
+            }
         }
+    }
+
+    /**
+     * DJ-D3: muestra el diálogo de oferta de sesión de rescate.
+     * El usuario debe aceptar explícitamente; nunca se reproduce automáticamente.
+     */
+    private fun showRescueDialog(plan: RescueSessionPlanner.RescuePlan, reasonText: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_rescue_title)
+            .setMessage(getString(R.string.dj_rescue_summary, plan.songs.size, reasonText))
+            .setPositiveButton(R.string.dj_rescue_button_usar) { _, _ ->
+                val songs = plan.songs
+                rescuePlan = null
+                // Misma reproducción que el botón Play de la sesión (abre cola y empieza).
+                MusicPlayerRemote.openQueue(songs, 0, true)
+                binding.tvAnalysisStatus.text = getString(
+                    R.string.dj_rescue_playing,
+                    songs.size
+                )
+            }
+            .setNegativeButton(R.string.dj_rescue_button_no_gracias) { _, _ ->
+                rescuePlan = null
+                binding.tvSession.text = getString(R.string.dj_session_no_songs)
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun playNextBlock() {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-C2 — Agrupamiento por similitud de audio (clusters de versiones y duplicados por bitrate). -->
+<resources>
+    <string name="dj_cluster_section_title">Agrupamiento por sonido</string>
+    <string name="dj_cluster_reason_duplicate_bitrate">Misma versión, distinto bitrate</string>
+    <string name="dj_cluster_reason_version_variant">Variante de versión (Live / Acústico / Remix)</string>
+    <string name="dj_cluster_reason_audio_similar">Sonido similar</string>
+    <string name="dj_cluster_tracks">%1$d pistas</string>
+    <string name="dj_cluster_none">No se encontraron agrupamientos de audio similares.</string>
+</resources>

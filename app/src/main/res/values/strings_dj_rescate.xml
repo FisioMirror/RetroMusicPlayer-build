@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-D3 — Sesión de rescate: cola alternativa cuando la mezcla normal queda vacía. -->
+<resources>
+    <string name="dj_rescue_title">Sesión de rescate</string>
+    <string name="dj_rescue_summary">Sesión de rescate: %1$d canciones · %2$s</string>
+    <string name="dj_rescue_reason_empty">La sesión quedó sin canciones con los filtros actuales.</string>
+    <string name="dj_rescue_reason_few">Solo hay %1$d canciones disponibles; se sugiere una sesión de rescate.</string>
+    <string name="dj_rescue_reason_no_candidates">No hay canciones disponibles para una sesión de rescate.</string>
+    <string name="dj_rescue_button_usar">Usar sesión de rescate</string>
+    <string name="dj_rescue_button_no_gracias">No, gracias</string>
+    <string name="dj_rescue_playing">Reproduciendo sesión de rescate (%1$d canciones).</string>
+    <string name="dj_rescue_none_disponible">No se pudo armar una sesión de rescate con las canciones disponibles.</string>
+</resources>

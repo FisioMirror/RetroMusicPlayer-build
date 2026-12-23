@@ -126,3 +126,35 @@ val MIGRATION_27_28 = object : Migration(27, 28) {
         )
     }
 }
+
+/**
+ * DJ-A4: tabla de marcadores de silencios e intro/outro por canción.
+ * Solo metadata (Regla 9): no recorta ni modifica audio. `song_id` es único (upsert por canción).
+ */
+val MIGRATION_28_29 = object : Migration(28, 29) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `dj_intro_outro_markers` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `song_id` INTEGER NOT NULL,
+                `intro_ms` INTEGER NOT NULL,
+                `outro_ms` INTEGER NOT NULL,
+                `duration_ms` INTEGER NOT NULL,
+                `internal_silences` TEXT NOT NULL,
+                `threshold_db` REAL NOT NULL,
+                `min_silence_ms` INTEGER NOT NULL,
+                `confidence` REAL NOT NULL,
+                `source` TEXT NOT NULL,
+                `analyzed_at` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        database.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_dj_intro_outro_markers_song_id` ON `dj_intro_outro_markers` (`song_id`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_dj_intro_outro_markers_analyzed_at` ON `dj_intro_outro_markers` (`analyzed_at`)"
+        )
+    }
+}
