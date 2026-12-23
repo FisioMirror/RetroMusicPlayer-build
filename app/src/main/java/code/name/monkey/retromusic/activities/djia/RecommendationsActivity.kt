@@ -116,7 +116,7 @@ class RecommendationsActivity : AppCompatActivity() {
      * Carga biblioteca, features y eventos recientes; arma la semilla y las recomendaciones.
      * Todo en [Dispatchers.IO]. Nunca reproduce automáticamente.
      */
-    private fun buildRecommendations(): RecommendationResult {
+    private suspend fun buildRecommendations(): RecommendationResult {
         val now = System.currentTimeMillis()
         val sevenDaysAgo = now - TimeUnit.DAYS.toMillis(7)
 
@@ -199,7 +199,7 @@ class RecommendationsActivity : AppCompatActivity() {
 
     /** Mapeo idéntico al de `DjSessionActivity.playSimilarToCurrent`: Song + features → Profile. */
     private fun profileOf(entity: DjAudioFeaturesEntity, song: Song?): TrackSimilarity.Profile {
-        val year = song?.year.takeIf { it > 0 } ?: -1
+        val year = song?.year?.takeIf { it > 0 } ?: -1
         return TrackSimilarity.Profile(
             bpm = entity.bpm,
             energy = entity.energy,
@@ -231,7 +231,7 @@ class RecommendationsActivity : AppCompatActivity() {
     private class RecommendationsAdapter : RecyclerView.Adapter<RecommendationsAdapter.ViewHolder>() {
 
         private val items = mutableListOf<Pair<RecommendationEngine.Recommendation, Song>>()
-        private var onPlay: ((Song) -> Unit)? = null
+        var onPlay: ((Song) -> Unit)? = null
 
         fun submit(newItems: List<Pair<RecommendationEngine.Recommendation, Song>>) {
             items.clear()
