@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- D6 — Historial remoto de ListenBrainz (stats públicas + historial del usuario). -->
+
+    <string name="stats_remote_title">Historial remoto (ListenBrainz)</string>
+    <string name="stats_remote_sync">Sincronizar</string>
+    <string name="stats_remote_syncing">Sincronizando historial…</string>
+    <string name="stats_remote_last_sync">Última sync: %1$s</string>
+    <string name="stats_remote_no_user">Configurá tu usuario de ListenBrainz en Ajustes</string>
+    <string name="stats_remote_sync_done">Historial sincronizado.</string>
+    <string name="stats_remote_error">No se pudo sincronizar el historial de ListenBrainz.</string>
+    <string name="stats_remote_total">Total de escuchas remotas: %1$d</string>
+    <string name="stats_remote_period">Período: %1$s → %2$s</string>
+    <string name="stats_remote_period_unknown">Período: sin datos</string>
+    <string name="stats_remote_top_artists">Top artistas:</string>
+    <string name="stats_remote_top_tracks">Top canciones:</string>
+    <string name="stats_remote_top_albums">Top álbumes:</string>
+    <string name="stats_remote_days">Días con escucha: %1$d</string>
+    <string name="stats_remote_configure_user">Usuario de ListenBrainz</string>
+    <string name="stats_remote_configure_user_summary">Tu nombre de usuario de listenbrainz.org (para sincronizar tu historial). No se comparte con nadie.</string>
+    <string name="stats_remote_empty">Todavía no hay historial remoto sincronizado.</string>
+</resources>

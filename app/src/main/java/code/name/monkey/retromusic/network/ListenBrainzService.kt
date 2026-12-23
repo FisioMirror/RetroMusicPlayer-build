@@ -23,8 +23,11 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.create
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 private const val LISTENBRAINZ_BASE_URL = "https://api.listenbrainz.org/"
@@ -91,6 +94,58 @@ data class ListenBrainzSubmitResponse(
     @SerializedName("message") val message: String? = null
 )
 
+// ═════════════════════════════════════════════════════════════════════════════
+// D6 — Modelos de respuesta de historial y stats de ListenBrainz (todos nullable/tolerantes)
+// ═════════════════════════════════════════════════════════════════════════════
+
+/** Respuesta de GET /1/user/{username}/listens. */
+data class ListenBrainzListensResponse(
+    @SerializedName("payload") val payload: ListensPayload? = null,
+    @SerializedName("status") val status: String? = null
+)
+
+/** Cuerpo de "payload" del historial de listens. */
+data class ListensPayload(
+    @SerializedName("listens") val listens: List<LbListen?>? = null,
+    @SerializedName("count") val count: Int? = null
+)
+
+/** Un listen del historial de usuario. */
+data class LbListen(
+    @SerializedName("listened_at") val listenedAt: Long? = null,
+    @SerializedName("track_metadata") val trackMetadata: TrackMetadata? = null
+)
+
+/** Metadata de pista en el historial de usuario. */
+data class TrackMetadata(
+    @SerializedName("artist_name") val artistName: String? = null,
+    @SerializedName("track_name") val trackName: String? = null,
+    @SerializedName("release_name") val releaseName: String? = null
+)
+
+/** Respuesta de GET /1/stats/user/{username}/artists (público, sin token). */
+data class ListenBrainzArtistStatsResponse(
+    @SerializedName("payload") val payload: ArtistStatsPayload? = null,
+    @SerializedName("status") val status: String? = null
+)
+
+/** Cuerpo de "payload" de stats de artistas. */
+data class ArtistStatsPayload(
+    @SerializedName("artists") val artists: List<ArtistEntry?>? = null,
+    @SerializedName("count") val count: Int? = null
+)
+
+/** Una entrada de artista en las stats públicas. */
+data class ArtistEntry(
+    @SerializedName("artist") val artist: ArtistInfo? = null,
+    @SerializedName("listen_count") val listenCount: Int? = null
+)
+
+/** Info de artista dentro de una entrada de stats. */
+data class ArtistInfo(
+    @SerializedName("name") val name: String? = null
+)
+
 /**
  * E2/E3 — Cliente de ListenBrainz (https://api.listenbrainz.org, solo HTTPS).
  *
@@ -121,6 +176,28 @@ interface ListenBrainzService {
         @Header("Authorization") authorization: String,
         @Body request: ListenBrainzSubmitRequest
     ): Response<ListenBrainzSubmitResponse>
+
+    /**
+     * D6 — Historial de listens del usuario (requiere Authorization: Token <token>).
+     * Paginación con max_ts (solo listens anteriores a ese timestamp, epoch segundos).
+     */
+    @GET("1/user/{username}/listens")
+    suspend fun getListens(
+        @Header("Authorization") authorization: String,
+        @Path("username") username: String,
+        @Query("max_ts") maxTs: Long?,
+        @Query("count") count: Int?
+    ): Response<ListenBrainzListensResponse>
+
+    /**
+     * D6 — Stats públicas de artistas de un usuario (sin token).
+     * range: month | year | all_time (entre otros).
+     */
+    @GET("1/stats/user/{username}/artists")
+    suspend fun getArtistStats(
+        @Path("username") username: String,
+        @Query("range") range: String?
+    ): Response<ListenBrainzArtistStatsResponse>
 
     companion object {
         operator fun invoke(): ListenBrainzService {

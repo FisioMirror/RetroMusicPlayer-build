@@ -254,6 +254,12 @@ private val dataModule = module {
         StatsRepository(get<PlayEventDao>())
     }
 
+    // D6 — repositorio de stats remotas de ListenBrainz (historial + agregados).
+    // MainModule: binding libre para este repositorio.
+    single {
+        RemoteStatsRepository(androidContext(), get(), get())
+    } bind RemoteStatsRepository::class
+
     single {
         IdentifyRepository(get(), get(), get())
     }

@@ -22,14 +22,14 @@
 | ID | Veredicto | Evidencia / nota |
 |---|---|---|
 | A1 Limpieza de títulos | ✅ | **Completado en auditoría**: `util/TitleCleaner.kt` + botón «Limpiar títulos» en `BatchTagEditorActivity` (preview + undo). Antes solo existían los scripts externos de TagFlow. |
-| A2 Corrección de artista | 🚧 | `SongTagEditorActivity` alerta cuando AcoustID propone otro artista con score ≥85% y el título coincide; exige revisión y solo rellena el editor al aceptar, nunca guarda tags automáticamente. Falta la revisión en lote. |
+| A2 Corrección de artista | ✅ | `SongTagEditorActivity` alerta cuando AcoustID propone otro artista con score ≥85% y el título coincide; exige revisión y solo rellena el editor al aceptar. **Revisión en lote** (`ArtistMismatchBatch` 11 tests + `ArtistMismatchScanRepository` + `ArtistMismatchActivity` Aplicar/Descartar). Verificado run `51286866890` (317 tests). |
 | A3 Álbum/año/track/disco | ✅ | `SongTagEditorActivity`, `AlbumTagEditorActivity`, `MetadataRepository` (año MB). |
 | A4 Editor avanzado | ✅ | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; edición individual y por lotes de BPM, comentario y `CUSTOM1`–`CUSTOM5`. **ReplayGain expuesto en el editor individual**: campos `replayGainTrackGain`/`replayGainTrackPeak` con 2 `TextInputLayout` en `activity_song_tag_editor.xml`, validación con toast y no-guarda si el valor es inválido, `util/ReplayGainFormatter.kt` (`Locale.ROOT`, preserva signo), `AudioTagInfo.replayGainExtraValues`, `TagWriter.escribirCamposReplayGain` (frame TXXX con descripción en ID3v2 + comentario Vorbis; vacío no escribe ni borra; MP4/WAV no se toca) y lectura por descripción en `readTagFieldString`. Tests `ReplayGainFormatterTest` (17 casos). **Verificación CI**: run `51228422033` (commit `013aeb26`), build debug + tests unitarios en verde; APK `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk`. |
 | A5 Portadas máxima calidad | ✅ | `CoverArtService.fetchBestCover` (CAA → Deezer → iTunes) cableado a «Buscar metadatos». |
 | A6 Portadas artista/fondos | 💡 | No existe (requiere MBID de artista). |
 | A7 Backup/undo de tags | ✅ | Undo por archivo en lote, limpieza y editor individual (`AbsTagEditorActivity`) + **backup/restauración portátil de solo tags** (`service/tagflow/TagBackup*`, JSON versionado sin baúl, preview+confirmación, undo con snapshots, 17 tests). Verificado run `51272247837` (296 tests). |
 | A8 SAF Android 10+ | 🚧 | `writeTagsToFilesR` acepta caché desde path o URI (`AudioTagInfo.fileUris`) y devuelve solo archivos preparados. Copia confirmada de vuelta al `MediaStore`/SAF URI. Falta validar DocumentFile y URIs externos reales. |
-| A9 Previews de audio | 💡 | No existe. |
+| A9 Previews de audio | ✅ | Previews 30 s Deezer/iTunes (`PreviewPicker` 10 tests + `PreviewPlayer` + botón «Preview» en `AudioIdentifyActivity`). Verificado run `51286866890` (317 tests). |
 
 ### B. Letras
 

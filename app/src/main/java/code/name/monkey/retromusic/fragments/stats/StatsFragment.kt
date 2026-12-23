@@ -49,6 +49,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import code.name.monkey.retromusic.repository.RemoteStatsRepository
+import code.name.monkey.retromusic.service.stats.NameCount
+import code.name.monkey.retromusic.service.stats.RemoteStats
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
+import code.name.monkey.retromusic.extensions.colorButtons
+import java.util.Calendar
+import java.util.Locale
+import java.util.SimpleDateFormat
+import java.util.TimeZone
 
 /**
  * Pantalla de estadísticas tipo Wrapped (MVP + D2 géneros + D3 emociones).
@@ -72,6 +81,8 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     private val statsViewModel: StatsViewModel by viewModel()
     private val statsRepository by inject<StatsRepository>()
     private val songRepository by inject<SongRepository>()
+    private val remoteStatsRepository by inject<RemoteStatsRepository>()
+    private val scrobbleKeys by inject<ScrobbleKeyProvider>()
 
     private val songsAdapter = SimpleTextAdapter()
     private val artistsAdapter = SimpleTextAdapter()
@@ -220,6 +231,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
         // Perfil de gustos (DJ-D1): análisis manual, nunca automático; excluye el baúl.
         binding.btnTasteProfile.setOnClickListener { runTasteProfile() }
+
+        // D6: historial remoto de ListenBrainz (opt-in, nunca fetch automático al abrir).
+        setupRemoteStats()
     }
 
     /**
@@ -515,6 +529,92 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     }
 
     // ════════════════════════════════════════════════════════════════════════════════
+    // ═════════════════════════════════════════════════════════════════════════════════
+    // D6 — Historial remoto de ListenBrainz (opt-in, nunca fetch automático al abrir).
+    // ═════════════════════════════════════════════════════════════════════════════════
+
+    /** Configura la sección de historial remoto según si hay ListenBrainz + usuario. */
+    private fun setupRemoteStats() {
+        val show = scrobbleKeys.hasListenBrainz() && scrobbleKeys.hasListenBrainzUsername()
+        binding.cardRemoteStats.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        binding.tvRemoteLastSync.text = getString(
+            R.string.stats_remote_last_sync,
+            formatSyncTime(remoteStatsRepository.lastSyncEpochSec())
+        )
+        binding.btnRemoteSync.setOnClickListener { runRemoteSync() }
+    }
+
+    /** Sincronización manual (opt-in) del historial de ListenBrainz. */
+    private fun runRemoteSync() {
+        if (!scrobbleKeys.hasListenBrainzUsername()) {
+            showToast(R.string.stats_remote_no_user)
+            return
+        }
+        binding.btnRemoteSync.isEnabled = false
+        binding.tvRemoteLastSync.text = getString(R.string.stats_remote_syncing)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val stats = withContext(Dispatchers.IO) { remoteStatsRepository.sync() }
+            binding.btnRemoteSync.isEnabled = true
+            if (stats == null) {
+                showToast(R.string.stats_remote_error)
+                return@launch
+            }
+            showToast(R.string.stats_remote_sync_done)
+            binding.tvRemoteLastSync.text = getString(
+                R.string.stats_remote_last_sync,
+                formatSyncTime(remoteStatsRepository.lastSyncEpochSec())
+            )
+            showRemoteStatsDialog(stats)
+        }
+    }
+
+    /** Diálogo con los agregados del historial remoto (total, período, top 5, días). */
+    private fun showRemoteStatsDialog(stats: RemoteStats) {
+        val sb = StringBuilder()
+        sb.append(getString(R.string.stats_remote_total, stats.totalListens)).append("\n\n")
+        sb.append(periodText(stats)).append("\n\n")
+        sb.append(getString(R.string.stats_remote_days, stats.dailyCounts.size)).append("\n\n")
+        sb.append(getString(R.string.stats_remote_top_artists)).append("\n")
+        sb.append(topLines(stats.topArtists)).append("\n\n")
+        sb.append(getString(R.string.stats_remote_top_tracks)).append("\n")
+        sb.append(topLines(stats.topTracks)).append("\n\n")
+        sb.append(getString(R.string.stats_remote_top_albums)).append("\n")
+        sb.append(topLines(stats.topAlbums))
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.stats_remote_title)
+            .setMessage(sb.toString())
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun periodText(stats: RemoteStats): String =
+        if (stats.periodFromEpochSec == null || stats.periodToEpochSec == null) {
+            getString(R.string.stats_remote_period_unknown)
+        } else {
+            getString(
+                R.string.stats_remote_period,
+                formatDate(stats.periodFromEpochSec!!),
+                formatDate(stats.periodToEpochSec!!)
+            )
+        }
+
+    private fun topLines(top: List<NameCount>): String =
+        if (top.isEmpty()) getString(R.string.stats_remote_empty)
+        else top.take(5).joinToString("\n") { "• ${it.name} (${it.count}x)" }
+
+    private fun formatDate(epochSec: Long): String {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.getDefault())
+        cal.timeInMillis = epochSec * 1000
+        return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).apply {
+            timeZone = cal.timeZone
+        }.format(cal.time)
+    }
+
+    private fun formatSyncTime(epochSec: Long): String =
+        if (epochSec <= 0) getString(R.string.stats_remote_empty) else formatDate(epochSec)
+
     // Adapters internos (una fila por ítem, colores del tema, sin hardcodear).
     // ════════════════════════════════════════════════════════════════════════════════
 

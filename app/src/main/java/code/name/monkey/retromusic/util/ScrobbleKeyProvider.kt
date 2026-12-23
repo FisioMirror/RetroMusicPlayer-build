@@ -62,6 +62,14 @@ class ScrobbleKeyProvider(context: Context) {
     /** true si ListenBrainz está activado Y hay token configurado. */
     fun hasListenBrainz(): Boolean = listenBrainzEnabled && listenBrainzToken.isNotBlank()
 
+    /** Username de ListenBrainz (listenbrainz.org). No es secreto: sirve para consultar su historial público. */
+    var listenBrainzUsername: String
+        get() = prefs.getString(KEY_LB_USERNAME, "").orEmpty()
+        set(value) = prefs.edit().putString(KEY_LB_USERNAME, value.trim()).apply()
+
+    /** true si hay username de ListenBrainz configurado. */
+    fun hasListenBrainzUsername(): Boolean = listenBrainzUsername.isNotBlank()
+
     // ---- Last.fm ----
 
     /** API key de la app de Last.fm del usuario (last.fm/api/account/create). 32 caracteres. */
@@ -134,6 +142,7 @@ class ScrobbleKeyProvider(context: Context) {
 
     private companion object {
         const val KEY_LB_TOKEN = "listenbrainz_token"
+        const val KEY_LB_USERNAME = "listenbrainz_username"
         const val KEY_LB_ENABLED = "listenbrainz_enabled"
         const val KEY_LFM_API_KEY = "lastfm_api_key"
         const val KEY_LFM_API_SECRET = "lastfm_api_secret"

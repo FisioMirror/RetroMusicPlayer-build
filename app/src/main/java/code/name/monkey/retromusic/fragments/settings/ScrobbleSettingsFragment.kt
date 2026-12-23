@@ -71,6 +71,10 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             showTokenDialog()
             true
         }
+        findPreference<Preference>(KEY_LB_USERNAME)?.setOnPreferenceClickListener {
+            showUsernameDialog()
+            true
+        }
         findPreference<Preference>(KEY_LFM_API_KEY)?.setOnPreferenceClickListener {
             showSecretDialog(KEY_LFM_API_KEY, R.string.scrobble_lastfm_api_key)
             true
@@ -207,6 +211,18 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             keys.listenBrainzToken
         ) { value ->
             keys.listenBrainzToken = value
+            refreshSummaries()
+            showToast(R.string.scrobble_saved, Toast.LENGTH_SHORT)
+        }
+    }
+
+    private fun showUsernameDialog() {
+        showTextDialog(
+            R.string.stats_remote_configure_user,
+            null,
+            keys.listenBrainzUsername
+        ) { value ->
+            keys.listenBrainzUsername = value
             refreshSummaries()
             showToast(R.string.scrobble_saved, Toast.LENGTH_SHORT)
         }
@@ -371,6 +387,11 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         } else {
             getString(R.string.scrobble_saved)
         }
+        findPreference<Preference>(KEY_LB_USERNAME)?.summary = if (keys.listenBrainzUsername.isBlank()) {
+            getString(R.string.scrobble_lb_token_summary)
+        } else {
+            getString(R.string.scrobble_saved)
+        }
         findPreference<Preference>(KEY_LFM_LOGIN)?.summary =
             if (keys.lastFmSessionKey.isBlank()) {
                 getString(R.string.scrobble_lastfm_login_summary)
@@ -398,6 +419,7 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
     private companion object {
         const val KEY_LB_ENABLED = "scrobble_lb_enabled"
         const val KEY_LB_TOKEN = "scrobble_lb_token"
+        const val KEY_LB_USERNAME = "scrobble_lb_username"
         const val KEY_LFM_ENABLED = "scrobble_lfm_enabled"
         const val KEY_LFM_API_KEY = "scrobble_lfm_api_key"
         const val KEY_LFM_API_SECRET = "scrobble_lfm_api_secret"

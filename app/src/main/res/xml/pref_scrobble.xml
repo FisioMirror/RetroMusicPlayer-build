@@ -25,6 +25,12 @@
             android:summary="@string/scrobble_lb_token_summary"
             android:title="@string/scrobble_lb_token"
             app:icon="@drawable/ic_save" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lb_username"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/stats_remote_configure_user_summary"
+            android:title="@string/stats_remote_configure_user" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
