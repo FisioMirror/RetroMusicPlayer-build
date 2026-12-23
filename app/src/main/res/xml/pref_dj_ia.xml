@@ -102,6 +102,13 @@
         android:title="@string/dj_ia_voice_title"
         app:icon="@drawable/ic_mic" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="dj_ia_low_ram"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/dj_lowram_summary"
+        android:title="@string/dj_lowram_title" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
         android:key="dj_ia_note"
         android:layout="@layout/list_item_view_no_title"

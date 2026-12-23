@@ -42,6 +42,7 @@ import code.name.monkey.retromusic.COLORED_APP_SHORTCUTS
 import code.name.monkey.retromusic.CROSS_FADE_DURATION
 import code.name.monkey.retromusic.CUSTOM_FONT
 import code.name.monkey.retromusic.DESATURATED_COLOR
+import code.name.monkey.retromusic.DJ_IA_LOW_RAM
 import code.name.monkey.retromusic.ENABLE_SEARCH_PLAYLIST
 import code.name.monkey.retromusic.EXPAND_NOW_PLAYING_PANEL
 import code.name.monkey.retromusic.EXTRA_SONG_INFO
@@ -143,6 +144,9 @@ object PreferenceUtil {
     private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(App.getContext())
 
     val djVoiceEnabled get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
+
+    /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
+    val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
 
     val defaultCategories = listOf(
         CategoryInfo(CategoryInfo.Category.Home, true),

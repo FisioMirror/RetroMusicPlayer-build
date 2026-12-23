@@ -330,12 +330,14 @@ class DjIaEngineTest {
             avoidSameAlbum = false
         )
         // targetLanguage = "" (default): no se agrega senal de idioma ni cambia el peso
-        val sinLenguaje = song.mixScore(reglas, 0.9f, DjIaEngine.MixAudioFeatures(language = "es"))
-        val conLenguaje = song.mixScore(
-            reglas.copy(targetLanguage = "es"),
-            0.9f,
-            DjIaEngine.MixAudioFeatures(language = "es")
-        )
+        val (sinLenguaje, conLenguaje) = with(DjIaEngine) {
+            song.mixScore(reglas, 0.9f, DjIaEngine.MixAudioFeatures(language = "es")) to
+                song.mixScore(
+                    reglas.copy(targetLanguage = "es"),
+                    0.9f,
+                    DjIaEngine.MixAudioFeatures(language = "es")
+                )
+        }
         assertEquals(0.6f, sinLenguaje, 0.001f)
         assertEquals(0.76f, conLenguaje, 0.001f)
     }
@@ -352,21 +354,23 @@ class DjIaEngineTest {
             minBpm = 100,
             maxBpm = 140
         )
-        // targetLanguage en blanco: misma senal y mismo peso que antes del campo
-        assertEquals(
-            song.mixScore(reglas, 0.7f, features),
-            song.mixScore(reglas.copy(targetLanguage = ""), 0.7f, features),
-            0.001f
-        )
         // Features con lenguaje pero reglas en blanco: el lenguaje se ignora por completo
         val conLenguaje = DjIaEngine.MixAudioFeatures(
             bpm = 120, energy = 0.8f, mood = "happy", genre = "rock", year = 2000, language = "es"
         )
-        assertEquals(
-            song.mixScore(reglas, 0.7f, conLenguaje),
-            song.mixScore(reglas, 0.7f, features),
-            0.001f
-        )
+        with(DjIaEngine) {
+            // targetLanguage en blanco: misma senal y mismo peso que antes del campo
+            assertEquals(
+                song.mixScore(reglas, 0.7f, features),
+                song.mixScore(reglas.copy(targetLanguage = ""), 0.7f, features),
+                0.001f
+            )
+            assertEquals(
+                song.mixScore(reglas, 0.7f, conLenguaje),
+                song.mixScore(reglas, 0.7f, features),
+                0.001f
+            )
+        }
     }
 
     private fun song(id: Long, title: String, duration: Long = 60_000L) = Song(

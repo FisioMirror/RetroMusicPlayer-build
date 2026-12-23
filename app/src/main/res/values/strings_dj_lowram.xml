@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preferencia opt-in de bajo consumo de RAM para el DJ IA. -->
+<resources>
+    <string name="dj_lowram_title">Bajo consumo de RAM en DJ IA</string>
+    <string name="dj_lowram_summary">Fuerza el modo determinista local sin cargar el modelo de lenguaje; usa menos memoria y responde al instante.</string>
+</resources>

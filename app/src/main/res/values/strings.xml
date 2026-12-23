@@ -614,6 +614,10 @@
     <string name="dj_session_filter_invalid_bpm">Los BPM deben estar entre 40 y 250 y el mínimo no puede superar el máximo.</string>
     <string name="dj_session_filter_language">Idioma, por ejemplo es (opcional)</string>
     <string name="dj_session_filter_invalid_language">Usá un código de idioma de 2 letras (es, en, pt…); también vale es-AR.</string>
+    <string name="dj_session_similar_current">Similares a la actual</string>
+    <string name="dj_session_similar_none_playing">No hay una canción reproduciéndose.</string>
+    <string name="dj_session_similar_empty">No hay otras canciones para armar la cola similar.</string>
+    <string name="dj_session_similar_done">Cola similar: %1$d canciones.</string>
     <string name="dj_session_enrich_pick_track">Elegí una canción de la mezcla para completar sus datos.</string>
     <string name="dj_session_enrich_none">La mezcla no tiene canciones que necesiten más metadata.</string>
     <string name="dj_session_enrich_method">Elegí una fuente. Los cambios nunca se guardan automáticamente.</string>

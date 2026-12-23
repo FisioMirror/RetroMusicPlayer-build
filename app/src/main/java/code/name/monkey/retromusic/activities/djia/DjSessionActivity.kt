@@ -53,6 +53,7 @@ import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
+import code.name.monkey.retromusic.service.djia.TrackSimilarity
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
@@ -175,6 +176,7 @@ class DjSessionActivity : AppCompatActivity() {
         binding.btnOpenTagEditor.setOnClickListener {
             pendingTagEditorSong?.let(::openSongTagEditor)
         }
+        binding.btnSimilarCurrent.setOnClickListener { playSimilarToCurrent() }
 
         binding.chipModes.setOnCheckedStateChangeListener { _, checkedIds ->
             if (checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
@@ -421,6 +423,56 @@ class DjSessionActivity : AppCompatActivity() {
             )
             dialog.dismiss()
             rebuild()
+        }
+    }
+
+    /**
+     * DJ-B3: arma una cola con las canciones más parecidas a la que está sonando usando
+     * [TrackSimilarity] offline (bpm/energía/mood/género/año + bonus artista/álbum).
+     * Los datos ausentes son neutrales: nunca deja la cola vacía si hay más canciones.
+     */
+    private fun playSimilarToCurrent() {
+        val current = runCatching { MusicPlayerRemote.currentSong }.getOrNull()
+        if (current == null) {
+            Toast.makeText(this, R.string.dj_session_similar_none_playing, Toast.LENGTH_SHORT).show()
+            return
+        }
+        lifecycleScope.launch(Dispatchers.Main) {
+            val (songs, features) = withContext(Dispatchers.IO) {
+                if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
+                if (audioFeatures.isEmpty()) {
+                    audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
+                }
+                librarySongs to audioFeatures
+            }
+            fun profileOf(song: Song): TrackSimilarity.Profile {
+                val f = features[song.id]
+                return TrackSimilarity.Profile(
+                    bpm = f?.bpm ?: -1,
+                    energy = f?.energy ?: -1f,
+                    mood = f?.mood.orEmpty(),
+                    genre = f?.genre.orEmpty(),
+                    year = song.year.takeIf { it > 0 } ?: -1,
+                    artistId = song.artistId,
+                    albumId = song.albumId
+                )
+            }
+            val seed = profileOf(current)
+            val candidates = songs
+                .filter { it.id != current.id }
+                .map { profileOf(it) to it }
+            val similar = TrackSimilarity.rankSimilar(seed, candidates, SIMILAR_QUEUE_LIMIT)
+            if (similar.isEmpty()) {
+                Toast.makeText(
+                    this@DjSessionActivity,
+                    R.string.dj_session_similar_empty,
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+            MusicPlayerRemote.openQueue(similar, 0, true)
+            binding.tvAnalysisStatus.text =
+                getString(R.string.dj_session_similar_done, similar.size)
         }
     }
 
@@ -1292,6 +1344,7 @@ class DjSessionActivity : AppCompatActivity() {
     private companion object {
         const val BATCH_SIZE = 50
         const val DSP_ANALYSIS_SECONDS = 20
+        const val SIMILAR_QUEUE_LIMIT = 25
         const val TAG = "DjSessionActivity"
     }
 }

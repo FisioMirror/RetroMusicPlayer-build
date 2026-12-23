@@ -18,6 +18,7 @@ package code.name.monkey.retromusic.service.djia
 
 import android.app.ActivityManager
 import android.content.Context
+import code.name.monkey.retromusic.util.PreferenceUtil
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
@@ -72,6 +73,13 @@ class LlmDjAdapter {
         try {
             val ctx = appContext
                 ?: return@withContext deterministic(letras, titulo) // init() no llamado
+
+            // Opt-in: forzar modo determinista aunque haya RAM suficiente.
+            // No se carga ni se mantiene el modelo LLM; se usa el mismo camino
+            // que el fallback sin RAM (Plan C).
+            if (runCatching { PreferenceUtil.djIaLowRam }.getOrDefault(false)) {
+                return@withContext deterministic(letras, titulo)
+            }
 
             val manager = LlmPackManager(ctx)
             val ram = freeRamBytes(ctx)

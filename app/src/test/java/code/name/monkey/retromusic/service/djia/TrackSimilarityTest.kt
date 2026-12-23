@@ -81,8 +81,8 @@ class TrackSimilarityTest {
     fun rankSimilarRespetaLimite() {
         val seed = TrackSimilarity.Profile()
         val c = TrackSimilarity.Profile() to "x"
-        assertEquals(emptyList(), TrackSimilarity.rankSimilar(seed, listOf(c), 0))
-        assertEquals(emptyList(), TrackSimilarity.rankSimilar(seed, listOf(c), -5))
+        assertEquals(emptyList<String>(), TrackSimilarity.rankSimilar(seed, listOf(c), 0))
+        assertEquals(emptyList<String>(), TrackSimilarity.rankSimilar(seed, listOf(c), -5))
         assertEquals(listOf("x"), TrackSimilarity.rankSimilar(seed, listOf(c), 1))
         assertEquals(listOf("x"), TrackSimilarity.rankSimilar(seed, listOf(c), 100))
     }
