@@ -87,7 +87,12 @@ private fun tasteToJson(t: CapsuleTaste): JsonObject {
     o.addProperty("quickSkippedEvents", t.quickSkippedEvents)
     o.add("topArtists", arrayOfJson(t.topArtists.map { weightToJson(it) }))
     o.add("topGenres", arrayOfJson(t.topGenres.map { weightToJson(it) }))
-    t.mainDayPart?.let { o.addProperty("mainDayPart", it) } ?: o.add("mainDayPart", JsonNull)
+    val mainDayPart = t.mainDayPart
+    if (mainDayPart != null) {
+        o.addProperty("mainDayPart", mainDayPart)
+    } else {
+        o.add("mainDayPart", JsonNull.INSTANCE)
+    }
     o.addProperty("activeDays", t.activeDays)
     o.addProperty("currentStreakDays", t.currentStreakDays)
     o.addProperty("longestStreakDays", t.longestStreakDays)
@@ -102,7 +107,12 @@ private fun weightToJson(w: CapsuleTasteWeight): JsonObject =
 
 private fun renameToJson(r: CapsuleRename): JsonObject =
     JsonObject().apply {
-        r.lastPattern?.let { addProperty("lastPattern", it) } ?: add("lastPattern", JsonNull)
+        val lastPattern = r.lastPattern
+        if (lastPattern != null) {
+            addProperty("lastPattern", lastPattern)
+        } else {
+            add("lastPattern", JsonNull.INSTANCE)
+        }
     }
 
 private fun playlistsToJson(p: CapsulePlaylists): JsonObject =
@@ -202,7 +212,9 @@ private fun requireInt(obj: JsonObject, name: String): Int? {
     val elem = obj.get(name) ?: return null
     if (!(elem.isJsonPrimitive && elem.asJsonPrimitive.isNumber)) return null
     val d = elem.asDouble
-    return if (d.isFinite() && d == d.toInt()) d.toInt() else null
+    if (!d.isFinite() || d < Int.MIN_VALUE.toDouble() || d > Int.MAX_VALUE.toDouble()) return null
+    val asInt = d.toInt()
+    return if (d == asInt.toDouble()) asInt else null
 }
 
 /** Long opcional: nulo si falta o no es número. */
@@ -223,8 +235,9 @@ private fun requireFloat(obj: JsonObject, name: String): Float? {
 }
 
 private fun decodeTaste(elem: JsonElement?): CapsuleTaste {
-    if (!elem?.isJsonObject == true) return CapsuleTaste() // faltante o tipo raro → default (tolerante)
-    val obj = elem.asJsonObject
+    val e = elem ?: return CapsuleTaste() // faltante → default (tolerante)
+    if (!e.isJsonObject) return CapsuleTaste() // tipo raro → default
+    val obj = e.asJsonObject
     return CapsuleTaste(
         totalEvents = requireInt(obj, "totalEvents") ?: 0,
         completedEvents = requireInt(obj, "completedEvents") ?: 0,
@@ -240,8 +253,9 @@ private fun decodeTaste(elem: JsonElement?): CapsuleTaste {
 }
 
 private fun decodeWeights(elem: JsonElement?): List<CapsuleTasteWeight> {
-    if (!elem?.isJsonArray == true) return emptyList() // tipo raro → ignora la sección
-    val arr = elem.asJsonArray
+    val e = elem ?: return emptyList() // faltante → sin datos
+    if (!e.isJsonArray) return emptyList() // tipo raro → ignora la sección
+    val arr = e.asJsonArray
     val list = mutableListOf<CapsuleTasteWeight>()
     for (i in 0 until arr.size()) {
         val item = arr.get(i)
@@ -255,8 +269,9 @@ private fun decodeWeights(elem: JsonElement?): List<CapsuleTasteWeight> {
 }
 
 private fun decodeRename(elem: JsonElement?): CapsuleRename {
-    if (!elem?.isJsonObject == true) return CapsuleRename() // faltante o tipo raro → default
-    val obj = elem.asJsonObject
+    val e = elem ?: return CapsuleRename() // faltante → default
+    if (!e.isJsonObject) return CapsuleRename() // tipo raro → default
+    val obj = e.asJsonObject
     val lastPattern = requireString(obj, "lastPattern")
     return CapsuleRename(sanitizeLastPattern(lastPattern))
 }

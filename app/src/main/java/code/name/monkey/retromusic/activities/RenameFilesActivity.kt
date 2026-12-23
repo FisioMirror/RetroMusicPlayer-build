@@ -209,8 +209,8 @@ class RenameFilesActivity : AppCompatActivity() {
     private fun esPatronSimpleySeguro(patron: String): Boolean {
         return patron.isNotBlank() &&
             patron.length <= MAX_PATTERN_CHARS &&
-            patron !contains "/" &&
-            patron !contains "\\" &&
+            !patron.contains("/") &&
+            !patron.contains("\\") &&
             !patron.contains("..")
     }
 }
