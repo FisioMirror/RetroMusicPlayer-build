@@ -532,7 +532,7 @@ class DjSessionActivity : AppCompatActivity() {
             .setPositiveButton(R.string.dj_a4_edit) { _, _ ->
                 showSilenceEditDialog(song, markers)
             }
-            .setNegativeButton(android.R.string.close, null)
+            .setNegativeButton(R.string.dj_a4_close, null)
             .show()
             .colorButtons()
     }

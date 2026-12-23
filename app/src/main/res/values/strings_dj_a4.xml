@@ -24,4 +24,5 @@
     <string name="dj_a4_min_silence_summary">Un pasaje en silencio debe durar al menos esto para marcarse. Predeterminado: 500 ms.</string>
     <string name="dj_a4_invalid_value">Ingresa un número entre %1$d y %2$d</string>
     <string name="dj_a4_edit_invalid">Intro y outro no pueden ser negativos ni superar la duración de la pista</string>
+    <string name="dj_a4_close">Cerrar</string>
 </resources>
