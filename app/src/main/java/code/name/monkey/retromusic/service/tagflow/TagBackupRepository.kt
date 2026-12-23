@@ -155,7 +155,7 @@ class TagBackupRepository(context: Context) {
 
     /* ============================ implementación privada ============================ */
 
-    private fun restoreDecoded(context: Context, backup: TagBackup): RestoreReport {
+    private suspend fun restoreDecoded(context: Context, backup: TagBackup): RestoreReport {
         var restored = 0
         var failed = 0
         var skippedVault = 0
@@ -301,7 +301,7 @@ class TagBackupRepository(context: Context) {
     )
 
     private companion object {
-        private const val MAX_JSON_BYTES = 50L * 1024 * 1024 // 50 MB
+        private const val MAX_JSON_BYTES = 50 * 1024 * 1024 // 50 MB (Int: 52.428.800 < Int.MAX)
         private const val RESTORE_TIMEOUT_MS = 3L * 60 * 1000 // 3 min
         private const val EXPORT_TIMEOUT_MS = 3L * 60 * 1000 // 3 min
     }
