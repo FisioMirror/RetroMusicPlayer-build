@@ -24,7 +24,7 @@
 | A1 Limpieza de títulos | ✅ | **Completado en auditoría**: `util/TitleCleaner.kt` + botón «Limpiar títulos» en `BatchTagEditorActivity` (preview + undo). Antes solo existían los scripts externos de TagFlow. |
 | A2 Corrección de artista | 🚧 | `SongTagEditorActivity` alerta cuando AcoustID propone otro artista con score ≥85% y el título coincide; exige revisión y solo rellena el editor al aceptar, nunca guarda tags automáticamente. Falta la revisión en lote. |
 | A3 Álbum/año/track/disco | ✅ | `SongTagEditorActivity`, `AlbumTagEditorActivity`, `MetadataRepository` (año MB). |
-| A4 Editor avanzado | 🚧 | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; edición individual y por lotes de BPM, comentario y `CUSTOM1`–`CUSTOM5`. ReplayGain aún no está expuesto. |
+| A4 Editor avanzado | ✅ | Batch + preview + undo + `TagWriter.writeTagsToFiles`/`writeTagsToFilesR`; edición individual y por lotes de BPM, comentario y `CUSTOM1`–`CUSTOM5`. **ReplayGain expuesto en el editor individual**: campos `replayGainTrackGain`/`replayGainTrackPeak` con 2 `TextInputLayout` en `activity_song_tag_editor.xml`, validación con toast y no-guarda si el valor es inválido, `util/ReplayGainFormatter.kt` (`Locale.ROOT`, preserva signo), `AudioTagInfo.replayGainExtraValues`, `TagWriter.escribirCamposReplayGain` (frame TXXX con descripción en ID3v2 + comentario Vorbis; vacío no escribe ni borra; MP4/WAV no se toca) y lectura por descripción en `readTagFieldString`. Tests `ReplayGainFormatterTest` (17 casos). **Verificación CI**: run `51228422033` (commit `013aeb26`), build debug + tests unitarios en verde; APK `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk`. |
 | A5 Portadas máxima calidad | ✅ | `CoverArtService.fetchBestCover` (CAA → Deezer → iTunes) cableado a «Buscar metadatos». |
 | A6 Portadas artista/fondos | 💡 | No existe (requiere MBID de artista). |
 | A7 Backup/undo de tags | 🚧 | Undo por archivo en lote, limpieza y editor individual (`AbsTagEditorActivity`). Backup/restauración portátil de solo tags todavía pendiente. |
@@ -36,7 +36,7 @@
 | ID | Veredicto | Evidencia / nota |
 |---|---|---|
 | B1 Letras embebidas | ✅ | `AbsTagEditorActivity`, `LyricsFragment`, `CoverLyricsFragment` (`FieldKey.LYRICS`). |
-| B2 Letras sincronizadas | ✅/🚧 | LRC completo y lectura de frames ID3 SYLT mediante `LyricUtil.getEmbeddedSyncedLyrics` (encoding + timestamp mapeado a LRC). Falta validación con MP3 reales. |
+| B2 Letras sincronizadas | ✅/🚧 | LRC completo y lectura de frames ID3 SYLT mediante `LyricUtil.getEmbeddedSyncedLyrics` (encoding + timestamp mapeado a LRC) y `TagWriter.actualizarSylt` para escritura: solo actúa si `LYRICS` cambió y el tag es ID3v2 — con timestamps LRC escribe via `SyltTagCodec.write` (v2.4 UTF-8, v2.3 UTF-16 con BOM por línea, `contentType=1`, `timestampFormat=2`, idioma `und`); sin timestamps borra el SYLT previo. Nuevos `util/SyltEncoder.kt` (`SyltEncoder.parsePayload`) y `util/SyltTagCodec.kt`; tests `SyltEncoderTest` (9 casos) y `SyltTagCodecTest` (8 casos). Falta validación con MP3 reales v2.3/v2.4. **Verificación CI**: run `51228422033` (commit `013aeb26`), verde; APK `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk`. |
 | B3 Descarga online | ✅ | `LrclibService` + `MetadataRepository.fetchLyrics` + botón en `SongTagEditorActivity`. `LyricsRestService` (makeitpersonal) quedó sin inyectar. |
 | B4 Edición manual | ✅ | `LyricsFragment` (normal y sincronizada, con SAF en Android R+). |
 | B5 Traducciones | 💡 | No existe. |
@@ -89,13 +89,14 @@
 | ID | Veredicto | Nota |
 |---|---|---|
 | G1 Reproducción | ✅ | `MusicService`, `PlaybackManager`, `RetroExoPlayer`, `CrossFadePlayer`. |
-| G2 Notificación/lockscreen/Auto/widgets | ✅ | `startForeground`, `CastPlayer`; sin cambios. |
+| G2 Notificación/lockscreen/Auto/widgets | ✅ | `startForeground`, `CastPlayer`; sin cambios. **Estilo compacto opt-in**: `NOTIFICATION_COMPACT_STYLE` en `Constants.kt`, switch en `res/xml/pref_ui.xml`, `PreferenceUtil.notificationCompactStyle` (default `false`); `PlayingNotification.kt` en modo compacto oculta `largeIcon` y salta la carga de Glide. Los layouts custom `layout_notification_collapsed/expanded.xml` existen en `res/layout` pero PlayingNotification no los infla (no están cableados) |
 | G3 Temas (26 estilos) | ✅ | Sin cambios. |
 | G4 Playlists/favoritos/historial/play counts | ✅ | DAOs Room y `PlaylistsUtil`. |
 | G5 Ecualizador | ⛔/💡 | Delega en el panel del sistema (`NavigationUtil.stockEqualizer`); EQ interno pendiente. |
 | G6 Búsqueda por voz | ✅ | `RecognizerIntent` en `SearchFragment`. |
 | G7 Backup/restore | ✅ | `BackupFragment`/`RestoreActivity`. |
 | G8 Blacklist | ✅ | `providers/BlacklistStore.java` activo; `db/BlackListStoreEntity` quedó obsoleta (la migración 23→24 la dropea). |
+| G9 Carátula grande en Tiny player (opt-in) | 🚧 | `NOW_PLAYING_COVER_BIG` en `Constants.kt`; switch en `pref_now_playing_screen.xml`; `PreferenceUtil.nowPlayingCoverBig` (default `false`); strings en `strings_tiny.xml`. `TinyPlayerFragment.applyCoverSize()` agranda el contenedor a cuadrado de ~82 % del ancho (tope ~66 % del alto, centrado) solo si está ON; OFF deja el layout idéntico. Integrado en código; **pendiente de verificación CI** |
 
 ### H. Agrupación y organización
 
@@ -141,7 +142,7 @@
 | DJ-A3 Álbumes continuos | ✅ | `DjIaEngine.shouldCrossfade` protege álbumes Live/DJ set/conceptuales y el ajuste Audio permite desactivarlo globalmente. |
 | DJ-A4 Silencios/intro-outro | 💡 | No existe. |
 | DJ-B1 Sesiones por bloques | 🚧 | `DjSessionActivity` planifica Calentamiento/Pico/Cierre según energía, muestra los grupos y permite saltar al bloque siguiente; faltan narrativa LLM y selección visible de deep cuts/throwbacks. |
-| DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` aprovecha energía/mood persistidos en tags para ordenar; faltan scoring/filtros completos por género/década/BPM/idioma. |
+| DJ-B2 Smart Mixes | 🚧 | `DjSessionActivity` aprovecha energía/mood persistidos en tags para ordenar; tags ausentes no excluyen pistas. **Idioma y similitud offline implementados (23-dic)** en `service/djia/`: `LanguageHeuristic.kt` (stopwords es/en/pt/fr/it/de, tokens ≥6, hits ≥2, ratio ≥0.25, empate → `""` neutral), `TrackSimilarity.kt` (perfil bpm/energy/mood/genre/year, ausentes = 0.5 neutral, bonus artista +0.10 y álbum +0.05, `rankSimilar` determinista sin `Random`), `DjIaEngine.MixRules.targetLanguage` (default `""`) y `MixAudioFeatures.language` (default `""`), señal en `Song.mixScore` (coincide 1f / distinto 0f / desconocido 0.5f, peso de preferencia 0.4 cuando `targetLanguage` no está vacío). Tests `LanguageHeuristicTest` (11 casos), `TrackSimilarityTest` (8), 3 nuevos en `DjIaEngineTest.kt`. **El cableado de `targetLanguage` a UI/DB (`DjSessionActivity`/Room) está pendiente/en curso: no está cableado.** Integrado; **pendiente de verificación CI** |
 | DJ-B3 Recomendaciones offline | 🚧 | Smart Mix global puntúa por energía; faltan vectores y recomendaciones dedicadas. |
 | DJ-B4 Anti-fatiga | 🚧 | La sesión global aplica reglas anti-fatiga; falta ponderar el historial con decaimiento temporal. |
 | DJ-B5 Controles en vivo | 🚧 | Cuatro controles activos, campo de texto y STT push-to-talk; falta validación en dispositivo y lenguaje libre complejo. |
@@ -152,7 +153,7 @@
 | DJ-D2 Radar de salud | 🚧 | `Estado de biblioteca` informa metadatos incompletos, letra, portada y archivos no legibles; excluye el baúl. Faltan bitrate/nombres sucios/score. |
 | DJ-D3 Sesión de rescate | 💡 | No existe. |
 | DJ-D4 Modo Cápsula | 💡 | No existe. |
-| DJ-V-A…E y DJ-V-STT | 🚧 | Campo y STT push-to-talk visibles; TTS del sistema opt-in apagado por defecto. Falta voz neuronal local y validación de dispositivo. |
+| DJ-V-A…E y DJ-V-STT | 🚧 | Campo y STT push-to-talk visibles; TTS del sistema opt-in apagado por defecto. **LIMITACIÓN conocida (voz neuronal local)**: `piper-jni 1.4.1` no trae binarios Android (solo debian/macos/windows, sin AAR) y no hay NDK/fork viable; se mantiene el TTS del sistema + voz DJ existente, selector en **Apagado por defecto**. Falta validación de dispositivo. |
 
 ---
 
@@ -171,7 +172,7 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
 ## 4. Gaps documentados que quedan (no se implementaron en esta pasada)
 
 - **A2/C6**: ampliar la detección de discrepancias al análisis revisable por lote; el editor individual ya ofrece sugerencias de alta confianza vía AcoustID.
-- **A4**: ReplayGain y edición de nombres arbitrarios de campos custom; BPM, comentario y cinco slots `CUSTOM1`–`CUSTOM5` ya se editan individualmente y por lotes.
+- **A4**: ReplayGain expuesto en el editor individual (campos `replayGainTrackGain`/`replayGainTrackPeak`, validación con toast, `TagWriter.escribirCamposReplayGain`, `ReplayGainFormatter` con `Locale.ROOT`); quedan edición de nombres arbitrarios de campos custom; BPM, comentario y cinco slots `CUSTOM1`–`CUSTOM5` ya se editan individualmente y por lotes.
 - **A7**: backup/restauración portátil de solo tags (el undo individual ya existe).
 - **A8**: validación final de escritura por SAF/MediaStore en archivos reales sin path legible.
 - **B2**: validación final de frames ID3 **SYLT** reales en v2.3/v2.4 y timestamp format 1/2.
@@ -204,6 +205,8 @@ Cada fix quedó en su propio commit y se verificó re-ejecutando grep/lectura de
   - **Validación estática del APK** (script `/tmp/opencode/audit/validate-apk.py`, sin aapt/apksigner): ZIP íntegro (`testzip` OK, 2540 entradas), `AndroidManifest.xml` con package `code.name.monkey.retromusic`, bloque de firma APK Sig presente (par v2 `0x7109871a` + relleno verity `0x42726577`, 4088 bytes, tamaños coherentes; sin firma v1 `META-INF`, normal en debug moderno), 18 libs nativas (11 `arm64-v8a` + 7 `armeabi-v7a`, incluidas `libfpcalc.so`, `libllama.so`, `libLiteRt.so`, `libmediapipe_tasks_audio_jni.so`), y presentes en `resources.arsc`/dex los strings `batch_tag_clean_titles`, `batch_tag_cleaned`, «Limpiar títulos» y las clases `TitleCleaner`, `DuplicateScanActivity`, `PlayEventRecorder`, `BatchTagEditorActivity`.
 - **Antecedentes**: los runs `50960633621` (`DuplicateScanActivity.kt:105`, argumento `Job?`) y `50961668223` (`RenameService.kt:126`, `Unresolved reference 'status'`) fallaron en `:app:compileNormalDebugKotlin` y se corrigieron en commits posteriores; `50962293650` (snapshot `35b29847`) terminó verde antes de los últimos fixes. El run `50964863435` (snapshot `2bbe6c08`) quedó encolado sin runner y su cancelación devolvió 409. El run vigente es `51062959965`.
 - `./gradlew lint`, `test` y `app:assemble` release (los de `android.yml`) **no** se ejecutaron en el espejo: siguen pendientes de verificación.
+- **Run `51228422033`** (commit `013aeb26`, rama `main`): `app:assembleNormalDebug` + `testNormalDebugUnitTest` en verde. Incluye **ReplayGain** en el editor individual y **SYLT** (lectura/escritura ID3v2). **APK archivado**: `RetroMusicPlayer-replaygain-sylt-debug-013aeb26.apk`.
+- **Tiny player carátula grande** y **DJ IA idioma + similitud offline**: integrados en código y testeados localmente, **pendientes de verificación CI** (no se afirma build/tests verdes todavía).
 
 ## 7. Addendum — Smart Mixes y enriquecimiento (main)
 
@@ -244,3 +247,7 @@ Esta sección registra trabajo posterior a la base auditada arriba; no sustituye
 - **Fix parser E1**: se corrigió `normalize` para quitar puntuación/apóstrofos (test `¿Qué está sonando?` → `que esta sonando`, `what's playing` → `whats playing`), se agregó `louder`/`quieter` sueltos, se desambiguó `bajale al volumen`, se calificaron todos los usos `Command.*` (Kotlin no resuelve miembros anidados sin calificar) y se agregó test de `bajale al volumen`.
 - **Letras con auto-scroll configurable (23-dic)**: `CoverLrcView.updateTime` ya recibía la posición de reproducción (vía `PlayerAlbumCoverFragment` y `LyricsFragment`) y centraba la línea activa con `smoothScrollTo`. Se agregó la preferencia `lyrics_auto_scroll` (constante en `Constants.kt`, getter `PreferenceUtil.isLyricsAutoScroll` default **true** para no cambiar la experiencia existente, switch en `pref_now_playing_screen.xml`, strings en `values/strings.xml`): ON mantiene el scroll suave; OFF deja la letra fija (solo resalta). Además, al tocar/arrastrar la letra el auto-scroll se pausa ~3 s (`mAutoScrollPausedUntil`, `isAutoScrollPaused()` con `isTouching`/`isFling`/uptime) y reanuda solo. Sin letra o sin timestamps `hasLrc()` sigue short-circuitando (sin crash). Verificación estática: balance 0 y XML bien formado; pendiente run CI que incluye este cambio.
 - **Editor de tags protegido contra el baúl privado (23-dic)**: `VaultCryptoStore.isVaultFile(context, File)` ya lo usaban DJ/Smart Mix y el lote de renombrado, pero `activities/tageditor/*` no: escribir tags sobre un blob cifrado (AES-GCM en `filesDir/vault/`) lo corrompe. Se agregó guard centralizado en `TagWriter.isVaultFile(context, path)` (chequea nulo/vacío y `VaultCryptoStore.isVaultFile`) en `writeTagsToFiles` y `writeTagsToFilesR` (salta el archivo, cuenta fallo, no lanza; `filePaths` nulo pasa a `emptyList()`). En `AbsTagEditorActivity` (`writeValuesToFiles`, `confirmUndoIndividualTagEdit`, `writeTags`) y `BatchTagEditorActivity` (`applyCleanedTitles`, `applyChanges`, `writeBatchViaSaf`, `performUndo`) se filtra antes de escribir: todo-baúl → aborta con `Toast`; lote mixto → escribe solo los seguros y avisa cuántos se omitieron. Strings `tag_editor_vault_blocked` y `tag_editor_vault_mixed` en `values/strings.xml`. `LyricsFragment` sigue cubierto por el guard de `TagWriter` (sin Toast propio). Verificación: run CI `51224770991` (sha `913cc7ac`) SUCCESS con build + 51 tests (APK archivado `RetroMusicPlayer-baul-guard-debug-913cc7ac.apk`; reportes en `RetroMusicPlayer-APK/test-reports-913cc7ac/`). El run previo `51223977557` falló en compilación: `applyChanges` (no suspend) usaba `withContext(Dispatchers.Main)`; corregido a `showToast` directo en `913cc7ac`.
+
+## 10. Limitaciones conocidas
+
+- **Voz neuronal local (TTS)**: `piper-jni 1.4.1` no publica binarios para Android (solo paquetes debian/macos/windows y no hay AAR), y no hay un fork con NDK viable en el proyecto. Por eso se mantiene el **TTS del sistema** + la **voz DJ existente** (`DjSessionActivity`), con el selector en **Apagado por defecto** y fallback seguro a subtítulo/silencio. Cualquier intento de integrar Piper/Kokoro requeriría compilar nativo para arm64-v8a/armeabi-v7a y está descartado mientras no haya un AAR o fork mantenido.

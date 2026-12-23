@@ -32,10 +32,15 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentStatsBinding
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
+import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TopGenreRow
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.util.LibraryHealthReport
+import code.name.monkey.retromusic.util.scanLibraryHealth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -60,6 +65,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     private val statsViewModel: StatsViewModel by viewModel()
     private val statsRepository by inject<StatsRepository>()
+    private val songRepository by inject<SongRepository>()
 
     private val songsAdapter = SimpleTextAdapter()
     private val artistsAdapter = SimpleTextAdapter()
@@ -202,6 +208,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         // Rango predeterminado: último año.
         val (from, to) = StatsViewModel.defaultRange()
         statsViewModel.setRange(from, to)
+
+        // Panel de salud: análisis explícito, nunca automático al abrir.
+        binding.btnAnalyzeHealth.setOnClickListener { runHealthScan() }
     }
 
     /**
@@ -312,6 +321,36 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    /**
+     * Ejecuta el análisis de salud de la biblioteca a petición explícita del usuario.
+     *
+     * Se corre en [Dispatchers.IO] y nunca se dispara automáticamente al abrir la pantalla.
+     * Mientras corre, el botón queda deshabilitado y se muestra "Analizando…".
+     */
+    private fun runHealthScan() {
+        binding.btnAnalyzeHealth.isEnabled = false
+        binding.tvHealthStatus.text = getString(R.string.stats_health_analyzing)
+        binding.tvHealthResult.text = ""
+
+        val appContext = requireContext().applicationContext
+        // viewLifecycleOwner: si el usuario sale de la pantalla, la corrutina se cancela
+        // y no se toca un binding ya destruido.
+        viewLifecycleOwner.lifecycleScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                val songs = songRepository.songs()
+                scanLibraryHealth(appContext, songs)
+            }
+            binding.tvHealthStatus.text = getString(R.string.stats_health_ready)
+            binding.tvHealthResult.text = getString(
+                R.string.stats_health_result,
+                report.totalSongs,
+                report.missingYear,
+                report.duplicateCount
+            )
+            binding.btnAnalyzeHealth.isEnabled = true
+        }
     }
 
     // ════════════════════════════════════════════════════════════════════════════════

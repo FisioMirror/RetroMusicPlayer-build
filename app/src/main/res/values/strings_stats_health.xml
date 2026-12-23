@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Panel "Salud de la biblioteca" de la pantalla de Estadísticas. -->
+
+    <string name="stats_health_title">Salud de la biblioteca</string>
+    <string name="stats_health_analyze">Analizar</string>
+    <string name="stats_health_analyzing">Analizando…</string>
+    <string name="stats_health_ready">Listo.</string>
+
+    <string name="stats_health_result">
+        Total de canciones: %1$d
+Sin año: %2$d
+Duplicados (título + artista): %3$d
+    </string>
+
+    <string name="stats_health_note">
+        Solo se usan los campos de la canción (título, artista, año). No se leen etiquetas de
+        audio ni se modifica nada.
+    </string>
+</resources>

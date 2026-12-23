@@ -37,7 +37,10 @@ class TrackSimilarityTest {
 
     @Test
     fun generoCoincidePorPrimerTokenIgnoreCase() {
-        val base = TrackSimilarity.Profile(bpm = 120, energy = 0.8f, mood = "happy", year = 2000, artistId = 7, albumId = 3)
+        val base = TrackSimilarity.Profile(
+            bpm = 120, energy = 0.8f, mood = "happy", genre = "progressive rock",
+            year = 2000, artistId = 7, albumId = 3
+        )
         // Mismo artista/album se excluyen para aislar la senal de genero
         val match = base.copy(genre = "progressive metal", artistId = 9, albumId = 11)
         val distinto = base.copy(genre = "classical", artistId = 9, albumId = 11)
