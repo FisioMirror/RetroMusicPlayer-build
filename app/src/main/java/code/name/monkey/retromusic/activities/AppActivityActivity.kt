@@ -138,9 +138,9 @@ class AppActivityActivity : AppCompatActivity() {
             val time = formatRelativeTimestamp(entry.createdAt)
             val ctx = holder.itemView.context
             // Título: custom si lo tiene, fallback por kind. Detalle idem, con la hora relativa.
-            holder.title.text = display.customTitle.takeIf(String::isNotBlank)
+            holder.title.text = display.customTitle?.takeIf { it.isNotBlank() }
                 ?: ctx.getString(display.titleRes)
-            holder.detail.text = display.customDetail.takeIf(String::isNotBlank)
+            holder.detail.text = display.customDetail?.takeIf { it.isNotBlank() }
                 ?: "${ctx.getString(display.detailRes)} · $time"
             holder.title.setTypeface(
                 holder.title.typeface,

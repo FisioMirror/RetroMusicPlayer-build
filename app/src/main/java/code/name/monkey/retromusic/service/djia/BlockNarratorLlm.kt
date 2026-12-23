@@ -6,6 +6,7 @@
 package code.name.monkey.retromusic.service.djia
 
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
 /**
  * DJ-B1 v2: narradora de bloques con LLM opcional y fallback obligatorio a plantilla v1.
@@ -43,13 +44,14 @@ object BlockNarratorLlm {
      */
     suspend fun narrate(
         facts: DjBlockNarrator.BlockFacts,
-        llm: suspend (DjBlockNarrator.BlockFacts) -> String?
+        llm: (suspend (DjBlockNarrator.BlockFacts) -> String?)? = null
     ): DjBlockNarrator.BlockNarrative {
-        if (llm == null) return narrateTemplate(facts)
+        // resolver no-nulo: si no hay lambda, fallback directo a plantilla v1.
+        val resolver = llm ?: return narrateTemplate(facts)
 
-        val raw = withTimeoutOrNull(NARRATE_TIMEOUT_MS) {
+        val raw = withTimeoutOrNull(NARRATE_TIMEOUT_MS.toLong()) {
             try {
-                llm(facts)
+                resolver(facts)
             } catch (e: Exception) {
                 null
             }
@@ -131,8 +133,8 @@ object BlockNarratorLlm {
         val end = line.lastIndexOf('}')
         if (start < 0 || end <= start) return null
         val cuerpo = line.substring(start, end + 1)
-        val titulo = extraer(cuerpo, "title")
-        val justificacion = extraer(cuerpo, "justification") ?: extraer(cuerpo, "justificacion")
+        val titulo = extraer(cuerpo, "title").orEmpty()
+        val justificacion = (extraer(cuerpo, "justification") ?: extraer(cuerpo, "justificacion")).orEmpty()
         return if (titulo.isNotBlank() && justificacion.isNotBlank()) {
             DjBlockNarrator.BlockNarrative(titulo, justificacion, SOURCE_LLM)
         } else null

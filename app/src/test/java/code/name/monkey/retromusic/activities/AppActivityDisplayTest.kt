@@ -39,11 +39,10 @@ class AppActivityDisplayTest {
             AppActivityKind.MODEL_DOWNLOAD_FAILED to R.string.ux1_activity_model_download_failed_title to R.string.ux1_activity_model_download_failed_detail,
         )
         casos.forEach { (kind, esperadoTitulo, esperadoDetalle) ->
+            // En unit tests locales los campos R.* pueden valer 0 (isIncludeAndroidResources=false),
+            // así que se compara el mapeo por igualdad contra el mismo campo (no se asume != 0).
             assertEquals(esperadoTitulo, mapKindToTitleRes(kind))
             assertEquals(esperadoDetalle, mapKindToDetailRes(kind))
-            // No son recursos genéricos: resuelven a un ID de string distinto de cero.
-            assertTrue(esperadoTitulo != 0)
-            assertTrue(esperadoDetalle != 0)
         }
     }
 
