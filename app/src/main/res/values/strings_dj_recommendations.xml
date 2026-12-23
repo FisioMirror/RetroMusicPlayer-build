@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-B3 — Recomendaciones dedicadas offline (sin red). -->
+<resources>
+    <string name="dj_rec_title">Recomendaciones</string>
+    <string name="dj_rec_empty_seed">Reproducí algo o configurá tu gusto para ver recomendaciones</string>
+    <string name="dj_rec_empty">No se encontraron recomendaciones para la canción actual</string>
+    <string name="dj_rec_play_all">Reproducir todas</string>
+    <string name="dj_rec_play">Reproducir</string>
+    <string name="dj_rec_score">%1$d%%</string>
+    <string name="dj_rec_score_reason">%1$d%% · %2$s</string>
+    <string name="dj_rec_error">No se pudieron cargar las recomendaciones. Intentá de nuevo.</string>
+</resources>

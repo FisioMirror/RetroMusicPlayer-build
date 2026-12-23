@@ -121,6 +121,9 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
             R.id.action_dj_sessions -> MusicToolsLauncher.launch(
                 requireContext(), MusicToolsLauncher.Tool.DJ_SESSIONS
             )
+            R.id.action_recommendations -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.RECOMMENDATIONS
+            )
             R.id.action_app_activity -> MusicToolsLauncher.launch(
                 requireContext(), MusicToolsLauncher.Tool.ACTIVITY
             )

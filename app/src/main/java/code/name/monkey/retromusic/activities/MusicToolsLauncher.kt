@@ -8,6 +8,7 @@ package code.name.monkey.retromusic.activities
 import android.content.Context
 import android.content.Intent
 import code.name.monkey.retromusic.activities.djia.DjSessionActivity
+import code.name.monkey.retromusic.activities.djia.RecommendationsActivity
 import code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity
 
 object MusicToolsLauncher {
@@ -15,6 +16,7 @@ object MusicToolsLauncher {
         DUPLICATES,
         IDENTIFY,
         DJ_SESSIONS,
+        RECOMMENDATIONS,
         ACTIVITY
     }
 
@@ -23,6 +25,7 @@ object MusicToolsLauncher {
             Tool.DUPLICATES -> DuplicateScanActivity.newIntent(context)
             Tool.IDENTIFY -> Intent(context, AudioIdentifyActivity::class.java)
             Tool.DJ_SESSIONS -> Intent(context, DjSessionActivity::class.java)
+            Tool.RECOMMENDATIONS -> Intent(context, RecommendationsActivity::class.java)
             Tool.ACTIVITY -> AppActivityActivity.newIntent(context)
         }
         context.startActivity(intent)

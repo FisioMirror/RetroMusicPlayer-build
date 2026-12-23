@@ -61,7 +61,7 @@
 | D3 Emociones/mood | ✅ | `DjIaEngine.analyzeLyrics` + género→emoción en `StatsViewModel`; respeta `includeVault`. **Corregido** al poblarse el género. |
 | D4 Stats públicas vs baúl | ✅ | `includeVault`, `PlayEventDao` con filtro SQL, triple toque en `StatsFragment`. |
 | D5 Exportar Wrapped | ✅ | PNG (`StatsCardExporter`, FAB) + CSV/JSON (`StatsDataExporter`, overflow) con FileProvider; en modo público no exporta el baúl. |
-| D6 Stats desde ListenBrainz/Last.fm | 💡 | No existe. |
+| D6 Stats desde ListenBrainz/Last.fm | ✅ | Historial remoto ListenBrainz (`RemoteStatsAggregator` 12 tests + `RemoteStatsRepository` sync/cache + endpoints `getListens`/`getArtistStats` + sección manual en Stats + usuario LB en Ajustes). Verificado run `51303594180` (329 tests). |
 
 ### E. Scrobbling
 

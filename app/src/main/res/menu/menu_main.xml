@@ -111,6 +111,12 @@
         app:showAsAction="never" />
     <item
         android:orderInCategory="9"
+        android:id="@+id/action_recommendations"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/dj_rec_title"
+        app:showAsAction="never" />
+    <item
+        android:orderInCategory="9"
         android:id="@+id/action_app_activity"
         android:icon="@drawable/ic_dashboard"
         android:title="@string/app_activity_title"
