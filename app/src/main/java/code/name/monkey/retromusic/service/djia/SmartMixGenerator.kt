@@ -1,8 +1,8 @@
 package code.name.monkey.retromusic.service.djia
 
+import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.djia.DjIaEngine.MixPhase
 import code.name.monkey.retromusic.service.djia.DjIaEngine.Mood
-import code.name.monkey.retromusic.service.djia.DjIaEngine.Song
 import code.name.monkey.retromusic.service.djia.DjIaEngine.MixRules
 import code.name.monkey.retromusic.service.djia.DjIaEngine.MixAudioFeatures
 

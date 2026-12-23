@@ -73,8 +73,8 @@ object EnergyBpmAntiFatigue {
             val bpmDelta = if (tf.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(tf.bpm - current.bpm)
 
             // Respetar tope máximo de salto (si se provee).
-            val maxOk = if (config.maxBpmDelta != null && bDelta >= 0 && bDelta > config.maxBpmDelta) false else true
-            val maxEnergyOk = if (config.maxEnergyDelta != null && eDelta >= 0f && eDelta > config.maxEnergyDelta) false else true
+            val maxOk = if (config.maxBpmDelta != null && bpmDelta >= 0 && bpmDelta > config.maxBpmDelta) false else true
+            val maxEnergyOk = if (config.maxEnergyDelta != null && energyDelta >= 0f && energyDelta > config.maxEnergyDelta) false else true
             if (!maxOk || !maxEnergyOk) return@mapNotNull null
 
             Pair(tf, Pair(energyDelta, bpmDelta))
