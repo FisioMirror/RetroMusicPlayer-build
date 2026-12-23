@@ -122,33 +122,19 @@ class PlayingNotification(
         isVaultTrack = song is VaultSong
         clearAlbumAccent()
         if (isVaultTrack) {
-            val mode = scrobbleKeys.vaultNotificationMode
-            val discreet = mode == VaultNotificationMode.DISCREET
-            val complete = mode == VaultNotificationMode.COMPLETE
-            if (discreet) {
-                setContentTitle(context.getString(R.string.vault_notification_title))
-                setContentText(context.getString(R.string.vault_notification_text))
-                setSubText(null)
-            } else {
-                setContentTitle(song.title)
-                setContentText(song.artistName)
-                setSubText(song.albumName)
-            }
-            setVisibility(
-                if (complete) NotificationCompat.VISIBILITY_PUBLIC
-                else NotificationCompat.VISIBILITY_PRIVATE
-            )
-            setPublicVersion(if (complete) null else createVaultPublicVersion())
-            val mediaStyle = MediaStyle().setShowActionsInCompactView(1, 2, 3)
-            if (complete) mediaStyle.setMediaSession(mediaSessionToken)
-            setStyle(mediaStyle)
-            if (discreet) {
-                currentTarget?.let { Glide.with(context).clear(it) }
-                currentTarget = null
-                setAlbumArtImage(null)
-                onUpdate()
-                return
-            }
+            // J7 — Baúl privado: los tracks del baúl SIEMPRE se notifican de forma privada.
+            // Nunca se expone título, artista, álbum ni carátula del contenido del baúl,
+            // independientemente del modo VaultNotificationMode.
+            setContentTitle(context.getString(R.string.vault_notification_title))
+            setContentText(context.getString(R.string.vault_notification_text))
+            setSubText(null)
+            setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            setPublicVersion(createVaultPublicVersion())
+            currentTarget?.let { Glide.with(context).clear(it) }
+            currentTarget = null
+            setAlbumArtImage(null)
+            onUpdate()
+            return
         } else {
             setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             setPublicVersion(null)
