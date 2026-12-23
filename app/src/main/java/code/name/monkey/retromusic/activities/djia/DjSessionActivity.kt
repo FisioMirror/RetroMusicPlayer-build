@@ -42,6 +42,8 @@ import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
+import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
+import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
@@ -990,15 +992,46 @@ class DjSessionActivity : AppCompatActivity() {
                                 parsed.key.isNotBlank() ||
                                 parsed.loudness != -999f ||
                                 parsed.genre.isNotBlank()
+                            // DJ-A2: si el tag no trae BPM/loudness, estimar localmente por DSP
+                            // sobre hasta 20 s de PCM decodificado (sin red, sin modificar el archivo).
+                            var bpm = parsed.bpm
+                            var loudness = parsed.loudness
+                            var energy = parsed.energy
+                            var source = if (hasAudioTags) "tags" else "heuristic"
+                            val needsDsp = (bpm <= 0 || loudness == -999f) &&
+                                song.data.isNotBlank() &&
+                                !VaultCryptoStore.isVaultFile(applicationContext, File(song.data))
+                            if (needsDsp) {
+                                currentCoroutineContext().ensureActive()
+                                val decoded = AudioPcmDecoder.decodeToPcm16(
+                                    song.data,
+                                    DSP_ANALYSIS_SECONDS
+                                )
+                                if (decoded != null) {
+                                    val dsp = AudioDspAnalyzer.analyzePcm16(
+                                        decoded.pcm,
+                                        decoded.sampleRate,
+                                        decoded.channels
+                                    )
+                                    if (bpm <= 0 && dsp.bpm > 0) bpm = dsp.bpm
+                                    if (loudness == -999f) loudness = dsp.loudnessDb
+                                    if (!hasAudioTags) {
+                                        energy = dsp.energy
+                                        source = "dsp"
+                                    } else if (parsed.bpm <= 0) {
+                                        energy = dsp.energy
+                                    }
+                                }
+                            }
                             pending += DjAudioFeaturesEntity(
                                 songId = song.id,
-                                bpm = parsed.bpm,
+                                bpm = bpm,
                                 key = parsed.key,
-                                loudness = parsed.loudness,
-                                energy = parsed.energy,
+                                loudness = loudness,
+                                energy = energy,
                                 mood = parsed.mood,
                                 genre = parsed.genre,
-                                source = if (hasAudioTags) "tags" else "heuristic",
+                                source = source,
                                 analyzedAt = System.currentTimeMillis()
                             )
                         } catch (e: Exception) {
@@ -1024,7 +1057,7 @@ class DjSessionActivity : AppCompatActivity() {
                 }
                 audioFeatures = result.associate { it.toMixAudioFeatures() }
                 val scannedSongIds = songs.mapTo(mutableSetOf()) { it.id }
-                val taggedCount = result.count { it.songId in scannedSongIds && it.source == "tags" }
+                val taggedCount = result.count { it.songId in scannedSongIds && (it.source == "tags" || it.source == "dsp") }
                 binding.tvAnalysisStatus.text = if (taggedCount > 0) {
                     getString(R.string.dj_session_analysis_done, taggedCount)
                 } else {
@@ -1089,6 +1122,7 @@ class DjSessionActivity : AppCompatActivity() {
 
     private companion object {
         const val BATCH_SIZE = 50
+        const val DSP_ANALYSIS_SECONDS = 20
         const val TAG = "DjSessionActivity"
     }
 }

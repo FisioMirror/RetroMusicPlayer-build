@@ -670,8 +670,8 @@
     <string name="tag_editor_quick_dj">Análisis DJ</string>
     <string name="tag_editor_quick_audio">Analizar audio</string>
     <string name="dj_session_analysis_progress">Analizando tags: %1$d de %2$d</string>
-    <string name="dj_session_analysis_done">Análisis local completado: %1$d pistas con tags de audio.</string>
-    <string name="dj_session_analysis_none">No se encontraron tags BPM/ReplayGain; se usará la selección por título y género.</string>
+    <string name="dj_session_analysis_done">Análisis local completado: %1$d pistas con datos de audio (tags o DSP).</string>
+    <string name="dj_session_analysis_none">No se encontraron tags BPM/ReplayGain ni se pudo estimar por DSP; se usará la selección por título y género.</string>
     <string name="dj_session_analysis_failed">No se pudo completar el análisis. Revisa el registro para ver el error.</string>
     <string name="dj_session_more_energy">Más energía</string>
     <string name="dj_session_lower_pace">Baja el ritmo</string>
