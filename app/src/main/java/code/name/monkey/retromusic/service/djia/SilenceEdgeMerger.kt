@@ -34,7 +34,9 @@ object SilenceEdgeMerger {
      * @param tailSeconds longitud pedida del segmento de cola (s); se acota a lo realmente decodificado.
      *
      * El segmento de cola cubre `[durationMs - tailDuración, durationMs]`; el outro absoluto es
-     * `(durationMs - tail.durationMs) + tail.outroMs`, acotado a `[0, durationMs]`.
+     * `(durationMs - tail.durationMs) + tail.outroMs`, acotado a `[0, durationMs]`. Excepción:
+     * si la cola está entera en silencio ([SilenceDetector.Markers.allSilent]), el outro es el
+     * inicio de la cola (la música terminó antes de ese segmento).
      */
     fun merge(
         durationMs: Long,
@@ -46,7 +48,13 @@ object SilenceEdgeMerger {
         val outroMs = if (tail != null && durationMs > 0L) {
             val tailDur = tail.durationMs.coerceAtLeast(0L)
             val tailStart = (durationMs - tailDur).coerceAtLeast(0L)
-            (tailStart + tail.outroMs).coerceIn(0L, durationMs)
+            if (tail.allSilent) {
+                // Segmento entero en silencio: la música terminó al inicio de la cola
+                // (el centinela outroMs == durationMs de SilenceDetector no indica el fin real).
+                tailStart
+            } else {
+                (tailStart + tail.outroMs).coerceIn(0L, durationMs)
+            }
         } else {
             // Cola no analizada: convención "termina con sonido".
             durationMs.coerceAtLeast(0L)
