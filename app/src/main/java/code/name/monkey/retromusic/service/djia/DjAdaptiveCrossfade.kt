@@ -74,45 +74,42 @@ object DjAdaptiveCrossfade {
                 enabled = true,
                 fadeInMs = fade,
                 fadeOutMs = fade,
-                reason = "sin marcadores o confianza baja (${markers?.confidence?.toString() ?: "n/a"}): fade por defecto ${fade} ms"
+                reason = "sin marcadores o confianza baja: fade por defecto ${fade} ms"
             )
         }
 
+        var fadeIn = fade
+        var fadeOut = fade
+
         // Si la pista empieza con silencio largo, el fade-in puede ser más corto
         // porque el audio ya comienza suave: no hay nada que "suavizar" al inicio.
-        val fadeIn = if (markers.introMs >= SILENCE_SHORTEN_THRESHOLD_MS) {
-            fade.coerceAtLeast(MIN_FADE_MS).coerceAtMost(fade / 2)
-        } else {
-            fade
+        if (markers.introMs >= SILENCE_SHORTEN_THRESHOLD_MS) {
+            fadeIn = (fadeIn / 2).coerceAtLeast(MIN_FADE_MS)
         }
 
         // Si la pista termina con silencio largo, el fade-out puede ser más corto.
-        val fadeOut = if (markers.outroMs >= SILENCE_SHORTEN_THRESHOLD_MS) {
-            fade.coerceAtLeast(MIN_FADE_MS).coerceAtMost(fade / 2)
-        } else {
-            fade
+        if (markers.outroMs >= SILENCE_SHORTEN_THRESHOLD_MS) {
+            fadeOut = (fadeOut / 2).coerceAtLeast(MIN_FADE_MS)
         }
 
         // Silencios internos frecuentes: pista con muchos pauses; usar fade más corto
         // para no dejar silencio excesivo entre tracks, pero nunca por debajo del mínimo.
-        val internalCount = markers.internalSilences.size
-        val adjusted = if (internalCount >= 3 && markers.confidence >= MIN_CONFIDENCE) {
-            (fade * 0.75).toLong().coerceAtLeast(MIN_FADE_MS)
-        } else {
-            fade
+        if (markers.internalSilences.size >= 3 && markers.confidence >= MIN_CONFIDENCE) {
+            val internalFade = (fade * 0.75).toLong().coerceAtLeast(MIN_FADE_MS)
+            fadeIn = internalFade
+            fadeOut = internalFade
         }
 
-        val finalFadeIn = fadeIn.coerceAtLeast(MIN_FADE_MS).coerceAtMost(MAX_FADE_MS)
-        val finalFadeOut = fadeOut.coerceAtLeast(MIN_FADE_MS).coerceAtMost(MAX_FADE_MS)
-        val finalAdjusted = adjusted.coerceAtLeast(MIN_FADE_MS).coerceAtMost(MAX_FADE_MS)
+        fadeIn = fadeIn.coerceAtMost(MAX_FADE_MS)
+        fadeOut = fadeOut.coerceAtMost(MAX_FADE_MS)
 
         return CrossfadePlan(
             enabled = true,
-            fadeInMs = finalFadeIn,
-            fadeOutMs = finalFadeOut,
+            fadeInMs = fadeIn,
+            fadeOutMs = fadeOut,
             reason = "introMs=${markers.introMs}ms outroMs=${markers.outroMs}ms " +
                 "internalSilences=${markers.internalSilences.size} confidence=${markers.confidence} " +
-                "-> in=${finalFadeIn}ms out=${finalFadeOut}ms (ajustado=${finalAdjusted}ms)"
+                "-> in=${fadeIn}ms out=${fadeOut}ms"
         )
     }
 }
