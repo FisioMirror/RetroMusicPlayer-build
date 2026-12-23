@@ -7,14 +7,19 @@
     <string name="stats_health_analyzing">Analizando…</string>
     <string name="stats_health_ready">Listo.</string>
 
-    <string name="stats_health_result">
-        Total de canciones: %1$d
+    <string name="stats_health_result">Total de canciones: %1$d
 Sin año: %2$d
 Duplicados (título + artista): %3$d
-    </string>
+Sin metadatos completos (título/artista/álbum/año/género): %4$d
+Sin género: %5$d
+Sin BPM: %6$d
+Sin letra: %7$d
+Sin portada: %8$d
+Archivos no legibles: %9$d</string>
 
     <string name="stats_health_note">
-        Solo se usan los campos de la canción (título, artista, año). No se leen etiquetas de
-        audio ni se modifica nada.
+        Solo lee etiquetas de audio (título, artista, álbum, año, género, BPM, letra y portada)
+        en modo lectura; no modifica ni elimina archivos. Las canciones del baúl privado no se
+        leen.
     </string>
 </resources>

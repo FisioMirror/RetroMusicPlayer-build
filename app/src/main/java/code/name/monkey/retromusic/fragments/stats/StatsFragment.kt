@@ -347,7 +347,13 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 R.string.stats_health_result,
                 report.totalSongs,
                 report.missingYear,
-                report.duplicateCount
+                report.duplicateCount,
+                report.missingMetadata,
+                report.missingGenre,
+                report.missingBpm,
+                report.missingLyrics,
+                report.missingCover,
+                report.unreadable
             )
             binding.btnAnalyzeHealth.isEnabled = true
         }

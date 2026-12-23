@@ -3,45 +3,60 @@
  *
  * Licensed under the GNU General Public License v3
  *
- * This is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * This is free software: you can redistribute it and/or modify it under the terms of the
+ * GNU General Public License as published by the Free Software Foundation, either version 3
+ * of the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
  */
 package code.name.monkey.retromusic.util
 
 import android.content.Context
-import java.io.File
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
+import java.io.File
 
 /**
- * Informe de "salud de la biblioteca" calculado **exclusivamente sobre los campos del modelo
- * [Song]**.
+ * Informe de "salud de la biblioteca".
  *
- * No lee etiquetas de audio ni toca el disco: se basa únicamente en los datos ya cargados en
- * memoria (título, artista, año). Las métricas que requerirían leer tags de archivo
- * (portada, letra, género, BPM) no son campos de [Song] y, por la regla 9 (solo lectura, sin
- * nuevas dependencias ni E/S de disco), se omiten intencionalmente.
+ * Las métricas de metadatos/letra/portada leen las etiquetas del archivo en modo SOLO LECTURA
+ * (`AudioFileIO.read(file).tag`; nunca `tagOrCreateDefault`) y las canciones del baúl privado
+ * se excluyen antes de tocar disco (no se descifran ni se leen).
  *
- * @param totalSongs total de canciones de la biblioteca (después de excluir el baúl privado).
- * @param missingYear canciones sin año (campo `year` <= 0).
- * @param duplicateCount copias duplicadas por título + artista, normalizados a minúsculas.
+ * @param totalSongs total de canciones de la biblioteca (sin el baúl privado).
+ * @param missingYear canciones con `year` <= 0 según el modelo [Song].
+ * @param duplicateCount copias sobrantes por título + artista normalizados a minúsculas.
+ * @param missingMetadata sin título/artista/álbum/año/género completos en el tag.
+ * @param missingLyrics sin letra embebida.
+ * @param missingCover sin portada embebida.
+ * @param missingGenre sin género en el tag.
+ * @param missingBpm sin BPM en el tag (o <= 0).
+ * @param unreadable archivos inexistentes/no legibles o con error al leer el tag.
  */
 data class LibraryHealthReport(
     val totalSongs: Int = 0,
     val missingYear: Int = 0,
     val duplicateCount: Int = 0,
+    val missingMetadata: Int = 0,
+    val missingLyrics: Int = 0,
+    val missingCover: Int = 0,
+    val missingGenre: Int = 0,
+    val missingBpm: Int = 0,
+    val unreadable: Int = 0,
 )
 
 /**
- * Escanea la biblioteca y devuelve un [LibraryHealthReport].
- *
- * La ejecución es apta para corrutinas: llámala desde
- * `withContext(Dispatchers.IO)` (o dentro de un `lifecycleScope.launch` que haga ese cambio de
- * hilo). No modifica tags, archivos ni DB.
+ * Escanea la biblioteca y devuelve un [LibraryHealthReport]. Solo lectura: no modifica tags,
+ * archivos ni la base de datos. Cambia a [Dispatchers.IO] por su cuenta y es cancelable.
  *
  * @param context contexto de la app (se usa solo para identificar canciones del baúl privado).
  * @param songs lista de canciones ya cargada (p. ej. `songRepository.songs()`).
@@ -63,5 +78,62 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
             validSongs.map { Pair(it.title.lowercase(), it.artistName.lowercase()) }.toSet()
         val duplicateCount = total - distinctKeys.size
 
-        LibraryHealthReport(total, missingYear, duplicateCount)
+        var missingMetadata = 0
+        var missingLyrics = 0
+        var missingCover = 0
+        var missingGenre = 0
+        var missingBpm = 0
+        var unreadable = 0
+
+        for (song in validSongs) {
+            currentCoroutineContext().ensureActive()
+            val file = File(song.data)
+            if (!file.isFile || !file.canRead()) {
+                unreadable++
+                continue
+            }
+            try {
+                // Regla 9: lectura pura. `tag` (no `tagOrCreateDefault`) no crea ni modifica nada.
+                val tag = AudioFileIO.read(file).tag
+                if (tag == null) {
+                    missingMetadata++
+                    missingLyrics++
+                    missingCover++
+                    missingGenre++
+                    missingBpm++
+                    continue
+                }
+                val title = runCatching { tag.getFirst(FieldKey.TITLE) }.getOrNull()
+                val artist = runCatching { tag.getFirst(FieldKey.ARTIST) }.getOrNull()
+                val album = runCatching { tag.getFirst(FieldKey.ALBUM) }.getOrNull()
+                val year = runCatching { tag.getFirst(FieldKey.YEAR) }.getOrNull()
+                val genre = runCatching { tag.getFirst(FieldKey.GENRE) }.getOrNull()
+                if (listOf(title, artist, album, year, genre).any { it.isNullOrBlank() }) {
+                    missingMetadata++
+                }
+                if (genre.isNullOrBlank()) missingGenre++
+                val bpm = runCatching { tag.getFirst(FieldKey.BPM) }.getOrNull()
+                    ?.trim()?.toIntOrNull() ?: 0
+                if (bpm <= 0) missingBpm++
+                val lyrics = runCatching { tag.getFirst(FieldKey.LYRICS) }.getOrNull()
+                if (lyrics.isNullOrBlank()) missingLyrics++
+                if (runCatching { tag.firstArtwork }.getOrNull() == null) missingCover++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                unreadable++
+            }
+        }
+
+        LibraryHealthReport(
+            totalSongs = total,
+            missingYear = missingYear,
+            duplicateCount = duplicateCount,
+            missingMetadata = missingMetadata,
+            missingLyrics = missingLyrics,
+            missingCover = missingCover,
+            missingGenre = missingGenre,
+            missingBpm = missingBpm,
+            unreadable = unreadable,
+        )
     }
