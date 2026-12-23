@@ -6,7 +6,6 @@
 package code.name.monkey.retromusic.activities
 
 import android.os.Bundle
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
@@ -20,7 +19,6 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityAppActivityBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.repository.AppActivityEntry
-import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -39,7 +37,7 @@ class AppActivityActivity : AppCompatActivity() {
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.app_activity_title)
+        supportActionBar?.title = getString(R.string.ux1_activity_title)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.listActivity.adapter = adapter
         binding.btnMarkRead.setOnClickListener { markAllRead() }
@@ -67,12 +65,12 @@ class AppActivityActivity : AppCompatActivity() {
             } catch (e: IOException) {
                 binding.tvEmpty.visibility = View.VISIBLE
                 binding.listActivity.visibility = View.GONE
-                binding.tvEmpty.text = getString(R.string.app_activity_load_error)
+                binding.tvEmpty.text = getString(R.string.ux1_activity_load_error)
                 binding.btnMarkRead.isEnabled = false
                 binding.btnClear.isEnabled = true
                 Toast.makeText(
                     this@AppActivityActivity,
-                    R.string.app_activity_load_error,
+                    R.string.ux1_activity_load_error,
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -87,7 +85,7 @@ class AppActivityActivity : AppCompatActivity() {
             } catch (e: IOException) {
                 Toast.makeText(
                     this@AppActivityActivity,
-                    R.string.app_activity_save_error,
+                    R.string.ux1_activity_save_error,
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -96,8 +94,8 @@ class AppActivityActivity : AppCompatActivity() {
 
     private fun confirmClear() {
         MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.app_activity_clear)
-            .setMessage(R.string.app_activity_clear_confirm)
+            .setTitle(R.string.ux1_activity_clear)
+            .setMessage(R.string.ux1_activity_clear_confirm)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 lifecycleScope.launch {
@@ -107,7 +105,7 @@ class AppActivityActivity : AppCompatActivity() {
                     } catch (e: IOException) {
                         Toast.makeText(
                             this@AppActivityActivity,
-                            R.string.app_activity_save_error,
+                            R.string.ux1_activity_save_error,
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -136,18 +134,17 @@ class AppActivityActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val entry = entries[position]
-            holder.title.text = holder.itemView.context.getString(entry.kind.titleRes)
+            val display = present(entry)
+            val time = formatRelativeTimestamp(entry.createdAt)
+            val ctx = holder.itemView.context
+            // Título: custom si lo tiene, fallback por kind. Detalle idem, con la hora relativa.
+            holder.title.text = display.customTitle.takeIf(String::isNotBlank)
+                ?: ctx.getString(display.titleRes)
+            holder.detail.text = display.customDetail.takeIf(String::isNotBlank)
+                ?: "${ctx.getString(display.detailRes)} · $time"
             holder.title.setTypeface(
                 holder.title.typeface,
                 if (entry.read) android.graphics.Typeface.NORMAL else android.graphics.Typeface.BOLD
-            )
-            holder.detail.text = holder.itemView.context.getString(
-                entry.kind.detailRes,
-                DateUtils.getRelativeTimeSpanString(
-                    entry.createdAt,
-                    System.currentTimeMillis(),
-                    DateUtils.MINUTE_IN_MILLIS
-                )
             )
         }
 
@@ -162,27 +159,3 @@ class AppActivityActivity : AppCompatActivity() {
             android.content.Intent(context, AppActivityActivity::class.java)
     }
 }
-
-private val AppActivityKind.titleRes: Int
-    get() = when (this) {
-        AppActivityKind.DJ_ANALYSIS_COMPLETED -> R.string.app_activity_analysis_complete_title
-        AppActivityKind.DJ_ANALYSIS_FAILED -> R.string.app_activity_analysis_failed_title
-        AppActivityKind.METADATA_SUGGESTION_READY -> R.string.app_activity_metadata_ready_title
-        AppActivityKind.ENRICHMENT_FAILED -> R.string.app_activity_enrichment_failed_title
-        AppActivityKind.ENRICHMENT_NO_MATCH -> R.string.app_activity_enrichment_no_match_title
-        AppActivityKind.ARTIST_MISMATCH_SUGGESTED -> R.string.app_activity_artist_mismatch_title
-        AppActivityKind.MODEL_DOWNLOAD_COMPLETED -> R.string.app_activity_model_download_complete_title
-        AppActivityKind.MODEL_DOWNLOAD_FAILED -> R.string.app_activity_model_download_failed_title
-    }
-
-private val AppActivityKind.detailRes: Int
-    get() = when (this) {
-        AppActivityKind.DJ_ANALYSIS_COMPLETED -> R.string.app_activity_analysis_complete_detail
-        AppActivityKind.DJ_ANALYSIS_FAILED -> R.string.app_activity_analysis_failed_detail
-        AppActivityKind.METADATA_SUGGESTION_READY -> R.string.app_activity_metadata_ready_detail
-        AppActivityKind.ENRICHMENT_FAILED -> R.string.app_activity_enrichment_failed_detail
-        AppActivityKind.ENRICHMENT_NO_MATCH -> R.string.app_activity_enrichment_no_match_detail
-        AppActivityKind.ARTIST_MISMATCH_SUGGESTED -> R.string.app_activity_artist_mismatch_detail
-        AppActivityKind.MODEL_DOWNLOAD_COMPLETED -> R.string.app_activity_model_download_complete_detail
-        AppActivityKind.MODEL_DOWNLOAD_FAILED -> R.string.app_activity_model_download_failed_detail
-    }

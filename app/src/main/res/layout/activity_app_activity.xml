@@ -9,7 +9,7 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        app:title="@string/app_activity_title" />
+        app:title="@string/ux1_activity_title" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -24,7 +24,7 @@
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/app_activity_mark_read" />
+            android:text="@string/ux1_activity_mark_read" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_clear"
@@ -32,7 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="@string/app_activity_clear" />
+            android:text="@string/ux1_activity_clear" />
     </LinearLayout>
 
     <TextView
@@ -42,7 +42,7 @@
         android:layout_weight="1"
         android:gravity="center"
         android:padding="24dp"
-        android:text="@string/app_activity_empty"
+        android:text="@string/ux1_activity_empty"
         android:textAppearance="?attr/textAppearanceBodyLarge"
         android:visibility="gone" />
 

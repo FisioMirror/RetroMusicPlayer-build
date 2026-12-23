@@ -121,6 +121,41 @@ class LlmDjAdapter {
         }
     }
 
+    /**
+     * Completa [prompt] con el modelo LLM local (Plan A o B) y devuelve el texto crudo.
+     *
+     * Se usa para la narrativa opcional de bloques (DJ-B1 v2): si no hay contexto,
+     * está activo [PreferenceUtil.djIaLowRam], no hay pack instalado, no se puede cargar
+     * el modelo o falla la completada, devuelve `null` y el caller cae en plantilla v1.
+     * Nunca lanza hacia el caller.
+     */
+    suspend fun completeRaw(prompt: String): String? = withContext(Dispatchers.Default) {
+        try {
+            val ctx = appContext
+                ?: return@withContext null
+            if (runCatching { PreferenceUtil.djIaLowRam }.getOrDefault(false)) {
+                return@withContext null
+            }
+            val manager = LlmPackManager(ctx)
+            val ram = freeRamBytes(ctx)
+            val pack = when {
+                ram >= MIN_RAM_PRIMARY_BYTES -> manager.installedPack()
+                ram >= MIN_RAM_PLAN_B_BYTES -> manager.installedFallbackPack()
+                else -> null
+            } ?: return@withContext null
+            val active = loadOrReuse(pack) ?: return@withContext null
+            val result = Llama.complete(
+                model = active,
+                prompt = prompt,
+                systemPrompt = BLOCK_NARRATE_SYSTEM_PROMPT,
+                maxTokens = BLOCK_MAX_TOKENS
+            )
+            result.text
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Libera la memoria nativa del modelo. Idempotente y no bloqueante. */
     fun release() {
         if (!modelMutex.tryLock()) return // hay una carga en curso; se liberará luego
@@ -244,6 +279,12 @@ class LlmDjAdapter {
         const val MAX_TOKENS = 96
         const val MAX_LYRICS_CHARS = 1200
         const val MAX_TITLE_CHARS = 120
+
+        /** System prompt ultra-corto para nombrar un bloque de mezcla (DJ-B1 v2). */
+        const val BLOCK_NARRATE_SYSTEM_PROMPT =
+            "Eres un DJ. Respondé SOLO una línea: TÍTULO | JUSTIFICACIÓN. Sin explicaciones."
+        /** Tokens máximos para la narración de un bloque: basta con una línea corta. */
+        const val BLOCK_MAX_TOKENS = 48
 
         // 8 GB físicos: el swap NO cuenta. Umbrales conservadores para no
         // dejar al sistema sin memoria durante llama_init + KV cache.

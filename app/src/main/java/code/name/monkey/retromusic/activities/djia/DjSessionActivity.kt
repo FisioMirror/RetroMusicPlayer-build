@@ -57,6 +57,7 @@ import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.djia.SilenceEdgeMerger
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
+import code.name.monkey.retromusic.service.djia.BlockNarratorLlm
 import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.DjBlockNarrator
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
@@ -109,6 +110,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val djAdapter by inject<LlmDjAdapter>()
     private val statsRepository by inject<StatsRepository>()
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
@@ -358,6 +360,8 @@ class DjSessionActivity : AppCompatActivity() {
             // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
             // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;
             // el narrador la trata como neutra y nunca rompe la narrativa.
+            // DJ-B1 v2: se intenta el LLM local (si está instalado y no hay modo bajo RAM)
+            // con timeout corto en Dispatchers.IO; ante cualquier fallo cae en plantilla v1.
             val currentYear = Calendar.getInstance().get(Calendar.YEAR)
             val deepCutIds = inputs.candidates
                 .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
@@ -367,16 +371,18 @@ class DjSessionActivity : AppCompatActivity() {
                 .filter { it.year > 0 && it.year <= currentYear - 10 }
                 .map { it.id }
                 .toSet()
-            blockNarratives = result.blocks.mapIndexed { _, block ->
-                val facts = DjBlockNarrator.factsFrom(
-                    block = block,
-                    phase = block.phase,
-                    featuresBySongId = inputs.features,
-                    deepCutIds = deepCutIds,
-                    throwbackIds = throwbackIds,
-                    dayPart = null
-                )
-                DjBlockNarrator.narrate(facts)
+            blockNarratives = withContext(Dispatchers.IO) {
+                result.blocks.mapIndexed { _, block ->
+                    val facts = DjBlockNarrator.factsFrom(
+                        block = block,
+                        phase = block.phase,
+                        featuresBySongId = inputs.features,
+                        deepCutIds = deepCutIds,
+                        throwbackIds = throwbackIds,
+                        dayPart = null
+                    )
+                    narrateBlock(facts)
+                }
             }
             adapter.submit(result.blocks) { block, index ->
                 val narrative = blockNarratives.getOrNull(index)
@@ -446,6 +452,17 @@ class DjSessionActivity : AppCompatActivity() {
                 rescuePlan = null
             }
         }
+    }
+
+    /**
+     * DJ-B1 v2: narrativa de un bloque intentando el LLM local con timeout corto; ante
+     * cualquier fallo (pack ausente, bajo RAM, timeout, salida no parseable) cae en plantilla
+     * v1. Nunca lanza: [BlockNarratorLlm.narrate] ya gestiona el fallback.
+     */
+    private suspend fun narrateBlock(
+        facts: DjBlockNarrator.BlockFacts
+    ): DjBlockNarrator.BlockNarrative = BlockNarratorLlm.narrate(facts) { blockFacts ->
+        djAdapter.completeRaw(BlockNarratorLlm.buildLlmPrompt(blockFacts))
     }
 
     /**

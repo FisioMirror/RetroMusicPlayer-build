@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      UX1 — Bandeja de actividad dentro de la app.
+      Strings con prefijo ux1_ para no colisionar con strings.xml (que se conserva intacto).
+    -->
+
+    <!-- Chrome de la pantalla -->
+    <string name="ux1_activity_title">Actividad</string>
+    <string name="ux1_activity_empty">Todavía no hay actividad reciente.</string>
+    <string name="ux1_activity_mark_read">Marcar leídas</string>
+    <string name="ux1_activity_clear">Borrar historial</string>
+    <string name="ux1_activity_clear_confirm">Se borrará el historial local de actividad. Esta acción no afecta tu música ni tus etiquetas.</string>
+    <string name="ux1_activity_load_error">No se pudo leer el historial de actividad.</string>
+    <string name="ux1_activity_save_error">No se pudo actualizar el historial de actividad.</string>
+
+    <!-- Títulos y detalles por tipo de operación (fallback de la bandeja) -->
+    <string name="ux1_activity_dj_analysis_complete_title">Análisis DJ completado</string>
+    <string name="ux1_activity_dj_analysis_complete_detail">El análisis de audio terminó</string>
+
+    <string name="ux1_activity_dj_analysis_failed_title">Análisis DJ incompleto</string>
+    <string name="ux1_activity_dj_analysis_failed_detail">No se pudo completar el análisis de audio</string>
+
+    <string name="ux1_activity_metadata_suggestion_ready_title">Sugerencia de metadata lista</string>
+    <string name="ux1_activity_metadata_suggestion_ready_detail">Hay una sugerencia disponible en el editor</string>
+
+    <string name="ux1_activity_enrichment_failed_title">No se pudo completar el enriquecimiento</string>
+    <string name="ux1_activity_enrichment_failed_detail">Probá otra fuente local u online</string>
+
+    <string name="ux1_activity_enrichment_no_match_title">Sin coincidencias nuevas</string>
+    <string name="ux1_activity_enrichment_no_match_detail">Podés intentar con otra fuente o revisar los tags manualmente</string>
+
+    <string name="ux1_activity_artist_mismatch_suggested_title">Posible artista incorrecto</string>
+    <string name="ux1_activity_artist_mismatch_suggested_detail">Una identificación por huella ofrece una alternativa para revisar</string>
+
+    <string name="ux1_activity_model_download_complete_title">Modelo de IA listo</string>
+    <string name="ux1_activity_model_download_complete_detail">La descarga terminó y el modelo está disponible</string>
+
+    <string name="ux1_activity_model_download_failed_title">No se pudo descargar el modelo</string>
+    <string name="ux1_activity_model_download_failed_detail">Revisá la conexión o el espacio e intentá de nuevo</string>
+</resources>

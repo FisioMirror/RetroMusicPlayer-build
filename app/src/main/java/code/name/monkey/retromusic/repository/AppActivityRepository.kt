@@ -30,16 +30,28 @@ enum class AppActivityKind {
     MODEL_DOWNLOAD_FAILED
 }
 
+/**
+ * Entrada de actividad de la aplicación.
+ *
+ * [title] y [detail] son etiquetas genéricas de la operación (título y detalle contextuales)
+ * para mostrar en la bandeja de actividad. Nunca se persisten rutas de archivo, títulos de
+ * canciones, artistas ni metadata de usuario. Ambos son nulos para entradas grabadas con la
+ * firma histórica [record(kind)] o para entradas viejas del JSON; en ese caso el display hace
+ * fallback por [AppActivityKind].
+ */
 data class AppActivityEntry(
     val id: String,
     val kind: AppActivityKind,
     val createdAt: Long,
-    val read: Boolean
+    val read: Boolean,
+    val title: String? = null,
+    val detail: String? = null
 )
 
 /**
- * Local, bounded activity history. Entries store only a fixed event kind and timestamp;
- * user metadata, file paths, and vault details are never persisted here.
+ * Local, bounded activity history. Las entradas guardan el tipo de evento, marca de tiempo y
+ * etiquetas genéricas de visualización (título/detalle). Nunca se persisten rutas de archivo,
+ * títulos de canciones, artistas ni metadata de usuario.
  */
 class AppActivityRepository(context: Context) {
     private val file = AtomicFile(
@@ -47,13 +59,21 @@ class AppActivityRepository(context: Context) {
     )
     private val mutex = Mutex()
 
-    suspend fun record(kind: AppActivityKind): AppActivityEntry = withContext(Dispatchers.IO) {
+    suspend fun record(kind: AppActivityKind): AppActivityEntry = record(kind, null, null)
+
+    suspend fun record(
+        kind: AppActivityKind,
+        title: String?,
+        detail: String?,
+    ): AppActivityEntry = withContext(Dispatchers.IO) {
         mutex.withLock {
             val entry = AppActivityEntry(
                 id = UUID.randomUUID().toString(),
                 kind = kind,
                 createdAt = System.currentTimeMillis(),
-                read = false
+                read = false,
+                title = title,
+                detail = detail
             )
             write((listOf(entry) + readEntries()).take(MAX_ENTRIES))
             entry
@@ -90,11 +110,17 @@ class AppActivityRepository(context: Context) {
                 val createdAt = item.optLong("created_at", -1L)
                     .takeIf { it > 0L }
                     ?: return@mapNotNull null
+                // Entradas viejas del JSON no tienen "title"/"detail": se leen como nulos
+                // y el display resuelve el fallback por [kind].
+                val title = item.optString("title").takeIf(String::isNotBlank)
+                val detail = item.optString("detail").takeIf(String::isNotBlank)
                 AppActivityEntry(
                     id = id,
                     kind = kind,
                     createdAt = createdAt,
-                    read = item.optBoolean("read", false)
+                    read = item.optBoolean("read", false),
+                    title = title,
+                    detail = detail
                 )
             }.sortedByDescending(AppActivityEntry::createdAt).take(MAX_ENTRIES)
         } catch (e: FileNotFoundException) {
@@ -107,13 +133,14 @@ class AppActivityRepository(context: Context) {
     private fun write(entries: List<AppActivityEntry>) {
         val json = JSONArray().apply {
             entries.forEach { entry ->
-                put(
-                    JSONObject()
-                        .put("id", entry.id)
-                        .put("kind", entry.kind.name)
-                        .put("created_at", entry.createdAt)
-                        .put("read", entry.read)
-                )
+                val obj = JSONObject()
+                    .put("id", entry.id)
+                    .put("kind", entry.kind.name)
+                    .put("created_at", entry.createdAt)
+                    .put("read", entry.read)
+                entry.title?.let { obj.put("title", it) }
+                entry.detail?.let { obj.put("detail", it) }
+                put(obj)
             }
         }
         var output: java.io.FileOutputStream? = null
