@@ -38,6 +38,7 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.RetroColorUtil
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
@@ -45,6 +46,18 @@ import com.bumptech.glide.request.transition.Transition
 
 class AppWidgetSmall : BaseAppWidget() {
     private var target: Target<BitmapPaletteWrapper>? = null // for cancellation
+
+    /**
+     * Devuelve el color de acento del tema cuando [PreferenceUtil.widgetAccentTint] está activa;
+     * de lo contrario el color secundario de texto según el brillo del tema (`dark`).
+     * Con la preferencia desactivada (default) el comportamiento es idéntico al actual.
+     */
+    private fun accentOrSecondaryTextColor(context: Context, dark: Boolean): Int =
+        if (PreferenceUtil.widgetAccentTint) {
+            RetroColorUtil.getMD3AccentColor(context)
+        } else {
+            MaterialValueHelper.getSecondaryTextColor(context, dark)
+        }
 
     /**
      * Initialize given widgets to default state, where we launch Music on default click and hide
@@ -59,7 +72,7 @@ class AppWidgetSmall : BaseAppWidget() {
             R.id.button_next,
             context.getTintedDrawable(
                 R.drawable.ic_skip_next,
-                MaterialValueHelper.getSecondaryTextColor(context, true)
+                accentOrSecondaryTextColor(context, true)
             ).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
@@ -67,7 +80,7 @@ class AppWidgetSmall : BaseAppWidget() {
 
             context.getTintedDrawable(
                 R.drawable.ic_skip_previous,
-                MaterialValueHelper.getSecondaryTextColor(context, true)
+                accentOrSecondaryTextColor(context, true)
             ).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
@@ -75,7 +88,7 @@ class AppWidgetSmall : BaseAppWidget() {
 
             context.getTintedDrawable(
                 R.drawable.ic_play_arrow_white_32dp,
-                MaterialValueHelper.getSecondaryTextColor(context, true)
+                accentOrSecondaryTextColor(context, true)
             ).toBitmap()
         )
 
@@ -138,7 +151,7 @@ class AppWidgetSmall : BaseAppWidget() {
                         update(
                             resource.bitmap, palette.getVibrantColor(
                                 palette.getMutedColor(
-                                    MaterialValueHelper.getSecondaryTextColor(
+                                    accentOrSecondaryTextColor(
                                         service, true
                                     )
                                 )
@@ -148,11 +161,11 @@ class AppWidgetSmall : BaseAppWidget() {
 
                     override fun onLoadFailed(errorDrawable: Drawable?) {
                         super.onLoadFailed(errorDrawable)
-                        update(null, MaterialValueHelper.getSecondaryTextColor(service, true))
+                        update(null, accentOrSecondaryTextColor(service, true))
                     }
 
                     override fun onLoadCleared(placeholder: Drawable?) {
-                        update(null, MaterialValueHelper.getSecondaryTextColor(service, true))
+                        update(null, accentOrSecondaryTextColor(service, true))
                     }
 
                     private fun update(bitmap: Bitmap?, color: Int) {

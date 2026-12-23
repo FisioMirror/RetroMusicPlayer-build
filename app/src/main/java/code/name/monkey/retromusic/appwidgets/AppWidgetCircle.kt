@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.RetroColorUtil
 import code.name.monkey.retromusic.util.RetroUtil
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
@@ -47,6 +48,18 @@ class AppWidgetCircle : BaseAppWidget() {
     private var target: Target<BitmapPaletteWrapper>? = null // for cancellation
 
     /**
+     * Devuelve el color de acento del tema cuando [PreferenceUtil.widgetAccentTint] está activa;
+     * de lo contrario el color secundario de texto según el brillo del tema (`dark`).
+     * Con la preferencia desactivada (default) el comportamiento es idéntico al actual.
+     */
+    private fun accentOrSecondaryTextColor(context: Context, dark: Boolean): Int =
+        if (PreferenceUtil.widgetAccentTint) {
+            RetroColorUtil.getMD3AccentColor(context)
+        } else {
+            MaterialValueHelper.getSecondaryTextColor(context, dark)
+        }
+
+    /**
      * Initialize given widgets to default state, where we launch Music on default click and hide
      * actions if service not running.
      */
@@ -54,7 +67,7 @@ class AppWidgetCircle : BaseAppWidget() {
         val appWidgetView = RemoteViews(context.packageName, R.layout.app_widget_circle)
 
         appWidgetView.setImageViewResource(R.id.image, R.drawable.default_audio_art)
-        val secondaryColor = MaterialValueHelper.getSecondaryTextColor(context, true)
+        val secondaryColor = accentOrSecondaryTextColor(context, true)
         appWidgetView.setImageViewBitmap(
             R.id.button_toggle_play_pause,
             context.getTintedDrawable(
@@ -83,7 +96,7 @@ class AppWidgetCircle : BaseAppWidget() {
             R.id.button_toggle_play_pause,
             service.getTintedDrawable(
                 playPauseRes,
-                MaterialValueHelper.getSecondaryTextColor(service, true)
+                accentOrSecondaryTextColor(service, true)
             ).toBitmap()
         )
         service.isCurrentFavorite { isFavorite ->
@@ -93,7 +106,7 @@ class AppWidgetCircle : BaseAppWidget() {
                 R.id.button_toggle_favorite,
                 service.getTintedDrawable(
                     favoriteRes,
-                    MaterialValueHelper.getSecondaryTextColor(service, true)
+                    accentOrSecondaryTextColor(service, true)
                 ).toBitmap()
             )
 
@@ -124,7 +137,7 @@ class AppWidgetCircle : BaseAppWidget() {
                             update(
                                 resource.bitmap, palette.getVibrantColor(
                                     palette.getMutedColor(
-                                        MaterialValueHelper.getSecondaryTextColor(
+                                        accentOrSecondaryTextColor(
                                             service, true
                                         )
                                     )
@@ -134,7 +147,7 @@ class AppWidgetCircle : BaseAppWidget() {
 
                         override fun onLoadFailed(errorDrawable: Drawable?) {
                             super.onLoadFailed(errorDrawable)
-                            update(null, MaterialValueHelper.getSecondaryTextColor(service, true))
+                            update(null, accentOrSecondaryTextColor(service, true))
                         }
 
                         private fun update(bitmap: Bitmap?, color: Int) {

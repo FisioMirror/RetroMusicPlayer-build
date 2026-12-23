@@ -35,6 +35,7 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.RetroColorUtil
 import code.name.monkey.retromusic.util.RetroUtil
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
@@ -43,6 +44,18 @@ import com.bumptech.glide.request.transition.Transition
 
 class AppWidgetBig : BaseAppWidget() {
     private var target: Target<Bitmap>? = null // for cancellation
+
+    /**
+     * Devuelve el color de acento del tema cuando [PreferenceUtil.widgetAccentTint] está activa;
+     * de lo contrario el color primario/segundario de texto según el brillo del tema (`dark`).
+     * Con la preferencia desactivada (default) el comportamiento es idéntico al actual.
+     */
+    private fun accentOrPrimaryTextColor(context: Context, dark: Boolean): Int =
+        if (PreferenceUtil.widgetAccentTint) {
+            RetroColorUtil.getMD3AccentColor(context)
+        } else {
+            MaterialValueHelper.getPrimaryTextColor(context, dark)
+        }
 
     /**
      * Initialize given widgets to default state, where we launch Music on default click and hide
@@ -61,21 +74,21 @@ class AppWidgetBig : BaseAppWidget() {
         appWidgetView.setImageViewBitmap(
             R.id.button_next, context.getTintedDrawable(
                 R.drawable.ic_skip_next,
-                MaterialValueHelper.getPrimaryTextColor(context, false)
+                accentOrPrimaryTextColor(context, false)
             ).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
             R.id.button_prev,
             context.getTintedDrawable(
                 R.drawable.ic_skip_previous,
-                MaterialValueHelper.getPrimaryTextColor(context, false)
+                accentOrPrimaryTextColor(context, false)
             ).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
             R.id.button_toggle_play_pause,
             context.getTintedDrawable(
                 R.drawable.ic_play_arrow_white_32dp,
-                MaterialValueHelper.getPrimaryTextColor(context, false)
+                accentOrPrimaryTextColor(context, false)
             ).toBitmap()
         )
 
@@ -112,7 +125,7 @@ class AppWidgetBig : BaseAppWidget() {
             )
         }
 
-        val primaryColor = MaterialValueHelper.getPrimaryTextColor(service, false)
+        val primaryColor = accentOrPrimaryTextColor(service, false)
         // Set correct drawable for pause state
         val playPauseRes =
             if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow_white_32dp

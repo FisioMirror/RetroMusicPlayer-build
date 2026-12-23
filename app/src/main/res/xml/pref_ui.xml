@@ -159,5 +159,12 @@
             android:layout="@layout/list_item_view_switch"
             android:summary="@string/notification_compact_style_summary"
             android:title="@string/notification_compact_style_title" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="widget_accent_tint"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/widgets_accent_tint_summary"
+            android:title="@string/widgets_accent_tint_title" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 </androidx.preference.PreferenceScreen>

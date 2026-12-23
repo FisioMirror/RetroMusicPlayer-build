@@ -31,6 +31,7 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.RetroColorUtil
 
 class AppWidgetText : BaseAppWidget() {
     override fun defaultAppWidget(context: Context, appWidgetIds: IntArray) {
@@ -38,35 +39,39 @@ class AppWidgetText : BaseAppWidget() {
 
         appWidgetView.setImageViewBitmap(
             R.id.button_next,
-            context.getTintedDrawable(R.drawable.ic_skip_next, ContextCompat.getColor(
-                context, code.name.monkey.appthemehelper.R.color.md_white_1000
-            )).toBitmap()
+            context.getTintedDrawable(R.drawable.ic_skip_next, accentOrWhiteColor(context)).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
             R.id.button_prev,
-            context.getTintedDrawable(R.drawable.ic_skip_previous, ContextCompat.getColor(
-                context, code.name.monkey.appthemehelper.R.color.md_white_1000
-            )
-            ).toBitmap()
+            context.getTintedDrawable(R.drawable.ic_skip_previous, accentOrWhiteColor(context)).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
             R.id.button_toggle_play_pause,
-            context.getTintedDrawable(R.drawable.ic_play_arrow_white_32dp, ContextCompat.getColor(
-                context, code.name.monkey.appthemehelper.R.color.md_white_1000
-            )
-            ).toBitmap()
+            context.getTintedDrawable(R.drawable.ic_play_arrow_white_32dp, accentOrWhiteColor(context)).toBitmap()
         )
 
         appWidgetView.setTextColor(
-            R.id.title, ContextCompat.getColor(context, code.name.monkey.appthemehelper.R.color.md_white_1000)
+            R.id.title, accentOrWhiteColor(context)
         )
         appWidgetView.setTextColor(
-            R.id.text, ContextCompat.getColor(context, code.name.monkey.appthemehelper.R.color.md_white_1000)
+            R.id.text, accentOrWhiteColor(context)
         )
 
         linkButtons(context, appWidgetView)
         pushUpdate(context, appWidgetIds, appWidgetView)
     }
+
+    /**
+     * Devuelve el color de acento del tema cuando [PreferenceUtil.widgetAccentTint] está activa;
+     * de lo contrario el blanco original (`md_white_1000`) que usaba el widget.
+     * Con la preferencia desactivada (default) el comportamiento es idéntico al actual.
+     */
+    private fun accentOrWhiteColor(context: Context): Int =
+        if (PreferenceUtil.widgetAccentTint) {
+            RetroColorUtil.getMD3AccentColor(context)
+        } else {
+            ContextCompat.getColor(context, code.name.monkey.appthemehelper.R.color.md_white_1000)
+        }
 
     /**
      * Link up various button actions using [PendingIntent].
@@ -123,27 +128,20 @@ class AppWidgetText : BaseAppWidget() {
         else R.drawable.ic_play_arrow_white_32dp
         appWidgetView.setImageViewBitmap(
             R.id.button_toggle_play_pause,
-            service.getTintedDrawable(playPauseRes, ContextCompat.getColor(
-                service, code.name.monkey.appthemehelper.R.color.md_white_1000)
-            ).toBitmap()
+            service.getTintedDrawable(playPauseRes, accentOrWhiteColor(service)).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
             R.id.button_next,
             service.getTintedDrawable(
                 R.drawable.ic_skip_next,
-                ContextCompat.getColor(
-                    service,
-                    code.name.monkey.appthemehelper.R.color.md_white_1000
-                )
+                accentOrWhiteColor(service)
             ).toBitmap()
         )
         appWidgetView.setImageViewBitmap(
             R.id.button_prev,
             service.getTintedDrawable(
                 R.drawable.ic_skip_previous,
-                ContextCompat.getColor(
-                    service, code.name.monkey.appthemehelper.R.color.md_white_1000
-                )
+                accentOrWhiteColor(service)
             ).toBitmap()
         )
 

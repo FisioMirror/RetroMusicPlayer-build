@@ -109,6 +109,7 @@ import code.name.monkey.retromusic.TOGGLE_VOLUME
 import code.name.monkey.retromusic.USER_NAME
 import code.name.monkey.retromusic.WALLPAPER_ACCENT
 import code.name.monkey.retromusic.WHITELIST_MUSIC
+import code.name.monkey.retromusic.WIDGET_ACCENT_TINT
 import code.name.monkey.retromusic.extensions.getIntRes
 import code.name.monkey.retromusic.extensions.getStringOrDefault
 import code.name.monkey.retromusic.fragments.AlbumCoverStyle
@@ -885,6 +886,9 @@ object PreferenceUtil {
 
     val swipeDownToDismiss
         get() = sharedPreferences.getBoolean(SWIPE_DOWN_DISMISS, true)
+
+    /** Opt-in: tiñe los textos e íconos de los widgets con el color de acento del tema. Valor por defecto: false. */
+    val widgetAccentTint get() = sharedPreferences.getBoolean(WIDGET_ACCENT_TINT, false)
 }
 
 enum class CoverLyricsType {
