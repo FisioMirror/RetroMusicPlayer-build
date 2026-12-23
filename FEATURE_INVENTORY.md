@@ -29,7 +29,7 @@
 | B1 | Letras embebidas | USLT / `©lyr` | ✅ | TagFlow scripts | jaudiotagger | 928/1270 |
 | B2 | Letras sincronizadas | SYLT / LRC | ✅/🚧 | LRCLIB + parseo ID3 SYLT | Megalobiz, Musixmatch | Archivos `.lrc` y `FieldKey.LYRICS` funcionan. `LyricUtil.getEmbeddedSyncedLyrics` ahora lee frames `SYLT`, decodifica encoding y convierte timestamps a LRC; queda validar formatos reales en archivos |
 | B3 | Descarga online | `LyricsService.kt` sin usar | ✅ | LRCLIB | lyrics.ovh, Megalobiz | **Cableado 21-dic**: `LrclibService` + `MetadataRepository.fetchLyrics` + botón «Buscar metadatos» en `SongTagEditorActivity` (llena el campo de letra, distingue sincronizada/común, instrumental → `[Instrumental]`). **Auditado 21-dic**: `LyricsRestService` (makeitpersonal) existe sin inyectar en Koin; se usa `LrclibService` |
-| B4 | Edición manual | Letra normal y sincronizada | ✅ | Repo | — | Ya existe en RetroMusicPlayer |
+| B4 | Edición manual | Letra normal y sincronizada | ✅ | Repo | — | Ya existe en RetroMusicPlayer. **Ampliado 23-dic**: switch «Auto-scroll de letras» en Ajustes → Pantalla «Ahora suena» (`lyrics_auto_scroll`, **activado por defecto** para conservar el comportamiento previo; al desactivarlo la letra queda fija) y pausa de 3 s del desplazamiento al tocar/arrastrar (`CoverLrcView.updateTime` + `isAutoScrollPaused`) |
 | B5 | Traducciones | LRC con traducción | 💡 | NetEase (experimental) | — | Legalidad dudosa |
 
 ## C. Identificación de audio

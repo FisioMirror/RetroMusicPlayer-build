@@ -20,6 +20,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.os.Looper
+import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -34,6 +35,7 @@ import android.widget.Scroller
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.withSave
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.*
 import java.io.File
 import java.lang.Runnable
@@ -75,6 +77,8 @@ class CoverLrcView @JvmOverloads constructor(
     private var isShowTimeline = false
     private var isTouching = false
     private var isFling = false
+    /** Hasta qué momento (uptimeMillis) está pausado el auto-scroll por interacción del usuario. */
+    private var mAutoScrollPausedUntil = 0L
     private var mTextGravity // 歌词显示位置，靠左/居中/靠右
             = 0
     private val hideTimelineRunnable = Runnable {
@@ -318,6 +322,10 @@ class CoverLrcView @JvmOverloads constructor(
         return mLrcEntryList.isNotEmpty()
     }
 
+    /** Devuelve true mientras el usuario esté tocando/scrolleando o dentro de la pausa tras soltar. */
+    private fun isAutoScrollPaused(): Boolean =
+        isTouching || isFling || SystemClock.uptimeMillis() < mAutoScrollPausedUntil
+
     fun updateTime(time: Long) {
         runOnUi {
             if (!hasLrc()) {
@@ -327,7 +335,9 @@ class CoverLrcView @JvmOverloads constructor(
             if (line != mCurrentLine) {
                 mCurrentLine = line
                 if (!isShowTimeline) {
-                    smoothScrollTo(line)
+                    if (PreferenceUtil.isLyricsAutoScroll && !isAutoScrollPaused()) {
+                        smoothScrollTo(line)
+                    }
                     animateCurrentTextSize()
                 } else {
                     invalidate()
@@ -420,6 +430,7 @@ class CoverLrcView @JvmOverloads constructor(
             || event.action == MotionEvent.ACTION_CANCEL
         ) {
             isTouching = false
+            mAutoScrollPausedUntil = SystemClock.uptimeMillis() + AUTO_SCROLL_PAUSE_MS
             if (hasLrc() && !isFling) {
                 adjustCenter()
                 postDelayed(hideTimelineRunnable, TIMELINE_KEEP_TIME)
@@ -574,6 +585,8 @@ class CoverLrcView @JvmOverloads constructor(
     companion object {
         private const val ADJUST_DURATION: Long = 100
         private const val TIMELINE_KEEP_TIME = 4 * DateUtils.SECOND_IN_MILLIS
+        /** Pausa del auto-scroll tras una interacción manual del usuario. */
+        private const val AUTO_SCROLL_PAUSE_MS: Long = 3 * DateUtils.SECOND_IN_MILLIS
     }
 
     init {

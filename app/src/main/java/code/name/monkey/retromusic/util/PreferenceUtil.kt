@@ -62,6 +62,7 @@ import code.name.monkey.retromusic.LAST_USED_TAB
 import code.name.monkey.retromusic.LIBRARY_CATEGORIES
 import code.name.monkey.retromusic.LOCALE_AUTO_STORE_ENABLED
 import code.name.monkey.retromusic.LOCK_SCREEN
+import code.name.monkey.retromusic.LYRICS_AUTO_SCROLL
 import code.name.monkey.retromusic.LYRICS_OPTIONS
 import code.name.monkey.retromusic.LYRICS_TYPE
 import code.name.monkey.retromusic.MANAGE_AUDIO_FOCUS
@@ -859,6 +860,8 @@ object PreferenceUtil {
 
     val lyricsScreenOn
         get() = sharedPreferences.getBoolean(SCREEN_ON_LYRICS, false)
+
+    val isLyricsAutoScroll get() = sharedPreferences.getBoolean(LYRICS_AUTO_SCROLL, true)
 
     val circlePlayButton
         get() = sharedPreferences.getBoolean(CIRCLE_PLAY_BUTTON, false)
