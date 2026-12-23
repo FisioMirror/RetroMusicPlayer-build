@@ -78,9 +78,16 @@ class AudioClusterTest {
 
     @Test
     fun temposMuyDistintosNoClusterizan() {
+        // Features neutras (salvo BPM): el score queda ~0.57 < 0.75 porque el BPM muy distinto
+        // es la única señal fuerte y las demás no aportan similitud.
+        fun neutralBpm(songId: Long, bpm: Int) = AudioCluster.trackVector(
+            songId = songId, title = "Song", artist = "Artist", durationMs = 200_000,
+            year = -1, bitrate = -1, bpm = bpm, energy = -1f, loudness = -999f,
+            key = "", mood = "", genre = ""
+        )
         val clusters = AudioCluster.cluster(listOf(
-            v(1, bpm = 60),
-            v(2, bpm = 160)
+            neutralBpm(1, 60),
+            neutralBpm(2, 160)
         ))
         assertTrue(clusters.isEmpty())
     }

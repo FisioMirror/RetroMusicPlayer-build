@@ -173,8 +173,9 @@ class SilenceDetectorTest {
 
     @Test
     fun umbralConfigurableCambiaLaClasificacion() {
-        // RMS ~ -29 dBFS (amplitud 0.05). Con umbral -20 y sin adaptativo no es silencio; con -10 sí.
-        val samples = toneSamples(2.0, amplitude = 0.05)
+        // RMS ~ -15 dBFS (amplitud 0.25). Con umbral -20 y sin adaptativo NO es silencio
+        // (-15 > -20); con umbral -10 sí (-15 < -10).
+        val samples = toneSamples(2.0, amplitude = 0.25)
         val loudThreshold = SilenceDetector.detect(
             samples,
             sampleRate,
@@ -283,7 +284,8 @@ class SilenceDetectorTest {
         val b = SilenceDetector.detect(samples, sampleRate)
         assertEquals(a, b)
         assertEquals(600L, a.introMs)
-        assertEquals(3800L, a.outroMs)
+        // 83790 muestras * 1000 / 22050 = 3799 (división entera; 3800 sería redondeo).
+        assertEquals(3799L, a.outroMs)
         assertEquals(1, a.internalSilences.size)
     }
 }

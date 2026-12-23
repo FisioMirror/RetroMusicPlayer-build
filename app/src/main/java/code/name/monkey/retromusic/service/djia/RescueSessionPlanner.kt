@@ -185,7 +185,7 @@ object RescueSessionPlanner {
         )
         if (stage1.songs.isNotEmpty()) {
             return RescuePlan(
-                songs = stage1.songs.take(limit),
+                songs = orderForRescue(stage1.songs, severity).take(limit),
                 totalCandidates = totalCandidates,
                 relaxedStage = 1,
                 reason = RescueReason.EMPTY_MIX,
@@ -204,9 +204,7 @@ object RescueSessionPlanner {
             featuresBySongId = featuresBySongId
         )
         if (stage2.songs.isNotEmpty()) {
-            val ordered = stage2.songs
-                .sortedWith(compareByDescending<Song> { severity[it.id] ?: 0 }.thenBy { it.id })
-                .take(limit)
+            val ordered = orderForRescue(stage2.songs, severity).take(limit)
             return RescuePlan(
                 songs = ordered,
                 totalCandidates = totalCandidates,
@@ -217,9 +215,7 @@ object RescueSessionPlanner {
         }
 
         // --- Etapa 3: todas las candidatas, orden por severidad + id (último recurso) ---
-        val stage3 = validCandidates
-            .sortedWith(compareByDescending<Song> { severity[it.id] ?: 0 }.thenBy { it.id })
-            .take(limit)
+        val stage3 = orderForRescue(validCandidates, severity).take(limit)
         if (stage3.isNotEmpty()) {
             return RescuePlan(
                 songs = stage3,
@@ -237,5 +233,31 @@ object RescueSessionPlanner {
             reason = RescueReason.NO_CANDIDATES,
             severityBySong = severity
         )
+    }
+
+    /**
+     * Orden final del plan de rescate (especificación: «priorizada por severidad»):
+     * 1. Severidad descendente (más problemas de metadatos primero).
+     * 2. Desempate estable por id ascendente.
+     * 3. Pase de diversidad: evita dos canciones del mismo artista consecutivas cuando hay
+     *    alternativa (greedy determinista sobre la lista ya ordenada; si no hay artista
+     *    distinto disponible, respeta el orden por severidad).
+     */
+    private fun orderForRescue(songs: List<Song>, severity: Map<Long, Int>): List<Song> {
+        val sorted = songs.sortedWith(
+            compareByDescending<Song> { severity[it.id] ?: 0 }.thenBy { it.id }
+        )
+        val out = ArrayList<Song>(sorted.size)
+        val remaining = sorted.toMutableList()
+        var lastArtist: String? = null
+        while (remaining.isNotEmpty()) {
+            val idx = remaining.indexOfFirst {
+                ArtistFatigueDecay.normalizeArtist(it.artistName) != lastArtist
+            }
+            val pick = if (idx >= 0) remaining.removeAt(idx) else remaining.removeAt(0)
+            out.add(pick)
+            lastArtist = ArtistFatigueDecay.normalizeArtist(pick.artistName)
+        }
+        return out
     }
 }
