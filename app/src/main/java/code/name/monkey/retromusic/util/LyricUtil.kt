@@ -196,8 +196,10 @@ object LyricUtil {
 
     /**
      * Lee el frame ID3 SYLT embebido. Jaudiotagger expone el frame como [AbstractID3v2Frame]
-     * y el payload bruto vive en [FrameBodySYLT.getLyrics]. El payload incluye encoding,
-     * language, timestamp format y pares texto/timestamp.
+     * y [FrameBodySYLT.getLyrics] devuelve los datos sin header (pares texto+timestamp).
+     * El header (encoding, language, timeStampFormat, contentType) está en el body.
+     * Se conserva como fallback el parser "header incluido" por si algún archivo externo
+     * trae el payload armado de otra forma.
      */
     private fun readId3SyncedLyrics(tag: org.jaudiotagger.tag.Tag): String? {
         return try {
@@ -206,8 +208,12 @@ object LyricUtil {
                 val frameBody = if (field is AbstractID3v2Frame) field.body else null
                 val body = frameBody as? FrameBodySYLT ?: continue
                 val raw = body.lyrics ?: continue
-                val lrc = parseSylt(raw)
+                val encoding = body.textEncoding.toInt() and 0xff
+                val timeStampFormat = body.timeStampFormat
+                val lrc = SyltEncoder.parsePayload(raw, encoding, timeStampFormat)
                 if (lrc.isNotBlank()) return lrc
+                val legacy = parseSylt(raw)
+                if (legacy.isNotBlank()) return legacy
             }
             null
         } catch (e: Exception) {

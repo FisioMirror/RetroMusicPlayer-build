@@ -167,7 +167,8 @@ class PlayingNotification(
         // without waiting for Glide.
         if (PreferenceUtil.notificationCompactStyle) {
             // Estilo compacto (opt-in): sin carátula grande y sin carga Glide.
-            setLargeIcon(null)
+            // Cast explícito: setLargeIcon(null) es ambiguo entre Bitmap? e Icon?.
+            setLargeIcon(null as Bitmap?)
             onUpdate()
         } else {
             setAlbumArtImage(null)
