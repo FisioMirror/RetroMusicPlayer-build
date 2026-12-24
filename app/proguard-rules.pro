@@ -79,6 +79,6 @@
 -keep public class * implements java.lang.reflect.Type
 
 # LiteRT / TensorFlow Lite (traído por MediaPipe tasks-audio y llama-android).
-# D8/R8 8.13.6 falla reescribiendo metadatos Kotlin de CompiledModel$QualcommOptions$OptimizationLevel.
--keep class com.google.ai.edge.litert.** { *; }
+# D8/R8 8.13.6 falla reescribiendo metadatos Kotlin de com.google.ai.edge.litert.*.
+# Se excluyen del APK con packaging.excludes; se suprime el warning para release.
 -dontwarn com.google.ai.edge.litert.**

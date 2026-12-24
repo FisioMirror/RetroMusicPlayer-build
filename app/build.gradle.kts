@@ -75,14 +75,12 @@ android {
         buildConfig = true
     }
     packaging {
-        resources {
-            excludes += listOf(
-                "META-INF/LICENSE",
-                "META-INF/NOTICE",
-                "META-INF/java.properties",
-                "com/google/ai/edge/litert/CompiledModel\$QualcommOptions\$OptimizationLevel.class"
-            )
-        }
+        excludes += listOf(
+            "META-INF/LICENSE",
+            "META-INF/NOTICE",
+            "META-INF/java.properties",
+            "com/google/ai/edge/litert/**"
+        )
     }
     // C2 — AGP 8.x reemplaza aaptOptions por androidResources. Si el modelo .task/.tflite
     // llega a empaquetarse como asset, debe quedar sin comprimir para MediaPipe.
