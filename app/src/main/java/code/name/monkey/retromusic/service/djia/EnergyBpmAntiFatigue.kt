@@ -97,7 +97,7 @@ object EnergyBpmAntiFatigue {
             val eDelta = deltas.first
             val bDelta = deltas.second
             val energyChanged = eDelta >= 0f && eDelta >= config.minEnergyDelta
-            val bpmChanged = bDelta >= 0 && bpmDelta >= config.minBpmDelta
+            val bpmChanged = bDelta >= 0 && bDelta >= config.minBpmDelta
             if (energyChanged || bpmChanged) {
                 changed.add(pair)
             }
