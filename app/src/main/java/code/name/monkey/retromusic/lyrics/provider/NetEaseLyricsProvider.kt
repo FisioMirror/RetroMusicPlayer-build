@@ -110,7 +110,7 @@ class NetEaseLyricsProvider(private val service: NetEaseLyricsService = NetEaseL
         if (wanted.isNullOrBlank() || artists.isNullOrEmpty()) return false
         val w = normalize(wanted)
         return artists.any { a ->
-            val g = normalize(a.name) ?: return@any false
+            val g = normalize(a.name?.toString()) ?: return@any false
             w == g || w.contains(g) || g.contains(w)
         }
     }

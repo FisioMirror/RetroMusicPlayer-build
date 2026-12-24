@@ -273,15 +273,21 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
             val plan = DjAdaptiveCrossfade.plan(
                 markers = null, // CrossFadePlayer no tiene acceso a los marcadores de audio del next track
                 enabled = true,
-                defaultFadeMs = PreferenceUtil.crossFadeDuration * 1000
+                defaultFadeMs = PreferenceUtil.crossFadeDuration * 1000L
             )
             fadeDurationMs = plan.fadeInMs
         }
-        crossFadeAnimator = createFadeAnimator(context, fadeInMp, fadeOutMp, fadeDurationMs) {
-            crossFadeAnimator = null
-            durationListener.start()
-            isCrossFading = false
-        }
+        crossFadeAnimator = createFadeAnimator(
+            context = context,
+            fadeInMp = fadeInMp,
+            fadeOutMp = fadeOutMp,
+            fadeDurationMs = fadeDurationMs,
+            endAction = {
+                crossFadeAnimator = null
+                durationListener.start()
+                isCrossFading = false
+            }
+        )
         crossFadeAnimator?.start()
     }
 

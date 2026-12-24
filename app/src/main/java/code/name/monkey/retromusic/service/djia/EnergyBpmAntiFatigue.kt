@@ -89,8 +89,8 @@ object EnergyBpmAntiFatigue {
             // y reportar los deltas reales. Nunca devolver deltas 0 falsos que oculten
             // que el salto real excede el tope (violación del KDoc).
             val best = candidates.minByOrNull { tf: TrackFeatures ->
-                val bDelta = if (tf.bpm < 0 || current.bpm < 0) Int.MAX_VALUE else kotlin.math.abs(tf.bpm - current.bpm)
-                val eDeltaMilli = if (tf.energy < 0f || current.energy < 0f) Int.MAX_VALUE else (kotlin.math.abs(tf.energy - current.energy) * 1000).toInt()
+                val bDelta = if (tf.bpm < 0 || current.bpm < 0) Long.MAX_VALUE else kotlin.math.abs(tf.bpm - current.bpm)
+                val eDeltaMilli = if (tf.energy < 0f || current.energy < 0f) Long.MAX_VALUE else (kotlin.math.abs(tf.energy - current.energy) * 1000).toLong()
                 Pair(bDelta, eDeltaMilli)
             }!!
             val eDelta = if (best.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(best.energy - current.energy)

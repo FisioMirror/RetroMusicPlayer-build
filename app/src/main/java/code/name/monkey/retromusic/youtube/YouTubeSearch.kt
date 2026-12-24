@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -82,7 +83,7 @@ private object NewPipeDownloader : Downloader() {
         }
         val method = request.httpMethod()
         val body = request.dataToSend()
-        if (body.isNotEmpty()) {
+        if (body != null && body.isNotEmpty()) {
             builder.method(method, body.toRequestBody())
         } else {
             builder.method(method, null)

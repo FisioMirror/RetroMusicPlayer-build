@@ -20,13 +20,14 @@ import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.StreamInfo
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
@@ -51,7 +52,7 @@ class YouTubeDownloadService : Service() {
     private val channelId = "youtube_download"
 
     /** ID propio de notificación (no usa el 1, que es del reproductor principal). */
-    private const val NOTIFICATION_ID = 2001
+    private val NOTIFICATION_ID = 2001
 
     /** Cliente HTTP para descargar el stream de audio (stream a archivo). */
     private val httpClient = OkHttpClient.Builder()
@@ -186,7 +187,7 @@ class YouTubeDownloadService : Service() {
             }
 
             // Nombre de archivo: título + sufijo del formato (m4a, webm, opus…)
-            val suffix = stream.format.suffix?.takeIf { it.isNotBlank() } ?: "m4a"
+            val suffix = stream.format?.suffix?.takeIf { it.isNotBlank() } ?: "m4a"
             val safeTitle = title.takeIf { it.isNotBlank() } ?: "youtube_download"
             val outputFile = File(outputDir, "${safeTitle.sanitizeFileName()}.$suffix")
 
@@ -286,5 +287,5 @@ class YouTubeDownloadService : Service() {
 
     /** Sanea un nombre de archivo para evitar caracteres problemáticos. */
     private fun String.sanitizeFileName(): String =
-        replace(Regex("[\\\\/:*?\"<>|]"), "_").substring(0, coerceAtMost(120))
+        replace(Regex("[\\\\/:*?\"<>|]"), "_").take(120)
 }

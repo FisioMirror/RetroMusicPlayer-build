@@ -43,7 +43,7 @@ class YtDlpExecutor(private val context: Context) {
     private val ffmpegBinary: File by lazy { extractAsset("yt-dlp/ffmpeg", "ffmpeg") }
 
     /** Tiempo máximo de espera para una descarga de yt-dlp (5 minutos). */
-    private const val DOWNLOAD_TIMEOUT_MS = 300_000L
+    private val DOWNLOAD_TIMEOUT_MS = 300_000L
 
     /**
      * Indica si hay binarios reales de yt-dlp y ffmpeg embebidos.

@@ -39,12 +39,13 @@ import code.name.monkey.retromusic.BLURRED_ALBUM_ART
 import code.name.monkey.retromusic.CAROUSEL_EFFECT
 import code.name.monkey.retromusic.CIRCLE_PLAY_BUTTON
 import code.name.monkey.retromusic.COLORED_APP_SHORTCUTS
-import code.name.monkey.retromusic.Constants
 import code.name.monkey.retromusic.CROSS_FADE_DURATION
+import code.name.monkey.retromusic.CUSTOM_FONT
 import code.name.monkey.retromusic.CUSTOM_FONT
 import code.name.monkey.retromusic.DESATURATED_COLOR
 import code.name.monkey.retromusic.DJ_A4_MIN_SILENCE_MS
 import code.name.monkey.retromusic.DJ_A4_THRESHOLD_DB
+import code.name.monkey.retromusic.DJ_A1_ADAPTIVE_CROSSFADE
 import code.name.monkey.retromusic.DJ_IA_LOW_RAM
 import code.name.monkey.retromusic.ENABLE_SEARCH_PLAYLIST
 import code.name.monkey.retromusic.EXPAND_NOW_PLAYING_PANEL
@@ -68,6 +69,8 @@ import code.name.monkey.retromusic.LOCALE_AUTO_STORE_ENABLED
 import code.name.monkey.retromusic.LOCK_SCREEN
 import code.name.monkey.retromusic.LYRICS_AUTO_SCROLL
 import code.name.monkey.retromusic.LYRICS_OPTIONS
+import code.name.monkey.retromusic.LYRICS_NETEASE_FALLBACK
+import code.name.monkey.retromusic.LYRICS_REMOTE_ENABLED
 import code.name.monkey.retromusic.LYRICS_TYPE
 import code.name.monkey.retromusic.MANAGE_AUDIO_FOCUS
 import code.name.monkey.retromusic.MATERIAL_YOU
@@ -113,6 +116,9 @@ import code.name.monkey.retromusic.TOGGLE_VOLUME
 import code.name.monkey.retromusic.USER_NAME
 import code.name.monkey.retromusic.WALLPAPER_ACCENT
 import code.name.monkey.retromusic.WHITELIST_MUSIC
+import code.name.monkey.retromusic.YOUTUBE_DOWNLOAD_ENABLED
+import code.name.monkey.retromusic.YOUTUBE_DOWNLOAD_FOLDER
+import code.name.monkey.retromusic.YOUTUBE_DOWNLOAD_QUALITY
 import code.name.monkey.retromusic.WIDGET_ACCENT_TINT
 import code.name.monkey.retromusic.extensions.getIntRes
 import code.name.monkey.retromusic.extensions.getStringOrDefault
@@ -164,7 +170,7 @@ object PreferenceUtil {
      * marcadores de silencio de [code.name.monkey.retromusic.service.djia.SilenceDetector].
      * Opt-in, default false (crossfade fijo actual, sin regresión).
      */
-    val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean(Constants.DJ_A1_ADAPTIVE_CROSSFADE, false)
+    val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean(DJ_A1_ADAPTIVE_CROSSFADE, false)
 
     /**
      * B5 — Letras remotas: opt-in, default OFF. Si está activado, se buscan letras
@@ -183,19 +189,19 @@ object PreferenceUtil {
      * YouTube — Descarga de música: opt-in, default OFF. Habilita el buscador y downloader
      * de YouTube (PoC). Nunca se hardcodean claves de API.
      */
-    val youtubeDownloadEnabled get() = sharedPreferences.getBoolean(Constants.YOUTUBE_DOWNLOAD_ENABLED, false)
+    val youtubeDownloadEnabled get() = sharedPreferences.getBoolean(YOUTUBE_DOWNLOAD_ENABLED, false)
 
     /**
      * YouTube — Calidad de audio por defecto para descargas.
      */
     val youtubeDownloadQuality: String
-        get() = sharedPreferences.getString(Constants.YOUTUBE_DOWNLOAD_QUALITY, "MEDIUM") ?: "MEDIUM"
+        get() = sharedPreferences.getString(YOUTUBE_DOWNLOAD_QUALITY, "MEDIUM") ?: "MEDIUM"
 
     /**
      * YouTube — Carpeta de destino de descargas (null = directorio privado de la app).
      */
     val youtubeDownloadFolder: String?
-        get() = sharedPreferences.getString(Constants.YOUTUBE_DOWNLOAD_FOLDER, null)
+        get() = sharedPreferences.getString(YOUTUBE_DOWNLOAD_FOLDER, null)
 
     /**
      * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].

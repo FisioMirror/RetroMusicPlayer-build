@@ -91,6 +91,14 @@
             app:exitAnim="@anim/retro_fragment_open_exit"
             app:popEnterAnim="@anim/retro_fragment_close_enter"
             app:popExitAnim="@anim/retro_fragment_close_exit" />
+
+        <action
+            android:id="@+id/action_mainSettingsFragment_to_b5SettingsFragment"
+            app:destination="@id/b5SettingsFragment"
+            app:enterAnim="@anim/retro_fragment_open_enter"
+            app:exitAnim="@anim/retro_fragment_open_exit"
+            app:popEnterAnim="@anim/retro_fragment_close_enter"
+            app:popExitAnim="@anim/retro_fragment_close_exit" />
     </fragment>
 
     <fragment
@@ -142,5 +150,10 @@
         android:id="@+id/scrobbleSettingsFragment"
         android:name="code.name.monkey.retromusic.fragments.settings.ScrobbleSettingsFragment"
         android:label="Scrobbling" />
+
+    <fragment
+        android:id="@+id/b5SettingsFragment"
+        android:name="code.name.monkey.retromusic.fragments.settings.B5SettingsFragment"
+        android:label="Letras" />
 
 </navigation>

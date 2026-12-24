@@ -88,6 +88,15 @@
             app:settingListItemTitle="@string/scrobble_settings_title" />
 
         <code.name.monkey.retromusic.views.SettingListItemView
+            android:id="@+id/b5Settings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:settingListItemIcon="@drawable/ic_lyrics"
+            app:settingListItemIconColor="@color/md_pink_A400"
+            app:settingListItemText="@string/b5_lyrics_remote_summary"
+            app:settingListItemTitle="@string/b5_settings_title" />
+
+        <code.name.monkey.retromusic.views.SettingListItemView
             android:id="@+id/backup_restore_settings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
