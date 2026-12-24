@@ -364,7 +364,10 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private fun loadRemoteLyrics() {
         viewLifecycleOwner.lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                LyricsOrchestrator().fetchLyrics(
+                LyricsOrchestrator(
+                    remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
+                    neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
+                ).fetchLyrics(
                     song = song,
                     artistName = song.artistName,
                     trackName = song.title,

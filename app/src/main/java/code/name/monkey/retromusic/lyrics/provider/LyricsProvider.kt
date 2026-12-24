@@ -69,10 +69,11 @@ interface LyricsProvider {
 class LyricsOrchestrator(
     private val primary: LyricsProvider = LrclibLyricsProvider(),
     private val fallback: LyricsProvider = NetEaseLyricsProvider(),
-    // Flags de opt-in. Por defecto se leen de PreferenceUtil; se exponen como parámetros
-    // opcionales para poder testear la cadena sin depender de un contexto de Android.
-    private val remoteEnabled: Boolean = PreferenceUtil.lyricsRemoteEnabled,
-    private val neteaseFallback: Boolean = PreferenceUtil.lyricsNetEaseFallback
+    // Flags de opt-in. Valores por defecto falsos (off) para no depender de
+    // PreferenceUtil (que requiere Contexto de Android) en la firma del constructor;
+    // se pasan explícitamente desde MetadataRepository y desde los tests.
+    private val remoteEnabled: Boolean = false,
+    private val neteaseFallback: Boolean = false
 ) {
 
     /**

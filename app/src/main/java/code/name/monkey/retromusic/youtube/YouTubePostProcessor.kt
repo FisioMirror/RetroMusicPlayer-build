@@ -8,6 +8,7 @@ import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.LrclibService
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.TrackMetadata
+import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.tag.FieldKey
@@ -76,7 +77,10 @@ object YouTubePostProcessor {
 
         // 3. Buscar letra con orquestador LRCLIB → NetEase (fallback opt-in)
         val lyricsText = try {
-            LyricsOrchestrator().fetchLyrics(
+            LyricsOrchestrator(
+                remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
+                neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
+            ).fetchLyrics(
                 song = code.name.monkey.retromusic.model.Song(
                     id = -1,
                     title = title,

@@ -27,6 +27,7 @@ import code.name.monkey.retromusic.network.MbSearchRecord
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -82,7 +83,9 @@ class MetadataRepository(
     // Reusa el LrclibService ya inyectado y el cliente NetEase compartido (singleton).
     private val lyricsOrchestrator = LyricsOrchestrator(
         primary = LrclibLyricsProvider(lrclib),
-        fallback = NetEaseLyricsProvider()
+        fallback = NetEaseLyricsProvider(),
+        remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
+        neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
     )
 
     /**
