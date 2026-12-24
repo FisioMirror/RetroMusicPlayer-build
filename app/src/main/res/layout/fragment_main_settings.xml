@@ -92,7 +92,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:settingListItemIcon="@drawable/ic_lyrics"
-            app:settingListItemIconColor="@color/md_pink_A400"
             app:settingListItemText="@string/b5_lyrics_remote_summary"
             app:settingListItemTitle="@string/b5_settings_title" />
 
