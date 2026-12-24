@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.util
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -152,7 +153,9 @@ import java.io.File
 
 
 object PreferenceUtil {
-    private val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(App.getContext())
+    private val sharedPreferences: SharedPreferences by lazy {
+        PreferenceManager.getDefaultSharedPreferences(App.getContext())
+    }
 
     val djVoiceEnabled get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
 
