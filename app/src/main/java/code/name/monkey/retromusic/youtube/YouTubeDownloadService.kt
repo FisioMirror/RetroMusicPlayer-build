@@ -1,7 +1,10 @@
 package code.name.monkey.retromusic.youtube
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -27,6 +30,18 @@ class YouTubeDownloadService : Service() {
     }
 
     private val channelId = "youtube_download"
+
+    override fun onCreate() {
+        super.onCreate()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "Descargas de YouTube",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Progreso de descargas de YouTube" }
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
+    }
 
     override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
         val url = intent.getStringExtra("url") ?: return START_NOT_STICKY

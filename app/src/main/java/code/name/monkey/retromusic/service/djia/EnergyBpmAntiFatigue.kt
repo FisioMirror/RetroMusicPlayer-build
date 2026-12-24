@@ -111,7 +111,7 @@ object EnergyBpmAntiFatigue {
             val eDelta = deltas.first
             val bDelta = deltas.second
             val e = if (eDelta < 0f) 0f else eDelta
-            val b = if (bDelta < 0) 0 else bDelta.toFloat()
+            val b = if (bDelta < 0) 0f else bDelta.toFloat()
             val score = e + (b / 200f)
             if (bestPair == null || score > bestScore) {
                 bestPair = pair
@@ -128,7 +128,7 @@ object EnergyBpmAntiFatigue {
                 val eDelta = deltas.first
                 val bDelta = deltas.second
                 val e = if (eDelta < 0f) 0f else eDelta
-                val b = if (bDelta < 0) 0 else bDelta.toFloat()
+                val b = if (bDelta < 0) 0f else bDelta.toFloat()
                 val score = e + (b / 200f)
                 if (bestPair2 == null || score < bestScore2) {
                     bestPair2 = pair
@@ -142,7 +142,7 @@ object EnergyBpmAntiFatigue {
             val reason = buildString {
                 if (eDelta2 >= 0f && eDelta2 >= config.minEnergyDelta) append("energía ${if (tf.energy > current.energy) "arriba" else "abajo"} ")
                 if (bDelta2 >= 0 && bDelta2 >= config.minBpmDelta) append("BPM ${if (tf.bpm > current.bpm) "arriba" else "abajo"} ")
-                if (reason.isEmpty()) append("cambio suave")
+                if (length == 0) append("cambio suave")
             }
             return Pick(tf.songId, if (eDelta2 < 0f) 0f else eDelta2, if (bDelta2 < 0) 0 else bDelta2, reason.toString())
         }
@@ -153,7 +153,7 @@ object EnergyBpmAntiFatigue {
         val reason = buildString {
             if (eDelta >= 0f && eDelta >= config.minEnergyDelta) append("energía ${if (tf.energy > current.energy) "arriba" else "abajo"} ")
             if (bDelta >= 0 && bDelta >= config.minBpmDelta) append("BPM ${if (tf.bpm > current.bpm) "arriba" else "abajo"} ")
-            if (reason.isEmpty()) append("cambio suave")
+            if (length == 0) append("cambio suave")
         }
 
         return Pick(tf.songId, if (eDelta < 0f) 0f else eDelta, if (bDelta < 0) 0 else bDelta, reason.toString())

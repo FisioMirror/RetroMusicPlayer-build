@@ -80,7 +80,7 @@ class DjAdaptiveCrossfadeTest {
         val plan = DjAdaptiveCrossfade.plan(m, enabled = true)
         assertTrue("enabled true", plan.enabled)
         // intro >= 1500 -> fadeIn <= DEFAULT/2 = 400, pero >= MIN_FADE_MS = 300
-        assertTrue("fadeIn acortado (300..400): ${plan.fadeInMs}", plan.fadeInMs in 300..400)
+        assertTrue("fadeIn acortado (300..400): ${plan.fadeInMs}", plan.fadeInMs in 300L..400L)
         assertEquals("fadeOut sin acortar", DjAdaptiveCrossfade.DEFAULT_FADE_MS, plan.fadeOutMs)
     }
 
@@ -90,15 +90,15 @@ class DjAdaptiveCrossfadeTest {
         val plan = DjAdaptiveCrossfade.plan(m, enabled = true)
         assertTrue("enabled true", plan.enabled)
         assertEquals("fadeIn sin acortar", DjAdaptiveCrossfade.DEFAULT_FADE_MS, plan.fadeInMs)
-        assertTrue("fadeOut acortado (300..400): ${plan.fadeOutMs}", plan.fadeOutMs in 300..400)
+        assertTrue("fadeOut acortado (300..400): ${plan.fadeOutMs}", plan.fadeOutMs in 300L..400L)
     }
 
     @Test
     fun enabled_introYOutroLargos_ambosAcortados() {
         val m = markers(introMs = 3000, outroMs = 3000, confidence = 0.9f)
         val plan = DjAdaptiveCrossfade.plan(m, enabled = true)
-        assertTrue("fadeIn acortado: ${plan.fadeInMs}", plan.fadeInMs in 300..400)
-        assertTrue("fadeOut acortado: ${plan.fadeOutMs}", plan.fadeOutMs in 300..400)
+        assertTrue("fadeIn acortado: ${plan.fadeInMs}", plan.fadeInMs in 300L..400L)
+        assertTrue("fadeOut acortado: ${plan.fadeOutMs}", plan.fadeOutMs in 300L..400L)
     }
 
     // ---------- silencios internos frecuentes ----------
