@@ -278,7 +278,13 @@ class LyricsProviderTest {
                 albumName: String?, durationSec: Int?
             ): LyricsResult = LyricsResult("Letra", null, LyricsSource.LRCLIB)
         }
-        val orch = LyricsOrchestrator(primary = primary, fallback = NetEaseLyricsProvider(), remoteEnabled = false, neteaseFallback = true)
+        val fallback = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult(null, null, LyricsSource.NONE)
+        }
+        val orch = LyricsOrchestrator(primary = primary, fallback = fallback, remoteEnabled = false, neteaseFallback = true)
 
         val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
 
