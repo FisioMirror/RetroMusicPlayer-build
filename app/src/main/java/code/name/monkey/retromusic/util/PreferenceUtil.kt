@@ -226,7 +226,7 @@ object PreferenceUtil {
     var renameLastPattern: String?
         get() = sharedPreferences.getString(RENAME_LAST_PATTERN, null)?.takeIf { it.isNotBlank() }
         set(value) = sharedPreferences.edit {
-            if (value == null || value.isBlank()) remove(RENAME_LAST_PATTERN)
+            if (value.isNullOrBlank()) remove(RENAME_LAST_PATTERN)
             else putString(RENAME_LAST_PATTERN, value.trim())
         }
 
