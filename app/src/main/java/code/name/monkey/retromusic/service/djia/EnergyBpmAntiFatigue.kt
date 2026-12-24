@@ -55,7 +55,7 @@ object EnergyBpmAntiFatigue {
         config: Config = Config()
     ): Pick {
         if (candidates.isEmpty()) {
-            return Pick(-1, 0f, 0, "sin candidatos")
+            return Pick(-1L, 0f, 0, "sin candidatos")
         }
 
         // 1. Si no hay canción actual, elegir la primera válida (más cercana a energía media 0.5).
