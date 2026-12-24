@@ -93,7 +93,7 @@ object EnergyBpmAntiFatigue {
         // 3. Filtrar por salto mínimo (cambio real): energía y/o BPM deben moverse.
         val changed: MutableList<Pair<TrackFeatures, Pair<Float, Int>>> = mutableListOf()
         for (pair in scored) {
-            val (_, deltas) = pair
+            val deltas = pair.second
             val eDelta = deltas.first
             val bDelta = deltas.second
             val energyChanged = eDelta >= 0f && eDelta >= config.minEnergyDelta
@@ -106,7 +106,7 @@ object EnergyBpmAntiFatigue {
         val chosen: Pair<TrackFeatures, Pair<Float, Int>> = if (changed.isNotEmpty()) {
             // Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
             changed.maxByOrNull { pair: Pair<TrackFeatures, Pair<Float, Int>> ->
-                val (_, deltas) = pair
+                val deltas = pair.second
                 val eDelta = deltas.first
                 val bDelta = deltas.second
                 val e = if (eDelta < 0f) 0f else eDelta
@@ -116,7 +116,7 @@ object EnergyBpmAntiFatigue {
         } else {
             // Nadie cumple el salto mínimo: elegir el más cercano que sí cambie algo.
             scored.minByOrNull { pair: Pair<TrackFeatures, Pair<Float, Int>> ->
-                val (_, deltas) = pair
+                val deltas = pair.second
                 val eDelta = deltas.first
                 val bDelta = deltas.second
                 val e = if (eDelta < 0f) 0f else eDelta
@@ -131,7 +131,7 @@ object EnergyBpmAntiFatigue {
         val reason = buildString {
             if (eDelta >= 0f && eDelta >= config.minEnergyDelta) append("energía ${if (tf.energy > current.energy) "arriba" else "abajo"} ")
             if (bDelta >= 0 && bDelta >= config.minBpmDelta) append("BPM ${if (tf.bpm > current.bpm) "arriba" else "abajo"} ")
-            if (isEmpty()) append("cambio suave")
+            if (reason.isEmpty()) append("cambio suave")
         }
 
         return Pick(tf.songId, if (eDelta < 0f) 0f else eDelta, if (bDelta < 0) 0 else bDelta, reason.toString())
