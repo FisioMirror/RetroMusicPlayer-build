@@ -79,7 +79,8 @@ android {
             excludes += listOf(
                 "META-INF/LICENSE",
                 "META-INF/NOTICE",
-                "META-INF/java.properties"
+                "META-INF/java.properties",
+                "com/google/ai/edge/litert/CompiledModel\$QualcommOptions\$OptimizationLevel.class"
             )
         }
     }

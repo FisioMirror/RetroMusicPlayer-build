@@ -77,3 +77,8 @@
 -keep class com.google.gson.reflect.TypeToken
 -keep class * extends com.google.gson.reflect.TypeToken
 -keep public class * implements java.lang.reflect.Type
+
+# LiteRT / TensorFlow Lite (traído por MediaPipe tasks-audio y llama-android).
+# D8/R8 8.13.6 falla reescribiendo metadatos Kotlin de CompiledModel$QualcommOptions$OptimizationLevel.
+-keep class com.google.ai.edge.litert.** { *; }
+-dontwarn com.google.ai.edge.litert.**
