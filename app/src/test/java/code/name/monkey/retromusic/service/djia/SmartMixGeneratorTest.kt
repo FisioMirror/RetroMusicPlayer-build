@@ -108,9 +108,9 @@ class SmartMixGeneratorTest {
     @Test
     fun generate_cortaPorMaxMinutosSinExceder() {
         val candidates = listOf(
-            song(1, "A", "Artista 1", "Álbum 1", 1, 1, 2000, 20_000_000), // 20 min
-            song(2, "B", "Artista 2", "Álbum 2", 2, 2, 2001, 20_000_000), // 20 min
-            song(3, "C", "Artista 3", "Álbum 3", 3, 3, 2002, 20_000_000)  // 20 min
+            song(1, "A", "Artista 1", "Álbum 1", 1, 1, 2000, 1_200_000), // 20 min
+            song(2, "B", "Artista 2", "Álbum 2", 2, 2, 2001, 1_200_000), // 20 min
+            song(3, "C", "Artista 3", "Álbum 3", 3, 3, 2002, 1_200_000)  // 20 min
         )
         val result = SmartMixGenerator.generate(candidates, rules(maxMinutes = 30))
 

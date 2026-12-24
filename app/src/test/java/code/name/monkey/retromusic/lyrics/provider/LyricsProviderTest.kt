@@ -126,6 +126,20 @@ class LyricsProviderTest {
         assertNull("synced nulo", result.synced)
     }
 
+    /** Respuesta de búsqueda de NetEase con un candidato que coincide con título "B" y artista "A". */
+    private fun searchResponse(songId: Long = 123L): NetEaseSearchResponse =
+        NetEaseSearchResponse(
+            result = NetEaseSearchResult(
+                songs = listOf(
+                    NetEaseSong(
+                        id = songId,
+                        name = "B",
+                        artists = listOf(NetEaseArtist(name = "A"))
+                    )
+                )
+            )
+        )
+
     // ---------- NetEaseLyricsProvider ----------
 
     @Test
@@ -142,6 +156,14 @@ class LyricsProviderTest {
                     lrc = NetEaseLrc(lyric = "[00:00.000]Letra original"),
                     tlyric = NetEaseLrc(lyric = "[00:00.000]Letra traducida")
                 )
+
+            override suspend fun searchSong(
+                query: String,
+                type: String,
+                limit: String,
+                offset: String,
+                total: String
+            ): NetEaseSearchResponse = searchResponse(123L)
         }
         val provider = NetEaseLyricsProvider(service)
         val result = runBlocking { provider.fetch(song(id = 123L), "A", "B", null, null) }
@@ -160,6 +182,14 @@ class LyricsProviderTest {
                 tv: String,
                 kv: String
             ): NetEaseLyricResponse = NetEaseLyricResponse(code = 404)
+
+            override suspend fun searchSong(
+                query: String,
+                type: String,
+                limit: String,
+                offset: String,
+                total: String
+            ): NetEaseSearchResponse = searchResponse(999L)
         }
         val provider = NetEaseLyricsProvider(service)
         val result = runBlocking { provider.fetch(song(id = 999L), "A", "B", null, null) }
@@ -179,6 +209,14 @@ class LyricsProviderTest {
                 kv: String
             ): NetEaseLyricResponse =
                 NetEaseLyricResponse(code = 200, lrc = NetEaseLrc(lyric = "Solo original"))
+
+            override suspend fun searchSong(
+                query: String,
+                type: String,
+                limit: String,
+                offset: String,
+                total: String
+            ): NetEaseSearchResponse = searchResponse(55L)
         }
         val provider = NetEaseLyricsProvider(service)
         val result = runBlocking { provider.fetch(song(id = 55L), "A", "B", null, null) }

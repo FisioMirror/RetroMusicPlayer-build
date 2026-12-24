@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.fragments.settings
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.preference.Preference
+import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.LYRICS_NETEASE_FALLBACK
 import code.name.monkey.retromusic.LYRICS_REMOTE_ENABLED
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -49,6 +50,7 @@ class B5SettingsFragment : AbsSettingsFragment(),
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
+        if (key == null) return
         when (key) {
             LYRICS_REMOTE_ENABLED, LYRICS_NETEASE_FALLBACK -> {
                 val preference: Preference? = findPreference(key)

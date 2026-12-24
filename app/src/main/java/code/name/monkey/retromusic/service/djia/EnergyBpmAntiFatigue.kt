@@ -88,14 +88,21 @@ object EnergyBpmAntiFatigue {
             // Nadie cumple el tope máximo: elegir el salto más pequeño (menor exceso)
             // y reportar los deltas reales. Nunca devolver deltas 0 falsos que oculten
             // que el salto real excede el tope (violación del KDoc).
-            val best = candidates.minByOrNull { tf: TrackFeatures ->
-                val bDelta = if (tf.bpm < 0 || current.bpm < 0) Long.MAX_VALUE else kotlin.math.abs(tf.bpm - current.bpm)
+            var best: TrackFeatures? = null
+            var bestScore = Long.MAX_VALUE
+            for (tf in candidates) {
+                val bDelta = if (tf.bpm < 0 || current.bpm < 0) Long.MAX_VALUE else kotlin.math.abs(tf.bpm - current.bpm).toLong()
                 val eDeltaMilli = if (tf.energy < 0f || current.energy < 0f) Long.MAX_VALUE else (kotlin.math.abs(tf.energy - current.energy) * 1000).toLong()
-                bDelta * 1000000L + eDeltaMilli
-            }!!
-            val eDelta = if (best.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(best.energy - current.energy)
-            val bDelta = if (best.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(best.bpm - current.bpm)
-            return Pick(best.songId, if (eDelta < 0f) 0f else eDelta, if (bDelta < 0) 0 else bDelta, "fallback tope máximo: salto mínimo excedido")
+                val score = bDelta * 1000000L + eDeltaMilli
+                if (score < bestScore) {
+                    bestScore = score
+                    best = tf
+                }
+            }
+            val tf = best!!
+            val eDelta = if (tf.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(tf.energy - current.energy)
+            val bDelta = if (tf.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(tf.bpm - current.bpm)
+            return Pick(tf.songId, if (eDelta < 0f) 0f else eDelta, if (bDelta < 0) 0 else bDelta, "fallback tope máximo: salto mínimo excedido")
         }
 
         // 3. Filtrar por salto mínimo (cambio real): energía y/o BPM deben moverse.
