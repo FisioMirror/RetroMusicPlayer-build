@@ -135,7 +135,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        scope.coroutineContext.cancel()
+        scope.coroutineContext[Job]?.cancel()
         super.onDestroy()
     }
 

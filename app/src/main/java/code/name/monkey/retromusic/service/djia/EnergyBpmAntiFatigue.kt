@@ -91,7 +91,7 @@ object EnergyBpmAntiFatigue {
             val best = candidates.minByOrNull { tf: TrackFeatures ->
                 val bDelta = if (tf.bpm < 0 || current.bpm < 0) Long.MAX_VALUE else kotlin.math.abs(tf.bpm - current.bpm)
                 val eDeltaMilli = if (tf.energy < 0f || current.energy < 0f) Long.MAX_VALUE else (kotlin.math.abs(tf.energy - current.energy) * 1000).toLong()
-                Pair(bDelta, eDeltaMilli)
+                bDelta * 1000000L + eDeltaMilli
             }!!
             val eDelta = if (best.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(best.energy - current.energy)
             val bDelta = if (best.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(best.bpm - current.bpm)

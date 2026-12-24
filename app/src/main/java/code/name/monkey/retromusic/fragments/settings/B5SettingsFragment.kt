@@ -13,9 +13,11 @@
  */
 package code.name.monkey.retromusic.fragments.settings
 
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.preference.Preference
-import code.name.monkey.retromusic.*
+import code.name.monkey.retromusic.LYRICS_NETEASE_FALLBACK
+import code.name.monkey.retromusic.LYRICS_REMOTE_ENABLED
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
@@ -25,7 +27,8 @@ import code.name.monkey.retromusic.util.PreferenceUtil
  *  - [LYRICS_REMOTE_ENABLED]: activa la búsqueda remota de letras.
  *  - [LYRICS_NETEASE_FALLBACK]: NetEase como fallback (depende de la anterior).
  */
-class B5SettingsFragment : AbsSettingsFragment() {
+class B5SettingsFragment : AbsSettingsFragment(),
+    SharedPreferences.OnSharedPreferenceChangeListener {
 
     override fun invalidateSettings() {
         // Los switches de B5 no necesitan summary dinámico; se muestran tal cual.
@@ -45,14 +48,14 @@ class B5SettingsFragment : AbsSettingsFragment() {
         PreferenceUtil.unregisterOnSharedPreferenceChangedListener(this)
     }
 
-    override fun onSharedPreferenceChanged(sharedPreferences: android.content.SharedPreferences, key: String?) {
+    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
         when (key) {
             LYRICS_REMOTE_ENABLED, LYRICS_NETEASE_FALLBACK -> {
                 val preference: Preference? = findPreference(key)
                 preference?.summary = if (sharedPreferences.getBoolean(key, false)) {
-                    getString(R.string.b5_lyrics_found)
+                    requireActivity().getString(R.string.b5_lyrics_found)
                 } else {
-                    getString(R.string.b5_lyrics_not_found)
+                    requireActivity().getString(R.string.b5_lyrics_not_found)
                 }
             }
         }

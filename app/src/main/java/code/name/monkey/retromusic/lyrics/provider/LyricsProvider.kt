@@ -100,7 +100,7 @@ class LyricsOrchestrator(
         }
 
         if (lrclib.source == LyricsSource.LRCLIB && (lrclib.plain?.isNotBlank() == true || lrclib.synced?.isNotBlank() == true)) {
-            return (lrclib.plain ?: lrclib.synced) to false
+            return (lrclib.plain ?: lrclib.synced)?.let { it to false }
         }
 
         // 2. Fallback opt-in: NetEase (solo si LRCLIB falló y el usuario lo autorizó).
@@ -114,7 +114,7 @@ class LyricsOrchestrator(
             if (netease.source == LyricsSource.NETEASE && (netease.plain?.isNotBlank() == true || netease.synced?.isNotBlank() == true)) {
                 // NetEase entrega LRC (sincronizado por líneas) como letra principal;
                 // no tenemos señal de word-sync a nivel de palabra, así que false.
-                return (netease.plain ?: netease.synced) to false
+                return (netease.plain ?: netease.synced)?.let { it to false }
             }
         }
 

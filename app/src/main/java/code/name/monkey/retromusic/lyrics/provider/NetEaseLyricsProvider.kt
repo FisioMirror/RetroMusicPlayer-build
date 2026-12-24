@@ -69,15 +69,15 @@ class NetEaseLyricsProvider(private val service: NetEaseLyricsService = NetEaseL
         trackName: String,
         albumName: String?
     ): Long? = withContext(Dispatchers.IO) {
-        val queries = buildList<String>()
+        val queries = mutableListOf<String>()
         if (trackName.isNotBlank() && artistName.isNotBlank()) {
-            queries += "$trackName $artistName"
+            queries.add("$trackName $artistName")
         }
         if (trackName.isNotBlank() && artistName.isNotBlank() && albumName?.isNotBlank() == true) {
-            queries += "$trackName $artistName $albumName"
+            queries.add("$trackName $artistName $albumName")
         }
         if (trackName.isNotBlank()) {
-            queries += trackName
+            queries.add(trackName)
         }
 
         var found: Long? = null
@@ -110,14 +110,13 @@ class NetEaseLyricsProvider(private val service: NetEaseLyricsService = NetEaseL
         if (wanted.isNullOrBlank() || artists.isNullOrEmpty()) return false
         val w = normalize(wanted)
         return artists.any { a ->
-            val g = normalize(a.name?.toString()) ?: return@any false
+            val g = normalize(a.name?.toString())
             w == g || w.contains(g) || g.contains(w)
         }
     }
 
-    private fun normalize(value: String?): String? {
-        if (value == null) return null
-        return value.lowercase().trim()
+    private fun normalize(value: String?): String {
+        return value?.lowercase()?.trim() ?: ""
     }
 
     companion object {
