@@ -58,6 +58,13 @@ data class OnlineTrackCandidate(
  */
 class CoverArtService private constructor(private val client: OkHttpClient) {
 
+    constructor() : this(
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+    )
+
     /**
      * TagFlow parity — query direct music catalogs when MusicBrainz has no confident match.
      * iTunes is tried before Deezer; callers score all returned candidates against the local

@@ -11,16 +11,16 @@ object YouTubeDownloadPrefs {
 
     /** Si la función de descarga de YouTube está habilitada. */
     val youtubeDownloadEnabled: Boolean
-        get() = PreferenceUtil.isYouTubeDownloadEnabled()
+        get() = PreferenceUtil.youtubeDownloadEnabled
 
     /** Calidad de audio por defecto para descargas. */
     val youtubeDownloadQuality: AudioQuality
         get() {
-            val key = PreferenceUtil.getYouTubeDownloadQuality()
+            val key = PreferenceUtil.youtubeDownloadQuality
             return AudioQuality.values().firstOrNull { it.name == key } ?: AudioQuality.MEDIUM
         }
 
     /** Carpeta de destino de descargas (null = directorio privado de la app). */
     val youtubeDownloadFolder: String?
-        get() = PreferenceUtil.getYouTubeDownloadFolder()
+        get() = PreferenceUtil.youtubeDownloadFolder
 }

@@ -103,29 +103,51 @@ object EnergyBpmAntiFatigue {
             }
         }
 
-        val chosen: Pair<TrackFeatures, Pair<Float, Int>> = if (changed.isNotEmpty()) {
-            // Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
-            changed.maxByOrNull { pair: Pair<TrackFeatures, Pair<Float, Int>> ->
-                val deltas = pair.second
-                val eDelta = deltas.first
-                val bDelta = deltas.second
-                val e = if (eDelta < 0f) 0f else eDelta
-                val b = if (bDelta < 0) 0 else bDelta.toFloat()
-                e + (b / 200f) // energía pesa más, BPM normalizado
-            }!!
-        } else {
-            // Nadie cumple el salto mínimo: elegir el más cercano que sí cambie algo.
-            scored.minByOrNull { pair: Pair<TrackFeatures, Pair<Float, Int>> ->
-                val deltas = pair.second
-                val eDelta = deltas.first
-                val bDelta = deltas.second
-                val e = if (eDelta < 0f) 0f else eDelta
-                val b = if (bDelta < 0) 0 else bDelta.toFloat()
-                e + (b / 200f)
-            }!!
+        // 4. Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
+        var bestPair: Pair<TrackFeatures, Pair<Float, Int>>? = null
+        var bestScore = Float.MIN_VALUE
+        for (pair in changed) {
+            val deltas = pair.second
+            val eDelta = deltas.first
+            val bDelta = deltas.second
+            val e = if (eDelta < 0f) 0f else eDelta
+            val b = if (bDelta < 0) 0 else bDelta.toFloat()
+            val score = e + (b / 200f)
+            if (bestPair == null || score > bestScore) {
+                bestPair = pair
+                bestScore = score
+            }
         }
 
-        val (tf, deltas) = chosen
+        if (bestPair == null) {
+            // Nadie cumple el salto mínimo: elegir el más cercano que sí cambie algo.
+            var bestPair2: Pair<TrackFeatures, Pair<Float, Int>>? = null
+            var bestScore2 = Float.MAX_VALUE
+            for (pair in scored) {
+                val deltas = pair.second
+                val eDelta = deltas.first
+                val bDelta = deltas.second
+                val e = if (eDelta < 0f) 0f else eDelta
+                val b = if (bDelta < 0) 0 else bDelta.toFloat()
+                val score = e + (b / 200f)
+                if (bestPair2 == null || score < bestScore2) {
+                    bestPair2 = pair
+                    bestScore2 = score
+                }
+            }
+            val chosen = bestPair2!!
+            val (tf, deltas2) = chosen
+            val eDelta2 = deltas2.first
+            val bDelta2 = deltas2.second
+            val reason = buildString {
+                if (eDelta2 >= 0f && eDelta2 >= config.minEnergyDelta) append("energía ${if (tf.energy > current.energy) "arriba" else "abajo"} ")
+                if (bDelta2 >= 0 && bDelta2 >= config.minBpmDelta) append("BPM ${if (tf.bpm > current.bpm) "arriba" else "abajo"} ")
+                if (reason.isEmpty()) append("cambio suave")
+            }
+            return Pick(tf.songId, if (eDelta2 < 0f) 0f else eDelta2, if (bDelta2 < 0) 0 else bDelta2, reason.toString())
+        }
+
+        val (tf, deltas) = bestPair!!
         val eDelta = deltas.first
         val bDelta = deltas.second
         val reason = buildString {
