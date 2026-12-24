@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  B5 — Letras remotas (LRCLIB primario → NetEase fallback opt-in).
+  Preferencias propias de B5. No tocar prefs existentes.
+-->
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/b5_section_lyrics" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="lyrics_remote_enabled"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/b5_lyrics_remote_summary"
+        android:title="@string/b5_lyrics_remote_title"
+        app:icon="@drawable/ic_lyrics" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="lyrics_netease_fallback"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/b5_lyrics_netease_fallback_summary"
+        android:title="@string/b5_lyrics_netease_fallback_title"
+        android:dependency="lyrics_remote_enabled"
+        app:dependency="lyrics_remote_enabled"
+        app:icon="@drawable/ic_lyrics" />
+
+</androidx.preference.PreferenceScreen>

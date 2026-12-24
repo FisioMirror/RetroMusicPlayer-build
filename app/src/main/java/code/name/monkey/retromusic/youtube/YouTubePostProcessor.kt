@@ -2,6 +2,8 @@ package code.name.monkey.retromusic.youtube
 
 import android.content.Context
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
+import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
+import code.name.monkey.retromusic.lyrics.provider.LyricsResult
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.LrclibService
 import code.name.monkey.retromusic.repository.MetadataDiskCache
@@ -72,20 +74,37 @@ object YouTubePostProcessor {
             null
         }
 
-        // 3. Buscar letra con LRCLIB
-        val lrclibResult = try {
-            lrclib.get(
+        // 3. Buscar letra con orquestador LRCLIB → NetEase (fallback opt-in)
+        val lyricsText = try {
+            LyricsOrchestrator().fetchLyrics(
+                song = code.name.monkey.retromusic.model.Song(
+                    id = -1,
+                    title = title,
+                    trackNumber = 0,
+                    year = 0,
+                    duration = 0,
+                    data = file.absolutePath,
+                    dateModified = 0,
+                    albumId = -1,
+                    albumName = album ?: "",
+                    artistId = -1,
+                    artistName = artist,
+                    composer = null,
+                    albumArtist = null
+                ),
                 artistName = artist,
                 trackName = title,
                 albumName = album,
-                duration = null
-            )
+                durationSec = null
+            )?.first
         } catch (e: Exception) {
             null
         }
 
-        val plainLyrics = lrclibResult?.plainLyrics?.takeIf { it.isNotBlank() }
-        val syncedLyrics = lrclibResult?.syncedLyrics?.takeIf { it.isNotBlank() }
+        // NetEase/LRCLIB entregan una sola letra; si tiene timestamps LRC se trata como
+        // sincronizada, si no, como letra plana.
+        val syncedLyrics = lyricsText?.takeIf { it.contains("[") }
+        val plainLyrics = lyricsText?.takeIf { !it.contains("[") }
 
         // 4. Cachear metadatos en MetadataDiskCache (I5)
         try {

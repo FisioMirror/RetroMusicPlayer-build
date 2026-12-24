@@ -134,6 +134,25 @@ object VaultCryptoStore {
         }
     }
 
+    /**
+     * Borra todas las copias temporales de reproducción del baúl en
+     * cacheDir/vault-playback. Llamar cuando se termina la reproducción del baúl para no dejar
+     * copias de texto plano residuales en la caché privada de la app.
+     */
+    fun clearPlaybackCache(context: Context) {
+        synchronized(playbackCacheCleanupLock) {
+            val directory = File(context.applicationContext.cacheDir, "vault-playback")
+            if (directory.exists() && directory.isDirectory) {
+                directory.listFiles()?.forEach { file ->
+                    if (!file.delete()) {
+                        // Se ignora el fallo individual; se reintenta en la próxima limpieza.
+                    }
+                }
+            }
+            playbackCacheCleaned = false
+        }
+    }
+
     /** Copies authenticated plaintext to [output] and returns its size and SHA-256 digest. */
     fun copyDecrypted(
         context: Context,

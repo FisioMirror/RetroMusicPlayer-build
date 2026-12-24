@@ -43,6 +43,7 @@ class MainSettingsFragment : Fragment(), View.OnClickListener {
                 R.id.aboutSettings -> R.id.action_mainSettingsFragment_to_aboutActivity
                 R.id.djIaSettings -> R.id.action_mainSettingsFragment_to_djIaSettingsFragment
                 R.id.scrobbleSettings -> R.id.action_mainSettingsFragment_to_scrobbleSettingsFragment
+                R.id.b5Settings -> R.id.action_mainSettingsFragment_to_b5SettingsFragment
                 R.id.nowPlayingSettings -> R.id.action_mainSettingsFragment_to_nowPlayingSettingsFragment
                 R.id.backup_restore_settings -> R.id.action_mainSettingsFragment_to_backupFragment
                 else -> R.id.action_mainSettingsFragment_to_themeSettingsFragment

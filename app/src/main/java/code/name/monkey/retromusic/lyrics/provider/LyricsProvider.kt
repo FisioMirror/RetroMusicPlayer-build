@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.lyrics.provider
 
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
  * B5 — Proveedor de letras de canciones.
@@ -50,4 +51,73 @@ interface LyricsProvider {
         albumName: String?,
         durationSec: Int?
     ): LyricsResult
+}
+
+/**
+ * B5 — Orquestador de letras: LRCLIB (primario) → NetEase (fallback opt-in).
+ *
+ * Flujo:
+ * 1. Si [PreferenceUtil.lyricsRemoteEnabled] está OFF → [LyricsSource.NONE] (no se toca la red).
+ * 2. Consulta LRCLIB. Si devuelve letra (plana o sincronizada) → devuelve ese resultado.
+ * 3. Si LRCLIB no encontró nada y [PreferenceUtil.lyricsNetEaseFallback] está ON → consulta NetEase.
+ * 4. Si nada devuelve letra → [LyricsSource.NONE].
+ *
+ * Nunca lanza: errores de red se tragan y devuelven [LyricsSource.NONE].
+ *
+ * @return [Pair] con (letra, wordSynced) o `null` si no hay letra disponible.
+ */
+class LyricsOrchestrator(
+    private val primary: LyricsProvider = LrclibLyricsProvider(),
+    private val fallback: LyricsProvider = NetEaseLyricsProvider(),
+    // Flags de opt-in. Por defecto se leen de PreferenceUtil; se exponen como parámetros
+    // opcionales para poder testear la cadena sin depender de un contexto de Android.
+    private val remoteEnabled: Boolean = PreferenceUtil.lyricsRemoteEnabled,
+    private val neteaseFallback: Boolean = PreferenceUtil.lyricsNetEaseFallback
+) {
+
+    /**
+     * Ejecuta la cadena LRCLIB → NetEase respetando los flags de opt-in del usuario.
+     *
+     * @return `Pair(letra, wordSynced)` donde `wordSynced` indica si la letra tiene
+     *         timing palabra por palabra, o `null` si no se encontró letra.
+     */
+    suspend fun fetchLyrics(
+        song: Song,
+        artistName: String,
+        trackName: String,
+        albumName: String?,
+        durationSec: Int?
+    ): Pair<String, Boolean>? {
+        if (!remoteEnabled) {
+            return null
+        }
+
+        // 1. Primario: LRCLIB.
+        val lrclib = try {
+            primary.fetch(song, artistName, trackName, albumName, durationSec)
+        } catch (e: Exception) {
+            LyricsResult(plain = null, synced = null, source = LyricsSource.NONE)
+        }
+
+        if (lrclib.source == LyricsSource.LRCLIB && (lrclib.plain?.isNotBlank() == true || lrclib.synced?.isNotBlank() == true)) {
+            return (lrclib.plain ?: lrclib.synced) to false
+        }
+
+        // 2. Fallback opt-in: NetEase (solo si LRCLIB falló y el usuario lo autorizó).
+        if (neteaseFallback) {
+            val netease = try {
+                fallback.fetch(song, artistName, trackName, albumName, durationSec)
+            } catch (e: Exception) {
+                LyricsResult(plain = null, synced = null, source = LyricsSource.NONE)
+            }
+
+            if (netease.source == LyricsSource.NETEASE && (netease.plain?.isNotBlank() == true || netease.synced?.isNotBlank() == true)) {
+                // NetEase entrega LRC (sincronizado por líneas) como letra principal;
+                // no tenemos señal de word-sync a nivel de palabra, así que false.
+                return (netease.plain ?: netease.synced) to false
+            }
+        }
+
+        return null
+    }
 }

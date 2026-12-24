@@ -6,6 +6,9 @@
     <cache-path
         name="cache_files"
         path="." />
+    <cache-path
+        name="vault_playback"
+        path="vault-playback" />
     <files-path
         name="internal_files"
         path="." />

@@ -17,6 +17,7 @@ import code.name.monkey.retromusic.service.AudioFader.Companion.createFadeAnimat
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.playbackUri
+import code.name.monkey.retromusic.service.djia.DjAdaptiveCrossfade
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.PreferenceUtil.playbackPitch
@@ -264,7 +265,19 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
 
     private fun crossFade(fadeInMp: MediaPlayer, fadeOutMp: MediaPlayer) {
         isCrossFading = true
-        crossFadeAnimator = createFadeAnimator(context, fadeInMp, fadeOutMp) {
+        // Opt-in DJ-A1: crossfade adaptativo según marcadores de silencio.
+        // Si no está habilitado o el crossfade base está apagado (duration == 0),
+        // se usa el comportamiento por defecto de createFadeAnimator.
+        var fadeDurationMs: Long? = null
+        if (PreferenceUtil.djA1AdaptiveCrossfade && PreferenceUtil.isCrossfadeEnabled) {
+            val plan = DjAdaptiveCrossfade.plan(
+                markers = null, // CrossFadePlayer no tiene acceso a los marcadores de audio del next track
+                enabled = true,
+                defaultFadeMs = PreferenceUtil.crossFadeDuration * 1000
+            )
+            fadeDurationMs = plan.fadeInMs
+        }
+        crossFadeAnimator = createFadeAnimator(context, fadeInMp, fadeOutMp, fadeDurationMs) {
             crossFadeAnimator = null
             durationListener.start()
             isCrossFading = false

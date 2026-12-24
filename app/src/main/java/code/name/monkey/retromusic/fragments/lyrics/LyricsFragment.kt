@@ -42,13 +42,17 @@ import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.lyrics.LrcView
+import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.util.FileUtils
 import code.name.monkey.retromusic.util.LyricUtil
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.UriUtil
 import com.afollestad.materialdialogs.input.input
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
@@ -340,12 +344,46 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         lyricsType = if (!loadLRCLyrics()) {
             binding.lyricsView.isVisible = false
             loadNormalLyrics()
+            // Si no hay letra local y las letras remotas están habilitadas, buscar en LRCLIB/NetEase.
+            if (binding.normalLyrics.text.toString().isBlank() && PreferenceUtil.lyricsRemoteEnabled) {
+                loadRemoteLyrics()
+            }
             LyricsType.NORMAL_LYRICS
         } else {
             binding.normalLyrics.isVisible = false
             binding.noLyricsFound.isVisible = false
             binding.lyricsView.isVisible = true
             LyricsType.SYNCED_LYRICS
+        }
+    }
+
+    /**
+     * Busca letra remota (LRCLIB primario → NetEase fallback opt-in) y la muestra en pantalla.
+     * Nunca lanza: si no hay letra o falla la red, se deja el estado "no encontrada".
+     */
+    private fun loadRemoteLyrics() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                LyricsOrchestrator().fetchLyrics(
+                    song = song,
+                    artistName = song.artistName,
+                    trackName = song.title,
+                    albumName = song.albumName.takeIf { it.isNotBlank() },
+                    durationSec = (song.duration / 1000).toInt()
+                )
+            }
+            withContext(Dispatchers.Main) {
+                val text = result?.first ?: ""
+                if (text.isNotBlank()) {
+                    binding.normalLyrics.isVisible = true
+                    binding.noLyricsFound.isVisible = false
+                    binding.normalLyrics.text = text
+                    // Marcar que ahora hay letra (aunque no sea sincronizada).
+                    binding.lyricsView.isVisible = false
+                } else {
+                    binding.noLyricsFound.isVisible = true
+                }
+            }
         }
     }
 

@@ -15,6 +15,9 @@
 package code.name.monkey.retromusic.repository
 
 import android.util.LruCache
+import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
+import code.name.monkey.retromusic.lyrics.provider.LrclibLyricsProvider
+import code.name.monkey.retromusic.lyrics.provider.NetEaseLyricsProvider
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.LrclibService
@@ -74,6 +77,13 @@ class MetadataRepository(
     private val lyricsCache = LruCache<String, String>(32)
     // La letra y su flag van en cachés separadas para respetar el contrato LruCache<String, String>.
     private val wordSyncCache = LruCache<String, Boolean>(32)
+
+    // Orquestador remoto: LRCLIB (primario) → NetEase (fallback opt-in).
+    // Reusa el LrclibService ya inyectado y el cliente NetEase compartido (singleton).
+    private val lyricsOrchestrator = LyricsOrchestrator(
+        primary = LrclibLyricsProvider(lrclib),
+        fallback = NetEaseLyricsProvider()
+    )
 
     /**
      * B3 — Busca una pista por título/artista en MusicBrainz y la enriquece por MBID.
@@ -214,67 +224,28 @@ class MetadataRepository(
             return@withContext cached
         }
 
-        try {
-            // LRCLIB valida duration en 1..3600; fuera de rango devuelve 400.
-            val lrclibDuration = durationSeconds?.takeIf { it in 1..3600 }
-            var track: LrclibTrack? = if (artist.isBlank()) {
-                null // `/api/get` exige artist_name; se intenta sólo la búsqueda por título.
-            } else {
-                // I4: el 429/503 lo reintenta el limitador; el 404 (no existe) cae al search.
-                try {
-                    HttpRateLimiter.withRetryOnRateLimit {
-                        HttpRateLimiter.acquire(
-                            HttpRateLimiter.LRCLIB,
-                            HttpRateLimiter.LRCLIB_INTERVAL_MS
-                        )
-                        lrclib.get(
-                            artistName = artist,
-                            trackName = title,
-                            albumName = album?.takeIf { it.isNotBlank() },
-                            duration = lrclibDuration
-                        )
-                    }
-                } catch (e: Exception) {
-                    null
-                }
-            }
-
-            if (track == null) {
-                val results = try {
-                    HttpRateLimiter.withRetryOnRateLimit {
-                        HttpRateLimiter.acquire(
-                            HttpRateLimiter.LRCLIB,
-                            HttpRateLimiter.LRCLIB_INTERVAL_MS
-                        )
-                        lrclib.search("$title $artist".trim())
-                    } ?: emptyList()
-                } catch (e: Exception) {
-                    emptyList()
-                }
-                track = results.maxByOrNull { scoreLrclib(it, title, artist, lrclibDuration) }
-            }
-
-            val found = track ?: return@withContext null
-            // `hasWordSync` es la señal oficial; el YAML se usa sólo como fallback.
-            val wordSynced = found.hasWordSync || isWordSynced(found.lyricsfile)
-            val lyrics = if (found.instrumental) {
-                "[Instrumental]"
-            } else {
-                found.syncedLyrics?.takeIf { it.isNotBlank() }
-                    ?: found.plainLyrics?.takeIf { it.isNotBlank() }
-                    ?: return@withContext null
-            }
-
-            lyricsCache.put(key, lyrics)
-            wordSyncCache.put(key, wordSynced)
-            diskCache?.putLyrics(key, lyrics, wordSynced)
-            lyrics to wordSynced
-        } catch (e: HttpException) {
-            // Otros errores HTTP: se documenta arriba; el limitador ya cubre los rate-limit.
-            null
+        // Orquestador remoto: LRCLIB (primario) → NetEase (fallback opt-in),
+        // respetando lyricsRemoteEnabled y lyricsNetEaseFallback.
+        val remote = try {
+            lyricsOrchestrator.fetchLyrics(
+                song = code.name.monkey.retromusic.model.Song.emptySong,
+                artistName = artist,
+                trackName = title,
+                albumName = album,
+                durationSec = durationSeconds
+            )
         } catch (e: Exception) {
             null
         }
+
+        remote?.let { (lyrics, wordSynced) ->
+            lyricsCache.put(key, lyrics)
+            wordSyncCache.put(key, wordSynced)
+            diskCache?.putLyrics(key, lyrics, wordSynced)
+            return@withContext lyrics to wordSynced
+        }
+
+        return@withContext null
     }
 
     /** Libera las tres cachés (útil al cambiar de biblioteca o cerrar sesión). */

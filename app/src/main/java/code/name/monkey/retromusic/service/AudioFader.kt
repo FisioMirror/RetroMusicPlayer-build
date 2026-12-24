@@ -16,12 +16,14 @@ class AudioFader {
             fadeInMp: MediaPlayer,
             fadeOutMp: MediaPlayer,
             endAction: (animator: Animator) -> Unit, /* Code to run when Animator Ends*/
+            fadeDurationMs: Long? = null, // si es null, usa PreferenceUtil.crossFadeDuration (comportamiento por defecto)
         ): Animator? {
             // Get Global animator scale
             val animScale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
             // Set duration according to the global animation scale, so cross-fade actually lasts for the duration set by the user
-            val duration = (PreferenceUtil.crossFadeDuration * 1000 ) / animScale
+            val baseDurationMs = fadeDurationMs ?: (PreferenceUtil.crossFadeDuration * 1000L)
+            val duration = (baseDurationMs.toFloat() / animScale)
             if (duration == 0F) {
                 return null
             }

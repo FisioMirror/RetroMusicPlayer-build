@@ -1,37 +1,72 @@
 package code.name.monkey.retromusic.youtube
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.TimeUnit
 
 /**
- * Ejecutor de descargas con yt-dlp (Opción C principal).
+ * Ejecutor de descargas con yt-dlp (Opción C).
  *
- * El binario yt-dlp se embalsa en `assets/yt-dlp/` y se descompila a `filesDir/` al arranque.
- * Se requiere ffmpeg para conversión de audio (--extract-audio --audio-format mp3).
+ * yt-dlp es una **opción protegida**: solo se usa si existen binarios reales
+ * en `assets/yt-dlp/` (arm64-v8a / armeabi-v7a + ffmpeg). Hoy ese directorio solo
+ * tiene un README, así que [hasBinaries] devuelve false y [download] informa que
+ * los binarios faltan. El motor real de descarga es NewPipe ([YouTubeDownloadService]).
  *
- * Para usar en producción real, agregar los binarios precompilados de yt-dlp y ffmpeg
- * para Android (arm64-v8a, armeabi-v7a) a `src/main/assets/yt-dlp/`.
+ * Responsabilidades que sí asume:
+ * - Validar que la URL sea de YouTube ([isYouTubeUrl]).
+ * - Detectar si faltan los binarios y fallar limpio ([hasBinaries]).
+ * - Ejecución con timeout y destrucción del proceso ante cancelación.
  */
 class YtDlpExecutor(private val context: Context) {
 
-    private val ytDlpBinary: File by lazy {
-        extractAsset("yt-dlp/yt-dlp", "yt-dlp")
-    }
+    private val client = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
 
-    private val ffmpegBinary: File by lazy {
-        extractAsset("yt-dlp/ffmpeg", "ffmpeg")
+    /** Directorio donde se desempaquetarían los binarios (cache privado de la app). */
+    private val binDir: File = File(context.cacheDir, "yt-dlp-bin")
+
+    /** Binario yt-dlp (desempaquetado bajo demanda). */
+    private val ytDlpBinary: File by lazy { extractAsset("yt-dlp/yt-dlp", "yt-dlp") }
+
+    /** Binario ffmpeg (desempaquetado bajo demanda). */
+    private val ffmpegBinary: File by lazy { extractAsset("yt-dlp/ffmpeg", "ffmpeg") }
+
+    /** Tiempo máximo de espera para una descarga de yt-dlp (5 minutos). */
+    private const val DOWNLOAD_TIMEOUT_MS = 300_000L
+
+    /**
+     * Indica si hay binarios reales de yt-dlp y ffmpeg embebidos.
+     * Si falta alguno, [download] devuelve un [YouTubeDownloadResult] con error en vez de lanzar.
+     */
+    fun hasBinaries(): Boolean = assetExists("yt-dlp/yt-dlp") && assetExists("yt-dlp/ffmpeg")
+
+    /**
+     * Valida que [url] sea una dirección de YouTube (watch?v=, youtu.be, shorts, embed).
+     */
+    fun isYouTubeUrl(url: String): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.contains("youtube.com/watch") ||
+                url.contains("youtu.be/") ||
+                url.contains("youtube.com/shorts/") ||
+                url.contains("youtube.com/embed/")
     }
 
     /**
-     * Descarga audio de un video de YouTube.
+     * Descarga audio de un video de YouTube con yt-dlp.
      *
-     * @param url URL de YouTube (watch?v=...)
-     * @param quality calidad de audio seleccionada
-     * @param outputDir directorio de destino
-     * @return [YouTubeDownloadResult]
+     * Solo avanza si [hasBinaries] y la URL es válida. Usa [withTimeout] y destruye el
+     * proceso si la corrutina se cancela.
      */
     suspend fun download(
         url: String,
@@ -39,89 +74,113 @@ class YtDlpExecutor(private val context: Context) {
         outputDir: File
     ): YouTubeDownloadResult {
         outputDir.mkdirs()
-
-        if (!ytDlpBinary.exists()) {
-            return YouTubeDownloadResult(
-                success = false,
-                outputFile = null,
-                title = null,
-                artist = null,
-                album = null,
-                errorMessage = "yt-dlp binario no encontrado. Agregar assets/yt-dlp/yt-dlp para arm64-v8a/armeabi-v7a"
-            )
+        if (!isYouTubeUrl(url)) {
+            return failure(null, null, null, null, "La URL no es una dirección de YouTube válida")
         }
-
-        val outputTemplate = File(outputDir, "%(title)s.%(ext)s").absolutePath
-
-        val command = buildList {
-            add(ytDlpBinary.absolutePath)
-            add("--no-warnings")
-            add("-f")
-            add(quality.format)
-            add("--extract-audio")
-            add("--audio-format")
-            add("mp3")
-            add("--audio-quality")
-            add("0")
-            add("--ffmpeg-location")
-            add(ffmpegBinary.absolutePath)
-            add("-o")
-            add(outputTemplate)
-            add("--")
-            add(url)
+        if (!hasBinaries()) {
+            return failure(
+                null, null, null, null,
+                "yt-dlp no disponible: faltan binarios en assets/yt-dlp/ (solo hay README)."
+            )
         }
 
         return try {
             withContext(Dispatchers.IO) {
-                val process = ProcessBuilder(command)
-                    .directory(outputDir)
-                    .redirectErrorStream(true)
-                    .start()
+                var process: Process? = null
+                var disposeHandle: DisposableHandle? = null
+                try {
+                    withTimeout(DOWNLOAD_TIMEOUT_MS) {
+                        val outputTemplate = File(outputDir, "%(title)s.%(ext)s").absolutePath
+                        val command = buildList {
+                            add(ytDlpBinary.absolutePath)
+                            add("--no-warnings")
+                            add("-f")
+                            add(quality.format)
+                            add("--extract-audio")
+                            add("--audio-format")
+                            add("mp3")
+                            add("--audio-quality")
+                            add("0")
+                            add("--ffmpeg-location")
+                            add(ffmpegBinary.absolutePath)
+                            add("-o")
+                            add(outputTemplate)
+                            add("--")
+                            add(url)
+                        }
+                        process = ProcessBuilder(command)
+                            .directory(outputDir)
+                            .redirectErrorStream(true)
+                            .start()
 
-                val output = readFully(process.inputStream)
-                val exitCode = process.waitFor()
+                        // Ante cancelación de la corrutina, matamos el proceso.
+                        val job = kotlinx.coroutines.currentCoroutineContext()[Job]
+                        disposeHandle = job?.invokeOnCompletion { cause ->
+                            if (cause != null) process?.destroyForcibly()
+                        }
 
-                if (exitCode == 0) {
-                    // Encontrar el archivo MP3 generado
-                    val mp3File = findMp3(outputDir)
-                    YouTubeDownloadResult(
-                        success = true,
-                        outputFile = mp3File,
-                        title = null,
-                        artist = null,
-                        album = null,
-                        errorMessage = null,
-                        durationMs = 0
-                    )
-                } else {
-                    YouTubeDownloadResult(
-                        success = false,
-                        outputFile = null,
-                        title = null,
-                        artist = null,
-                        album = null,
-                        errorMessage = "yt-dlp falló (exit $exitCode): $output",
-                        durationMs = 0
-                    )
+                        val output = readFully(process.inputStream)
+                        val exitCode = process.waitFor()
+                        disposeHandle?.dispose()
+
+                        if (exitCode == 0) {
+                            val mp3File = findMp3(outputDir)
+                            YouTubeDownloadResult(
+                                success = true,
+                                outputFile = mp3File,
+                                title = null,
+                                artist = null,
+                                album = null,
+                                errorMessage = null,
+                                durationMs = 0
+                            )
+                        } else {
+                            failure(null, null, null, null,
+                                "yt-dlp falló (exit $exitCode): $output")
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    process?.destroyForcibly()
+                    throw e
+                } finally {
+                    disposeHandle?.dispose()
                 }
             }
         } catch (e: Exception) {
-            YouTubeDownloadResult(
-                success = false,
-                outputFile = null,
-                title = null,
-                artist = null,
-                album = null,
-                errorMessage = "Error ejecutando yt-dlp: ${e.message ?: "Error desconocido"}",
-                durationMs = 0
-            )
+            failure(null, null, null, null,
+                "Error ejecutando yt-dlp: ${e.message ?: "Error desconocido"}")
+        }
+    }
+
+    private fun failure(
+        outputFile: File?, title: String?, artist: String?, album: String?,
+        errorMessage: String
+    ): YouTubeDownloadResult =
+        YouTubeDownloadResult(
+            success = false,
+            outputFile = outputFile,
+            title = title,
+            artist = artist,
+            album = album,
+            errorMessage = errorMessage,
+            durationMs = 0
+        )
+
+    /**
+     * Devuelve true si el asset existe (sin lanzar si falta).
+     */
+    private fun assetExists(name: String): Boolean {
+        return try {
+            context.assets.open(name).use { return true }
+        } catch (e: IOException) {
+            false
         }
     }
 
     private fun extractAsset(assetName: String, outName: String): File {
-        val outFile = File(context.filesDir, outName)
+        val outFile = File(binDir, outName)
         if (outFile.exists()) return outFile
-
+        binDir.mkdirs()
         context.assets.open(assetName).use { input ->
             outFile.outputStream().use { output ->
                 input.copyTo(output)

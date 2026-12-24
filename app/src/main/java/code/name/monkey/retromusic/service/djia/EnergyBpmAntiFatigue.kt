@@ -85,9 +85,17 @@ object EnergyBpmAntiFatigue {
         }
 
         if (scored.isEmpty()) {
-            // Nadie cumple el tope máximo: elegir la primera (fallback seguro).
-            val first = candidates.first()
-            return Pick(first.songId, 0f, 0, "fallback tope máximo")
+            // Nadie cumple el tope máximo: elegir el salto más pequeño (menor exceso)
+            // y reportar los deltas reales. Nunca devolver deltas 0 falsos que oculten
+            // que el salto real excede el tope (violación del KDoc).
+            val best = candidates.minByOrNull { tf: TrackFeatures ->
+                val bDelta = if (tf.bpm < 0 || current.bpm < 0) Int.MAX_VALUE else kotlin.math.abs(tf.bpm - current.bpm)
+                val eDeltaMilli = if (tf.energy < 0f || current.energy < 0f) Int.MAX_VALUE else (kotlin.math.abs(tf.energy - current.energy) * 1000).toInt()
+                Pair(bDelta, eDeltaMilli)
+            }!!
+            val eDelta = if (best.energy < 0f || current.energy < 0f) -1f else kotlin.math.abs(best.energy - current.energy)
+            val bDelta = if (best.bpm < 0 || current.bpm < 0) -1 else kotlin.math.abs(best.bpm - current.bpm)
+            return Pick(best.songId, if (eDelta < 0f) 0f else eDelta, if (bDelta < 0) 0 else bDelta, "fallback tope máximo: salto mínimo excedido")
         }
 
         // 3. Filtrar por salto mínimo (cambio real): energía y/o BPM deben moverse.
@@ -105,7 +113,7 @@ object EnergyBpmAntiFatigue {
 
         // 4. Elegir el cambio más pronunciado que no sea excesivo (más diferente primero).
         var bestPair: Pair<TrackFeatures, Pair<Float, Int>>? = null
-        var bestScore = Float.MIN_VALUE
+        var bestScore = Float.NEGATIVE_INFINITY
         for (pair in changed) {
             val deltas = pair.second
             val eDelta = deltas.first

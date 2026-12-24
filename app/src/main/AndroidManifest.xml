@@ -33,6 +33,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+        tools:targetApi="r" />
+    <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -335,11 +338,11 @@
             </intent-filter>
         </service>
 
-        <!-- YouTube downloader — FOREGROUND_SERVICE para descargas largas de audio. -->
+        <!-- YouTube downloader — FOREGROUND_SERVICE_DATA_SYNC para descargas largas de audio. -->
         <service
             android:name=".youtube.YouTubeDownloadService"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback"
+            android:foregroundServiceType="dataSync"
             android:label="YouTube Download" />
 
         <activity

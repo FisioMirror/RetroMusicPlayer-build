@@ -8,7 +8,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Buscar en YouTube"
+        android:text="@string/yt_search_header"
         android:textSize="20sp"
         android:textStyle="bold"
         android:layout_marginBottom="8dp" />
@@ -17,21 +17,24 @@
         android:id="@+id/yt_search_input"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Ej: Queen Bohemian Rhapsody"
+        android:hint="@string/yt_search_hint"
         android:inputType="text"
+        android:imeOptions="actionSearch"
+        android:contentDescription="@string/yt_search_header"
         android:layout_marginBottom="8dp" />
 
     <Button
         android:id="@+id/yt_search_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Buscar"
+        android:text="@string/yt_search_button"
+        android:contentDescription="@string/yt_search_button"
         android:layout_marginBottom="16dp" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Resultados"
+        android:text="@string/yt_results_header"
         android:textSize="16sp"
         android:textStyle="bold"
         android:layout_marginBottom="4dp" />
@@ -41,26 +44,30 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:choiceMode="singleChoice" />
+        android:choiceMode="singleChoice"
+        android:contentDescription="@string/yt_results_header" />
 
     <TextView
         android:id="@+id/yt_status_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Listo"
-        android:layout_marginTop="8dp" />
+        android:text="@string/yt_status_ready"
+        android:layout_marginTop="8dp"
+        android:contentDescription="Estado de la descarga" />
 
     <Spinner
         android:id="@+id/yt_quality_spinner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:contentDescription="@string/yt_quality_header"
         android:layout_marginTop="8dp" />
 
     <Button
         android:id="@+id/yt_download_button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Descargar"
+        android:text="@string/yt_download_button"
+        android:contentDescription="@string/yt_download_button"
         android:layout_marginTop="8dp" />
 
 </LinearLayout>

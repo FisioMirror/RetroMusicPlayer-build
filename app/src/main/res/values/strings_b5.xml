@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  B5 — Letras remotas (LRCLIB primario → NetEase fallback opt-in).
+  Strings nuevos en archivo propio (Regla: no tocar strings.xml).
+-->
+<resources>
+    <!-- Títulos de preferencias -->
+    <string name="b5_lyrics_remote_title">Letras remotas</string>
+    <string name="b5_lyrics_remote_summary">Busca letras online en LRCLIB (primario) y, como fallback opcional, en NetEase. Off por defecto.</string>
+    <string name="b5_lyrics_netease_fallback_title">NetEase como fallback</string>
+    <string name="b5_lyrics_netease_fallback_summary">Si LRCLIB no encuentra letra, probar NetEase (traducción). Solo si «Letras remotas» está activado. Off por defecto.</string>
+
+    <!-- Estados de letras -->
+    <string name="b5_lyrics_searching">Buscando letra…</string>
+    <string name="b5_lyrics_found">Letra encontrada</string>
+    <string name="b5_lyrics_not_found">No se encontró letra para esta canción</string>
+    <string name="b5_lyrics_source_lrclib">Fuente: LRCLIB</string>
+    <string name="b5_lyrics_source_netease">Fuente: NetEase</string>
+    <string name="b5_lyrics_instrumental">[Instrumental]</string>
+
+    <!-- Errores -->
+    <string name="b5_lyrics_error_network">No se pudo conectar al proveedor de letras</string>
+    <string name="b5_lyrics_error_try_later">Inténtalo de nuevo más tarde</string>
+
+    <!-- Sección de ajustes -->
+    <string name="b5_section_lyrics">Letras</string>
+    <string name="b5_settings_title">Letras remotas</string>
+</resources>

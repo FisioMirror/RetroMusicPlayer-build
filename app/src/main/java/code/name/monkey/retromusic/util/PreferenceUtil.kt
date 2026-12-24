@@ -39,6 +39,7 @@ import code.name.monkey.retromusic.BLURRED_ALBUM_ART
 import code.name.monkey.retromusic.CAROUSEL_EFFECT
 import code.name.monkey.retromusic.CIRCLE_PLAY_BUTTON
 import code.name.monkey.retromusic.COLORED_APP_SHORTCUTS
+import code.name.monkey.retromusic.Constants
 import code.name.monkey.retromusic.CROSS_FADE_DURATION
 import code.name.monkey.retromusic.CUSTOM_FONT
 import code.name.monkey.retromusic.DESATURATED_COLOR
@@ -163,7 +164,7 @@ object PreferenceUtil {
      * marcadores de silencio de [code.name.monkey.retromusic.service.djia.SilenceDetector].
      * Opt-in, default false (crossfade fijo actual, sin regresión).
      */
-    val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean("dj_a1_adaptive_crossfade", false)
+    val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean(Constants.DJ_A1_ADAPTIVE_CROSSFADE, false)
 
     /**
      * B5 — Letras remotas: opt-in, default OFF. Si está activado, se buscan letras
@@ -182,19 +183,19 @@ object PreferenceUtil {
      * YouTube — Descarga de música: opt-in, default OFF. Habilita el buscador y downloader
      * de YouTube (PoC). Nunca se hardcodean claves de API.
      */
-    val youtubeDownloadEnabled get() = sharedPreferences.getBoolean("youtube_download_enabled", false)
+    val youtubeDownloadEnabled get() = sharedPreferences.getBoolean(Constants.YOUTUBE_DOWNLOAD_ENABLED, false)
 
     /**
      * YouTube — Calidad de audio por defecto para descargas.
      */
     val youtubeDownloadQuality: String
-        get() = sharedPreferences.getString("youtube_download_quality", "MEDIUM") ?: "MEDIUM"
+        get() = sharedPreferences.getString(Constants.YOUTUBE_DOWNLOAD_QUALITY, "MEDIUM") ?: "MEDIUM"
 
     /**
      * YouTube — Carpeta de destino de descargas (null = directorio privado de la app).
      */
     val youtubeDownloadFolder: String?
-        get() = sharedPreferences.getString("youtube_download_folder", null)
+        get() = sharedPreferences.getString(Constants.YOUTUBE_DOWNLOAD_FOLDER, null)
 
     /**
      * DJ-A4 — Umbral de silencio (dBFS) para [code.name.monkey.retromusic.service.djia.SilenceDetector].
@@ -541,18 +542,6 @@ object PreferenceUtil {
         )
 
     val isLockScreen get() = sharedPreferences.getBoolean(LOCK_SCREEN, false)
-
-    /** YouTube — Si la función de descarga de YouTube está habilitada. */
-    fun isYouTubeDownloadEnabled(): Boolean =
-        sharedPreferences.getBoolean("youtube_download_enabled", false)
-
-    /** YouTube — Calidad de audio por defecto para descargas. */
-    fun getYouTubeDownloadQuality(): String =
-        sharedPreferences.getString("youtube_download_quality", "MEDIUM") ?: "MEDIUM"
-
-    /** YouTube — Carpeta de destino de descargas (null = directorio privado de la app). */
-    fun getYouTubeDownloadFolder(): String? =
-        sharedPreferences.getString("youtube_download_folder", null)
 
     @Suppress("deprecation")
     fun isAllowedToDownloadMetadata(context: Context): Boolean {

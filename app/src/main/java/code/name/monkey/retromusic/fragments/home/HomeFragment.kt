@@ -342,6 +342,9 @@ class HomeFragment :
             R.id.action_app_activity -> MusicToolsLauncher.launch(
                 requireContext(), MusicToolsLauncher.Tool.ACTIVITY
             )
+            R.id.action_youtube_download -> MusicToolsLauncher.launch(
+                requireContext(), MusicToolsLauncher.Tool.YOUTUBE_DOWNLOAD
+            )
 
             R.id.action_import_playlist -> ImportPlaylistDialog().show(
                 childFragmentManager,

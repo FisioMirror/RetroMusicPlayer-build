@@ -122,6 +122,12 @@
         android:title="@string/app_activity_title"
         app:showAsAction="never" />
     <item
+        android:orderInCategory="9"
+        android:id="@+id/action_youtube_download"
+        android:icon="@drawable/ic_dashboard"
+        android:title="@string/action_youtube_download"
+        app:showAsAction="never" />
+    <item
         android:orderInCategory="10"
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"

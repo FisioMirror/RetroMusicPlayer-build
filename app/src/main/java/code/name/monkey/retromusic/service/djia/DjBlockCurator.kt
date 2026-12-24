@@ -58,6 +58,10 @@ object DjBlockCurator {
 
         // Aplicar el perfil del día a las reglas (energía, BPM, ánimo, deepCuts/throwbacks del perfil).
         val effectiveRules = DayPartMixPlanner.apply(rules, dayPart)
+            .copy(
+                deepCuts = rules.deepCuts || deepCutIds.isNotEmpty(),
+                throwbacks = rules.throwbacks || throwbackIds.isNotEmpty()
+            )
 
         // Usar el motor puro de DjIaEngine.buildMix para seleccionar canciones.
         val result = DjIaEngine.buildMix(

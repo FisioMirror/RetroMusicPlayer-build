@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  YouTube — Descarga de música (PoC, opt-in, sin tienda, sin claves de API).
+  Strings nuevos en archivo propio (Regla: no tocar strings.xml).
+-->
+<resources>
+    <!-- Pantalla de búsqueda y descarga -->
+    <string name="action_youtube_download">Descargar de YouTube</string>
+    <string name="yt_activity_title">Descargar de YouTube</string>
+    <string name="yt_search_header">Buscar en YouTube</string>
+    <string name="yt_search_hint">Ej. Queen Bohemian Rhapsody</string>
+    <string name="yt_search_button">Buscar</string>
+    <string name="yt_results_header">Resultados</string>
+    <string name="yt_quality_header">Calidad de audio</string>
+    <string name="yt_download_button">Descargar</string>
+
+    <!-- Estados -->
+    <string name="yt_status_ready">Listo</string>
+    <string name="yt_status_searching">Buscando…</string>
+    <string name="yt_status_results">%1$d resultados</string>
+    <string name="yt_status_downloading">Descargando: %1$s</string>
+    <string name="yt_status_select">Seleccioná una canción de la lista</string>
+
+    <!-- Notificación del servicio de primer plano -->
+    <string name="yt_notif_channel">Descargas de YouTube</string>
+    <string name="yt_notif_channel_desc">Progreso de descargas de YouTube</string>
+    <string name="yt_notif_title">Descarga de YouTube</string>
+    <string name="yt_notif_starting">Iniciando…</string>
+    <string name="yt_notif_complete">Descarga completa</string>
+    <string name="yt_notif_error">Error: %1$s</string>
+
+    <!-- Errores -->
+    <string name="yt_error_search_failed">No se pudo buscar en YouTube</string>
+    <string name="yt_error_invalid_url">La URL no es una dirección de YouTube válida</string>
+    <string name="yt_error_no_binaries">yt-dlp no disponible: faltan binarios en assets/yt-dlp/.</string>
+    <string name="yt_error_download_failed">No se pudo descargar la canción</string>
+    <string name="yt_error_processing">Error al procesar metadatos y portada</string>
+
+    <!-- Calidades de audio -->
+    <string name="yt_quality_best">Mejor disponible</string>
+    <string name="yt_quality_high">Alta (256k+)</string>
+    <string name="yt_quality_medium">Media (128k+)</string>
+    <string name="yt_quality_low">Baja (hasta 128k)</string>
+    <string name="yt_quality_opus">Opus nativo (webm)</string>
+
+    <!-- Preferencias -->
+    <string name="yt_pref_title">Descarga de YouTube</string>
+    <string name="yt_pref_enabled_title">Habilitar descarga de YouTube</string>
+    <string name="yt_pref_enabled_summary">Activa el buscador y descargador de música desde YouTube (PoC). Off por defecto.</string>
+    <string name="yt_pref_quality_title">Calidad de audio predeterminada</string>
+    <string name="yt_pref_folder_title">Carpeta de descargas</string>
+    <string name="yt_pref_folder_summary">Directorio donde se guardan las descargas. Vacío = carpeta privada de la app.</string>
+</resources>

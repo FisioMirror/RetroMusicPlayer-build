@@ -5,9 +5,12 @@ import code.name.monkey.retromusic.network.LrclibService
 import code.name.monkey.retromusic.network.LrclibTrack
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * B5 — Pruebas puras de los proveedores de letras (LyricsProvider).
@@ -199,5 +202,118 @@ class LyricsProviderTest {
     fun lyricsSource_tieneTresValores() {
         assertTrue(LyricsSource.values().isNotEmpty())
         assertEquals(3, LyricsSource.values().size)
+    }
+
+    // ---------- LyricsOrchestrator (fallback LRCLIB → NetEase) ----------
+
+    @Test
+    fun orquestador_lrclibEncuentra_noLlamaANetease() {
+        val neteaseCalled = AtomicBoolean(false)
+        val primary = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult("Letra LRCLIB", "[00:00.000]Letra LRCLIB", LyricsSource.LRCLIB)
+        }
+        val fallback = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult {
+                neteaseCalled.set(true)
+                return LyricsResult(null, null, LyricsSource.NONE)
+            }
+        }
+        val orch = LyricsOrchestrator(primary = primary, fallback = fallback, remoteEnabled = true, neteaseFallback = true)
+
+        val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
+
+        assertEquals("Letra LRCLIB", result?.first)
+        assertFalse("NetEase no debería llamarse si LRCLIB ya encontró", neteaseCalled.get())
+    }
+
+    @Test
+    fun orquestador_remotoDesactivado_devuelveNull() {
+        val primary = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult("Letra", null, LyricsSource.LRCLIB)
+        }
+        val orch = LyricsOrchestrator(primary = primary, fallback = NetEaseLyricsProvider(), remoteEnabled = false, neteaseFallback = true)
+
+        val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
+
+        assertNull("con letras remotas desactivadas no debe buscar", result)
+    }
+
+    @Test
+    fun orquestador_lrclibFalla_neteaseFallbackApagado_devuelveNull() {
+        val primary = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult(null, null, LyricsSource.NONE)
+        }
+        val fallbackCalled = AtomicBoolean(false)
+        val fallback = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult {
+                fallbackCalled.set(true)
+                return LyricsResult("Letra NetEase", null, LyricsSource.NETEASE)
+            }
+        }
+        val orch = LyricsOrchestrator(primary = primary, fallback = fallback, remoteEnabled = true, neteaseFallback = false)
+
+        val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
+
+        assertNull("con fallback NetEase apagado no debe buscar", result)
+        assertFalse(fallbackCalled.get())
+    }
+
+    @Test
+    fun orquestador_lrclibFalla_neteaseFallbackEncendido_devuelveNetease() {
+        val primary = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult(null, null, LyricsSource.NONE)
+        }
+        val fallback = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult("Letra NetEase", "[00:00.000]Letra NetEase", LyricsSource.NETEASE)
+        }
+        val orch = LyricsOrchestrator(primary = primary, fallback = fallback, remoteEnabled = true, neteaseFallback = true)
+
+        val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
+
+        assertNotNull("debe devolver letra de NetEase", result)
+        assertEquals("Letra NetEase", result!!.first)
+        assertFalse("NetEase no entrega word-sync a nivel de palabra", result!!.second == true)
+    }
+
+    @Test
+    fun orquestador_ambosFallan_devuelveNull() {
+        val primary = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult(null, null, LyricsSource.NONE)
+        }
+        val fallback = object : LyricsProvider {
+            override suspend fun fetch(
+                song: Song, artistName: String, trackName: String,
+                albumName: String?, durationSec: Int?
+            ): LyricsResult = LyricsResult(null, null, LyricsSource.NONE)
+        }
+        val orch = LyricsOrchestrator(primary = primary, fallback = fallback, remoteEnabled = true, neteaseFallback = true)
+
+        val result = runBlocking { orch.fetchLyrics(song(), "A", "B", null, null) }
+
+        assertNull(result)
     }
 }

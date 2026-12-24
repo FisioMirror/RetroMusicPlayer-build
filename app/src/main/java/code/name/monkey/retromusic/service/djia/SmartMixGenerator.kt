@@ -66,9 +66,14 @@ object SmartMixGenerator {
             .filter { it.duration > 0L && it.id !in excludeSongIds }
             .distinctBy { it.id }
 
+        // 1b. Reordenar determinísticamente con la semilla para romper empates reales
+        //     en el scoring de DjIaEngine.buildMix (sortedWith es estable, así que el
+        //     orden de entrada influye en qué canción gana un empate de puntuación).
+        val shuffled = shuffleDeterminista(filtered, effectiveSeed)
+
         // 2. Usar DjIaEngine.buildMix para toda la lógica de scoring/selección.
         val result = DjIaEngine.buildMix(
-            candidates = filtered,
+            candidates = shuffled,
             rules = rules,
             playCountByName = emptyMap(),
             featuresBySongId = featuresBySongId,
@@ -84,6 +89,20 @@ object SmartMixGenerator {
             result.skippedByRule,
             effectiveSeed
         )
+    }
+
+    /** Reordena determinísticamente [candidates] usando [seed] (LCG, sin Random). */
+    private fun shuffleDeterminista(candidates: List<Song>, seed: Long): List<Song> {
+        var state = seed
+        val arr = candidates.toMutableList()
+        for (i in arr.size - 1 downTo 1) {
+            state = (state * 6364136223846793005L + 1442695040888963407L)
+            val j = (state ushr 33).toInt() % (i + 1)
+            val tmp = arr[i]
+            arr[i] = arr[j]
+            arr[j] = tmp
+        }
+        return arr
     }
 
     /** Título determinista de la mezcla (mood + duración + conteo). */

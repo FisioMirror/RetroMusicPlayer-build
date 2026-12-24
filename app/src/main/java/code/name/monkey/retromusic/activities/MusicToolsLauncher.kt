@@ -10,6 +10,7 @@ import android.content.Intent
 import code.name.monkey.retromusic.activities.djia.DjSessionActivity
 import code.name.monkey.retromusic.activities.djia.RecommendationsActivity
 import code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity
+import code.name.monkey.retromusic.youtube.YouTubeDownloadActivity
 
 object MusicToolsLauncher {
     enum class Tool {
@@ -17,7 +18,8 @@ object MusicToolsLauncher {
         IDENTIFY,
         DJ_SESSIONS,
         RECOMMENDATIONS,
-        ACTIVITY
+        ACTIVITY,
+        YOUTUBE_DOWNLOAD
     }
 
     fun launch(context: Context, tool: Tool) {
@@ -27,6 +29,7 @@ object MusicToolsLauncher {
             Tool.DJ_SESSIONS -> Intent(context, DjSessionActivity::class.java)
             Tool.RECOMMENDATIONS -> Intent(context, RecommendationsActivity::class.java)
             Tool.ACTIVITY -> AppActivityActivity.newIntent(context)
+            Tool.YOUTUBE_DOWNLOAD -> Intent(context, YouTubeDownloadActivity::class.java)
         }
         context.startActivity(intent)
     }

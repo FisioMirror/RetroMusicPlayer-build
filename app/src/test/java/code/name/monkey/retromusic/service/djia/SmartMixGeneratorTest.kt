@@ -114,7 +114,13 @@ class SmartMixGeneratorTest {
         )
         val result = SmartMixGenerator.generate(candidates, rules(maxMinutes = 30))
 
+        // La duración real (suma de canciones seleccionadas) no debe exceder maxMinutes,
+        // y totalMinutes debe ser consistente con esa duración real (no falso positivo).
+        val realMs = result.songs.sumOf { it.duration }
         assertTrue("no excede 30 min: ${result.totalMinutes}", result.totalMinutes <= 30)
+        assertTrue("duración real <= 30 min: ${realMs / 1000 / 60} min", realMs <= 30 * 60_000L)
+        assertTrue("algo se seleccionó", result.songs.isNotEmpty())
+        assertEquals("totalMinutes coincide con duración real", result.totalMinutes, (realMs / 60_000L).toInt())
     }
 
     @Test

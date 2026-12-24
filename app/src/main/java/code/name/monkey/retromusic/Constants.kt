@@ -173,6 +173,7 @@ const val SCROLL_TO_PLAYING_SONG = "scroll_to_playing_song"
 const val NOTIFICATION_COMPACT_STYLE = "notification_compact_style"
 const val NOW_PLAYING_COVER_BIG = "now_playing_cover_big"
 const val DJ_IA_LOW_RAM = "dj_ia_low_ram"
+const val DJ_A1_ADAPTIVE_CROSSFADE = "dj_a1_adaptive_crossfade"
 const val WIDGET_ACCENT_TINT = "widget_accent_tint"
 
 // DJ-D4 — Modo Cápsula (opción C: JSON mínimo local, sin nube, sin ZIP).
