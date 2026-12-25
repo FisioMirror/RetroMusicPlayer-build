@@ -21,6 +21,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.IBinder
 import android.provider.DocumentsContract
+import android.util.Log
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.R
@@ -131,7 +132,16 @@ object MusicPlayerRemote : KoinComponent {
         try {
             context.startService(intent)
         } catch (e: Exception) {
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e2: Exception) {
+                // Android 12+: si la activity se relanza con la app en segundo plano
+                // (p. ej. cambio de configuración), startService tira IllegalStateException
+                // y el fallback startForegroundService tira
+                // ForegroundServiceStartNotAllowedException, que crasheaba MainActivity.
+                // El bindService de abajo crea y vincula MusicService igual.
+                Log.w(TAG, "No se pudo iniciar MusicService en segundo plano; se usará bindService", e2)
+            }
         }
 
         val binder = ServiceBinder(callback)

@@ -357,29 +357,38 @@ class DjSessionActivity : AppCompatActivity() {
                         .eachCount()
                 )
             }
-            val result = DjIaEngine.buildMix(
-                inputs.candidates,
-                currentRules,
-                playCountByName = inputs.artistPlayCounts,
-                featuresBySongId = inputs.features,
-                artistFatigue = inputs.fatigue,
-                playCountBySongId = inputs.songPlayCounts
-            )
+            // buildMix ordena toda la biblioteca en cada iteración (O(n · canciones
+            // de la mezcla)): con ~1500 temas en Main bloqueaba >8 s y disparaba ANR
+            // (Poco X4 Pro, 25-dic). Se calcula completo en IO.
+            val computed = withContext(Dispatchers.IO) {
+                val result = DjIaEngine.buildMix(
+                    inputs.candidates,
+                    currentRules,
+                    playCountByName = inputs.artistPlayCounts,
+                    featuresBySongId = inputs.features,
+                    artistFatigue = inputs.fatigue,
+                    playCountBySongId = inputs.songPlayCounts
+                )
+                // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
+                // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;
+                // el narrador la trata como neutra y nunca rompe la narrativa.
+                // DJ-B1 v2: se intenta el LLM local (si está instalado y no hay modo bajo RAM)
+                // con timeout corto en Dispatchers.IO; ante cualquier fallo cae en plantilla v1.
+                val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+                val cuts = inputs.candidates
+                    .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
+                    .map { it.id }
+                    .toSet()
+                val throwbacks = inputs.candidates
+                    .filter { it.year > 0 && it.year <= currentYear - 10 }
+                    .map { it.id }
+                    .toSet()
+                Triple(result, cuts, throwbacks)
+            }
+            val result = computed.first
+            deepCutIds = computed.second
+            throwbackIds = computed.third
             mixBlocks = result.blocks
-            // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
-            // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;
-            // el narrador la trata como neutra y nunca rompe la narrativa.
-            // DJ-B1 v2: se intenta el LLM local (si está instalado y no hay modo bajo RAM)
-            // con timeout corto en Dispatchers.IO; ante cualquier fallo cae en plantilla v1.
-            val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-            deepCutIds = inputs.candidates
-                .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
-                .map { it.id }
-                .toSet()
-            throwbackIds = inputs.candidates
-                .filter { it.year > 0 && it.year <= currentYear - 10 }
-                .map { it.id }
-                .toSet()
             blockNarratives = withContext(Dispatchers.IO) {
                 result.blocks.mapIndexed { _, block ->
                     val facts = DjBlockNarrator.factsFrom(
@@ -429,12 +438,20 @@ class DjSessionActivity : AppCompatActivity() {
 
             // DJ-D3: Sesión de rescate cuando la mezcla normal está vacía o muy corta
             // y hay biblioteca. Nunca se reproduce automáticamente; es una oferta explícita.
-            if (result.songs.size < RescueSessionPlanner.MIN_SONGS && inputs.candidates.isNotEmpty()) {
-                val plan = RescueSessionPlanner.plan(
-                    candidates = inputs.candidates,
-                    rules = currentRules,
-                    featuresBySongId = inputs.features
-                )
+            // El planner vuelve a invocar buildMix: también va en IO para no repetir el ANR.
+            val rescueCandidate = if (result.songs.size < RescueSessionPlanner.MIN_SONGS &&
+                inputs.candidates.isNotEmpty()
+            ) {
+                withContext(Dispatchers.IO) {
+                    RescueSessionPlanner.plan(
+                        candidates = inputs.candidates,
+                        rules = currentRules,
+                        featuresBySongId = inputs.features
+                    )
+                }
+            } else null
+            if (rescueCandidate != null) {
+                val plan = rescueCandidate
                 if (plan.songs.isNotEmpty()) {
                     rescuePlan = plan
                     val reasonText = when (plan.reason) {

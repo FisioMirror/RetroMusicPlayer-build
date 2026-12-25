@@ -72,6 +72,7 @@ class MainSettingsFragment : Fragment(), View.OnClickListener {
         binding.aboutSettings.setOnClickListener(this)
         binding.djIaSettings.setOnClickListener(this)
         binding.scrobbleSettings.setOnClickListener(this)
+        binding.b5Settings.setOnClickListener(this)
         binding.backupRestoreSettings.setOnClickListener(this)
 
         binding.container.drawAboveSystemBarsWithPadding()
