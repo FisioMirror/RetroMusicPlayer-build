@@ -1,7 +1,9 @@
 package code.name.monkey.retromusic.youtube
 
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
@@ -161,10 +163,17 @@ class NewPipeSearchProvider : YouTubeSearchProvider {
                         )
                     }.take(maxResults.coerceAtLeast(1))
                 }
+            } catch (e: TimeoutCancellationException) {
+                // withTimeout lanza TimeoutCancellationException (subclase de
+                // CancellationException): es un fallo de red, no una cancelación del
+                // caller; se devuelve vacío igual que cualquier otro error.
+                Log.w("YouTubeSearch", "Búsqueda agotó ${SEARCH_TIMEOUT_MS}ms: $query", e)
+                emptyList()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Búsqueda falló (sin red, YouTube cambió, etc.): devolvemos vacía sin romper la UI.
+                Log.w("YouTubeSearch", "Búsqueda falló: $query", e)
                 emptyList()
             }
         }

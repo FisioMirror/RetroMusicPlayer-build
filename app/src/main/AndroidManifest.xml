@@ -348,8 +348,7 @@
         <activity
             android:name=".youtube.YouTubeDownloadActivity"
             android:exported="false"
-            android:label="Descargar de YouTube"
-            android:theme="@style/Theme.RetroMusic.Dialog" />
+            android:label="Descargar de YouTube" />
 
         <meta-data
             android:name="android.max_aspect"
