@@ -20,11 +20,14 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
+import android.util.Log
 import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier
 import com.google.mediapipe.tasks.audio.core.RunningMode
 import com.google.mediapipe.tasks.components.containers.AudioData
 import com.google.mediapipe.tasks.core.BaseOptions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -47,6 +50,8 @@ import java.util.Locale
  */
 object AudioTagService {
 
+    private const val TAG = "AudioTagService"
+
     data class AudioLabel(
         val name: String,
         val score: Float,
@@ -64,6 +69,9 @@ object AudioTagService {
 
     /** Tope de audio analizado por canción: 45 s = 720.000 floats (~2,9 MB). */
     private const val MAX_SECONDS = 45
+
+    /** YAMNet espera clips de 15600 muestras (0,975 s a 16 kHz); ver NOTA abajo. */
+    private const val WINDOW_SAMPLES = 15_600
 
     /** Mismo umbral mínimo que se aplica después de agrupar por ventana. */
     private const val MIN_SCORE = 0.15f
@@ -101,7 +109,15 @@ object AudioTagService {
             return
         }
         synchronized(lock) {
-            classifier?.close()
+            try {
+                classifier?.close()
+            } catch (e: Exception) {
+                // MediaPipe re-lanza en close() errores diferidos del grafo nativo;
+                // liberar recursos nunca debe tumbar la app (p. ej. tras un fallo de classify).
+                Log.w(TAG, "Error al cerrar el clasificador de audio: ${e.javaClass.simpleName}")
+            } catch (e: UnsatisfiedLinkError) {
+                Log.w(TAG, "MediaPipe nativo no disponible al cerrar: ${e.message}")
+            }
             classifier = null
         }
     }
@@ -159,26 +175,38 @@ object AudioTagService {
             val format = AudioData.AudioDataFormat.builder()
                 .setSampleRate(SAMPLE_RATE.toFloat())
                 .build()
-            val audioData = AudioData.create(format, samples.size)
-            audioData.load(samples)
-
-            val result = engine.classify(audioData)
-
-            // Agrupamos por categoría y por nombre normalizado. Se conserva el score máximo
-            // visto en cualquier ventana de ~975 ms para no penalizar las apariciones cortas.
+            // El modelo YAMNet de MediaPipe tiene entrada fija [1, 15600] (0,975 s).
+            // Pasar el clip completo de hasta 45 s en un solo AudioData hace que el grafo
+            // STFT calcule un fft_length que no es potencia de dos y RFFT2D falla al
+            // preparar los tensores. Clasificamos por ventanas del tamaño esperado y
+            // conservamos el score máximo de cada etiqueta entre ventanas.
             val grouped = LinkedHashMap<String, MutableMap<String, Float>>()
-            for (classificationResult in result.classificationResults()) {
-                for (classification in classificationResult.classifications()) {
-                    for (category in classification.categories()) {
-                        val rawName = category.categoryName()
-                        val score = category.score()
-                        if (score < MIN_SCORE) continue
-                        if (!YamnetLabelMap.isUseful(rawName)) continue
-                        val categoryKey = YamnetLabelMap.categorize(rawName) ?: continue
-                        val labelName = YamnetLabelMap.normalize(rawName)
-                        val bucket = grouped.getOrPut(categoryKey) { LinkedHashMap() }
-                        bucket.merge(labelName, score) { old, value -> maxOf(old, value) }
+            var offset = 0
+            var windowIndex = 0
+            while (offset < samples.size) {
+                currentCoroutineContext().ensureActive()
+                val size = minOf(WINDOW_SAMPLES, samples.size - offset)
+                val audioData = AudioData.create(format, size)
+                audioData.load(samples, offset, size)
+                val result = engine.classify(audioData)
+                for (classificationResult in result.classificationResults()) {
+                    for (classification in classificationResult.classifications()) {
+                        for (category in classification.categories()) {
+                            val rawName = category.categoryName()
+                            val score = category.score()
+                            if (score < MIN_SCORE) continue
+                            if (!YamnetLabelMap.isUseful(rawName)) continue
+                            val categoryKey = YamnetLabelMap.categorize(rawName) ?: continue
+                            val labelName = YamnetLabelMap.normalize(rawName)
+                            val bucket = grouped.getOrPut(categoryKey) { LinkedHashMap() }
+                            bucket.merge(labelName, score) { old, value -> maxOf(old, value) }
+                        }
                     }
+                }
+                offset += size
+                windowIndex++
+                if (windowIndex % 5 == 0) {
+                    onProgress?.invoke("Clasificando audio… ${minOf(100, offset * 100 / samples.size)}%")
                 }
             }
 
