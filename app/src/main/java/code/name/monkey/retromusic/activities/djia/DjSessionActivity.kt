@@ -426,12 +426,9 @@ class DjSessionActivity : AppCompatActivity() {
             binding.tvSession.text = if (result.songs.isEmpty()) {
                 getString(R.string.dj_session_no_songs)
             } else {
-                getString(
-                    R.string.dj_session_result,
-                    result.title,
-                    result.songs.size,
-                    result.totalMinutes
-                )
+                // result.title ya incluye mood, extras, duración y cantidad de canciones
+                // (DjIaEngine.sessionTitle); envolverlo en dj_session_result lo duplicaba.
+                result.title
             }
             binding.btnPlay.isEnabled = result.songs.isNotEmpty()
             binding.btnNextBlock.isEnabled = result.blocks.size > 1

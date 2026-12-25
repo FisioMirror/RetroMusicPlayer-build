@@ -175,6 +175,7 @@ object DjIaEngine {
         var accumulatedMs = 0L
         val skippedByRule = mutableSetOf<Long>()
         val remaining = candidates.filter { it.duration > 0L }.distinctBy { it.id }.toMutableList()
+        val remainingIds = remaining.mapTo(HashSet()) { it.id }
         val durationLimitMs = rules.maxMinutes.coerceAtLeast(0) * 60_000L
         val phaseTargets = listOf(
             MixPhase.WARM_UP to (rules.targetEnergy * 0.65f).coerceIn(0.2f, 0.65f),
@@ -191,19 +192,30 @@ object DjIaEngine {
             return 0.05f * plays.coerceAtMost(10)
         }
 
-        fun ordered(targetEnergy: Float) = remaining.sortedWith(
-            compareBy<Song> {
-                -(it.mixScore(rules, targetEnergy, featuresBySongId[it.id]) -
-                    ArtistFatigueDecay.penaltyFor(artistFatigue, it.artistName) -
-                    deepCutBonus(it))
-            }
-                .thenBy {
-                    if (rules.deepCuts) {
-                        playCountBySongId[it.id] ?: (playCountByName[it.artistName.lowercase()] ?: 0)
-                    } else 0
-                }
-                .thenBy { if (rules.throwbacks) it.year else -it.year }
-        )
+        // El orden por energía se calcula una sola vez por energía de fase y se cachea:
+        // antes se reordenaba toda la biblioteca (mixScore + analyzeLyrics) en cada canción
+        // elegida, y con ~1470 temas tardaba más de un minuto en el teléfono.
+        val orderedCache = HashMap<Float, List<Song>>()
+        fun ordered(targetEnergy: Float): List<Song> = orderedCache.getOrPut(targetEnergy) {
+            remaining.map { song ->
+                song to (song.mixScore(rules, targetEnergy, featuresBySongId[song.id]) -
+                    ArtistFatigueDecay.penaltyFor(artistFatigue, song.artistName) -
+                    deepCutBonus(song))
+            }.sortedWith(
+                compareBy<Pair<Song, Float>> { -it.second }
+                    .thenBy { pair ->
+                        val song = pair.first
+                        if (rules.deepCuts) {
+                            playCountBySongId[song.id] ?:
+                                (playCountByName[song.artistName.lowercase()] ?: 0)
+                        } else 0
+                    }
+                    .thenBy { pair ->
+                        val song = pair.first
+                        if (rules.throwbacks) song.year else -song.year
+                    }
+            ).map { it.first }
+        }
 
         phaseTargets.forEachIndexed { index, (phase, targetEnergy) ->
             val blockSongs = mutableListOf<Song>()
@@ -211,6 +223,7 @@ object DjIaEngine {
             var phaseDurationMs = 0L
             while (phaseDurationMs < phaseLimitMs && accumulatedMs < durationLimitMs) {
                 val next = ordered(targetEnergy).firstOrNull { song ->
+                    if (song.id !in remainingIds) return@firstOrNull false
                     val fatigueSafe = (!rules.avoidSameArtist || lastArtist == -1L ||
                         song.artistId != lastArtist) &&
                         (!rules.avoidSameAlbum || lastAlbum == -1L || song.albumId != lastAlbum)
@@ -218,6 +231,7 @@ object DjIaEngine {
                     fatigueSafe && song.duration <= durationLimitMs - accumulatedMs
                 } ?: break
                 remaining.remove(next)
+                remainingIds.remove(next.id)
                 blockSongs += next
                 phaseDurationMs += next.duration
                 accumulatedMs += next.duration
@@ -231,6 +245,7 @@ object DjIaEngine {
             val extraSongs = mutableListOf<Song>()
             while (accumulatedMs < durationLimitMs) {
                 val next = ordered(rules.targetEnergy).firstOrNull { song ->
+                    if (song.id !in remainingIds) return@firstOrNull false
                     val fatigueSafe = (!rules.avoidSameArtist || lastArtist == -1L ||
                         song.artistId != lastArtist) &&
                         (!rules.avoidSameAlbum || lastAlbum == -1L || song.albumId != lastAlbum)
@@ -238,6 +253,7 @@ object DjIaEngine {
                     fatigueSafe && song.duration <= durationLimitMs - accumulatedMs
                 } ?: break
                 remaining.remove(next)
+                remainingIds.remove(next.id)
                 extraSongs += next
                 accumulatedMs += next.duration
                 lastArtist = next.artistId
