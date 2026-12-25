@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A4 — Fila del editor de tags por lotes.
+  CheckBox propio: simple_list_item_multiple_choice infla un CheckedTextView
+  y BatchFileAdapter lo casteaba a CheckBox (ClassCastException en dispositivo).
+-->
+<CheckBox xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/batch_file_checkbox"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp"
+    android:gravity="center_vertical"
+    android:textAppearance="?android:attr/textAppearanceMedium" />

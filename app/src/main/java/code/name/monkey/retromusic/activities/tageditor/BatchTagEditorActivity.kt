@@ -694,7 +694,7 @@ private class BatchFileAdapter(
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
         val view = convertView ?: LayoutInflater.from(parent.context)
-            .inflate(android.R.layout.simple_list_item_multiple_choice, parent, false)
+            .inflate(R.layout.item_batch_file, parent, false)
         val path = paths[position]
         val title = titles[position]
         val cb = view as CheckBox
