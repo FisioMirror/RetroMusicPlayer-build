@@ -143,6 +143,10 @@ class NewPipeSearchProvider : YouTubeSearchProvider {
                     val factory = YoutubeSearchQueryHandlerFactory.getInstance()
                     val handler = factory.fromQuery(query, SEARCH_CONTENT_TYPES, "")
                     val extractor = YoutubeSearchExtractor(service, handler)
+                    // En NewPipeExtractor 0.27.1 getInitialPage() NO invoca fetchPage():
+                    // sin esta llamada initialData sigue null y lanza NPE (se traducía
+                    // a "0 resultados" en la UI). Hay que pedir la página primero.
+                    extractor.fetchPage()
                     val page = extractor.getInitialPage()
                     val items = page.items
                     items.mapNotNull { item ->

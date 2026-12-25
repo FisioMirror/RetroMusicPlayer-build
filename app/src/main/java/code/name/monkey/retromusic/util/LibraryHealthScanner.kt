@@ -73,6 +73,9 @@ data class LibraryHealthReport(
 /** Tope de ejemplos por categoría en el informe (para no inflar memoria ni la UI). */
 private const val MAX_HEALTH_SAMPLES = 10
 
+/** Cada cuántas canciones se informa progreso al panel de salud de la biblioteca. */
+private const val HEALTH_PROGRESS_STEP = 25
+
 /**
  * Resumen puro (sin disco ni Android) de las métricas que dependen solo del modelo [Song].
  * Lo usa [scanLibraryHealth] y lo cubren los tests unitarios.
@@ -146,14 +149,22 @@ fun summarizeLibrarySongs(songs: List<Song>): LibrarySongSummary {
  *
  * @param context contexto de la app (se usa solo para identificar canciones del baúl privado).
  * @param songs lista de canciones ya cargada (p. ej. `songRepository.songs()`).
+ * @param onProgress callback opcional con (procesadas, total); se invoca cada
+ * [HEALTH_PROGRESS_STEP] canciones desde el hilo de IO.
  */
-suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealthReport =
+suspend fun scanLibraryHealth(
+    context: Context,
+    songs: List<Song>,
+    onProgress: ((done: Int, total: Int) -> Unit)? = null
+): LibraryHealthReport =
     withContext(Dispatchers.IO) {
         // Excluye canciones del baúl privado, igual que DjSessionActivity.scanLibraryHealth.
         val validSongs = songs.filterNot { song ->
             runCatching { VaultCryptoStore.isVaultFile(context, File(song.data)) }
                 .getOrDefault(false)
         }
+        val total = validSongs.size
+        onProgress?.invoke(0, total)
 
         val summary = summarizeLibrarySongs(validSongs)
 
@@ -164,8 +175,11 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
         var missingBpm = 0
         var unreadable = 0
 
-        for (song in validSongs) {
+        for ((index, song) in validSongs.withIndex()) {
             currentCoroutineContext().ensureActive()
+            if (onProgress != null && index > 0 && index % HEALTH_PROGRESS_STEP == 0) {
+                onProgress(index, total)
+            }
             val file = File(song.data)
             if (!file.isFile || !file.canRead()) {
                 unreadable++
@@ -203,6 +217,8 @@ suspend fun scanLibraryHealth(context: Context, songs: List<Song>): LibraryHealt
                 unreadable++
             }
         }
+
+        onProgress?.invoke(total, total)
 
         LibraryHealthReport(
             totalSongs = summary.totalSongs,

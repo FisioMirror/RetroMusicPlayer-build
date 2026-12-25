@@ -363,7 +363,14 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         viewLifecycleOwner.lifecycleScope.launch {
             val report = withContext(Dispatchers.IO) {
                 val songs = songRepository.songs()
-                scanLibraryHealth(appContext, songs)
+                scanLibraryHealth(appContext, songs) { done, total ->
+                    // El callback llega desde IO: el binding solo se toca en el hilo principal
+                    // y únicamente si la vista sigue viva (al salir se cancela el escaneo).
+                    activity?.runOnUiThread {
+                        _binding?.tvHealthStatus?.text =
+                            appContext.getString(R.string.stats_health_progress, done, total)
+                    }
+                }
             }
             binding.tvHealthStatus.text = getString(R.string.stats_health_ready)
             binding.tvHealthResult.text = getString(
