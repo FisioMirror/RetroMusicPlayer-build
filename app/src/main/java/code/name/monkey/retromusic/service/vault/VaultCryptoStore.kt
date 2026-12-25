@@ -26,7 +26,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.KeyStore
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.CipherInputStream
@@ -216,9 +215,16 @@ object VaultCryptoStore {
     }
 
     private fun encryptToFile(input: InputStream, destination: File): DigestResult {
-        val iv = ByteArray(IV_SIZE).also(SecureRandom()::nextBytes)
+        // La clave de AndroidKeyStore exige cifrado aleatorio (setRandomizedEncryptionRequired):
+        // pasarle un GCMParameterSpec con IV propio en ENCRYPT_MODE lanza
+        // InvalidAlgorithmParameterException en Android real. El keystore genera el IV y lo
+        // exponemos en cipher.iv; lo guardamos en el header junto al MAGIC.
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_SIZE_BITS, iv))
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val iv = cipher.iv
+        if (iv == null || iv.size != IV_SIZE) {
+            throw IOException("Unexpected vault IV size: ${iv?.size}")
+        }
         cipher.updateAAD(magic)
         val digest = MessageDigest.getInstance("SHA-256")
         var total = 0L

@@ -131,7 +131,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 withContext(Dispatchers.IO) { vaultRepository.listAll() }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Log.e(TAG, "Could not load the private vault: ${e.javaClass.simpleName}")
+                Log.e(TAG, "Could not load the private vault: ${e.javaClass.simpleName}", e)
                 if (isAdded) showToast(getString(R.string.vault_load_failed))
                 return@launch
             }
@@ -177,7 +177,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Log.e(TAG, "Could not delete a private vault item: ${e.javaClass.simpleName}")
+                Log.e(TAG, "Could not delete a private vault item: ${e.javaClass.simpleName}", e)
                 if (isAdded) showToast(getString(R.string.vault_delete_failed))
             }
         }
@@ -208,7 +208,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 if (vaultRepository.addToVault(uri) != null) added++ else failed++
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Log.e(TAG, "Could not securely add an audio file: ${e.javaClass.simpleName}")
+                Log.e(TAG, "Could not securely add an audio file: ${e.javaClass.simpleName}", e)
                 failed++
             }
         }
@@ -295,7 +295,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 if (!exporting) reloadVault()
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                Log.e(TAG, "Vault backup operation failed: ${e.javaClass.simpleName}")
+                Log.e(TAG, "Vault backup operation failed: ${e.javaClass.simpleName}", e)
                 if (isAdded) {
                     showToast(
                         getString(
