@@ -64,7 +64,7 @@ class TaskCenterActivity : AppCompatActivity() {
         return true
     }
 
-    private class TaskAdapter : RecyclerView.Adapter<TaskAdapter.TaskHolder>() {
+    internal class TaskAdapter : RecyclerView.Adapter<TaskAdapter.TaskHolder>() {
         private val items = mutableListOf<TaskInfo>()
 
         fun submit(newItems: List<TaskInfo>) {
