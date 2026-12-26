@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.TAG_BACKUP_EXPORT
 import code.name.monkey.retromusic.TAG_BACKUP_IMPORT
 import code.name.monkey.retromusic.TAG_BACKUP_UNDO
+import code.name.monkey.retromusic.activities.TaskCenterActivity
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
 import code.name.monkey.retromusic.extensions.showToast
@@ -163,6 +164,12 @@ class OtherSettingsFragment : AbsSettingsFragment() {
                 }
                 showToast(if (ok) R.string.cache_clean_done else R.string.cache_clean_failed)
             }
+            true
+        }
+
+        // N13: centro de tareas (análisis, descargas, modelos) con pausa/cancelación.
+        findPreference<Preference>("open_task_center")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), TaskCenterActivity::class.java))
             true
         }
 

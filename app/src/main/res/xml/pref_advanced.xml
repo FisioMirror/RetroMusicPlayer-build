@@ -79,6 +79,13 @@
             app:icon="@drawable/ic_screen_lock_portrait" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_task_center"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/task_center_pref_summary"
+            android:title="@string/task_center_title"
+            app:icon="@drawable/ic_queue_music" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="clear_metadata_cache"
             android:layout="@layout/list_item_view"
             android:summary="@string/cache_clean_summary"

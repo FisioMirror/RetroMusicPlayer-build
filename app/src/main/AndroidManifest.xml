@@ -153,6 +153,7 @@
         <activity android:name=".activities.tageditor.SongTagEditorActivity" />
         <activity android:name=".activities.tageditor.BatchTagEditorActivity" />
         <activity android:name=".activities.DuplicateScanActivity" />
+        <activity android:name=".activities.TaskCenterActivity" />
         <activity android:name=".activities.AppActivityActivity" />
         <activity android:name=".activities.identify.AudioIdentifyActivity" />
         <activity android:name=".activities.tagflow.ArtistMismatchActivity" />

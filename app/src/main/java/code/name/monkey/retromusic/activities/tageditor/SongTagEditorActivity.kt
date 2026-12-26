@@ -45,6 +45,9 @@ import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmInsight
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
+import code.name.monkey.retromusic.service.tasks.TaskCancelledException
+import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
@@ -65,6 +68,8 @@ import com.bumptech.glide.request.target.ImageViewTarget
 import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jaudiotagger.tag.FieldKey
 import org.koin.android.ext.android.inject
@@ -87,6 +92,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
     private var albumArtBitmap: Bitmap? = null
     private var deleteAlbumArt: Boolean = false
+    private var audioAnalysisJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -733,28 +739,61 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             .setCancelable(false)
             .show()
             .colorButtons()
-        lifecycleScope.launch {
-            // init() es idempotente y solo guarda el contexto: la carga real es lazy.
-            AudioTagService.init(applicationContext)
-            val result = AudioTagService.classify(File(path)) { message ->
-                // El callback llega desde Dispatchers.Default: la UI va al hilo principal.
-                runOnUiThread { statusView.text = message }
+        val task = TaskCenter.start(
+            kind = TaskKind.ANALYSIS,
+            title = getString(
+                R.string.task_analysis_audio_title,
+                File(path).nameWithoutExtension
+            ),
+            detail = getString(R.string.audio_ai_analyzing),
+            canPause = true
+        ) {
+            audioAnalysisJob?.cancel()
+        }
+        audioAnalysisJob = lifecycleScope.launch {
+            var released = false
+            try {
+                // init() es idempotente y solo guarda el contexto: la carga real es lazy.
+                AudioTagService.init(applicationContext)
+                val result = AudioTagService.classify(File(path), task) { message ->
+                    // El callback llega desde Dispatchers.Default: la UI va al hilo principal.
+                    runOnUiThread {
+                        if (task.isActive) {
+                            statusView.text = message
+                            task.updateProgress(null, message)
+                        }
+                    }
+                }
+                // Liberamos el motor nativo apenas termino: el análisis es puntual.
+                AudioTagService.release()
+                released = true
+                progress.dismiss()
+                if (!result.available) {
+                    val message = result.error ?: "?"
+                    task.fail(message)
+                    showToast(
+                        getString(R.string.audio_ai_download_error, message),
+                        Toast.LENGTH_LONG
+                    )
+                    return@launch
+                }
+                if (result.labels.isEmpty()) {
+                    task.complete(getString(R.string.audio_ai_no_labels))
+                    showToast(R.string.audio_ai_no_labels, Toast.LENGTH_LONG)
+                    return@launch
+                }
+                task.complete(getString(R.string.audio_ai_result_title))
+                showAudioAnalysis(result.labels)
+            } catch (e: TaskCancelledException) {
+                progress.dismiss()
+            } catch (e: CancellationException) {
+                progress.dismiss()
+                throw e
+            } finally {
+                if (task.isActive) task.fail(getString(R.string.task_interrupted))
+                if (!released) AudioTagService.release()
+                if (audioAnalysisJob === coroutineContext[Job]) audioAnalysisJob = null
             }
-            // Liberamos el motor nativa apenas termino: el análisis es puntual.
-            AudioTagService.release()
-            progress.dismiss()
-            if (!result.available) {
-                showToast(
-                    getString(R.string.audio_ai_download_error, result.error ?: "?"),
-                    Toast.LENGTH_LONG
-                )
-                return@launch
-            }
-            if (result.labels.isEmpty()) {
-                showToast(R.string.audio_ai_no_labels, Toast.LENGTH_LONG)
-                return@launch
-            }
-            showAudioAnalysis(result.labels)
         }
     }
 

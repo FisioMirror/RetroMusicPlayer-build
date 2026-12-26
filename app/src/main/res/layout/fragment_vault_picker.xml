@@ -1,101 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Baúl privado (F1/F3/F4).
-  Arriba: importación SAF. Abajo: la lista de lo ya guardado, con reproducción
+  Baúl privado (F1/F3/F4/N12).
+  Arriba: importación SAF y bloqueo. Abajo: la lista de lo ya guardado, con reproducción
   privada (F3) y borrado con confirmación (Regla 9).
+  El contenedor de bloqueo tapa todo el contenido hasta validar PIN o huella.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:layout_height="match_parent">
 
-    <com.google.android.material.card.MaterialCardView
+    <LinearLayout
+        android:id="@+id/vault_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:cardCornerRadius="16dp"
-        app:cardElevation="4dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp">
 
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="20dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/vault_title"
-                android:textAppearance="?attr/textAppearanceHeadline6"
-                android:textStyle="bold"
-                android:layout_marginBottom="4dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/vault_subtitle"
-                android:textAppearance="?attr/textAppearanceCaption"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:layout_marginBottom="16dp" />
-
-            <Button
-                android:id="@+id/btn_pick_folder"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/vault_pick_folder"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btn_pick_files"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/vault_pick_files"
-                android:layout_marginBottom="12dp" />
+            app:cardCornerRadius="16dp"
+            app:cardElevation="4dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/vault_title"
+                    android:textAppearance="?attr/textAppearanceHeadline6"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="4dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/vault_subtitle"
+                    android:textAppearance="?attr/textAppearanceCaption"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:layout_marginBottom="16dp" />
 
                 <Button
-                    android:id="@+id/btn_export_backup"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
+                    android:id="@+id/btn_pick_folder"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:text="@string/vault_backup_export" />
+                    android:text="@string/vault_pick_folder"
+                    android:layout_marginBottom="8dp" />
 
                 <Button
-                    android:id="@+id/btn_import_backup"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
+                    android:id="@+id/btn_pick_files"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginStart="4dp"
-                    android:text="@string/vault_backup_import" />
+                    android:text="@string/vault_pick_files"
+                    android:layout_marginBottom="12dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="12dp">
+
+                    <Button
+                        android:id="@+id/btn_export_backup"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="4dp"
+                        android:text="@string/vault_backup_export" />
+
+                    <Button
+                        android:id="@+id/btn_import_backup"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/vault_backup_import" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btn_vault_lock_settings"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="@string/vault_lock_setup" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/vault_confirm_note"
+                    android:textAppearance="?attr/textAppearanceCaption"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/vault_confirm_note"
-                android:textAppearance="?attr/textAppearanceCaption"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+        <!-- F3: reproducción privada de lo que ya está guardado. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="8dp">
 
-    <!-- F3: reproducción privada de lo que ya está guardado. -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="8dp">
-
-        <Button
+            <Button
                 android:id="@+id/btn_play_all"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp"
@@ -104,7 +118,7 @@
                 android:layout_marginEnd="4dp"
                 android:text="@string/vault_play_all" />
 
-        <Button
+            <Button
                 android:id="@+id/btn_shuffle"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp"
@@ -112,27 +126,89 @@
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
                 android:text="@string/vault_shuffle" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_vault_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/vault_empty"
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:gravity="center"
+            android:paddingTop="24dp"
+            android:paddingBottom="24dp"
+            android:visibility="gone" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_vault"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:paddingBottom="88dp"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tv_vault_empty"
+    <!-- F4/N12: pantalla de bloqueo del baúl (PIN siempre disponible; huella opcional). -->
+    <LinearLayout
+        android:id="@+id/vault_lock_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/vault_empty"
-        android:textAppearance="?attr/textAppearanceBody2"
-        android:textColor="?attr/colorOnSurfaceVariant"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
         android:gravity="center"
-        android:paddingTop="24dp"
-        android:paddingBottom="24dp"
-        android:visibility="gone" />
+        android:padding="32dp"
+        android:background="?attr/colorSurface"
+        android:elevation="8dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_vault"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingBottom="88dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/vault_lock_title"
+            android:textAppearance="?attr/textAppearanceHeadline6"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:layout_marginBottom="8dp" />
 
-</LinearLayout>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/vault_lock_subtitle"
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:gravity="center"
+            android:layout_marginBottom="20dp" />
+
+        <EditText
+            android:id="@+id/et_vault_pin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/vault_lock_pin_hint"
+            android:inputType="numberPassword"
+            android:maxLength="12"
+            android:maxLines="1"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no" />
+
+        <Button
+            android:id="@+id/btn_vault_unlock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/vault_lock_unlock" />
+
+        <Button
+            android:id="@+id/btn_vault_biometric"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/vault_lock_biometric_button"
+            android:visibility="gone" />
+    </LinearLayout>
+
+</FrameLayout>

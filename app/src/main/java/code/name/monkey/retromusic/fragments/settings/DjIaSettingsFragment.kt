@@ -52,6 +52,8 @@ import code.name.monkey.retromusic.service.djia.exportCapsuleToUri
 import code.name.monkey.retromusic.service.djia.importCapsuleFromUri
 import code.name.monkey.retromusic.service.djia.mergeLastPattern
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -582,24 +584,41 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .setCancelable(false)
             .show()
             .colorButtons()
+        val task = TaskCenter.start(
+            kind = TaskKind.MODEL,
+            title = getString(R.string.task_model_audio_title),
+            detail = getString(R.string.task_state_running),
+            canPause = true
+        )
         workScope.launch {
-            // El progreso llega desde Dispatchers.IO: la UI va al hilo principal.
-            val result = audioModelDownloader.download { fraction ->
-                val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                mainHandler.post { progressBar.progress = percent }
+            try {
+                // El progreso llega desde Dispatchers.IO: la UI va al hilo principal.
+                val result = audioModelDownloader.download(task = task) { fraction ->
+                    val percent = (fraction * 100).toInt().coerceIn(0, 100)
+                    mainHandler.post { progressBar.progress = percent }
+                }
+                dialog.dismiss()
+                if (result.isSuccess) {
+                    task.complete()
+                    showToast(R.string.audio_ai_downloaded, Toast.LENGTH_LONG)
+                    recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
+                } else if (!task.isCancelled) {
+                    val message = result.exceptionOrNull()?.message ?: "?"
+                    task.fail(message)
+                    showToast(
+                        getString(R.string.audio_ai_download_error, message),
+                        Toast.LENGTH_LONG
+                    )
+                    recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
+                }
+                updateAudioAiStatus()
+            } finally {
+                // Si la pantalla se destruyó y canceló el scope, la tarea no queda "En curso".
+                if (task.isActive) {
+                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                }
+                dialog.dismiss()
             }
-            dialog.dismiss()
-            if (result.isSuccess) {
-                showToast(R.string.audio_ai_downloaded, Toast.LENGTH_LONG)
-                recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
-            } else {
-                showToast(
-                    getString(R.string.audio_ai_download_error, result.exceptionOrNull()?.message ?: "?"),
-                    Toast.LENGTH_LONG
-                )
-                recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
-            }
-            updateAudioAiStatus()
         }
     }
 
@@ -658,32 +677,50 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
+        val task = TaskCenter.start(
+            kind = TaskKind.MODEL,
+            title = getString(R.string.task_model_llm_primary_title),
+            detail = getString(R.string.task_state_running),
+            canPause = true
+        )
         workScope.launch {
-            val result = packManager.downloadPack(
-                url = LlmPackConfig.PRIMARY_URL,
-                onProgress = { fraction ->
-                    // El callback llega desde Dispatchers.IO: la UI va al hilo principal.
-                    val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                    mainHandler.post { progressBar.progress = percent }
-                },
-                expectedSize = LlmPackConfig.PRIMARY_SIZE,
-                expectedSha256 = LlmPackConfig.PRIMARY_SHA256,
-                targetName = LlmPackConfig.PRIMARY_FILE
-            )
-            // workScope ya vive en el hilo principal: esto corre en Main.
-            dialog.dismiss()
-            if (progressDialog === dialog) progressDialog = null
-            if (result.isSuccess) {
-                showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
-                recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
-            } else {
-                showToast(
-                    getString(R.string.dj_ia_pack_error, result.exceptionOrNull()?.message ?: "?"),
-                    Toast.LENGTH_LONG
+            try {
+                val result = packManager.downloadPack(
+                    url = LlmPackConfig.PRIMARY_URL,
+                    task = task,
+                    onProgress = { fraction ->
+                        // El callback llega desde Dispatchers.IO: la UI va al hilo principal.
+                        val percent = (fraction * 100).toInt().coerceIn(0, 100)
+                        mainHandler.post { progressBar.progress = percent }
+                    },
+                    expectedSize = LlmPackConfig.PRIMARY_SIZE,
+                    expectedSha256 = LlmPackConfig.PRIMARY_SHA256,
+                    targetName = LlmPackConfig.PRIMARY_FILE
                 )
-                recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
+                // workScope ya vive en el hilo principal: esto corre en Main.
+                dialog.dismiss()
+                if (progressDialog === dialog) progressDialog = null
+                if (result.isSuccess) {
+                    task.complete()
+                    showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
+                    recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
+                } else if (!task.isCancelled) {
+                    val message = result.exceptionOrNull()?.message ?: "?"
+                    task.fail(message)
+                    showToast(
+                        getString(R.string.dj_ia_pack_error, message),
+                        Toast.LENGTH_LONG
+                    )
+                    recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
+                }
+                updatePackStatus()
+            } finally {
+                if (task.isActive) {
+                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                }
+                dialog.dismiss()
+                if (progressDialog === dialog) progressDialog = null
             }
-            updatePackStatus()
         }
     }
 
@@ -736,31 +773,49 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
+        val task = TaskCenter.start(
+            kind = TaskKind.MODEL,
+            title = getString(R.string.task_model_llm_fallback_title),
+            detail = getString(R.string.task_state_running),
+            canPause = true
+        )
         workScope.launch {
-            val result = packManager.downloadPack(
-                url = LlmPackConfig.FALLBACK_URL,
-                onProgress = { fraction ->
-                    val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                    mainHandler.post { progressBar.progress = percent }
-                },
-                expectedSize = LlmPackConfig.FALLBACK_SIZE,
-                expectedSha256 = LlmPackConfig.FALLBACK_SHA256,
-                targetName = LlmPackConfig.FALLBACK_FILE
-            )
-            dialog.dismiss()
-            if (progressDialog === dialog) progressDialog = null
-            if (result.isSuccess) {
-                showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
-                recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
-            } else {
-                showToast(
-                    getString(R.string.dj_ia_pack_error, result.exceptionOrNull()?.message ?: "?"),
-                    Toast.LENGTH_LONG
+            try {
+                val result = packManager.downloadPack(
+                    url = LlmPackConfig.FALLBACK_URL,
+                    task = task,
+                    onProgress = { fraction ->
+                        val percent = (fraction * 100).toInt().coerceIn(0, 100)
+                        mainHandler.post { progressBar.progress = percent }
+                    },
+                    expectedSize = LlmPackConfig.FALLBACK_SIZE,
+                    expectedSha256 = LlmPackConfig.FALLBACK_SHA256,
+                    targetName = LlmPackConfig.FALLBACK_FILE
                 )
-                recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
+                dialog.dismiss()
+                if (progressDialog === dialog) progressDialog = null
+                if (result.isSuccess) {
+                    task.complete()
+                    showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
+                    recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
+                } else if (!task.isCancelled) {
+                    val message = result.exceptionOrNull()?.message ?: "?"
+                    task.fail(message)
+                    showToast(
+                        getString(R.string.dj_ia_pack_error, message),
+                        Toast.LENGTH_LONG
+                    )
+                    recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
+                }
+                updatePackStatus()
+                updateFallbackStatus()
+            } finally {
+                if (task.isActive) {
+                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                }
+                dialog.dismiss()
+                if (progressDialog === dialog) progressDialog = null
             }
-            updatePackStatus()
-            updateFallbackStatus()
         }
     }
 

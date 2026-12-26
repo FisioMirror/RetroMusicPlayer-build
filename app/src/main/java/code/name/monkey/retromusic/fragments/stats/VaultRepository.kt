@@ -67,6 +67,31 @@ class VaultRepository(
         if (ids.isEmpty()) emptyList() else vaultItemDao.listByIds(ids)
 
     /**
+     * F3 — metadatos genéricos del baúl: edita los overrides privados de título, artista y
+     * álbum sin tocar el audio cifrado ni los tags internos del archivo. Un campo vacío se
+     * guarda como null (vuelve al valor por defecto).
+     */
+    suspend fun updateMetadata(
+        id: Long,
+        title: String?,
+        artist: String?,
+        album: String?
+    ): VaultItemEntity? = withContext(Dispatchers.IO) {
+        vaultItemDao.updateCustomMetadata(
+            id,
+            title.cleanMetadata(),
+            artist.cleanMetadata(),
+            album.cleanMetadata()
+        )
+        vaultItemDao.findById(id)
+    }
+
+    private fun String?.cleanMetadata(): String? {
+        val trimmed = this?.trim() ?: return null
+        return trimmed.takeIf { it.isNotEmpty() }
+    }
+
+    /**
      * Borra un ítem del baúl: fila de `vault_items` + blob privado en `filesDir/vault/`.
      *
      * Devuelve la entidad borrada (o null si no existía) para que el llamante pueda purgar la

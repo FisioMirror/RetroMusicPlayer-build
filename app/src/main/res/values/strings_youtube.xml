@@ -27,6 +27,7 @@
     <string name="yt_notif_title">Descarga de YouTube</string>
     <string name="yt_notif_starting">Iniciando…</string>
     <string name="yt_notif_complete">Descarga completa</string>
+    <string name="yt_notif_downloading">Descargando… %1$d %%</string>
     <string name="yt_notif_error">Error: %1$s</string>
 
     <!-- Errores -->

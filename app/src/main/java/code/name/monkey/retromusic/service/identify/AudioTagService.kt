@@ -25,6 +25,8 @@ import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier
 import com.google.mediapipe.tasks.audio.core.RunningMode
 import com.google.mediapipe.tasks.components.containers.AudioData
 import com.google.mediapipe.tasks.core.BaseOptions
+import code.name.monkey.retromusic.service.tasks.TaskCancelledException
+import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -130,8 +132,10 @@ object AudioTagService {
      */
     suspend fun classify(
         file: File,
+        task: TaskHandle? = null,
         onProgress: ((String) -> Unit)? = null
     ): AudioTagResult = withContext(Dispatchers.Default) {
+        task?.awaitActive()
         // MediaPipe Tasks declara minSdk 28. Salimos ANTES de tocar cualquier clase de
         // MediaPipe: en Android 7/8 el AAR no es usable y daría NoClassDefFoundError.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
@@ -161,7 +165,11 @@ object AudioTagService {
 
         val samples = try {
             onProgress?.invoke("Decodificando audio (máx. ${MAX_SECONDS} s)…")
-            decodePcm16kMono(file, onProgress)
+            decodePcm16kMono(file, onProgress, task)
+        } catch (e: TaskCancelledException) {
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             return@withContext failed("No se pudo decodificar el audio: ${e.message ?: e.javaClass.simpleName}")
         }
@@ -172,6 +180,7 @@ object AudioTagService {
 
         try {
             onProgress?.invoke("Clasificando audio…")
+            task?.updateProgress(0.5f, "Clasificando audio…")
             val format = AudioData.AudioDataFormat.builder()
                 .setSampleRate(SAMPLE_RATE.toFloat())
                 .build()
@@ -185,6 +194,7 @@ object AudioTagService {
             var windowIndex = 0
             while (offset < samples.size) {
                 currentCoroutineContext().ensureActive()
+                task?.awaitActive()
                 val size = minOf(WINDOW_SAMPLES, samples.size - offset)
                 val audioData = AudioData.create(format, size)
                 audioData.load(samples, offset, size)
@@ -206,7 +216,12 @@ object AudioTagService {
                 offset += size
                 windowIndex++
                 if (windowIndex % 5 == 0) {
-                    onProgress?.invoke("Clasificando audio… ${minOf(100, offset * 100 / samples.size)}%")
+                    val fraction = minOf(100, offset * 100 / samples.size)
+                    onProgress?.invoke("Clasificando audio… $fraction%")
+                    task?.updateProgress(
+                        0.5f + 0.5f * (offset.toFloat() / samples.size),
+                        "Clasificando audio… $fraction%"
+                    )
                 }
             }
 
@@ -218,7 +233,12 @@ object AudioTagService {
             }.sortedByDescending { it.score }
 
             onProgress?.invoke("Listo")
+            task?.updateProgress(1f, "Listo")
             AudioTagResult(labels = labels, error = null, available = true)
+        } catch (e: TaskCancelledException) {
+            throw e
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: UnsatisfiedLinkError) {
             failed("MediaPipe falló durante la inferencia (${e.message ?: "UnsatisfiedLinkError"})")
         } catch (e: Exception) {
@@ -281,7 +301,11 @@ object AudioTagService {
      * Se mezclan los canales por promedio y se remuestrea por interpolación lineal. Formatos
      * soportados: PCM16 (por defecto en Android) y PCM float; otros caen en excepción controlada.
      */
-    private fun decodePcm16kMono(file: File, onProgress: ((String) -> Unit)?): FloatArray {
+    private suspend fun decodePcm16kMono(
+        file: File,
+        onProgress: ((String) -> Unit)?,
+        task: TaskHandle? = null
+    ): FloatArray {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -318,6 +342,8 @@ object AudioTagService {
             val info = MediaCodec.BufferInfo()
 
             while (!outputDone && rawWritten < raw.size) {
+                currentCoroutineContext().ensureActive()
+                task?.awaitActive()
                 if (!inputDone) {
                     val inIndex = codec.dequeueInputBuffer(TIMEOUT_US)
                     if (inIndex >= 0) {
@@ -363,6 +389,11 @@ object AudioTagService {
                                 if (second != lastReportedSecond) {
                                     lastReportedSecond = second
                                     onProgress?.invoke("Decodificando ${second} s…")
+                                    task?.updateProgress(
+                                        0.5f * (minOf(MAX_SECONDS, second) /
+                                            MAX_SECONDS.toFloat()),
+                                        "Decodificando ${second} s…"
+                                    )
                                 }
                             }
                             codec.releaseOutputBuffer(outIndex, false)

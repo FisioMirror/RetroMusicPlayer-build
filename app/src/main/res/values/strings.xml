@@ -594,6 +594,75 @@
         <item quantity="one">%1$d canción no se pudo mover</item>
         <item quantity="other">%1$d canciones no se pudieron mover</item>
     </plurals>
+    <!-- F4/N12: bloqueo del baúl (PIN + biometría opcional) y FLAG_SECURE -->
+    <string name="vault_lock_title">Baúl bloqueado</string>
+    <string name="vault_lock_subtitle">Ingresá tu PIN para ver el contenido del baúl privado.</string>
+    <string name="vault_lock_pin_hint">PIN</string>
+    <string name="vault_lock_unlock">Desbloquear</string>
+    <string name="vault_lock_wrong_pin">PIN incorrecto. Intentá de nuevo.</string>
+    <string name="vault_lock_biometric_button">Usar huella digital</string>
+    <string name="vault_lock_biometric_title">Desbloquear el baúl</string>
+    <string name="vault_lock_biometric_subtitle">Confirmá tu identidad para acceder al baúl privado</string>
+    <string name="vault_lock_biometric_failed">No se pudo verificar la huella. Usá el PIN.</string>
+    <string name="vault_lock_setup">Configurar bloqueo del baúl</string>
+    <string name="vault_lock_change">Cambiar bloqueo del baúl</string>
+    <string name="vault_lock_dialog_title">Bloqueo del baúl</string>
+    <string name="vault_lock_current_hint">PIN actual</string>
+    <string name="vault_lock_new_hint">PIN nuevo (4 a 12 dígitos)</string>
+    <string name="vault_lock_confirm_hint">Repetir PIN nuevo</string>
+    <string name="vault_lock_invalid_pin">El PIN debe tener entre 4 y 12 dígitos.</string>
+    <string name="vault_lock_mismatch">Los PIN no coinciden.</string>
+    <string name="vault_lock_current_wrong">El PIN actual no es correcto.</string>
+    <string name="vault_lock_biometric_toggle">Usar huella digital (opcional)</string>
+    <string name="vault_lock_save">Guardar</string>
+    <string name="vault_lock_remove">Quitar bloqueo</string>
+    <string name="vault_lock_saved">Bloqueo del baúl guardado</string>
+    <string name="vault_lock_removed">Bloqueo del baúl quitado</string>
+    <string name="vault_lock_note">Si olvidás el PIN no hay forma de recuperarlo desde la app; las canciones siguen guardadas.</string>
+    <string name="vault_lock_biometric_unavailable">La huella no está disponible o no está configurada en el dispositivo; vas a usar el PIN.</string>
+
+    <!-- F3: edición de metadatos privados del baúl -->
+    <string name="vault_item_options_title">Opciones de la canción</string>
+    <string name="vault_item_play">Reproducir en privado</string>
+    <string name="vault_item_edit">Editar metadatos</string>
+    <string name="vault_item_delete">Quitar del baúl</string>
+    <string name="vault_metadata_title">Editar metadatos del baúl</string>
+    <string name="vault_metadata_title_hint">Título</string>
+    <string name="vault_metadata_artist_hint">Artista</string>
+    <string name="vault_metadata_album_hint">Álbum</string>
+    <string name="vault_metadata_note">Estos datos solo se ven en el baúl; no modifican el archivo original.</string>
+    <string name="vault_metadata_saved">Metadatos guardados</string>
+    <string name="vault_metadata_failed">No se pudieron guardar los metadatos</string>
+
+    <!-- N13: centro de tareas (análisis, descargas, modelos) -->
+    <string name="task_center_title">Centro de tareas</string>
+    <string name="task_center_summary">Seguí, pausá o cancelá análisis, descargas y modelos en curso.</string>
+    <string name="task_center_empty">No hay tareas recientes.</string>
+    <string name="task_center_clear_finished">Quitar terminadas</string>
+    <string name="task_center_pref_summary">Ver, pausar o cancelar descargas, análisis y modelos en curso.</string>
+    <string name="task_state_running">En curso</string>
+    <string name="task_state_paused">En pausa</string>
+    <string name="task_state_completed">Completada</string>
+    <string name="task_state_failed">Falló</string>
+    <string name="task_state_cancelled">Cancelada</string>
+    <string name="task_state_interrupted">Interrumpida</string>
+    <string name="task_kind_analysis">Análisis</string>
+    <string name="task_kind_download">Descarga</string>
+    <string name="task_kind_model">Modelo</string>
+    <string name="task_status_kind_format">%1$s · %2$s</string>
+    <string name="task_action_pause">Pausar</string>
+    <string name="task_action_resume">Reanudar</string>
+    <string name="task_action_cancel">Cancelar</string>
+    <string name="task_action_remove">Quitar</string>
+    <string name="task_model_audio_title">Modelo de análisis de audio</string>
+    <string name="task_model_llm_primary_title">Modelo DJ IA (principal)</string>
+    <string name="task_model_llm_fallback_title">Modelo DJ IA (compacto)</string>
+    <string name="task_download_yt_title">Descarga de YouTube</string>
+    <string name="task_analysis_audio_title">Análisis de audio: %1$s</string>
+    <string name="task_progress_percent">%1$d %%</string>
+    <string name="task_cancelled">Cancelada</string>
+    <string name="task_interrupted">La tarea se interrumpió antes de terminar.</string>
+
     <string name="tag_editor_vault_blocked">Por privacidad, no se pueden editar tags de archivos del baúl privado.</string>
     <string name="tag_editor_vault_mixed">Por privacidad, se omitieron %1$d archivo(s) del baúl privado y no se escribieron sus tags.</string>
 

@@ -8,6 +8,7 @@
     <exclude domain="sharedpref" path="retro_dj_identify_keys.xml" />
     <exclude domain="sharedpref" path="retro_nvidia_ai_key.xml" />
     <exclude domain="sharedpref" path="vault_crypto.xml" />
+    <exclude domain="sharedpref" path="vault_lock.xml" />
     <!-- Cola de scrobble pendiente: puede contener metadatos del baúl (opt-in). -->
     <exclude domain="file" path="scrobble_queue.json" />
 </full-backup-content>

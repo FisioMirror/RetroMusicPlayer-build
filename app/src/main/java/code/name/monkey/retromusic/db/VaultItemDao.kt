@@ -56,6 +56,12 @@ interface VaultItemDao {
     @Query("UPDATE vault_items SET original_deleted = :deleted WHERE id = :id")
     suspend fun setOriginalDeleted(id: Long, deleted: Boolean)
 
+    @Query(
+        "UPDATE vault_items SET custom_title = :title, custom_artist = :artist, " +
+            "custom_album = :album WHERE id = :id"
+    )
+    suspend fun updateCustomMetadata(id: Long, title: String?, artist: String?, album: String?)
+
     @Query("DELETE FROM vault_items")
     suspend fun clearAll()
 }

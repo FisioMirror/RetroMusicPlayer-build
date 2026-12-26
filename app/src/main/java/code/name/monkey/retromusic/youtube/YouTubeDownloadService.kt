@@ -12,9 +12,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskHandle
+import code.name.monkey.retromusic.service.tasks.TaskKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.MediaFormat
@@ -43,6 +49,7 @@ class YouTubeDownloadService : Service() {
 
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
     private var currentJob: kotlinx.coroutines.Job? = null
+    private var currentTask: TaskHandle? = null
 
     private val notificationManager: NotificationManagerCompat by lazy {
         NotificationManagerCompat.from(this)
@@ -89,6 +96,18 @@ class YouTubeDownloadService : Service() {
             buildNotification(getString(R.string.yt_notif_starting), 0f).build()
         )
 
+        // N13: la descarga se muestra en el centro de tareas y se puede cancelar desde ahí.
+        currentTask?.fail(getString(R.string.task_interrupted))
+        val task = TaskCenter.start(
+            kind = TaskKind.DOWNLOAD,
+            title = title?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.task_download_yt_title),
+            detail = getString(R.string.task_state_running),
+            canPause = false
+        ) {
+            currentJob?.cancel()
+        }
+        currentTask = task
         currentJob?.cancel()
         currentJob = scope.launch {
             var outputFile: File? = null
@@ -97,11 +116,10 @@ class YouTubeDownloadService : Service() {
                 ensureNewPipeInitialized()
 
                 val outputDir = getOutputDir()
-                val result = downloadViaNewPipe(url, quality, outputDir)
+                val result = downloadViaNewPipe(url, quality, outputDir, task)
                 outputFile = result.outputFile
 
                 if (result.success) {
-                    updateNotification(getString(R.string.yt_notif_complete), 1f)
                     YouTubePostProcessor.process(
                         outputFile ?: return@launch,
                         this@YouTubeDownloadService,
@@ -111,20 +129,32 @@ class YouTubeDownloadService : Service() {
                         null, // year
                         null  // genre
                     )
+                    task.complete()
+                    updateNotification(getString(R.string.yt_notif_complete), 1f)
                 } else {
+                    val message = result.errorMessage
+                        ?: getString(R.string.yt_error_download_failed)
+                    task.fail(message)
                     updateNotification(
-                        getString(R.string.yt_notif_error, result.errorMessage ?: getString(R.string.yt_error_download_failed)),
+                        getString(R.string.yt_notif_error, message),
                         0f
                     )
                 }
+            } catch (e: CancellationException) {
+                // Cancelada desde el centro de tareas (el estado final ya lo guardó TaskCenter).
+                throw e
             } catch (e: Exception) {
+                val message = e.message ?: getString(R.string.yt_error_download_failed)
+                task.fail(message)
                 updateNotification(
-                    getString(R.string.yt_notif_error, e.message ?: getString(R.string.yt_error_download_failed)),
+                    getString(R.string.yt_notif_error, message),
                     0f
                 )
             } finally {
+                if (task.isActive) task.fail(getString(R.string.task_interrupted))
                 // Limpieza: si la descarga no tuvo éxito, descartar archivo parcial.
                 outputFile?.takeIf { !it.exists() }?.delete()
+                if (currentTask === task) currentTask = null
                 stopForeground(true)
                 stopSelf()
             }
@@ -136,6 +166,8 @@ class YouTubeDownloadService : Service() {
     override fun onBind(intent: Intent): IBinder? = null
 
     override fun onDestroy() {
+        currentTask?.takeIf { it.isActive }?.fail(getString(R.string.task_interrupted))
+        currentTask = null
         currentJob?.cancel()
         super.onDestroy()
     }
@@ -162,7 +194,8 @@ class YouTubeDownloadService : Service() {
     private suspend fun downloadViaNewPipe(
         url: String,
         quality: AudioQuality,
-        outputDir: File
+        outputDir: File,
+        task: TaskHandle? = null
     ): YouTubeDownloadResult {
         return withContext(Dispatchers.IO) {
             val service = ServiceList.YouTube
@@ -195,15 +228,45 @@ class YouTubeDownloadService : Service() {
                 val request = okhttp3.Request.Builder().url(streamUrl).build()
                 val response = httpClient.newCall(request).execute()
                 if (!response.isSuccessful) {
+                    response.close()
                     return@withContext failure(null, title, artist, null,
                         "Servidor de YouTube respondió ${response.code}")
                 }
-                response.body?.byteStream()?.use { input ->
-                    outputFile.outputStream().use { output ->
-                        input.copyTo(output)
+                response.use { resp ->
+                    val body = resp.body ?: return@withContext failure(
+                        null, title, artist, null,
+                        "No se pudo leer el stream de audio"
+                    )
+                    val declaredBytes = body.contentLength()
+                    var downloaded = 0L
+                    var lastPercent = -1
+                    body.byteStream().use { input ->
+                        outputFile.outputStream().use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                if (read == 0) continue
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                if (declaredBytes > 0) {
+                                    val fraction =
+                                        (downloaded.toFloat() / declaredBytes).coerceIn(0f, 1f)
+                                    val percent = (fraction * 100).toInt()
+                                    if (percent != lastPercent) {
+                                        lastPercent = percent
+                                        val detail = getString(
+                                            R.string.yt_notif_downloading, percent
+                                        )
+                                        task?.updateProgress(fraction, detail)
+                                        updateNotification(detail, fraction)
+                                    }
+                                }
+                            }
+                        }
                     }
-                } ?: return@withContext failure(null, title, artist, null,
-                    "No se pudo leer el stream de audio")
+                }
             } catch (e: IOException) {
                 return@withContext failure(null, title, artist, null,
                     "Error descargando el stream: ${e.message ?: "Error desconocido"}")

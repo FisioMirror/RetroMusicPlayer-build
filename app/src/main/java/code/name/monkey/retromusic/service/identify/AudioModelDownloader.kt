@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.service.identify
 import android.content.Context
 import android.os.StatFs
 import android.util.Log
+import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -78,8 +79,12 @@ class AudioModelDownloader(private val context: Context) {
      * @return [Result.success] con el archivo final, o [Result.failure] con un mensaje
      *         estable para mostrar en la UI (nunca incluye la URL).
      */
-    suspend fun download(onProgress: (Float) -> Unit): Result<File> =
+    suspend fun download(
+        task: TaskHandle? = null,
+        onProgress: (Float) -> Unit
+    ): Result<File> =
         withContext(Dispatchers.IO) {
+            task?.awaitActive()
             // Ya instalado y plausible: no gastamos datos móviles ni tiempo.
             installed()?.let { existing ->
                 safeProgress(onProgress, 1f)
@@ -134,8 +139,9 @@ class AudioModelDownloader(private val context: Context) {
                     FileOutputStream(part).use { out ->
                         body.byteStream().use { input ->
                             while (true) {
-                                // Cancelación cooperativa: si la UI cancela, limpiamos el .part.
+                                // Cancelación/pausa cooperativa del centro de tareas (N13).
                                 currentCoroutineContext().ensureActive()
+                                task?.awaitActive()
                                 val read = input.read(buffer)
                                 if (read < 0) break
                                 if (read == 0) continue
@@ -143,10 +149,9 @@ class AudioModelDownloader(private val context: Context) {
                                 digest.update(buffer, 0, read)
                                 total += read
                                 if (declared > 0) {
-                                    safeProgress(
-                                        onProgress,
-                                        (total.toFloat() / declared).coerceIn(0f, 1f)
-                                    )
+                                    val fraction = (total.toFloat() / declared).coerceIn(0f, 1f)
+                                    task?.updateProgress(fraction)
+                                    safeProgress(onProgress, fraction)
                                 }
                             }
                         }

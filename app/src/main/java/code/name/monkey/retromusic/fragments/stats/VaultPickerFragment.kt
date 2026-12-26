@@ -18,25 +18,33 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.text.InputFilter
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.util.Log
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.switchmaterial.SwitchMaterial
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.VaultItemEntity
 import code.name.monkey.retromusic.databinding.FragmentVaultPickerBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import code.name.monkey.retromusic.service.vault.VaultLockManager
+import code.name.monkey.retromusic.service.vault.VaultPinHasher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -59,10 +67,14 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     private val vaultRepository: VaultRepository by inject()
     private val vaultBackupRepository: VaultBackupRepository by inject()
 
+    /** Estado de desbloqueo en memoria; se pierde al salir o ir a segundo plano. */
+    private var unlocked = false
+    private var biometricPrompt: BiometricPrompt? = null
+
     /** Lista de lo ya guardado en el baúl (F3). */
     private val vaultAdapter = VaultItemAdapter(
         onPlay = { item -> MusicPlayerRemote.playFromVault(item.id) },
-        onDelete = { item -> confirmDelete(item) }
+        onOptions = { item -> showItemOptions(item) }
     )
 
     /** Carpeta completa: se abre el árbol SAF y se recorren los hijos. */
@@ -117,11 +129,292 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
         binding.rvVault.adapter = vaultAdapter
 
+        // F4/N12: bloqueo con PIN y biometría opcional.
+        binding.btnVaultLockSettings.setOnClickListener { showLockSettingsDialog() }
+        binding.btnVaultUnlock.setOnClickListener { attemptPinUnlock() }
+        binding.btnVaultBiometric.setOnClickListener { launchBiometricUnlock() }
+        binding.etVaultPin.setOnEditorActionListener { _, _, _ ->
+            attemptPinUnlock()
+            true
+        }
+
         // F3: reproducir todo el baúl, en orden o aleatorio.
         binding.btnPlayAll.setOnClickListener { playVault(shuffle = false) }
         binding.btnShuffle.setOnClickListener { playVault(shuffle = true) }
 
-        reloadVault()
+        applyLockState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // N12: sin capturas ni miniatura en Recientes mientras el baúl está abierto.
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        applyLockState()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Al salir o mandar la app a segundo plano se vuelve a pedir el bloqueo.
+        unlocked = false
+        _binding?.etVaultPin?.text?.clear()
+    }
+
+    override fun onDestroyView() {
+        activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        biometricPrompt = null
+        super.onDestroyView()
+        _binding = null
+    }
+
+    /** Muestra la pantalla de bloqueo o el contenido según el estado de [VaultLockManager]. */
+    private fun applyLockState() {
+        val b = _binding ?: return
+        val lockEnabled = VaultLockManager.isLockEnabled(requireContext())
+        val locked = lockEnabled && !unlocked
+        b.vaultLockContainer.visibility = if (locked) View.VISIBLE else View.GONE
+        b.vaultContent.visibility = if (locked) View.GONE else View.VISIBLE
+        if (locked) {
+            val showBiometric = VaultLockManager.isBiometricEnabled(requireContext()) &&
+                VaultLockManager.isBiometricAvailable(requireContext())
+            b.btnVaultBiometric.visibility = if (showBiometric) View.VISIBLE else View.GONE
+            b.etVaultPin.error = null
+            b.etVaultPin.requestFocus()
+        } else {
+            updateLockSettingsLabel()
+            reloadVault()
+        }
+    }
+
+    private fun updateLockSettingsLabel() {
+        val b = _binding ?: return
+        b.btnVaultLockSettings.text = getString(
+            if (VaultLockManager.isLockEnabled(requireContext())) R.string.vault_lock_change
+            else R.string.vault_lock_setup
+        )
+    }
+
+    private fun attemptPinUnlock() {
+        val b = _binding ?: return
+        val pin = b.etVaultPin.text.toString()
+        if (VaultLockManager.verifyPin(requireContext(), pin)) {
+            unlocked = true
+            b.etVaultPin.text.clear()
+            applyLockState()
+        } else {
+            b.etVaultPin.error = getString(R.string.vault_lock_wrong_pin)
+        }
+    }
+
+    private fun launchBiometricUnlock() {
+        val activity = activity ?: return
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(
+                    result: BiometricPrompt.AuthenticationResult
+                ) {
+                    if (!isAdded) return
+                    unlocked = true
+                    applyLockState()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (!isAdded) return
+                    if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
+                        errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
+                        errorCode != BiometricPrompt.ERROR_CANCELED
+                    ) {
+                        showToast(getString(R.string.vault_lock_biometric_failed))
+                    }
+                }
+            }
+        )
+        biometricPrompt = prompt
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.vault_lock_biometric_title))
+                .setSubtitle(getString(R.string.vault_lock_biometric_subtitle))
+                .setNegativeButtonText(getString(R.string.action_cancel))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                .build()
+        )
+    }
+
+    /** Configura, cambia o quita el PIN del baúl y la huella opcional. */
+    private fun showLockSettingsDialog() {
+        val context = requireContext()
+        val lockEnabled = VaultLockManager.isLockEnabled(context)
+        val biometricAvailable = VaultLockManager.isBiometricAvailable(context)
+        val density = resources.displayMetrics.density
+        val pad = (24 * density).toInt()
+
+        fun pinInput(hintRes: Int) = EditText(context).apply {
+            hint = getString(hintRes)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            filters = arrayOf(InputFilter.LengthFilter(VaultPinHasher.MAX_PIN_LENGTH))
+            maxLines = 1
+        }
+
+        val currentInput = if (lockEnabled) pinInput(R.string.vault_lock_current_hint) else null
+        val newInput = pinInput(R.string.vault_lock_new_hint)
+        val confirmInput = pinInput(R.string.vault_lock_confirm_hint)
+        val biometricSwitch = SwitchMaterial(context).apply {
+            text = getString(R.string.vault_lock_biometric_toggle)
+            isChecked = VaultLockManager.isBiometricEnabled(context) && biometricAvailable
+            visibility = if (biometricAvailable) View.VISIBLE else View.GONE
+        }
+        val noteView = TextView(context).apply {
+            text = getString(
+                if (biometricAvailable) R.string.vault_lock_note
+                else R.string.vault_lock_biometric_unavailable
+            )
+            val padV = (8 * density).toInt()
+            setPadding(0, padV, 0, 0)
+        }
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            currentInput?.let { addView(it) }
+            addView(newInput)
+            addView(confirmInput)
+            if (biometricAvailable) addView(biometricSwitch)
+            addView(noteView)
+        }
+        val builder = MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.vault_lock_dialog_title)
+            .setView(content)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_lock_save, null)
+        if (lockEnabled) {
+            builder.setNeutralButton(R.string.vault_lock_remove, null)
+        }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val current = currentInput?.text?.toString().orEmpty()
+                if (currentInput != null && !VaultLockManager.verifyPin(context, current)) {
+                    currentInput.error = getString(R.string.vault_lock_current_wrong)
+                    return@setOnClickListener
+                }
+                val newPin = newInput.text.toString()
+                if (!VaultPinHasher.isValidPin(newPin)) {
+                    newInput.error = getString(R.string.vault_lock_invalid_pin)
+                    return@setOnClickListener
+                }
+                if (newPin != confirmInput.text.toString()) {
+                    confirmInput.error = getString(R.string.vault_lock_mismatch)
+                    return@setOnClickListener
+                }
+                if (!VaultLockManager.setPin(context, newPin)) {
+                    newInput.error = getString(R.string.vault_lock_invalid_pin)
+                    return@setOnClickListener
+                }
+                VaultLockManager.setBiometricEnabled(
+                    context,
+                    biometricSwitch.isChecked && biometricAvailable
+                )
+                unlocked = true
+                dialog.dismiss()
+                updateLockSettingsLabel()
+                showToast(getString(R.string.vault_lock_saved))
+            }
+            if (lockEnabled) {
+                dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
+                    .setOnClickListener {
+                        val current = currentInput?.text?.toString().orEmpty()
+                        if (!VaultLockManager.verifyPin(context, current)) {
+                            currentInput?.error = getString(R.string.vault_lock_current_wrong)
+                            return@setOnClickListener
+                        }
+                        VaultLockManager.clearPin(context)
+                        unlocked = true
+                        dialog.dismiss()
+                        updateLockSettingsLabel()
+                        applyLockState()
+                        showToast(getString(R.string.vault_lock_removed))
+                    }
+            }
+        }
+        dialog.show()
+    }
+
+    // ── F3: metadatos genéricos del baúl ────────────────────────────────────
+
+    private fun showItemOptions(item: VaultItemEntity) {
+        val options = arrayOf(
+            getString(R.string.vault_item_play),
+            getString(R.string.vault_item_edit),
+            getString(R.string.vault_item_delete)
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_item_options_title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> MusicPlayerRemote.playFromVault(item.id)
+                    1 -> showEditMetadataDialog(item)
+                    2 -> confirmDelete(item)
+                }
+            }
+            .show()
+    }
+
+    private fun showEditMetadataDialog(item: VaultItemEntity) {
+        val context = requireContext()
+        val density = resources.displayMetrics.density
+        val pad = (24 * density).toInt()
+        fun field(hintRes: Int, value: String?) = EditText(context).apply {
+            hint = getString(hintRes)
+            setText(value.orEmpty())
+            maxLines = 1
+        }
+        val titleInput = field(R.string.vault_metadata_title_hint, item.customTitle)
+        val artistInput = field(R.string.vault_metadata_artist_hint, item.customArtist)
+        val albumInput = field(R.string.vault_metadata_album_hint, item.customAlbum)
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(titleInput)
+            addView(artistInput)
+            addView(albumInput)
+            addView(TextView(context).apply {
+                text = getString(R.string.vault_metadata_note)
+                val padV = (8 * density).toInt()
+                setPadding(0, padV, 0, 0)
+            })
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.vault_metadata_title)
+            .setView(content)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_lock_save) { _, _ ->
+                saveMetadata(
+                    item.id,
+                    titleInput.text.toString(),
+                    artistInput.text.toString(),
+                    albumInput.text.toString()
+                )
+            }
+            .show()
+    }
+
+    private fun saveMetadata(id: Long, title: String, artist: String, album: String) {
+        lifecycleScope.launch {
+            try {
+                val updated = vaultRepository.updateMetadata(id, title, artist, album)
+                if (!isAdded) return@launch
+                if (updated == null) {
+                    showToast(getString(R.string.vault_metadata_failed))
+                } else {
+                    showToast(getString(R.string.vault_metadata_saved))
+                    reloadVault()
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Could not update vault metadata: ${e.javaClass.simpleName}", e)
+                if (isAdded) showToast(getString(R.string.vault_metadata_failed))
+            }
+        }
     }
 
     /** Vuelve a leer el baúl y refresca la lista (y los botones de reproducción). */
@@ -388,11 +681,6 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
     companion object {
         private const val TAG = "VaultPickerFragment"
 
@@ -402,12 +690,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
 /**
  * Lista del baúl: un ítem por fila con el título (o el nombre de archivo si el usuario
- * no lo personalizó) y la duración. Tocar reproduce en privado (F3); mantener apretado
- * pregunta antes de quitar (Regla 9).
+ * no lo personalizó), artista y duración. Tocar reproduce en privado (F3); mantener apretado
+ * abre las opciones (reproducir, editar metadatos, quitar con confirmación).
  */
 private class VaultItemAdapter(
     private val onPlay: (VaultItemEntity) -> Unit,
-    private val onDelete: (VaultItemEntity) -> Unit
+    private val onOptions: (VaultItemEntity) -> Unit
 ) : RecyclerView.Adapter<VaultItemAdapter.VaultHolder>() {
 
     private val items = mutableListOf<VaultItemEntity>()
@@ -439,19 +727,22 @@ private class VaultItemAdapter(
     override fun onBindViewHolder(holder: VaultHolder, position: Int) {
         val item = items[position]
         holder.textView.text = displayText(holder.textView.context, item)
-        holder.textView.setOnClickListener { onPlay(item) }
         holder.textView.setOnLongClickListener {
-            onDelete(item)
+            onOptions(item)
             true
         }
+        holder.textView.setOnClickListener { onPlay(item) }
     }
 
     override fun getItemCount(): Int = items.size
 
     private fun displayText(context: android.content.Context, item: VaultItemEntity): String {
         val name = item.customTitle ?: File(item.blobPath).nameWithoutExtension
+        val parts = mutableListOf(name)
+        item.customArtist?.takeIf { it.isNotBlank() }?.let { parts.add(it) }
         val minutes = item.durationMs / 60_000L
-        return if (minutes > 0) "$name  ·  ${minutes} min" else name
+        if (minutes > 0) parts.add("$minutes min")
+        return parts.joinToString("  ·  ")
     }
 
     class VaultHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)

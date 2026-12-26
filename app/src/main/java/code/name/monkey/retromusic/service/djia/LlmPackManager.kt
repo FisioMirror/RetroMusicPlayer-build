@@ -19,6 +19,7 @@ package code.name.monkey.retromusic.service.djia
 import android.content.Context
 import android.os.StatFs
 import android.util.Log
+import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -62,11 +63,13 @@ class LlmPackManager(private val context: Context) {
      */
     suspend fun downloadPack(
         url: String,
+        task: TaskHandle? = null,
         onProgress: (Float) -> Unit,
         expectedSize: Long = LlmPackConfig.PRIMARY_SIZE,
         expectedSha256: String = LlmPackConfig.PRIMARY_SHA256,
         targetName: String = LlmPackConfig.PRIMARY_FILE
     ): Result<File> = withContext(Dispatchers.IO) {
+        task?.awaitActive()
         if (!downloadGuard.compareAndSet(false, true)) {
             return@withContext Result.failure(IllegalStateException("Descarga ya en curso"))
         }
@@ -113,6 +116,7 @@ class LlmPackManager(private val context: Context) {
                     body.byteStream().use { input ->
                         while (true) {
                             currentCoroutineContext().ensureActive()
+                            task?.awaitActive()
                             val read = input.read(buffer)
                             if (read < 0) break
                             if (read == 0) continue
@@ -120,7 +124,9 @@ class LlmPackManager(private val context: Context) {
                             digest.update(buffer, 0, read)
                             total += read
                             if (declared > 0) {
-                                safeProgress(onProgress, (total.toFloat() / declared).coerceIn(0f, 1f))
+                                val fraction = (total.toFloat() / declared).coerceIn(0f, 1f)
+                                task?.updateProgress(fraction)
+                                safeProgress(onProgress, fraction)
                             }
                         }
                     }

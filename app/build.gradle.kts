@@ -42,6 +42,22 @@ android {
     } else {
         signingConfigs.getByName("debug")
     }
+    // Firma de depuración fija para CI (no es secreta; es una clave debug de Android).
+    // Sin esto, cada runner genera un ~/.android/debug.keystore nuevo y los APK de CI no
+    // pueden actualizarse con `adb install -r` sobre la instalación anterior (habría que
+    // desinstalar y borrar datos/modelos en cada prueba). La release sigue usando
+    // retro.properties cuando exista.
+    val ciDebugKeystore = rootProject.file("ci-debug.keystore")
+    val debugSigningConfig = if (ciDebugKeystore.exists()) {
+        signingConfigs.create("ciDebug") {
+            storeFile = ciDebugKeystore
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    } else {
+        signingConfigs.getByName("debug")
+    }
 
     buildTypes {
         getByName("release") {
@@ -54,7 +70,7 @@ android {
             signingConfig = theSigningConfig
         }
         getByName("debug") {
-            signingConfig = theSigningConfig
+            signingConfig = debugSigningConfig
             applicationIdSuffix = ".debug"
             versionNameSuffix = " DEBUG"
         }
@@ -115,6 +131,7 @@ dependencies {
     implementation(libs.gridLayout)
 
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.constraintLayout)
     implementation(libs.androidx.recyclerview)
