@@ -51,4 +51,11 @@
         android:icon="@drawable/ic_edit"
         android:title="@string/action_rename_files"
         app:showAsAction="ifRoom" />
+
+    <!-- F1: mover las canciones seleccionadas al baúl privado (cifrar + borrar original). -->
+    <item
+        android:id="@+id/action_move_to_vault"
+        android:icon="@drawable/ic_private_indicator"
+        android:title="@string/vault_move_action"
+        app:showAsAction="ifRoom" />
 </menu>

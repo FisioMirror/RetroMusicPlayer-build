@@ -567,6 +567,33 @@
     <string name="vault_import_result">%1$d archivos agregados; %2$d no se pudieron agregar</string>
     <string name="vault_load_failed">No se pudo abrir el baúl privado</string>
     <string name="vault_delete_failed">No se pudo eliminar el archivo privado</string>
+    <!-- F1: mover canciones de la biblioteca al baúl (cifrar + borrar original verificado) -->
+    <string name="vault_move_title">Mover al baúl privado</string>
+    <string name="vault_move_action">Mover al baúl</string>
+    <string name="vault_move_cancelled">No se movió ninguna canción.</string>
+    <string name="vault_move_failed_all">No se pudo pedir permiso para borrar los originales.</string>
+    <string name="vault_move_too_many">Podés mover hasta %1$d canciones por vez. Probá con un grupo más chico.</string>
+    <string name="vault_move_result_none">No se movió ninguna canción.</string>
+    <plurals name="vault_move_confirm">
+        <item quantity="one">Se va a guardar %1$d canción cifrada en el baúl privado y se borrará del dispositivo. Después solo vas a poder verla desde el baúl. ¿Continuar?</item>
+        <item quantity="other">Se van a guardar %1$d canciones cifradas en el baúl privado y se borrarán del dispositivo. Después solo vas a poder verlas desde el baúl. ¿Continuar?</item>
+    </plurals>
+    <plurals name="vault_move_progress">
+        <item quantity="one">Moviendo %1$d canción al baúl…</item>
+        <item quantity="other">Moviendo %1$d canciones al baúl…</item>
+    </plurals>
+    <plurals name="vault_move_result_moved">
+        <item quantity="one">%1$d canción movida al baúl privado</item>
+        <item quantity="other">%1$d canciones movidas al baúl privado</item>
+    </plurals>
+    <plurals name="vault_move_result_copied_only">
+        <item quantity="one">%1$d canción guardada en el baúl, pero el original sigue en el dispositivo</item>
+        <item quantity="other">%1$d canciones guardadas en el baúl, pero los originales siguen en el dispositivo</item>
+    </plurals>
+    <plurals name="vault_move_result_failed">
+        <item quantity="one">%1$d canción no se pudo mover</item>
+        <item quantity="other">%1$d canciones no se pudieron mover</item>
+    </plurals>
     <string name="tag_editor_vault_blocked">Por privacidad, no se pueden editar tags de archivos del baúl privado.</string>
     <string name="tag_editor_vault_mixed">Por privacidad, se omitieron %1$d archivo(s) del baúl privado y no se escribieron sus tags.</string>
 

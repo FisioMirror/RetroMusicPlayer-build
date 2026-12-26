@@ -225,3 +225,58 @@
 - **CI run `51241222394`** (commit `1d12fd75`, árbol de `29a5295`): build debug + **166 tests** en verde (0 fallos, 0 ignorados; 127 previos + 12 `DayPartMixPlannerTest` + 13 `ArtistFatigueDecayTest` + 2 `DjIaEngineTest` + 11 `LibraryHealthPriorityTest`; total 6 clases nuevas/actualizadas). Incluye DJ-B6 (planificador por momento del día), DJ-B4 (decaimiento anti-fatiga), DJ-B1 (deep cuts/throwbacks visibles con conteos reales de 30 días) y DJ-D2 (índice de salud priorizado en Stats). **APK archivado**: `RetroMusicPlayer-dj-momento-fatiga-deepcuts-salud-debug-1d12fd75.apk` (sha256 `308eeebfd93157d3031d7a496909c8ec8507f718ac1242ddc324419c62daf749`); reportes en `test-reports-1d12fd75`.
 - **Modo Cápsula DJ-D4** (JSON versionado + SAF + 20 tests en `CapsuleTest`): **verificado en CI run `51243138633`** (186 tests, 0 fallos); APK `RetroMusicPlayer-capsula-dj-debug-f36331cd.apk` (sha256 `5f51ea08…c7bdc`) y reportes `test-reports-f36331cd` archivados.
 - Nota: el «67 tests» de runs anteriores correspondía al paquete `service.djia`; corregido al total real (107 tests) en todos los runs desde `51232131847` según los reportes archivados.
+
+---
+
+## Anexo — Inventario ampliado e interconexiones (26-dic-2026)
+
+**Investigación propia del usuario integrada:** detalle, verificación de herramientas y cruce con el código en `docs/research/08-inventario-ampliado-usuario.md` (inventario ampliado) y `docs/research/09-matriz-interconexiones.md` (matriz de alianzas A–K + DJ-IA). Los IDs existentes conservan su significado; lo nuevo se agrega acá con estado según el código real al 26-dic.
+
+### Nuevas funciones registradas
+
+| ID | Función | Bloque / mapa | Estado | Notas |
+|---|---|---|---|---|
+| N1 | Salud de la biblioteca (sin portada/año/letra/artistas casi iguales) | D5b · DJ-D2 | ✅ parcial | Ya cubierto por `LibraryHealthScanner` + `LibraryHealthPriority` + ejemplos; sumar “artistas casi iguales”. No duplicar vista. |
+| N2 | Descarga de audio YouTube (enlace, formato, cola, progreso, reintentos) | Y (Y1) | 🚧 parcial | Búsqueda + servicio + post-procesado existen; faltan binarios yt-dlp/ffmpeg reales y cola con reintentos. |
+| N3 | Importación asistida (editor precargado, match, portada, letra, duplicados, destino) | Y · K3 | 🚧 parcial | `YouTubePostProcessor` agrega metadatos/portada/letra; falta hoja única, staging y chequeo de duplicados. |
+| N4 | Mantenimiento del extractor (actualizar versión, errores claros) | Y | 💡 | Aislar en módulo/flavor; manejar 403/PoToken; yt-dlp requiere entorno JS. |
+| N5 | Romanización (japonés/coreano) y compartir verso como imagen | B | 💡 | Referencias: Prism, Melisma, Lyricify. |
+| N6 | Normalización ReplayGain/R128 aplicada al reproducir | G · DJ-A2 | 🚧 parcial | ReplayGain se lee/escribe en tags; falta aplicarlo en reproducción. Candidatos: libebur128 (MIT), LoudnessPlayer. |
+| N7 | Temporizador gradual, velocidad y tono | G | 💡 | Verificar temporizador actual; falta fade gradual y tempo/tono (SoundTouch LGPL / `PlaybackParameters`). |
+| N8 | Aprendizaje local (saltos y repeticiones ajustan pesos; reinicio) | DJ | 🚧 parcial | `TasteProfile` ya pondera; falta que ajuste pesos persistentes y botón de reinicio. |
+| N9 | Voz del DJ entre bloques (TTS neuronal, desactivable) | DJ-V | 🚧 parcial | Nota escrita (`Dj-V-D`) y TTS del sistema; TTS neuronal vía sherpa-onnx/Piper pendiente. |
+| N10 | Petición en texto → filtros (“una hora para estudiar”) | DJ-B | 🚧 parcial | `DjVoiceCommands` cubre comandos conocidos; falta intención libre. |
+| N11 | Explicación “por qué suena esta canción” | DJ-B3 | 🚧 parcial | `RecommendationEngine` da motivo por fila; falta mostrarlo en reproductor/cola. |
+| N12 | Fugas del baúl (recientes, capturas, Android Auto, widgets, logs) | F | 💡 | Auditoría + `FLAG_SECURE`, PIN/biometría, MediaSession “Audio privado”. |
+| N13 | Centro de tareas único (análisis, descargas, modelos; pausa) | I · J | 💡 | Necesario para presupuesto por modo y reanudación. |
+| N14 | Privacidad y red (pantalla de qué sale del teléfono y cortar) | I | 💡 | Complementa regla 8 (baúl fuera de red). |
+| K1 | Ingesta PoC: enlace → staging temporal (`StagingAssetDraft`) | Y | 💡 | Validar cabecera antes de indexar; `source = youtube` en `play_events`. |
+| K2 | Ingesta PoC: análisis/limpieza/match y duplicado previo | Y · A · C | 💡 | `TitleCleaner`, `CoverArtService`, `DuplicateScanRepository`. |
+| K3 | Ingesta PoC: confirmar → guardar y reproducir | Y · G | 💡 | Hoja inferior con pasos saltables (N3). |
+| B6 | **Traducción de letras** (alias “B5-T” en la investigación del usuario) | B | 💡 | B5 sigue siendo letras remotas; diseño en `06-traduccion-letras.md` + validación por bloques numerados y caché `lyricsSha256+targetLang+modelo` (`08`). |
+
+### Decisiones adoptadas (investigación 26-dic)
+
+1. **Runtime LLM:** seguir con **llama.cpp/GGUF** (`dev.ffmpegkit-maintained:llama-android:0.1.1`); MediaPipe LLM Inference está deprecado a favor de **LiteRT-LM** (verificado). Crear interfaz **`LlmEngine`** para desacoplar `LlmDjAdapter` de `dev.ffmpegkit.llama.*`. YAMNet (`tasks-audio`) no se afecta.
+2. **Modelo:** **Qwen3.5 0.8B/2B (Apache-2.0)** como pack candidato con rollback, sin reemplazar Qwen2.5-1.5B/0.5B hasta probar que el binding soporta la arquitectura híbrida en el Poco.
+3. **Licencias:** Essentia (AGPL-3.0) y sus modelos (CC BY-NC-SA) solo no comerciales; NewPipeExtractor/youtubedl-android GPL compatibles; ver Kyant0/taglib y timusus/KTagLib (Apache-2.0, Maven Central) para A4/A8.
+4. **YouTube:** aislar en **módulo o flavor opcional** (ToS/Play Store/fragilidad); riesgos reportados: yt-dlp con entorno JS, 403 sin él, PoToken.
+5. **UI nativa (Views/XML):** respetar los 26 estilos; chips/hojas inferiores; objetivos 48 dp; TalkBack; reducir movimiento; alternativa accesible a gestos ocultos.
+6. **Orden revisado:** ver `docs/research/08-inventario-ampliado-usuario.md` §7 y `docs/IMPLEMENTATION_MAP.md` (“Plan revisado 26-dic-2026”): 1) base segura · 2) victorias rápidas · 3) análisis · 4) IA · 5) avanzado; N2–N4 en paralelo.
+
+### Correcciones al cruzar con el código
+
+- **Room es v29**, no v27 (`RetroDatabase.version = 29`; próxima migración 29→30). La tabla común de features se hace **extendiendo `dj_audio_features`** (`DjAudioFeaturesEntity`) con `analyzer_version`, no como tabla paralela.
+- `PlaybackOrigin`/`VaultPlaybackOrigin` y `PlayEventRecorder` existen; `PlayEventEntity.source` ya admite `queue/album/playlist/vault/search` (agregar `youtube`/`dj` o columna `origin` si se necesita distinguir PoC/DJ).
+- `CrossFadePlayer` existe; `DjAdaptiveCrossfade.plan()` y `AmbientSceneController.currentVolumeFactor()` están implementados como puros pero **pendientes de cableado** (alianza 3).
+- `DjSessionState`, `StagingAssetDraft`, `PipelineEventBus`, `healthFlags`, `CanonicalWorkId` y `TrackAssetId` **no existen** todavía (a crear en las fases 1–3).
+- `LibraryHealthReport`/`LibrarySongSummary` no exponen flags por pista; el radar filtrado por pista requiere derivarlos.
+
+### Decisiones confirmadas (26-dic-2026)
+
+1. **B5/B6:** B5 sigue siendo letras remotas y **B6 = traducción de letras** (alias B5-T).
+2. **G5 ecualizador:** **confirmado ⛔ descartado** (solo panel del sistema); alianza 9 sin EQ interno. AutoEq solo documentación.
+3. **YouTube:** **confirmado módulo/flavor opcional** (`full` con descarga / `foss` sin ella), fuera de tienda.
+4. **Qwen3.5 0.8B/2B:** **pack candidato con rollback**; no reemplaza al pack estable hasta validar arquitectura híbrida en el Poco.
+5. **Traducción:** **múltiples motores enchufables** — Qwen2.5 0.5B actual, Qwen3.5 0.8B/2B candidato, ML Kit Translate fallback liviano, y motor remoto/diccionario opcional. La UI muestra qué motor tradujo cada letra.
+6. **K1–K3:** se registran como subflujo de ingesta del bloque Y (K1 enlace→staging, K2 análisis/match/duplicado, K3 confirmar→guardar y reproducir), sin duplicar Y1/N2–N3.

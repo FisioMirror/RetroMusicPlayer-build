@@ -19,6 +19,7 @@ import androidx.fragment.app.FragmentActivity
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.dialogs.AddToPlaylistDialog
 import code.name.monkey.retromusic.dialogs.DeleteSongsDialog
+import code.name.monkey.retromusic.dialogs.MoveToVaultDialog
 import code.name.monkey.retromusic.activities.RenameFilesActivity
 import code.name.monkey.retromusic.activities.tageditor.BatchTagEditorActivity
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
@@ -90,6 +91,13 @@ object SongsMenuHelper : KoinComponent {
                     activity.startActivity(
                         RenameFilesActivity.newIntent(activity, songs)
                     )
+                }
+                return true
+            }
+            R.id.action_move_to_vault -> {
+                if (songs.isNotEmpty()) {
+                    MoveToVaultDialog.create(songs)
+                        .show(activity.supportFragmentManager, "MOVE_TO_VAULT")
                 }
                 return true
             }

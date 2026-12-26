@@ -124,8 +124,13 @@ class VaultRepository(
                 val existing = vaultItemDao.findBySha256(copied.sha256)
                 if (existing != null) {
                     discardStagedBlob(destFile)
-                    if (deleteOriginal) verifyAndDeleteOriginal(existing, uri)
-                    return@withContext existing
+                    if (deleteOriginal && verifyAndDeleteOriginal(existing, uri)) {
+                        vaultItemDao.setOriginalDeleted(existing.id, true)
+                        return@withContext existing.copy(originalDeleted = true)
+                    }
+                    // originalDeleted reflects whether this call removed the original, not the
+                    // historical DB value: a failed delete must be reported as "copied only".
+                    return@withContext existing.copy(originalDeleted = false)
                 }
 
                 val entity = VaultItemEntity(
@@ -246,8 +251,18 @@ class VaultRepository(
         }
     }
 
-    private fun deleteOriginalUri(uri: Uri): Boolean =
-        context.contentResolver.delete(uri, null, null) > 0
+    private fun deleteOriginalUri(uri: Uri): Boolean {
+        return try {
+            context.contentResolver.delete(uri, null, null) > 0
+        } catch (e: SecurityException) {
+            // Android 11+ needs the user's consent via MediaStore.createDeleteRequest before the
+            // app can delete a MediaStore item it does not own. The vault copy is already
+            // persisted and verified, so the caller reports "copied only" instead of failing.
+            false
+        } catch (e: Exception) {
+            false
+        }
+    }
 
     companion object {
         private val DISCARD_OUTPUT = object : java.io.OutputStream() {

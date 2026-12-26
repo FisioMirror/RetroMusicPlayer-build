@@ -28,6 +28,7 @@ import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.dialogs.AddToPlaylistDialog
 import code.name.monkey.retromusic.dialogs.DeleteSongsDialog
+import code.name.monkey.retromusic.dialogs.MoveToVaultDialog
 import code.name.monkey.retromusic.dialogs.SongDetailDialog
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.ReloadType
@@ -73,6 +74,11 @@ object SongMenuHelper : KoinComponent {
             }
             R.id.action_delete_from_device -> {
                 DeleteSongsDialog.create(song).show(activity.supportFragmentManager, "DELETE_SONGS")
+                return true
+            }
+            R.id.action_move_to_vault -> {
+                MoveToVaultDialog.create(listOf(song))
+                    .show(activity.supportFragmentManager, "MOVE_TO_VAULT")
                 return true
             }
             R.id.action_add_to_playlist -> {

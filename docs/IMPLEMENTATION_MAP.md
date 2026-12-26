@@ -1,6 +1,6 @@
 # Mapa de implementación — ruta viable + cómo exprimir cada función
 
-**Fecha:** 21-dic-2026. **Fuente de verdad de estado:** `FEATURE_INVENTORY.md`. Este documento responde *cómo* implementar y *cómo maximizar* cada función.
+**Fecha:** 21-dic-2026 (revisión 26-dic-2026: ver “Plan revisado 26-dic-2026” al final, con `docs/research/08-inventario-ampliado-usuario.md` y `09-matriz-interconexiones.md`). **Fuente de verdad de estado:** `FEATURE_INVENTORY.md`. Este documento responde *cómo* implementar y *cómo maximizar* cada función.
 **Regla:** cada función tiene su ruta más eficiente (investigada 21-dic-2026) y una lista de mejoras para sacarle el mayor provecho.
 **Leyenda esfuerzo:** 🟢 bajo · 🟡 medio · 🔴 alto. **Prioridad:** P1 (núcleo TagFlow) · P2 (alto valor) · P3 (complemento).
 
@@ -194,3 +194,19 @@ Fuente de estos hallazgos: `docs/PLAN_BC_FUNCIONES_DIFICILES.md` (verificado 21-
 | ID | Función | Ruta viable (más eficiente) | Cómo exprimirla / completarla | Estado · Esfuerzo |
 |---|---|---|---|---|
 | UX1 | Bandeja de actividad dentro de la app | Historial local acotado, persistido atómicamente y accesible desde el menú principal | Primer cableado: resultados/errores del análisis, enriquecimiento y descargas de modelos DJ; marcar leídas y borrar con confirmación. Sin títulos/artistas/rutas. Faltan integraciones de backups y scrobbling, además de preferencias por categoría | 🚧 · 🟡 |
+
+---
+
+## Plan revisado 26-dic-2026 (investigación ampliada del usuario + matriz de alianzas)
+
+**Fuentes:** `docs/research/08-inventario-ampliado-usuario.md` (inventario ampliado verificado) y `docs/research/09-matriz-interconexiones.md` (10 alianzas A–K + DJ-IA). **Estado de las funciones:** `FEATURE_INVENTORY.md` (anexo 26-dic con N1–N14, K1–K3, B6).
+
+| Fase | Qué entra | IDs | Notas de arquitectura |
+|---|---|---|---|
+| **1. Base segura** | Tests base (TitleCleaner, anti-fatiga, scrobble, migraciones Room); A7; A8 validar SAF; **N13 centro de tareas**; **F3** metadatos genéricos; **F6** validar backup cifrado; **F1** mover al baúl con confirmación y borrado verificado; **F4** PIN/biometría/`FLAG_SECURE` | I3, A7, A8, N13, F3, F6, F1, F4, N12 | Room v29 → migración 29→30 para `origin`/`source` y `healthFlags` si aplica; `PipelineEventBus` (a crear); tests de fuga del baúl. **N2–N4 en paralelo** como módulo/flavor opcional. |
+| **2. Victorias rápidas** | N3 importación asistida; “más como esta” y controles DJ en reproductor; E1 aviso doble scrobble; A2 persistir descartes; cablear `DjAdaptiveCrossfade` y `AmbientSceneController` | K1–K3, N3, DJ-B3, DJ-B5, E1, A2, DJ-A1 | `DjSessionState` compartido entre `DjSessionActivity`/`MusicService`/`CrossFadePlayer`; `StagingAssetDraft` para la ingesta. |
+| **3. Análisis** | Extender `dj_audio_features` con `analyzer_version`; loudness R128 (N6) aplicada al reproducir; key (libKeyFinder/beatsense); BPM; silencios; `healthFlags` y `CanonicalWorkId` | N6, DJ-A2, DJ-A4, D3, N1, C4 | `TrackAssetId` vs `CanonicalWorkId` para Wrapped/dedup; `HttpRateLimiter` + `MetadataDiskCache` con TTL. |
+| **4. IA** | `LlmEngine` + Qwen3.5 0.8B/2B candidato con rollback; **B6 traducción**; N10 peticiones en texto; N8 aprendizaje local; N11 explicación | DJ-PACK, DJ-LLM, B6, N10, N8, N11 | `LyricsTranslator` con capa secundaria `lyricsSha256+targetLang+modelo`; liberar LLM en background; validación estricta de líneas/timestamps. |
+| **5. Avanzado** | Embeddings (Suzu/CLAP/MERT), N9 voz del DJ (sherpa-onnx/Piper), beat-matching, C3 entorno, N5 romanización/compartir; G5 solo si se confirma | N9, C3, N5, G5 | Modelos Suzu/Essentia no comerciales: solo referencia si hay uso comercial. Audio fingerprint/entorno requiere otro servicio que AcoustID. |
+
+**Decisiones confirmadas el 26-dic-2026:** runtime LLM en llama.cpp/GGUF con interfaz `LlmEngine` (MediaPipe LLM Inference deprecado → LiteRT-LM, verificado); Qwen2.5-1.5B/0.5B estables y Qwen3.5 0.8B/2B Apache-2.0 como pack candidato con rollback; **traducción multicapa/multimotor** (Qwen 0.5B, Qwen3.5 candidato, ML Kit fallback liviano, remoto/diccionario opcional) detrás de `LyricsTranslator`/`LlmEngine`; **G5 ecualizador ⛔ descartado** (solo panel del sistema; alianza 9 sin EQ interno); **YouTube aislado en flavor/módulo opcional** (`full` con descarga / `foss` sin ella, fuera de tienda); B5 = letras remotas y B6 = traducción; K1–K3 = subflujo de ingesta del bloque Y; UI en Views/XML con chips/hojas inferiores, 48 dp, TalkBack, reducir movimiento y alternativa accesible a gestos ocultos.
