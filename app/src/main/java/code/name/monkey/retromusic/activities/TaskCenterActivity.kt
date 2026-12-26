@@ -85,66 +85,66 @@ class TaskCenterActivity : AppCompatActivity() {
         }
 
         override fun getItemCount(): Int = items.size
-    }
 
-    class TaskHolder(
-        private val binding: ItemTaskBinding
-    ) : RecyclerView.ViewHolder(binding.root) {
+        class TaskHolder(
+            private val binding: ItemTaskBinding
+        ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(task: TaskInfo) {
-            val context = binding.root.context
-            binding.tvTaskTitle.text = task.title
+            fun bind(task: TaskInfo) {
+                val context = binding.root.context
+                binding.tvTaskTitle.text = task.title
 
-            val status = context.getString(
-                when (task.state) {
-                    TaskState.RUNNING -> R.string.task_state_running
-                    TaskState.PAUSED -> R.string.task_state_paused
-                    TaskState.COMPLETED -> R.string.task_state_completed
-                    TaskState.FAILED -> R.string.task_state_failed
-                    TaskState.CANCELLED -> R.string.task_state_cancelled
-                }
-            )
-            val kind = context.getString(
-                when (task.kind) {
-                    TaskKind.ANALYSIS -> R.string.task_kind_analysis
-                    TaskKind.DOWNLOAD -> R.string.task_kind_download
-                    TaskKind.MODEL -> R.string.task_kind_model
-                }
-            )
-            binding.tvTaskStatus.text = context.getString(
-                R.string.task_status_kind_format, kind, status
-            )
-            binding.tvTaskDetail.text = task.detail
-            binding.tvTaskDetail.visibility =
-                if (task.detail.isBlank()) View.GONE else View.VISIBLE
-
-            val progress = task.progress
-            val showProgress = progress != null && task.state != TaskState.FAILED &&
-                task.state != TaskState.CANCELLED
-            binding.progressTask.visibility = if (showProgress) View.VISIBLE else View.GONE
-            if (showProgress && progress != null) {
-                binding.progressTask.progress = (progress * 100).toInt().coerceIn(0, 100)
-            }
-
-            val active = task.isActive
-            val showPause = active && task.canPause
-            binding.btnTaskPause.visibility = if (showPause) View.VISIBLE else View.GONE
-            if (showPause) {
-                binding.btnTaskPause.text = context.getString(
-                    if (task.state == TaskState.PAUSED) R.string.task_action_resume
-                    else R.string.task_action_pause
+                val status = context.getString(
+                    when (task.state) {
+                        TaskState.RUNNING -> R.string.task_state_running
+                        TaskState.PAUSED -> R.string.task_state_paused
+                        TaskState.COMPLETED -> R.string.task_state_completed
+                        TaskState.FAILED -> R.string.task_state_failed
+                        TaskState.CANCELLED -> R.string.task_state_cancelled
+                    }
                 )
-                binding.btnTaskPause.setOnClickListener { TaskCenter.togglePause(task.id) }
-            }
+                val kind = context.getString(
+                    when (task.kind) {
+                        TaskKind.ANALYSIS -> R.string.task_kind_analysis
+                        TaskKind.DOWNLOAD -> R.string.task_kind_download
+                        TaskKind.MODEL -> R.string.task_kind_model
+                    }
+                )
+                binding.tvTaskStatus.text = context.getString(
+                    R.string.task_status_kind_format, kind, status
+                )
+                binding.tvTaskDetail.text = task.detail
+                binding.tvTaskDetail.visibility =
+                    if (task.detail.isBlank()) View.GONE else View.VISIBLE
 
-            val showCancel = active && task.canCancel
-            binding.btnTaskCancel.visibility = if (showCancel) View.VISIBLE else View.GONE
-            if (showCancel) {
-                binding.btnTaskCancel.setOnClickListener { TaskCenter.cancel(task.id) }
-            }
+                val progress = task.progress
+                val showProgress = progress != null && task.state != TaskState.FAILED &&
+                    task.state != TaskState.CANCELLED
+                binding.progressTask.visibility = if (showProgress) View.VISIBLE else View.GONE
+                if (showProgress && progress != null) {
+                    binding.progressTask.progress = (progress * 100).toInt().coerceIn(0, 100)
+                }
 
-            binding.btnTaskRemove.visibility = if (active) View.GONE else View.VISIBLE
-            binding.btnTaskRemove.setOnClickListener { TaskCenter.remove(task.id) }
+                val active = task.isActive
+                val showPause = active && task.canPause
+                binding.btnTaskPause.visibility = if (showPause) View.VISIBLE else View.GONE
+                if (showPause) {
+                    binding.btnTaskPause.text = context.getString(
+                        if (task.state == TaskState.PAUSED) R.string.task_action_resume
+                        else R.string.task_action_pause
+                    )
+                    binding.btnTaskPause.setOnClickListener { TaskCenter.togglePause(task.id) }
+                }
+
+                val showCancel = active && task.canCancel
+                binding.btnTaskCancel.visibility = if (showCancel) View.VISIBLE else View.GONE
+                if (showCancel) {
+                    binding.btnTaskCancel.setOnClickListener { TaskCenter.cancel(task.id) }
+                }
+
+                binding.btnTaskRemove.visibility = if (active) View.GONE else View.VISIBLE
+                binding.btnTaskRemove.setOnClickListener { TaskCenter.remove(task.id) }
+            }
         }
     }
 }
