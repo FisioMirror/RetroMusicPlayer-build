@@ -87,7 +87,7 @@ class TaskCenterActivity : AppCompatActivity() {
         override fun getItemCount(): Int = items.size
     }
 
-    private class TaskHolder(
+    class TaskHolder(
         private val binding: ItemTaskBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
