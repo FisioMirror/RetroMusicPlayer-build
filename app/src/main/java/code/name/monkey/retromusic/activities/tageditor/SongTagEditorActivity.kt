@@ -36,6 +36,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.widget.AdapterView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.repository.IdentifyRepository
@@ -203,6 +204,12 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.customTag5Text?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.replayGainTrackGainText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
         binding.replayGainTrackPeakText?.appHandleColor()?.doAfterTextChanged { dataChanged() }
+        binding.releaseEditionSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                applyReleaseEdition(position)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
         binding.quickMetadata?.setOnClickListener { startMetadataSearch() }
         binding.quickIdentify?.setOnClickListener { startIdentification() }
         binding.quickDjAnalyze?.setOnClickListener { startDjAnalyze() }
@@ -236,6 +243,29 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.replayGainTrackGainText?.setText(replayGainTrackGain)
         binding.replayGainTrackPeakText?.setText(replayGainTrackPeak)
         logD(songTitle + songYear)
+    }
+
+    /**
+     * A3: aplica la edición de release seleccionada al título del álbum.
+     * Remueve sufijos de edición previos y agrega el nuevo.
+     */
+    private fun applyReleaseEdition(position: Int) {
+        val currentAlbum = binding.albumText.text?.toString().orEmpty()
+        if (currentAlbum.isBlank()) return
+        // Remueve sufijos de edición previos
+        val baseTitle = currentAlbum
+            .replace(Regex("\\s*\\((Remaster|Deluxe|Expanded|Live|Acústico|Acustico)\\)\\s*$", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val suffix = when (position) {
+            0 -> "" // Original
+            1 -> " (Remaster)"
+            2 -> " (Deluxe)"
+            3 -> " (Expanded)"
+            4 -> " (Live)"
+            5 -> " (Acústico)"
+            else -> ""
+        }
+        binding.albumText.setText(baseTitle + suffix)
     }
 
     override fun loadCurrentImage() {

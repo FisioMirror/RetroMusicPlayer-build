@@ -93,6 +93,15 @@
                     android:maxLines="1" />
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- A3: selector manual de edición/release -->
+            <Spinner
+                android:id="@+id/releaseEditionSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:contentDescription="@string/release_edition"
+                android:entries="@array/release_edition_options" />
+
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/artistContainer"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
