@@ -21,6 +21,7 @@ import code.name.monkey.retromusic.service.vault.VaultSong
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
+import kotlin.jvm.JvmSynchronized
 
 /** B6/G7 — Traducción persistida de una letra (clave: canción + idioma + hash de la letra). */
 data class StoredLyricsTranslation(
@@ -44,10 +45,10 @@ class LyricsTranslationStore(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    @Synchronized
+    @JvmSynchronized
     fun all(): List<StoredLyricsTranslation> = parse(prefs.getString(KEY_ENTRIES, null))
 
-    @Synchronized
+    @JvmSynchronized
     fun get(songId: Long, lang: String, source: String): String? {
         if (isVaultId(songId)) return null
         val hash = sourceHash(source)
@@ -56,7 +57,7 @@ class LyricsTranslationStore(context: Context) {
         }?.text
     }
 
-    @Synchronized
+    @JvmSynchronized
     fun put(songId: Long, lang: String, source: String, translated: String) {
         if (isVaultId(songId) || translated.isBlank()) return
         val hash = sourceHash(source)
@@ -76,22 +77,22 @@ class LyricsTranslationStore(context: Context) {
         write(entries.take(MAX_ENTRIES))
     }
 
-    @Synchronized
+    @JvmSynchronized
     fun replaceAll(entries: List<StoredLyricsTranslation>) {
         write(entries.filter { !isVaultId(it.songId) && it.text.isNotBlank() }.take(MAX_ENTRIES))
     }
 
-    @Synchronized
+    @JvmSynchronized
     fun clear() {
         prefs.edit().remove(KEY_ENTRIES).apply()
     }
 
     /** Serializa las traducciones (sin entradas del baúl) para el backup. */
-    @Synchronized
+    @JvmSynchronized
     fun exportJson(): String = serialize(all())
 
     /** Importa el JSON de [exportJson] reemplazando el contenido actual. Devuelve cuántas importó. */
-    @Synchronized
+    @JvmSynchronized
     fun importJson(raw: String?): Int {
         val entries = parse(raw)
         replaceAll(entries)
@@ -101,6 +102,7 @@ class LyricsTranslationStore(context: Context) {
     private fun write(entries: List<StoredLyricsTranslation>) {
         prefs.edit().putString(KEY_ENTRIES, serialize(entries)).apply()
     }
+
 
     private fun serialize(entries: List<StoredLyricsTranslation>): String {
         val array = JSONArray()

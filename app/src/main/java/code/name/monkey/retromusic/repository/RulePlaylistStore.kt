@@ -18,6 +18,7 @@ package code.name.monkey.retromusic.repository
 
 import android.content.Context
 import code.name.monkey.retromusic.model.ruleplaylist.RulePlaylist
+import kotlin.jvm.JvmSynchronized
 
 /**
  * G4 — Persistencia en SharedPreferences (JSON) de las listas por reglas.
@@ -33,18 +34,18 @@ class RulePlaylistStore(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    @Synchronized
+    @JvmSynchronized
     fun all(): List<RulePlaylist> =
         RulePlaylist.listFromJson(prefs.getString(KEY_RULES, null))
 
-    @Synchronized
+    @JvmSynchronized
     fun get(id: Long): RulePlaylist? = all().firstOrNull { it.id == id }
 
     /**
      * Guarda una regla nueva (id >= 0: se asigna el próximo negativo) o actualiza una
      * existente (id negativo). Devuelve la regla tal como quedó persistida.
      */
-    @Synchronized
+    @JvmSynchronized
     fun save(rule: RulePlaylist): RulePlaylist {
         val list = all().toMutableList()
         val stored = if (rule.id >= 0L) {
@@ -58,7 +59,7 @@ class RulePlaylistStore(context: Context) {
         return stored
     }
 
-    @Synchronized
+    @JvmSynchronized
     fun delete(id: Long): Boolean {
         val list = all()
         val remaining = list.filterNot { it.id == id }
@@ -72,7 +73,7 @@ class RulePlaylistStore(context: Context) {
      * Normaliza IDs inválidos (positivos o duplicados) a IDs negativos nuevos para que una
      * regla importada nunca choque con una playlist de Room ni con otra regla.
      */
-    @Synchronized
+    @JvmSynchronized
     fun replaceAll(rules: List<RulePlaylist>) {
         val used = mutableSetOf<Long>()
         val normalized = rules.map { rule ->
