@@ -286,6 +286,7 @@ class DjSessionActivity : AppCompatActivity() {
         binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
         learnedWeights = loadLearnedWeights()
         rebuild()
+        refreshAudioFeaturesIfNeeded()
     }
 
 
@@ -493,7 +494,8 @@ class DjSessionActivity : AppCompatActivity() {
             val inputs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
-                    audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
+                    audioFeatures = audioFeaturesDao.getAll().filter { it.analyzerVersion == ANALYZER_VERSION }
+                        .associate { it.toMixAudioFeatures() }
                 }
                 val now = System.currentTimeMillis()
                 // DJ-B4: penalización suave por artista escuchado en las últimas horas.
@@ -1008,7 +1010,8 @@ class DjSessionActivity : AppCompatActivity() {
             val (songs, features) = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
-                    audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
+                    audioFeatures = audioFeaturesDao.getAll().filter { it.analyzerVersion == ANALYZER_VERSION }
+                        .associate { it.toMixAudioFeatures() }
                 }
                 librarySongs.filterNot { it.isVaultContent(applicationContext) } to audioFeatures
             }
@@ -1774,7 +1777,20 @@ class DjSessionActivity : AppCompatActivity() {
         return isVault
     }
 
-    private fun analyzeAudioTags() {
+    private fun refreshAudioFeaturesIfNeeded() {
+        if (featureScanJob?.isActive == true) return
+        lifecycleScope.launch {
+            val outdated = withContext(Dispatchers.IO) {
+                audioFeaturesDao.getAll().count { it.analyzerVersion != ANALYZER_VERSION }
+            }
+            if (outdated > 0) {
+                binding.tvAnalysisStatus.text = getString(R.string.dj_session_analysis_outdated, outdated)
+                analyzeAudioTags(onlyOutdated = true)
+            }
+        }
+    }
+
+    private fun analyzeAudioTags(onlyOutdated: Boolean = false) {
         featureScanJob = lifecycleScope.launch {
             binding.btnAnalyzeTags.text = getString(R.string.dj_session_cancel_analysis)
             binding.btnEnrichMetadata.isEnabled = false
@@ -1785,9 +1801,18 @@ class DjSessionActivity : AppCompatActivity() {
                     if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                     librarySongs.filterNot { it.isVaultContent(applicationContext) }
                 }
+                val targetSongs = withContext(Dispatchers.IO) {
+                    if (!onlyOutdated) return@withContext songs
+                    val versions = audioFeaturesDao.getAll().associateBy { it.songId }
+                    songs.filter { versions[it.id]?.analyzerVersion != ANALYZER_VERSION }
+                }
+                if (targetSongs.isEmpty()) {
+                    binding.tvAnalysisStatus.text = getString(R.string.dj_session_analysis_none)
+                    return@launch
+                }
                 val result = withContext(Dispatchers.IO) {
                     val pending = mutableListOf<DjAudioFeaturesEntity>()
-                    for ((index, song) in songs.withIndex()) {
+                    for ((index, song) in targetSongs.withIndex()) {
                         currentCoroutineContext().ensureActive()
                         try {
                             // Regla 9: solo lectura. `tag` (no `tagOrCreateDefault`) evita que
@@ -1855,31 +1880,33 @@ class DjSessionActivity : AppCompatActivity() {
                                 genre = parsed.genre,
                                 language = language,
                                 source = source,
-                                analyzedAt = System.currentTimeMillis()
+                                analyzedAt = System.currentTimeMillis(),
+                                analyzerVersion = ANALYZER_VERSION
                             )
                         } catch (e: Exception) {
                             android.util.Log.w(TAG, "Could not analyze audio tags for song ${song.id}", e)
                         }
-                        if (pending.size >= BATCH_SIZE || index == songs.lastIndex) {
+                        if (pending.size >= BATCH_SIZE || index == targetSongs.lastIndex) {
                             if (pending.isNotEmpty()) {
                                 audioFeaturesDao.upsertAll(pending)
                                 pending.clear()
                             }
                         }
-                        if ((index + 1) % BATCH_SIZE == 0 || index == songs.lastIndex) {
+                        if ((index + 1) % BATCH_SIZE == 0 || index == targetSongs.lastIndex) {
                             withContext(Dispatchers.Main) {
                                 binding.tvAnalysisStatus.text = getString(
                                     R.string.dj_session_analysis_progress,
                                     index + 1,
-                                    songs.size
+                                    targetSongs.size
                                 )
                             }
                         }
                     }
                     audioFeaturesDao.getAll()
                 }
-                audioFeatures = result.associate { it.toMixAudioFeatures() }
-                val scannedSongIds = songs.mapTo(mutableSetOf()) { it.id }
+                audioFeatures = result.filter { it.analyzerVersion == ANALYZER_VERSION }
+                    .associate { it.toMixAudioFeatures() }
+                val scannedSongIds = targetSongs.mapTo(mutableSetOf()) { it.id }
                 val taggedCount = result.count { it.songId in scannedSongIds && (it.source == "tags" || it.source == "dsp") }
                 binding.tvAnalysisStatus.text = if (taggedCount > 0) {
                     getString(R.string.dj_session_analysis_done, taggedCount)
@@ -1958,6 +1985,7 @@ class DjSessionActivity : AppCompatActivity() {
 
     private companion object {
         const val BATCH_SIZE = 50
+        const val ANALYZER_VERSION = 1
         const val DSP_ANALYSIS_SECONDS = 20
         const val SIMILAR_QUEUE_LIMIT = 25
         const val PLAY_COUNT_WINDOW_MS = 30L * 24L * 60L * 60L * 1000L

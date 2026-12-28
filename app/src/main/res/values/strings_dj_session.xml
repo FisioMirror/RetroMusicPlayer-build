@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_session_analysis_outdated">Hay %1$d features de una versión anterior; se reanalizarán.</string>
+</resources>
