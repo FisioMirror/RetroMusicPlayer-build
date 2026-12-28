@@ -9,4 +9,6 @@
     <string name="cover_candidates_source_caa">Cover Art Archive (release exacto)</string>
     <string name="cover_candidates_source_deezer">Deezer (1000 px)</string>
     <string name="cover_candidates_source_itunes">iTunes (1000 px)</string>
+    <string name="cover_art_min_resolution_title">Resolución mínima de portadas online</string>
+    <string name="cover_art_min_resolution_summary">Define la resolución mínima solicitada a Cover Art Archive.</string>
 </resources>

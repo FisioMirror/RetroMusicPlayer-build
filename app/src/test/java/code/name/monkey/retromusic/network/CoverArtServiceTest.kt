@@ -54,6 +54,17 @@ class CoverArtServiceTest {
     }
 
     @Test
+    fun `coverCandidatePlan uses configured CAA resolution`() {
+        val plan = CoverArtService.coverCandidatePlan(
+            mbid = "mbid-1",
+            deezerUrl = null,
+            itunesUrl = null,
+            caaResolution = 1200
+        )
+        assertEquals("https://coverartarchive.org/release/mbid-1/front-1200", plan.single().url)
+    }
+
+    @Test
     fun `coverCandidatePlan deduplicates repeated urls keeping higher source`() {
         val plan = CoverArtService.coverCandidatePlan(
             mbid = null,

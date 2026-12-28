@@ -125,7 +125,8 @@ class CoverArtService private constructor(
             val plan = coverCandidatePlan(
                 mbid = mbid,
                 deezerUrl = deezerCoverUrl(title, artist),
-                itunesUrl = iTunesArtworkUrl(title, artist)
+                itunesUrl = iTunesArtworkUrl(title, artist),
+                caaResolution = PreferenceUtil.coverArtMinResolution
             )
             plan.filter { isImageUrl(it.url) }
         } catch (e: CancellationException) {
@@ -400,15 +401,29 @@ class CoverArtService private constructor(
         fun coverCandidatePlan(
             mbid: String?,
             deezerUrl: String?,
-            itunesUrl: String?
+            itunesUrl: String?,
+            caaResolution: Int = 500
         ): List<CoverCandidate> {
             val out = LinkedHashMap<String, String>()
             if (!mbid.isNullOrBlank()) {
-                out[caaUrl(mbid)] = "CAA"
+                putCandidate(out, caaUrl(mbid, caaResolution), "CAA")
             }
-            deezerUrl?.takeIf { it.isNotBlank() }?.let { out[it] = "Deezer" }
-            itunesUrl?.takeIf { it.isNotBlank() }?.let { out[it] = "iTunes" }
+            deezerUrl?.takeIf { it.isNotBlank() }?.let { putCandidate(out, it, "Deezer") }
+            itunesUrl?.takeIf { it.isNotBlank() }?.let { putCandidate(out, it, "iTunes") }
             return out.map { CoverCandidate(url = it.key, source = it.value) }
+        }
+
+        private fun putCandidate(out: MutableMap<String, String>, url: String, source: String) {
+            val current = out[url]
+            if (current == null || sourcePriority(source) > sourcePriority(current)) {
+                out[url] = source
+            }
+        }
+
+        private fun sourcePriority(source: String): Int = when (source) {
+            "CAA" -> 3
+            "Deezer" -> 2
+            else -> 1
         }
 
         operator fun invoke(cache: CoverDiskCache? = null): CoverArtService = CoverArtService(

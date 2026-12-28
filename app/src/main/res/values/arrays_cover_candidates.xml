@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="cover_art_min_resolution_titles">
+        <item>500 px</item>
+        <item>1000 px</item>
+        <item>1200 px</item>
+    </string-array>
+    <string-array name="cover_art_min_resolution_values">
+        <item>500</item>
+        <item>1000</item>
+        <item>1200</item>
+    </string-array>
+</resources>

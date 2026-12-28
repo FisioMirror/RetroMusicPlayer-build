@@ -195,6 +195,13 @@ object PreferenceUtil {
     /** N14: corta las conexiones HTTP de metadatos, identificación, letras, scrobbling, IA y modelos. */
     val networkMetadataEnabled get() = sharedPreferences.getBoolean("network_metadata_enabled", true)
 
+    val coverArtMinResolution: Int
+        get() = when (sharedPreferences.getString("cover_art_min_resolution", "500")?.toIntOrNull()) {
+            1000 -> 1000
+            1200 -> 1200
+            else -> 500
+        }
+
     /**
      * B5 — NetEase como fallback para letras + traducción: opt-in, default OFF.
      * Solo se consulta si [lyricsRemoteEnabled] está activo y LRCLIB no encontró nada.
