@@ -248,6 +248,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             R.id.action_lyrics_force_refresh -> loadRemoteLyrics(force = true)
             R.id.action_lyrics_translate -> translateLyrics()
             R.id.action_lyrics_adjust_offset -> adjustLyricsOffset()
+            R.id.action_lyrics_sync_lines -> syncLyricsLines()
             R.id.action_lyrics_share_verse -> shareCurrentVerse()
             R.id.action_lyrics_import -> {
                 if (isVaultSong(song)) {
@@ -631,6 +632,45 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             }
             negativeButton(res = android.R.string.cancel)
         }
+    }
+
+    private fun syncLyricsLines() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        val currentLrc = syncedLyrics.takeIf { it.isNotBlank() }
+            ?: LyricUtil.getStringFromLrc(LyricUtil.getSyncedLyricsFile(song))
+            ?: LyricUtil.getEmbeddedSyncedLyrics(song)
+            ?: ""
+        val lines = LyricsFormats.parseAny(currentLrc)
+        if (lines.isEmpty()) {
+            showLyricsMessage(R.string.lyrics_candidates_empty)
+            return
+        }
+        var selectedLine = 0
+        val labels = lines.map { line ->
+            "${LyricsFormats.formatTimestamp(line.startMs)}  ${line.text}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.lyrics_action_sync_lines_title)
+            .setMessage(
+                getString(
+                    R.string.lyrics_action_sync_lines_message,
+                    LyricsFormats.formatTimestamp(currentProgressMs)
+                )
+            )
+            .setSingleChoiceItems(labels, 0) { _, which -> selectedLine = which }
+            .setPositiveButton(R.string.lyrics_action_sync_lines_apply) { _, _ ->
+                val adjusted = LrcOffsetAdjuster.applyLineSync(
+                    currentLrc,
+                    selectedLine,
+                    currentProgressMs
+                )
+                editSyncedLyrics(lyrics = adjusted)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showCandidatePicker(strictDuration: Boolean = false) {

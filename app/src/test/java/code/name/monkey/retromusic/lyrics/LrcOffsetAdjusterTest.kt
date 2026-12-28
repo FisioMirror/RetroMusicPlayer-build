@@ -108,4 +108,29 @@ class LrcOffsetAdjusterTest {
         val result = LrcOffsetAdjuster.applyOffset(lrc, 60_000)
         assertTrue(result.contains("[01:01.00]Hello"))
     }
+
+    @Test
+    fun `applyLineSync changes only selected line`() {
+        val lrc = "[00:01.00]Hello\n[00:05.00]World"
+        val result = LrcOffsetAdjuster.applyLineSync(lrc, 1, 7_000)
+        assertTrue(result.contains("[00:01.00]Hello"))
+        assertTrue(result.contains("[00:07.00]World"))
+    }
+
+    @Test
+    fun `applyLineSync shifts words and preserves metadata`() {
+        val lrc = "[ti:Song]\n[00:01.00]<00:01.00>Hel<00:01.50>lo"
+        val result = LrcOffsetAdjuster.applyLineSync(lrc, 0, 3_000)
+        assertTrue(result.contains("[ti:Song]"))
+        assertTrue(result.contains("[00:03.00]"))
+        assertTrue(result.contains("<00:03.00>"))
+        assertTrue(result.contains("<00:03.50>"))
+    }
+
+    @Test
+    fun `applyLineSync rejects invalid index and clamps negative target`() {
+        val lrc = "[00:01.00]Hello"
+        assertEquals(lrc, LrcOffsetAdjuster.applyLineSync(lrc, 4, 3_000))
+        assertTrue(LrcOffsetAdjuster.applyLineSync(lrc, 0, -1).contains("[00:00.00]Hello"))
+    }
 }

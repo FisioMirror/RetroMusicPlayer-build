@@ -25,6 +25,10 @@
         android:title="@string/lyrics_action_adjust_offset"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_lyrics_sync_lines"
+        android:title="@string/lyrics_action_sync_lines"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_lyrics_share_verse"
         android:title="@string/lyrics_action_share_verse"
         app:showAsAction="never" />

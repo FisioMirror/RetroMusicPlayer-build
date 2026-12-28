@@ -78,6 +78,38 @@ object LrcOffsetAdjuster {
     fun computeOffsetForSync(currentTimestampMs: Long, targetTimestampMs: Long): Long =
         targetTimestampMs - currentTimestampMs
 
+    fun applyLineSync(lrc: String?, lineIndex: Int, targetTimestampMs: Long): String {
+        if (lrc.isNullOrBlank()) return lrc.orEmpty()
+        val lines = LyricsFormats.parseAny(lrc)
+        if (lineIndex !in lines.indices) return lrc
+        val selected = lines[lineIndex]
+        val target = targetTimestampMs.coerceAtLeast(0L)
+        val delta = target - selected.startMs
+        val updated = lines.mapIndexed { index, line ->
+            if (index != lineIndex) return@mapIndexed line
+            line.copy(
+                startMs = target,
+                endMs = line.endMs?.let { (it + delta).coerceAtLeast(0L) },
+                words = line.words.map { word ->
+                    word.copy(startMs = (word.startMs + delta).coerceAtLeast(0L))
+                }
+            )
+        }
+        return LyricsFormats.toLrc(updated, withWords = true, header = readHeader(lrc))
+    }
+
+    private fun readHeader(lrc: String): Map<String, String> {
+        val header = linkedMapOf<String, String>()
+        val metadata = Regex("""^\[([a-zA-Z#]+):\s*(.*?)\s*]$""")
+        for (rawLine in lrc.lines()) {
+            val match = metadata.find(rawLine.trim()) ?: continue
+            val key = match.groupValues[1]
+            if (key.equals("offset", ignoreCase = true)) continue
+            header[key] = match.groupValues[2]
+        }
+        return header
+    }
+
     /**
      * Encuentra el timestamp de la línea más cercana a un tiempo dado.
      * Útil para «tap para sincronizar»: dado el tiempo actual de reproducción,
