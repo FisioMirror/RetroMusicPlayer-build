@@ -284,6 +284,7 @@ class DjSessionActivity : AppCompatActivity() {
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
         binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
+        learnedWeights = loadLearnedWeights()
         rebuild()
     }
 
@@ -340,7 +341,19 @@ class DjSessionActivity : AppCompatActivity() {
             displayName = artist,
             delta = delta.coerceIn(-1f, 1f)
         )
+        saveLearnedWeights()
         rebuild()
+    }
+
+    private fun loadLearnedWeights(): Map<String, LearnedWeight> {
+        val prefs = getSharedPreferences("dj_learned_weights", MODE_PRIVATE)
+        val json = prefs.getString("weights", "{}") ?: "{}"
+        return LearnedTasteWeights.fromJson(json)
+    }
+
+    private fun saveLearnedWeights() {
+        val prefs = getSharedPreferences("dj_learned_weights", MODE_PRIVATE)
+        prefs.edit().putString("weights", LearnedTasteWeights.toJson(learnedWeights)).apply()
     }
 
     override fun onResume() {

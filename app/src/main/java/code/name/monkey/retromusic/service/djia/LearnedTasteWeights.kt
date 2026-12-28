@@ -97,4 +97,28 @@ object LearnedTasteWeights {
 
     /** Normaliza una clave (minúsculas, sin espacios extra). */
     fun normalizeKey(key: String): String = key.lowercase().trim()
+
+    /** Serializa a String JSON simple: {"key":weight,"key2":weight2} */
+    fun toJson(weights: Map<String, LearnedWeight>): String {
+        if (weights.isEmpty()) return "{}"
+        return weights.entries.joinToString(",", "{", "}") { (key, w) ->
+            "\"${key.replace("\"", "\\\"")}\":${w.weight}"
+        }
+    }
+
+    /** Deserializa desde String JSON simple. */
+    fun fromJson(json: String, nowMs: Long = System.currentTimeMillis()): Map<String, LearnedWeight> {
+        if (json.isBlank() || json == "{}") return emptyMap()
+        val result = mutableMapOf<String, LearnedWeight>()
+        val body = json.trim().removePrefix("{").removeSuffix("}")
+        if (body.isBlank()) return emptyMap()
+        for (entry in body.split(",")) {
+            val parts = entry.split(":", limit = 2)
+            if (parts.size != 2) continue
+            val key = parts[0].trim().removeSurrounding("\"").replace("\\\"", "\"")
+            val weight = parts[1].trim().toFloatOrNull() ?: continue
+            result[key] = LearnedWeight(key, key, weight.coerceIn(-1f, 1f), nowMs)
+        }
+        return result
+    }
 }
