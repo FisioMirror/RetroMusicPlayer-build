@@ -40,6 +40,7 @@ import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.service.djia.CapsuleDecodeResult
 import code.name.monkey.retromusic.service.djia.CapsuleExport
@@ -86,6 +87,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val elevenLabsKeyProvider by inject<ElevenLabsKeyProvider>()
     private val appActivityRepository by inject<AppActivityRepository>()
     private val statsRepository by inject<StatsRepository>()
+    private val repository by inject<Repository>()
 
     /** Lanza el selector de guardado para exportar la cápsula (ACTION_CREATE_DOCUMENT). */
     /** C3: pedir el micrófono al activar la escena ambiente; si se niega, se apaga el switch. */
@@ -103,7 +105,12 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             result.data?.data?.let { uri ->
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
-                        exportCapsuleToUri(requireContext(), statsRepository, uri)
+                        exportCapsuleToUri(
+                            requireContext(),
+                            statsRepository,
+                            uri,
+                            repository = repository
+                        )
                         showToast(getString(R.string.dj_capsula_exported, CAPSULE_FILE_NAME))
                     } catch (e: Exception) {
                         showToast(getString(R.string.dj_capsula_error_write, e.message ?: "?"))
@@ -306,12 +313,18 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private fun resumenImportado(model: CapsuleExport): String {
         val artistas = model.taste.topArtists.map { it.name }.joinToString(", ").takeIf { it.isNotEmpty() } ?: "—"
         val generos = model.taste.topGenres.map { it.name }.joinToString(", ").takeIf { it.isNotEmpty() } ?: "—"
-        return getString(
+        val detail = getString(
             R.string.dj_capsula_imported_detail,
             artistas,
             generos,
             model.taste.longestStreakDays
         )
+        val sections = getString(
+            R.string.dj_capsula_imported_sections,
+            model.playlists.items.size,
+            model.beforeAfter.entries.size
+        )
+        return "$detail\n$sections"
     }
 
     private fun mensajeError(reason: CapsuleInvalidReason): Int = when (reason) {

@@ -19,7 +19,12 @@ package code.name.monkey.retromusic.service.djia
 
 import android.content.Context
 import android.net.Uri
+import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonArray
@@ -30,6 +35,9 @@ import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
+import java.io.File
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
 
@@ -69,7 +77,7 @@ fun encode(model: CapsuleExport): String {
     root.addProperty("app", model.app)
     root.addProperty("schema", model.schema)
     root.addProperty("exportedAt", model.exportedAt)
-    root.addProperty("includesVault", model.includesVault)
+    root.addProperty("includesVault", false)
 
     root.add("taste", tasteToJson(model.taste))
     root.add("rename", renameToJson(model.rename))
@@ -118,13 +126,11 @@ private fun renameToJson(r: CapsuleRename): JsonObject =
 private fun playlistsToJson(p: CapsulePlaylists): JsonObject =
     JsonObject().apply {
         add("items", arrayOfJson(p.items.map { JsonPrimitive(it) }))
-        addProperty("note", "vacía en esta versión: no existen playlists DJ persistidas")
     }
 
 private fun beforeAfterToJson(b: CapsuleBeforeAfter): JsonObject =
     JsonObject().apply {
         add("entries", arrayOfJson(b.entries.map { entryToJson(it) }))
-        addProperty("note", "vacío en esta versión: no hay historial de tags persistido")
     }
 
 private fun entryToJson(e: CapsuleBeforeAfterEntry): JsonObject =
@@ -276,11 +282,35 @@ private fun decodeRename(elem: JsonElement?): CapsuleRename {
     return CapsuleRename(sanitizeLastPattern(lastPattern))
 }
 
-/** Versión C: lista vacía, se ignoran posibles datos de playlists del archivo. */
-private fun decodePlaylists(elem: JsonElement?): CapsulePlaylists = CapsulePlaylists()
+private fun decodePlaylists(elem: JsonElement?): CapsulePlaylists {
+    if (elem == null || !elem.isJsonObject) return CapsulePlaylists()
+    val items = elem.asJsonObject.get("items") ?: return CapsulePlaylists()
+    if (!items.isJsonArray) return CapsulePlaylists()
+    val names = mutableListOf<String>()
+    for (item in items.asJsonArray) {
+        if (!item.isJsonPrimitive || !item.asJsonPrimitive.isString) continue
+        val name = item.asString.trim()
+        if (name.isNotEmpty() && name !in names) names += name
+    }
+    return CapsulePlaylists(names)
+}
 
-/** Versión C: vacío, se ignora posible historial de tags del archivo. */
-private fun decodeBeforeAfter(elem: JsonElement?): CapsuleBeforeAfter = CapsuleBeforeAfter()
+private fun decodeBeforeAfter(elem: JsonElement?): CapsuleBeforeAfter {
+    if (elem == null || !elem.isJsonObject) return CapsuleBeforeAfter()
+    val entries = elem.asJsonObject.get("entries") ?: return CapsuleBeforeAfter()
+    if (!entries.isJsonArray) return CapsuleBeforeAfter()
+    val result = mutableListOf<CapsuleBeforeAfterEntry>()
+    for (item in entries.asJsonArray) {
+        if (!item.isJsonObject || result.size >= 1_000) continue
+        val obj = item.asJsonObject
+        val songId = requireLong(obj, "songId") ?: continue
+        val field = requireString(obj, "field") ?: continue
+        val before = requireString(obj, "before") ?: continue
+        val after = requireString(obj, "after") ?: continue
+        result += CapsuleBeforeAfterEntry(songId, field, before, after)
+    }
+    return CapsuleBeforeAfter(result)
+}
 
 /**
  * Devuelve [imported] si no es nulo (ya viene saneado del decodificador), si no
@@ -296,16 +326,66 @@ suspend fun exportCapsuleToUri(
     context: Context,
     statsRepository: StatsRepository,
     uri: Uri,
-    nowMs: Long = System.currentTimeMillis()
+    nowMs: Long = System.currentTimeMillis(),
+    repository: Repository? = null
 ): String {
     val events = withContext(Dispatchers.IO) {
         val now = nowMs
-        val from = now - 90L * 24 * 60 * 60 * 1000 // últimos 90 días
+        val from = now - 90L * 24 * 60 * 60 * 1000
         statsRepository.getEvents(from, now, includeVault = false)
     }
-    // Regla 8: fromEvents ignora el baúl por defecto (includeVault = false).
     val profile = TasteProfile.fromEvents(events, nowMs = nowMs)
-    val model = buildCapsule(profile, PreferenceUtil.renameLastPattern, nowMs)
+    val (playlistItems, beforeAfterEntries) = if (repository == null) {
+        emptyList<String>() to emptyList<CapsuleBeforeAfterEntry>()
+    } else {
+        withContext(Dispatchers.IO) {
+            fun isPublic(id: Long, path: String): Boolean =
+                !VaultSong.isVaultId(id) && runCatching {
+                    !VaultCryptoStore.isVaultPath(context, path)
+                }.getOrDefault(false)
+
+            val playlists = repository.fetchPlaylistWithSongs()
+                .filter { playlist ->
+                    playlist.songs.isNotEmpty() && playlist.songs.all { song ->
+                        isPublic(song.id, song.data)
+                    }
+                }
+                .map { it.playlistEntity.playlistName }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sorted()
+
+            val snapshots = TagSnapshotStore(context).latest()
+            val songsByPath = if (snapshots.isEmpty()) emptyMap() else repository.allSongs()
+                .filterNot { it.isVaultContent(context) }
+                .associateBy { File(it.data).absolutePath }
+            val entries = mutableListOf<CapsuleBeforeAfterEntry>()
+            for (snapshot in snapshots) {
+                if (VaultCryptoStore.isVaultPath(context, snapshot.path)) continue
+                val file = File(snapshot.path)
+                val song = songsByPath[file.absolutePath] ?: continue
+                if (!file.isFile || !file.canRead()) continue
+                val tag = runCatching { AudioFileIO.read(file).tag }.getOrNull() ?: continue
+                for (field in snapshot.fields) {
+                    val key = runCatching { FieldKey.valueOf(field.key) }.getOrNull() ?: continue
+                    val after = runCatching { tag.getFirst(key) }.getOrNull().orEmpty()
+                    if (after != field.value) {
+                        entries += CapsuleBeforeAfterEntry(
+                            songId = song.id,
+                            field = field.key,
+                            before = field.value,
+                            after = after
+                        )
+                    }
+                }
+            }
+            playlists to entries.take(1_000)
+        }
+    }
+    val model = buildCapsule(profile, PreferenceUtil.renameLastPattern, nowMs).copy(
+        playlists = CapsulePlaylists(playlistItems),
+        beforeAfter = CapsuleBeforeAfter(beforeAfterEntries)
+    )
     val json = encode(model)
     writeTextToUri(context, uri, json)
     return json

@@ -53,6 +53,24 @@ class CapsuleTest {
     }
 
     @Test
+    fun roundTripConservaPlaylistsYBeforeAfter() {
+        val modelo = buildCapsule(perfilConDatos, null, nowMs = 1L).copy(
+            playlists = CapsulePlaylists(listOf("Mix nocturno", "Mix nocturno", "Mix energia")),
+            beforeAfter = CapsuleBeforeAfter(
+                listOf(CapsuleBeforeAfterEntry(7L, "TITLE", "Antes", "Después"))
+            )
+        )
+
+        val resultado = decode(encode(modelo)) as CapsuleDecodeResult.Success
+
+        assertEquals(listOf("Mix nocturno", "Mix energia"), resultado.model.playlists.items)
+        assertEquals(1, resultado.model.beforeAfter.entries.size)
+        assertEquals(7L, resultado.model.beforeAfter.entries.single().songId)
+        assertEquals("Antes", resultado.model.beforeAfter.entries.single().before)
+        assertEquals("Después", resultado.model.beforeAfter.entries.single().after)
+    }
+
+    @Test
     fun buildCapsuleConPerfilVacioNoCrasheaYConservaCeros() {
         val modelo = buildCapsule(TasteProfile(), null, nowMs = 1_766_400_000_000L)
         val json = encode(modelo)
@@ -84,6 +102,14 @@ class CapsuleTest {
     fun encodeSiempreTieneIncludesVaultFalse() {
         val json = encode(buildCapsule(perfilConDatos, "p", nowMs = 0))
         assertTrue(json.contains("\"includesVault\": false"))
+    }
+
+    @Test
+    fun encodeFuerzaIncludesVaultFalse() {
+        val modelo = buildCapsule(perfilConDatos, null, nowMs = 0).copy(includesVault = true)
+        val json = encode(modelo)
+        assertTrue(json.contains("\"includesVault\": false"))
+        assertFalse(json.contains("\"includesVault\": true"))
     }
 
     @Test
