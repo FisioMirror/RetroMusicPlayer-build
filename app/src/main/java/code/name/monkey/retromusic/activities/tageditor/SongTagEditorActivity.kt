@@ -44,6 +44,7 @@ import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.hasHighConfidenceArtistMismatch
 import code.name.monkey.retromusic.repository.MetadataRepository
+import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjSurface
@@ -69,6 +70,7 @@ import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.util.ImageUtil
 import code.name.monkey.retromusic.util.MusicUtil
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RetroColorUtil
 import code.name.monkey.retromusic.util.ReplayGainFormatter
 import code.name.monkey.retromusic.util.logD
@@ -93,6 +95,7 @@ import org.jaudiotagger.tag.FieldKey
 import org.koin.android.ext.android.inject
 import java.io.File
 import java.util.*
+import kotlin.math.roundToInt
 
 class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>() {
 
@@ -105,6 +108,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     private val appActivityRepository by inject<AppActivityRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
     private val metadataRepository by inject<MetadataRepository>()
+    private val coverArtService by inject<CoverArtService>()
     private val djAdapter by inject<LlmDjAdapter>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
@@ -112,6 +116,9 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
     private var albumArtBitmap: Bitmap? = null
     private var deleteAlbumArt: Boolean = false
+
+    /** A5 — MBID del último resultado de metadatos, para priorizar Cover Art Archive. */
+    private var lastMetadataMbid: String? = null
     private var pendingArtworkBytes: List<ByteArray>? = null
     private var pendingArtworkMimeTypes: List<String> = emptyList()
     private var audioAnalysisJob: Job? = null
@@ -509,6 +516,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             }
             R.id.action_metadata -> {
                 startMetadataSearch()
+                true
+            }
+            R.id.action_cover_candidates -> {
+                showCoverCandidates()
                 true
             }
             R.id.action_dj_analyze -> {
@@ -911,6 +922,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 hasCover = found.coverUrl != null,
                 hasSyncedLyrics = lyrics?.let { MatchSignalsFactory.looksSynced(it.first) }
             )
+            lastMetadataMbid = found.mbid
             progress.dismiss()
             showMetadataDialog(found, lyrics, report)
         }
@@ -959,6 +971,58 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             }
             .show()
             .colorButtons()
+    }
+
+    /**
+     * A5 — elección manual entre portadas candidatas (Cover Art Archive → Deezer → iTunes).
+     * Consulta todas las fuentes, valida cada imagen y aplica la elegida al editor.
+     */
+    private fun showCoverCandidates() {
+        if (blockVaultEditor()) return
+        val title = binding.songText.text.toString().trim()
+        val artist = binding.artistText.text.toString().trim()
+        if (title.isEmpty()) {
+            showToast(R.string.metadata_no_title, Toast.LENGTH_SHORT)
+            return
+        }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            showToast(R.string.network_metadata_disabled, Toast.LENGTH_LONG)
+            return
+        }
+        val progress = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cover_candidates_title)
+            .setMessage(R.string.cover_candidates_searching)
+            .setCancelable(false)
+            .show()
+        lifecycleScope.launch {
+            val candidates = coverArtService.findCoverCandidates(
+                mbid = lastMetadataMbid,
+                title = title,
+                artist = artist.takeIf { it.isNotEmpty() }
+            )
+            progress.dismiss()
+            if (candidates.isEmpty()) {
+                showToast(R.string.cover_candidates_empty, Toast.LENGTH_LONG)
+                return@launch
+            }
+            val labels = candidates.map { candidate ->
+                when (candidate.source) {
+                    "CAA" -> getString(R.string.cover_candidates_source_caa)
+                    "Deezer" -> getString(R.string.cover_candidates_source_deezer)
+                    "iTunes" -> getString(R.string.cover_candidates_source_itunes)
+                    else -> candidate.source
+                }
+            }.toTypedArray()
+            MaterialAlertDialogBuilder(this@SongTagEditorActivity)
+                .setTitle(R.string.cover_candidates_title)
+                .setItems(labels) { _, which ->
+                    loadCoverOnline(candidates[which].url)
+                    showToast(R.string.cover_candidates_applied, Toast.LENGTH_SHORT)
+                }
+                .setNegativeButton(R.string.action_cancel, null)
+                .show()
+                .colorButtons()
+        }
     }
 
     /** Llena los campos del editor, la letra y la portada. No guarda: el usuario decide. */
@@ -1168,7 +1232,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                     return@launch
                 }
                 task.complete(getString(R.string.audio_ai_result_title))
-                showAudioAnalysis(result.labels)
+                showAudioAnalysis(result)
             } catch (e: TaskCancelledException) {
                 progress.dismiss()
             } catch (e: CancellationException) {
@@ -1182,9 +1246,21 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         }
     }
 
-    private fun showAudioAnalysis(labels: List<AudioTagService.AudioLabel>) {
+    private fun showAudioAnalysis(result: AudioTagService.AudioTagResult) {
+        val labels = result.labels
         val genre = labels.firstOrNull { it.category == "genre" }?.name
         val message = buildString {
+            // C2: voz/instrumental explícito y confianza visible por etiqueta.
+            if (result.instrumental) {
+                appendLine(getString(R.string.audio_ai_instrumental))
+            } else {
+                appendLine(
+                    getString(
+                        R.string.audio_ai_voice_detected,
+                        (result.voiceScore * 100f).roundToInt().coerceIn(0, 100)
+                    )
+                )
+            }
             appendLine(section(R.string.audio_ai_cat_genre, labels, "genre"))
             appendLine(section(R.string.audio_ai_cat_mood, labels, "mood"))
             appendLine(section(R.string.audio_ai_cat_instrument, labels, "instrument"))
@@ -1211,7 +1287,13 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         labels: List<AudioTagService.AudioLabel>,
         category: String
     ): String {
-        val names = labels.filter { it.category == category }.joinToString(", ") { it.name }
+        val names = labels.filter { it.category == category }.joinToString(", ") { label ->
+            getString(
+                R.string.audio_ai_label_scored,
+                label.name,
+                (label.score * 100f).roundToInt().coerceIn(0, 100)
+            )
+        }
         return if (names.isBlank()) "" else "${getString(titleRes)}: $names"
     }
 

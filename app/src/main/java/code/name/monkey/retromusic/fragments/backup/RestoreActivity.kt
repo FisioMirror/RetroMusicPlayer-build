@@ -46,12 +46,22 @@ class RestoreActivity : AppCompatActivity() {
         binding.checkPlaylists.addAccentColor()
         binding.checkSettings.addAccentColor()
         binding.checkUserImages.addAccentColor()
+        binding.checkTags.addAccentColor()
+        binding.checkFeatures.addAccentColor()
+        binding.checkRulePlaylists.addAccentColor()
+        binding.checkTranslations.addAccentColor()
+        binding.checkBlacklist.addAccentColor()
         binding.restoreButton.setOnClickListener {
             val backupContents = mutableListOf<BackupContent>()
             if (binding.checkPlaylists.isChecked) backupContents.add(PLAYLISTS)
             if (binding.checkArtistImages.isChecked) backupContents.add(CUSTOM_ARTIST_IMAGES)
             if (binding.checkSettings.isChecked) backupContents.add(SETTINGS)
             if (binding.checkUserImages.isChecked) backupContents.add(USER_IMAGES)
+            if (binding.checkTags.isChecked) backupContents.add(TAGS)
+            if (binding.checkFeatures.isChecked) backupContents.add(DJ_FEATURES)
+            if (binding.checkRulePlaylists.isChecked) backupContents.add(RULE_PLAYLISTS)
+            if (binding.checkTranslations.isChecked) backupContents.add(TRANSLATIONS)
+            if (binding.checkBlacklist.isChecked) backupContents.add(BLACKLIST)
             lifecycleScope.launch(Dispatchers.IO) {
                 if (backupUri != null) {
                     contentResolver.openInputStream(backupUri)?.use {
@@ -99,7 +109,12 @@ class RestoreActivity : AppCompatActivity() {
     }
 
     private fun setWidth() {
-        val width = resources.displayMetrics.widthPixels * 0.8
-        binding.root.updateLayoutParams<ViewGroup.LayoutParams> { this.width = width.toInt() }
+        val metrics = resources.displayMetrics
+        val width = metrics.widthPixels * 0.8
+        val height = metrics.heightPixels * 0.8
+        binding.root.updateLayoutParams<ViewGroup.LayoutParams> {
+            this.width = width.toInt()
+            this.height = height.toInt()
+        }
     }
 }

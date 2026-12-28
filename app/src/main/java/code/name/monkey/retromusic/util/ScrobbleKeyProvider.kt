@@ -143,6 +143,25 @@ class ScrobbleKeyProvider(context: Context) {
         get() = VaultNotificationMode.from(prefs.getString(KEY_VAULT_NOTIFICATION_MODE, null))
         set(value) = prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
 
+    // ---- E1: scrobble de reproducciones de otras apps (MediaSessionManager) ----
+
+    /**
+     * Opt-in para scrobblear lo que reproducen otras apps (Spotify, YouTube Music, etc.)
+     * leyendo su MediaSession. Requiere además «Acceso a notificaciones» en el sistema.
+     * Default: false.
+     */
+    var otherAppsScrobbleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_OTHER_APPS_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_OTHER_APPS_ENABLED, value).apply()
+
+    /** Paquetes de otras apps que el usuario decidió ignorar (por defecto ninguno). */
+    var blockedOtherAppsPackages: Set<String>
+        get() = prefs.getStringSet(KEY_OTHER_APPS_BLOCKED, emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet(KEY_OTHER_APPS_BLOCKED, value).apply()
+
+    /** true si el scrobble de otras apps está activo y hay algún destino configurado. */
+    fun hasOtherAppsScrobble(): Boolean = otherAppsScrobbleEnabled && hasAnyDestination()
+
     private val legacyVaultScrobbleOptIn: Boolean
         get() = prefs.getBoolean(KEY_VAULT_OPT_IN, false)
 
@@ -212,5 +231,7 @@ class ScrobbleKeyProvider(context: Context) {
         const val KEY_AVOID_DOUBLE_SCROBBLE = "avoid_double_scrobble"
         const val KEY_NOW_PLAYING = "scrobble_now_playing"
         const val KEY_LOVE_SYNC = "scrobble_love_sync"
+        const val KEY_OTHER_APPS_ENABLED = "scrobble_other_apps_enabled"
+        const val KEY_OTHER_APPS_BLOCKED = "scrobble_other_apps_blocked"
     }
 }

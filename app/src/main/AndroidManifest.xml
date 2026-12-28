@@ -163,6 +163,7 @@
         <activity android:name=".activities.NetworkOutgoingActivity" />
         <activity android:name=".activities.djia.RecommendationsActivity" />
         <activity android:name=".activities.PlaylistDraftImportActivity" />
+        <activity android:name=".activities.ruleplaylist.RulePlaylistEditorActivity" />
         <activity android:name=".activities.RenameFilesActivity" />
         <activity android:name=".activities.SupportDevelopmentActivity" />
         <activity android:name=".activities.LicenseActivity" />
@@ -340,6 +341,20 @@
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- E1: scrobble de otras apps. Solo se engancha si el usuario activa el opt-in en
+             Preferencias → Scrobbling y concede «Acceso a notificaciones». El permiso
+             BIND_NOTIFICATION_LISTENER_SERVICE es de nivel sistema: lo otorga el usuario
+             desde Ajustes, no cualquier app. -->
+        <service
+            android:name=".service.scrobble.OtherAppScrobbleService"
+            android:exported="true"
+            android:label="@string/scrobble_other_apps_title"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
 

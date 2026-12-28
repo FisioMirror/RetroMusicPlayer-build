@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- G4 — listas inteligentes por reglas -->
+    <string name="rule_playlist_new">Nueva lista por reglas</string>
+    <string name="rule_playlist_edit">Editar reglas</string>
+    <string name="rule_playlist_delete">Eliminar lista por reglas</string>
+    <string name="rule_playlist_delete_title">¿Eliminar «%1$s»?</string>
+    <string name="rule_playlist_delete_message">La lista se calcula en vivo; al eliminarla sólo se borra la regla, no tus canciones.</string>
+    <string name="rule_playlist_deleted">Lista por reglas eliminada</string>
+    <string name="rule_playlist_editor_title">Lista por reglas</string>
+    <string name="rule_playlist_editor_edit_title">Editar lista por reglas</string>
+    <string name="rule_playlist_name">Nombre</string>
+    <string name="rule_playlist_name_hint">Ej.: Clásicos de los 90</string>
+    <string name="rule_playlist_text">Texto en título, artista, álbum o compositor</string>
+    <string name="rule_playlist_artist">Artista contiene</string>
+    <string name="rule_playlist_album">Álbum contiene</string>
+    <string name="rule_playlist_year_min">Año desde</string>
+    <string name="rule_playlist_year_max">Año hasta</string>
+    <string name="rule_playlist_duration_min">Duración mínima (segundos)</string>
+    <string name="rule_playlist_duration_max">Duración máxima (segundos)</string>
+    <string name="rule_playlist_limit">Límite de canciones (0 = sin límite)</string>
+    <string name="rule_playlist_sort">Ordenar por</string>
+    <string name="rule_playlist_save">Guardar lista</string>
+    <string name="rule_playlist_name_required">Poné un nombre a la lista</string>
+    <string name="rule_playlist_invalid_range">Revisá los rangos: el mínimo no puede ser mayor que el máximo</string>
+    <string name="rule_playlist_invalid_number">Hay un número inválido en los filtros</string>
+    <string name="rule_playlist_saved">Lista por reglas guardada</string>
+    <string name="rule_sort_title_asc">Título A–Z</string>
+    <string name="rule_sort_title_desc">Título Z–A</string>
+    <string name="rule_sort_artist_asc">Artista A–Z</string>
+    <string name="rule_sort_year_newest">Año, más nuevos primero</string>
+    <string name="rule_sort_year_oldest">Año, más viejos primero</string>
+    <string name="rule_sort_duration_asc">Duración, más cortas primero</string>
+    <string name="rule_sort_duration_desc">Duración, más largas primero</string>
+    <string name="rule_sort_recently_modified">Modificadas recientemente</string>
+</resources>

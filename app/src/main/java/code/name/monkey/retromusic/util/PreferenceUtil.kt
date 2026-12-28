@@ -166,6 +166,9 @@ object PreferenceUtil {
     /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
     val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
 
+    /** DJ-PACK: descargar packs DJ-LLM sólo con Wi-Fi/Ethernet (default ON). */
+    val djIaPackWifiOnly get() = sharedPreferences.getBoolean("dj_ia_pack_wifi_only", true)
+
     /** C3 — Escena de sonido ambiente: opt-in, default OFF. Se lee de prefs (nunca se hardcodea). */
     val sceneAmbientEnabled get() = sharedPreferences.getBoolean("scene_ambient_enabled", false)
 

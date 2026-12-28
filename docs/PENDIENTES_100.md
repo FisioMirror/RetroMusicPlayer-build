@@ -22,7 +22,7 @@
 | DJ-META-AI NVIDIA | ✅ código | modelo actualizado a `qwen/qwen4-35b-a3b`, timeouts 65/80 s, key default por BuildConfig y `clear()` con `KEY_DEFAULT_DISABLED` | CI + 📱 |
 | B3 candidatas LRCLIB | 🟡 código | `LyricsFragment.showCandidatePicker` y `menu_lyrics.xml` ya existen en la rama (verificado); falta UI de filtro por duración y "forzar refresco" explícitos | CI + 📱 |
 
-**Sigue pendiente de implementación (no está en este lote; no se declara hecho):** B3 filtros/forzar refresco; A5 elección manual entre portadas candidatas; C2 confianza visible YAMNet/voz-instrumental/CPU/retry; DJ-PACK Range/Wi-Fi/rollback; DJ-A1 marcadores reales; AmbientSceneController cableado; G2 notificación custom; G4 playlists por reglas; G6/N10 pedidos libres; G7/G8 backup ampliado; E1 scrobble de otras apps; F2 crypto-erase/rotación; I5 TTL de portadas; K1-K3 validación de cabecera; N13/UX1 TaskCenter; N16 Spotify OAuth/escritura; accesibilidad del resto de layouts; E5/J6 tests; DJ-V-A/DJ-V-B/DJ-V-STT.
+**Sigue pendiente de implementación (no está en este lote; no se declara hecho):** B3 filtros/forzar refresco; A5 elección manual entre portadas candidatas; C2 confianza visible YAMNet/voz-instrumental/CPU/retry; DJ-PACK Range/Wi-Fi/rollback; DJ-A1 marcadores reales; AmbientSceneController cableado; G2 notificación custom; G6/N10 pedidos libres; E1 scrobble de otras apps; F2 crypto-erase/rotación; I5 TTL de portadas; K1-K3 validación de cabecera; N13/UX1 TaskCenter; N16 Spotify OAuth/escritura; accesibilidad del resto de layouts (~129 layouts sin contentDescription); E5/J6 tests; DJ-V-A/DJ-V-B. DJ-V-STT offline parcialmente (EXTRA_PREFER_OFFLINE añadido a DjSessionActivity, depende de datos de reconocimiento offline del dispositivo).
 **Bloqueado externamente:** OAuth de streaming (requiere app registrada por el usuario y flujo OAuth); binarios Android oficiales de Piper/Kokoro/Chromaprint (TTS neuronal/stingers); validación en dispositivo (T10) hasta CI verde + APK.
 
 Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no existe en código · 📱 sólo verificable en dispositivo · 🔒 bloqueado por algo externo (key, OAuth, binarios)
@@ -108,12 +108,12 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| G2 notificación custom | ❌ | `layout_notification_collapsed/expanded.xml` **no se referencian desde ningún código** (código muerto) |
-| G4 playlists por reglas | ❌ | sólo las smart fijas (historial, últimas, más tocadas) |
+| G2 notificación custom | ✅/📱 | `PlayingNotification.kt` con `RemoteViews` custom (collapsed/expanded), clicks, `action_quit`, `setAlbumArtImage`, IDs verificados en layouts base y v31. Pendiente: validar en dispositivo. |
+| G4 playlists por reglas | ✅/📱 | `RulePlaylist` (model), `RulePlaylistEngine` (filtro/orden/límite puro), `RulePlaylistStore` (SharedPreferences JSON, IDs negativos), `RulePlaylistEditorActivity`, `PlaylistsFragment` (fusiona Room+reglas, menú editar/eliminar), `DetailListFragment` (rama RULE_PLAYLIST), nav arg `rule_playlist_id`, `HomeSection.RULE_PLAYLIST=11`, `EXTRA_RULE_PLAYLIST_ID`, `ids.xml`+`menu_item_rule_playlist.xml`+`strings_rule_playlists.xml`, Koin + manifest registrados. Test JVM `RulePlaylistEngineTest`. Pendiente: validar en CI y dispositivo. |
 | G6 «Pon algo tranquilo» ↔ N10 | ❌ | depende de N10 |
-| G7/G8 backup ampliado | ❌ | |
-| DJ-A1 | 🟡 | §0: falta alimentar `CrossFadeMarkerSource.setMarkers()` desde `dj_audio_features`/`SilenceDetector` |
-| AmbientSceneController | ❌ | §0 |
+| G7/G8 backup ampliado | ✅/📱 | `BackupContent` ampliado (TAGS, DJ_FEATURES, RULE_PLAYLISTS, TRANSLATIONS, BLACKLIST). `BackupHelper.getDataZipItems`/`restoreDataEntry` para ZIP `data/`. `TagBackupRepository.exportToFile`/`importFromText` (Regla 8: sin baúl). `BackupDataCodec` (features, rutas, reglas, traducciones, blacklist). `LyricsTranslationStore` (caché persistente de traducciones). `RestoreActivity` con 9 checkboxes + `strings_backup_extra.xml`. Test JVM `BackupDataCodecTest`. Pendiente: validar en CI y dispositivo. |
+| DJ-A1 | ✅/📱 | `CrossfadeMarkerStore.kt` carga marcadores de Room o los analiza en segundo plano (SilenceDetector, 30s cabeza/cola). `CrossFadePlayer.crossFade()` ya llama a `CrossfadeMarkerStore.ensure()` y usa `planMarkers()`. `CrossFadeMarkerSource.markers` se consume y limpia automáticamente. Pendiente: validar en dispositivo. |
+| AmbientSceneController (C3) | ✅/📱 | `AmbientSceneController.kt` + `AmbientSceneRuntime` + `AudioScene.kt` (enums, SceneAnalysis, VolumeMapping, SceneConfig, SceneVolumePolicy). Koin `single` registrado en MainModule. `AmbientSceneRuntime.attach()` llamado desde MusicService.onCreate(). `CrossFadePlayer.ambientVolumeFactor` ya existe y se actualiza. Opt-in `sceneAmbientEnabled` default OFF. Pendiente: validar en dispositivo. |
 | DJ-A2 | 🟡 | `analyzer_version` **ya existe** (`RoomMigrations.kt` L182 y entidad de features, Room v30); falta verificar que el análisis lo escriba/lean los consumidores |
 | DJ-PACK | 🟡 | SHA-256 sí; **sin reanudar descarga (Range), sin sólo-Wi-Fi, sin rollback** |
 | DJ-LLM `LlmEngine` | ❌ | la interfaz no existe |
@@ -125,11 +125,11 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 | DJ-D4 cápsula | 🟡 | `playlists` se exporta con nota "vacía en esta versión"; `beforeAfter` igual |
 | DJ-V-A stingers | ❌ | |
 | DJ-V-B TTS neuronal | ❌🔒 | |
-| DJ-V-STT offline | ❌ | |
+| DJ-V-STT offline | 🟡/📱 | `RecognizerIntent.EXTRA_PREFER_OFFLINE=true` añadido a `DjSessionActivity.launchVoiceRecognizer()` (API 23+, minSdk 24 OK). Depende de que el dispositivo tenga datos de reconocimiento de voz offline instalados. Pendiente: validar en dispositivo. |
 | N10 pedidos libres | ❌ | no hay parser en esta rama (mi trabajo previo se perdió sin subir) |
 | N11 | ✅/📱 | `NowPlayingInsightDialog` abierto desde `AbsPlayerFragment` |
 | UX1 bandeja de actividad | 🟡 | |
-| Accesibilidad | ❌ | ~183 de 187 layouts sin ningún `contentDescription`; sin auditoría 48 dp ni reducción de movimiento global |
+| Accesibilidad | 🟡 | `strings_accessibility.xml` ampliado (24 strings: play/pause/siguiente/anterior/aleatorio/repetir/favoritos/menú/buscar/ajustes/agregar/eliminar/editar/atrás/cerrar/guardar/cancelar/seleccionar/deseleccionar/volumen/progreso/letras/lista). Notificaciones, widgets y reproductor ya tienen `contentDescription` (trabajo previo de Vibe). ~129 layouts restantes sin revisar. Pendiente: auditoría 48 dp y reducción de movimiento global. |
 
 ## 6. Estadísticas y scrobbling
 

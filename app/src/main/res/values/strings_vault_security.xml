@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F2 — rotación de clave y borrado criptográfico del baúl. -->
+<resources>
+    <string name="vault_rotate_action">Rotar clave del baúl</string>
+    <string name="vault_rotate_title">Rotar clave de cifrado</string>
+    <string name="vault_rotate_confirm">Se generará una clave nueva y se volverán a cifrar todas las canciones del baúl. Si algo falla, cada canción sigue siendo legible con su clave y podés reintentar. ¿Continuar?</string>
+    <string name="vault_rotate_working">Rotando clave y recifrando el baúl…</string>
+    <string name="vault_rotate_done">Clave rotada: %1$d archivos recifrados.</string>
+    <string name="vault_rotate_failed">No se pudo completar la rotación. Las canciones siguen legibles; reintentá.</string>
+    <string name="vault_crypto_erase_action">Borrar el baúl (irreversible)</string>
+    <string name="vault_crypto_erase_title">Borrado criptográfico del baúl</string>
+    <string name="vault_crypto_erase_confirm">Se destruirá la clave de cifrado y se borrarán todas las canciones del baúl. Lo que hayas movido al baúl no se podrá recuperar desde la app. Esta acción no se puede deshacer. ¿Vaciar el baúl?</string>
+    <string name="vault_crypto_erase_done">Baúl borrado: %1$d canciones eliminadas y clave destruida.</string>
+    <string name="vault_crypto_erase_failed">No se pudo completar el borrado del baúl.</string>
+</resources>

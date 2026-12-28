@@ -74,6 +74,22 @@
             android:title="@string/scrobble_revoke_lfm" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
+    <!-- E1: scrobble de otras apps -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scrobble_other_apps_category">
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_other_apps_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_other_apps_summary"
+            android:title="@string/scrobble_other_apps_title" />
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_other_apps_access"
+            android:layout="@layout/list_item_view"
+            android:title="@string/scrobble_other_apps_access" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
     <!-- E2/E3: opt-in, nunca para el baúl -->
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"

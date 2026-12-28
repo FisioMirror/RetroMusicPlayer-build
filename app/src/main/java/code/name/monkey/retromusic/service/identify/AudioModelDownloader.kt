@@ -22,6 +22,7 @@ import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -82,6 +83,34 @@ class AudioModelDownloader(private val context: Context) {
      *         estable para mostrar en la UI (nunca incluye la URL).
      */
     suspend fun download(
+        task: TaskHandle? = null,
+        onProgress: (Float) -> Unit
+    ): Result<File> {
+        // C2 — reintento acotado ante fallos transitorios de red (IOException o HTTP 429/5xx).
+        // Un chequeo de tamaño/SHA-256 inválido no se reintenta: el archivo vino corrupto.
+        var last: Result<File> = Result.failure(IllegalStateException("Descarga no iniciada"))
+        repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
+            last = downloadOnce(task, onProgress)
+            val error = last.exceptionOrNull()
+            if (last.isSuccess || error == null || !isRetryable(error) ||
+                attempt == MAX_DOWNLOAD_ATTEMPTS - 1
+            ) {
+                return last
+            }
+            delay(RETRY_BASE_DELAY_MS * (attempt + 1))
+        }
+        return last
+    }
+
+    private fun isRetryable(error: Throwable): Boolean {
+        if (error is java.io.IOException) return true
+        val message = error.message.orEmpty()
+        if (!message.startsWith("Descarga fallida: HTTP ")) return false
+        val code = message.substringAfterLast(' ').toIntOrNull() ?: return false
+        return code == 429 || code in 500..599
+    }
+
+    private suspend fun downloadOnce(
         task: TaskHandle? = null,
         onProgress: (Float) -> Unit
     ): Result<File> =
@@ -308,6 +337,10 @@ class AudioModelDownloader(private val context: Context) {
 
         /** Margen mínimo de espacio libre antes de descargar (el modelo son ~4,1 MB). */
         private const val MIN_FREE_BYTES = 16L * 1024 * 1024
+
+        // C2 — reintentos de descarga (solo errores transitorios).
+        private const val MAX_DOWNLOAD_ATTEMPTS = 3
+        private const val RETRY_BASE_DELAY_MS = 1_500L
 
         // Timeouts exigidos para la descarga: 15 s de conexión, 60 s de lectura/escritura.
         private const val CONNECT_TIMEOUT_SECONDS = 15L

@@ -1,6 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Accesibilidad — descripciones para controles sin etiqueta visible -->
     <string name="accessibility_album_art">Portada del álbum</string>
     <string name="accessibility_notification_icon">Icono de reproducción</string>
     <string name="accessibility_close_notification">Cerrar notificación</string>
+    <string name="accessibility_play_button">Reproducir</string>
+    <string name="accessibility_pause_button">Pausar</string>
+    <string name="accessibility_next_button">Siguiente pista</string>
+    <string name="accessibility_previous_button">Pista anterior</string>
+    <string name="accessibility_shuffle_button">Aleatorio</string>
+    <string name="accessibility_repeat_button">Repetir</string>
+    <string name="accessibility_favorite_button">Agregar a favoritos</string>
+    <string name="accessibility_menu_button">Menú de opciones</string>
+    <string name="accessibility_search_button">Buscar</string>
+    <string name="accessibility_settings_button">Ajustes</string>
+    <string name="accessibility_add_button">Agregar</string>
+    <string name="accessibility_delete_button">Eliminar</string>
+    <string name="accessibility_edit_button">Editar</string>
+    <string name="accessibility_back_button">Atrás</string>
+    <string name="accessibility_close_button">Cerrar</string>
+    <string name="accessibility_save_button">Guardar</string>
+    <string name="accessibility_cancel_button">Cancelar</string>
+    <string name="accessibility_select_button">Seleccionar</string>
+    <string name="accessibility_deselect_button">Deseleccionar</string>
+    <string name="accessibility_volume_button">Volumen</string>
+    <string name="accessibility_progress_bar">Barra de progreso de reproducción</string>
+    <string name="accessibility_lyrics_button">Letra de la canción</string>
+    <string name="accessibility_playlist_button">Lista de reproducción</string>
 </resources>

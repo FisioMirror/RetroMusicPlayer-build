@@ -25,6 +25,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import android.support.v4.media.session.MediaSessionCompat
+import android.view.View
+import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
@@ -58,6 +60,11 @@ class PlayingNotification(
     private var currentTarget: CustomTarget<Bitmap>? = null
     private var isVaultTrack = false
     private var isFavorite = false
+
+    /** G2: vistas propias de la notificación (colapsada y expandida). */
+    private val collapsedViews = RemoteViews(context.packageName, R.layout.layout_notification_collapsed)
+    private val expandedViews = RemoteViews(context.packageName, R.layout.layout_notification_expanded)
+    private var defaultArtBitmap: Bitmap? = null
 
     init {
         val action = Intent(context, MainActivity::class.java)
@@ -108,6 +115,7 @@ class PlayingNotification(
         if (VersionUtils.hasS()) {
             addAction(dismissAction)
         }
+        setupCustomViews(clickIntent)
 
         setStyle(
             MediaStyle()
@@ -115,6 +123,55 @@ class PlayingNotification(
                 .setShowActionsInCompactView(1, 2, 3)
         )
         setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+    }
+
+    /**
+     * G2 — cablea las vistas custom (`layout_notification_collapsed/expanded.xml`) con las
+     * mismas acciones que la notificación estándar. Los layouts v31 (Android 12+) son más
+     * chicos y no tienen icono/appName; los base sí se completan en versiones previas.
+     */
+    private fun setupCustomViews(clickIntent: PendingIntent) {
+        val previousIntent = retrievePlaybackAction(ACTION_REWIND)
+        val playPauseIntent = retrievePlaybackAction(ACTION_TOGGLE_PAUSE)
+        val nextIntent = retrievePlaybackAction(ACTION_SKIP)
+        for (views in listOf(collapsedViews, expandedViews)) {
+            views.setOnClickPendingIntent(R.id.content, clickIntent)
+            views.setOnClickPendingIntent(R.id.image, clickIntent)
+            views.setOnClickPendingIntent(R.id.action_prev, previousIntent)
+            views.setOnClickPendingIntent(R.id.action_play_pause, playPauseIntent)
+            views.setOnClickPendingIntent(R.id.action_next, nextIntent)
+            views.setImageViewResource(R.id.action_prev, R.drawable.ic_skip_previous)
+            views.setImageViewResource(R.id.action_play_pause, R.drawable.ic_pause)
+            views.setImageViewResource(R.id.action_next, R.drawable.ic_skip_next)
+            if (!VersionUtils.hasS()) {
+                views.setImageViewResource(R.id.smallIcon, R.drawable.ic_notification)
+                views.setTextViewText(R.id.appName, context.getString(R.string.app_name))
+            }
+        }
+        expandedViews.setOnClickPendingIntent(
+            R.id.action_quit,
+            retrievePlaybackAction(ACTION_QUIT)
+        )
+        expandedViews.setImageViewResource(R.id.action_quit, R.drawable.ic_close)
+        setCustomContentView(collapsedViews)
+        setCustomBigContentView(expandedViews)
+    }
+
+    /** Escribe título/artista en la notificación del sistema y en las vistas custom. */
+    private fun setNotificationText(
+        title: CharSequence?,
+        text: CharSequence?,
+        album: CharSequence? = null
+    ) {
+        setContentTitle(title)
+        setContentText(text)
+        setSubText(album)
+        val safeTitle = title ?: ""
+        val safeText = text ?: ""
+        for (views in listOf(collapsedViews, expandedViews)) {
+            views.setTextViewText(R.id.title, safeTitle)
+            views.setTextViewText(R.id.subtitle, safeText)
+        }
     }
 
     fun updateMetadata(song: Song, onUpdate: () -> Unit) {
@@ -130,9 +187,7 @@ class PlayingNotification(
         // Canción de la biblioteca pública: metadatos reales y carátula completa.
         setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         setPublicVersion(null)
-        setContentTitle(song.title)
-        setContentText(song.artistName)
-        setSubText(song.albumName)
+        setNotificationText(song.title, song.artistName, song.albumName)
         loadAlbumArt(song, onUpdate)
     }
 
@@ -146,9 +201,10 @@ class PlayingNotification(
         when (scrobbleKeys.vaultNotificationMode) {
             VaultNotificationMode.DISCREET -> {
                 // J7 — Baúl privado: nunca se expone título, artista, álbum ni carátula del baúl.
-                setContentTitle(context.getString(R.string.vault_notification_title))
-                setContentText(context.getString(R.string.vault_notification_text))
-                setSubText(null)
+                setNotificationText(
+                    context.getString(R.string.vault_notification_title),
+                    context.getString(R.string.vault_notification_text)
+                )
                 setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 setPublicVersion(createVaultPublicVersion())
                 currentTarget?.let { Glide.with(context).clear(it) }
@@ -165,9 +221,7 @@ class PlayingNotification(
                         .setMediaSession(mediaSessionToken)
                         .setShowActionsInCompactView(1, 2, 3)
                 )
-                setContentTitle(song.title)
-                setContentText(song.artistName)
-                setSubText(song.albumName)
+                setNotificationText(song.title, song.artistName, song.albumName)
                 currentTarget?.let { Glide.with(context).clear(it) }
                 currentTarget = null
                 setAlbumArtImage(null)
@@ -177,9 +231,7 @@ class PlayingNotification(
                 // Completo: metadatos reales y carátula completa, como cualquier canción pública.
                 setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 setPublicVersion(null)
-                setContentTitle(song.title)
-                setContentText(song.artistName)
-                setSubText(song.albumName)
+                setNotificationText(song.title, song.artistName, song.albumName)
                 loadAlbumArt(song, onUpdate)
             }
         }
@@ -192,8 +244,7 @@ class PlayingNotification(
     private fun loadAlbumArt(song: Song, onUpdate: () -> Unit) {
         if (PreferenceUtil.notificationCompactStyle) {
             // Estilo compacto (opt-in): sin carátula grande y sin carga Glide.
-            // Cast explícito: setLargeIcon(null) es ambiguo entre Bitmap? e Icon?.
-            setLargeIcon(null as Bitmap?)
+            setAlbumArtImage(null)
             onUpdate()
         } else {
             setAlbumArtImage(null)
@@ -213,7 +264,7 @@ class PlayingNotification(
                     bigNotificationImageSize
                 ) {
                     override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                        setLargeIcon(resource)
+                        setAlbumArtImage(resource)
                         applyAlbumAccent(resource)
                         onUpdate()
                     }
@@ -254,16 +305,33 @@ class PlayingNotification(
     }
 
     private fun setAlbumArtImage(image: Bitmap?) {
-        if (image == null) {
-            setLargeIcon(
-                BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.default_audio_art
-                )
-            )
-        } else {
-            setLargeIcon(image)
+        if (PreferenceUtil.notificationCompactStyle) {
+            // Estilo compacto: sin carátula ni en la notificación del sistema ni en la custom.
+            // Cast explícito: setLargeIcon(null) es ambiguo entre Bitmap? e Icon?.
+            setLargeIcon(null as Bitmap?)
+            for (views in listOf(collapsedViews, expandedViews)) {
+                views.setViewVisibility(R.id.image, View.GONE)
+            }
+            return
         }
+        val bitmap = image ?: defaultAlbumArt()
+        setLargeIcon(bitmap)
+        for (views in listOf(collapsedViews, expandedViews)) {
+            views.setViewVisibility(R.id.image, View.VISIBLE)
+            if (bitmap != null) {
+                views.setImageViewBitmap(R.id.largeIcon, bitmap)
+            }
+        }
+    }
+
+    private fun defaultAlbumArt(): Bitmap? {
+        defaultArtBitmap?.let { return it }
+        val decoded = BitmapFactory.decodeResource(
+            context.resources,
+            R.drawable.default_audio_art
+        )
+        defaultArtBitmap = decoded
+        return decoded
     }
 
     private fun buildPlayAction(isPlaying: Boolean): NotificationCompat.Action {
@@ -289,6 +357,9 @@ class PlayingNotification(
     @SuppressLint("RestrictedApi")
     fun setPlaying(isPlaying: Boolean) {
         mActions[2] = buildPlayAction(isPlaying)
+        val iconRes = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow
+        collapsedViews.setImageViewResource(R.id.action_play_pause, iconRes)
+        expandedViews.setImageViewResource(R.id.action_play_pause, iconRes)
     }
 
     @SuppressLint("RestrictedApi")

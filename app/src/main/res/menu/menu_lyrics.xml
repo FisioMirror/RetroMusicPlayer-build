@@ -12,6 +12,11 @@
         android:title="@string/lyrics_choose_candidates"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_lyrics_force_refresh"
+        android:icon="@drawable/ic_refresh"
+        android:title="@string/lyrics_force_refresh"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_lyrics_translate"
         android:title="@string/lyrics_action_translate"
         app:showAsAction="never" />

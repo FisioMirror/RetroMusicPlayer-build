@@ -77,6 +77,10 @@
         <argument
             android:name="type"
             app:argType="integer" />
+        <argument
+            android:name="rule_playlist_id"
+            android:defaultValue="-1L"
+            app:argType="long" />
     </fragment>
 
     <fragment

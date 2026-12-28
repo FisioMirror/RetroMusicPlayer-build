@@ -687,6 +687,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
     private fun startDownload() {
         val ctx = context ?: return
+        if (PreferenceUtil.djIaPackWifiOnly && !packManager.isOnWifiOrEthernet()) {
+            showToast(R.string.dj_ia_pack_wifi_required, Toast.LENGTH_LONG)
+            return
+        }
         val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
             max = 100
@@ -784,6 +788,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
      */
     private fun startFallbackDownload() {
         val ctx = context ?: return
+        if (PreferenceUtil.djIaPackWifiOnly && !packManager.isOnWifiOrEthernet()) {
+            showToast(R.string.dj_ia_pack_wifi_required, Toast.LENGTH_LONG)
+            return
+        }
         val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
             max = 100
@@ -887,10 +895,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     /** Al salir de la pantalla liberamos la memoria nativa del modelo si estaba cargada. */
     override fun onDestroyView() {
         super.onDestroyView()
-        // Aborta la descarga en curso: el .part queda y se limpia al reintentar.
+        // Aborta la descarga en curso: el .part queda para reanudar con Range al reintentar.
         workScope.cancel()
         if (progressDialog?.isShowing == true) {
-            // La descarga queda abortada; el .part se limpia al reintentar.
+            // La descarga queda abortada; el .part se conserva para reanudar al reintentar.
             progressDialog?.dismiss()
             progressDialog = null
         }

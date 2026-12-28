@@ -25,34 +25,82 @@
         android:layout_height="wrap_content"
         android:text="@string/choose_restore_title" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/check_settings"
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:checked="true"
-        android:minHeight="48dp"
-        android:text="@string/action_settings" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/check_playlists"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/playlists" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/check_user_images"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/user_images_description" />
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_settings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="@string/action_settings" />
 
-    <com.google.android.material.checkbox.MaterialCheckBox
-        android:id="@+id/check_artist_images"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/custom_artist_images" />
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_playlists"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/playlists" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_user_images"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/user_images_description" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_artist_images"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/custom_artist_images" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_tags"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/backup_content_tags" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_features"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/backup_content_dj_features" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_rule_playlists"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/backup_content_rule_playlists" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_translations"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/backup_content_translations" />
+
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/check_blacklist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/backup_content_blacklist" />
+        </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"

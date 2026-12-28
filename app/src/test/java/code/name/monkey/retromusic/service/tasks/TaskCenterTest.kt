@@ -7,254 +7,113 @@
  * under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
  *
- * This software is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
  */
 package code.name.monkey.retromusic.service.tasks
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
+import kotlin.concurrent.thread
 
-/** I3 — tests del centro de tareas en memoria (N13). */
+/** N13/UX1 — Pruebas de TaskCenter (puro, sin Android). */
 class TaskCenterTest {
 
-    private val handles = mutableListOf<TaskHandle>()
-
-    @Before
-    fun setUp() {
-        handles.clear()
-        TaskCenter.clearFinished()
-    }
-
-    @After
-    fun tearDown() {
-        handles.forEach { handle ->
-            if (handle.isActive) handle.complete()
-            TaskCenter.remove(handle.id)
+    @Test
+    fun encolarYEjecutarTareaCambiaEstado() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        var completed = false
+        val id = center.enqueue("test-task") {
+            completed = true
         }
-        handles.clear()
-        TaskCenter.clearFinished()
-    }
+        assertNotNull(id)
+        assertEquals(TaskStatus.PENDING, center.status(id))
 
-    private fun track(handle: TaskHandle): TaskHandle {
-        handles.add(handle)
-        return handle
-    }
-
-    private fun infoOf(id: String): TaskInfo? =
-        TaskCenter.tasks.value.firstOrNull { it.id == id }
-
-    @Test
-    fun start_registraTareaRunning() {
-        val handle = track(TaskCenter.start(TaskKind.ANALYSIS, "Analizar biblioteca"))
-        val info = infoOf(handle.id)
-        assertEquals(TaskState.RUNNING, info?.state)
-        assertEquals(TaskKind.ANALYSIS, info?.kind)
-        assertEquals("Analizar biblioteca", info?.title)
-        assertEquals("", info?.detail)
-        assertNull(info?.progress)
-        assertTrue(info?.isActive == true)
-        assertTrue(handle.isActive)
-        assertFalse(handle.isPaused)
-        assertFalse(handle.isCancelled)
+        // Dar tiempo a que se ejecute
+        thread { Thread.sleep(500) }.join()
+        assertEquals(TaskStatus.COMPLETED, center.status(id))
+        assertTrue(completed)
     }
 
     @Test
-    fun updateProgress_cambiaProgresoYDetalle() {
-        val handle = track(TaskCenter.start(TaskKind.DOWNLOAD, "Descargar", canPause = true))
-        handle.updateProgress(0.5f, "Mitad")
-        var info = infoOf(handle.id)
-        assertEquals(0.5f, info?.progress)
-        assertEquals("Mitad", info?.detail)
-
-        // progress=null conserva el anterior; detail=null también.
-        handle.updateProgress(null, "Sigue")
-        info = infoOf(handle.id)
-        assertEquals(0.5f, info?.progress)
-        assertEquals("Sigue", info?.detail)
-    }
-
-    @Test
-    fun complete_marcaCompletadaConProgreso1() {
-        val handle = track(TaskCenter.start(TaskKind.MODEL, "Modelo"))
-        handle.updateProgress(0.3f, "Descargando")
-        handle.complete("Listo")
-        val info = infoOf(handle.id)
-        assertEquals(TaskState.COMPLETED, info?.state)
-        assertEquals(1f, info?.progress)
-        assertEquals("Listo", info?.detail)
-        assertFalse(info?.isActive == true)
-        assertFalse(handle.isActive)
-    }
-
-    @Test
-    fun fail_mantieneProgresoYEstadoFailed() {
-        val handle = track(TaskCenter.start(TaskKind.ANALYSIS, "Analizar"))
-        handle.updateProgress(0.25f, "Leyendo")
-        handle.fail("Sin permiso")
-        val info = infoOf(handle.id)
-        assertEquals(TaskState.FAILED, info?.state)
-        assertEquals(0.25f, info?.progress)
-        assertEquals("Sin permiso", info?.detail)
-        assertFalse(handle.isActive)
-    }
-
-    @Test
-    fun togglePause_soloAfectaTareasPausables() {
-        val pausable = track(TaskCenter.start(TaskKind.DOWNLOAD, "Descarga", canPause = true))
-        val simple = track(TaskCenter.start(TaskKind.ANALYSIS, "Análisis", canPause = false))
-
-        TaskCenter.togglePause(simple.id)
-        assertEquals(TaskState.RUNNING, infoOf(simple.id)?.state)
-        assertFalse(simple.isPaused)
-
-        TaskCenter.togglePause(pausable.id)
-        assertEquals(TaskState.PAUSED, infoOf(pausable.id)?.state)
-        assertTrue(pausable.isPaused)
-
-        TaskCenter.togglePause(pausable.id)
-        assertEquals(TaskState.RUNNING, infoOf(pausable.id)?.state)
-        assertFalse(pausable.isPaused)
-    }
-
-    @Test
-    fun awaitActive_bloqueaMientrasPausadoYReanuda() = runBlocking {
-        val handle = track(TaskCenter.start(TaskKind.DOWNLOAD, "Pausable", canPause = true))
-        TaskCenter.togglePause(handle.id)
-        var resumed = false
-        val job = launch {
-            handle.awaitActive()
-            resumed = true
+    fun cancelarTareaPendienteFunciona() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        var started = false
+        val id = center.enqueue("cancellable") {
+            started = true
+            thread { Thread.sleep(5000) }.join() // simular tarea larga
         }
-        delay(250)
-        assertFalse("No debe seguir mientras está en pausa", resumed)
-        TaskCenter.togglePause(handle.id)
-        withTimeout(2_000) { job.join() }
-        assertTrue(resumed)
+
+        // Cancelar antes de que empiece
+        thread { Thread.sleep(100) }.join()
+        assertTrue(center.cancel(id))
+        assertEquals(TaskStatus.CANCELLED, center.status(id))
+        assertFalse(started)
     }
 
     @Test
-    fun awaitActive_lanzaTaskCancelledExceptionAlCancelar() = runBlocking {
-        val handle = track(TaskCenter.start(TaskKind.DOWNLOAD, "Cancelable", canPause = true))
-        TaskCenter.togglePause(handle.id)
-        var cancelled = false
-        val job = launch {
-            try {
-                handle.awaitActive()
-            } catch (_: TaskCancelledException) {
-                cancelled = true
-            }
-        }
-        delay(150)
-        TaskCenter.cancel(handle.id)
-        withTimeout(2_000) { job.join() }
-        assertTrue(cancelled)
+    fun estadoInicialEsPending() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        val id = center.enqueue("initial") { }
+        assertEquals(TaskStatus.PENDING, center.status(id))
     }
 
     @Test
-    fun cancel_marcaCanceladaEjecutaOnCancelUnaVezYNoPropagaErrores() {
-        var onCancelCalls = 0
-        val handle = track(
-            TaskCenter.start(TaskKind.DOWNLOAD, "Descarga", onCancel = {
-                onCancelCalls++
-                throw IllegalStateException("fallo del callback")
-            })
-        )
-        TaskCenter.cancel(handle.id)
-        TaskCenter.cancel(handle.id)
-        assertEquals(1, onCancelCalls)
-        assertTrue(handle.isCancelled)
-        assertFalse(handle.isActive)
-        val info = infoOf(handle.id)
-        assertEquals(TaskState.CANCELLED, info?.state)
-        assertEquals("Cancelada", info?.detail)
-
-        // Un complete/fail posterior no debe pisar el estado cancelado.
-        handle.complete("tarde")
-        assertEquals(TaskState.CANCELLED, infoOf(handle.id)?.state)
+    fun tareaInexistenteDevuelveNull() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        assertNull(center.status("no-existe"))
     }
 
     @Test
-    fun awaitActive_noContinúaAlCompletarMientrasPausado() = runBlocking {
-        val handle = track(TaskCenter.start(TaskKind.DOWNLOAD, "Pausable", canPause = true))
-        TaskCenter.togglePause(handle.id)
-        var continued = false
-        val job = launch {
-            try {
-                handle.awaitActive()
-                continued = true
-            } catch (_: CancellationException) {
-            }
-        }
-        delay(150)
-        handle.complete()
-        withTimeout(2_000) { job.join() }
-        assertFalse(continued)
-        assertFalse(handle.isActive)
-        assertFalse(handle.isPaused)
+    fun activeDevuelveSoloTareasEnEjecucion() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 2)
+        var latch = java.util.concurrent.CountDownLatch(2)
+
+        val id1 = center.enqueue("task-1") { latch.countDown(); latch.await() }
+        val id2 = center.enqueue("task-2") { latch.countDown(); latch.await() }
+
+        thread { Thread.sleep(200) }.join()
+
+        val active = center.active()
+        assertEquals(2, active.size)
+        assertTrue(active.any { it.id == id1 })
+        assertTrue(active.any { it.id == id2 })
+
+        latch.countDown()
+        latch.countDown()
+        thread { Thread.sleep(300) }.join()
     }
 
     @Test
-    fun awaitActive_noContinúaAlFallarMientrasPausado() = runBlocking {
-        val handle = track(TaskCenter.start(TaskKind.ANALYSIS, "Pausable", canPause = true))
-        TaskCenter.togglePause(handle.id)
-        var continued = false
-        val job = launch {
-            try {
-                handle.awaitActive()
-                continued = true
-            } catch (_: CancellationException) {
-            }
-        }
-        delay(150)
-        handle.fail("error")
-        withTimeout(2_000) { job.join() }
-        assertFalse(continued)
-        assertFalse(handle.isActive)
-        assertFalse(handle.isPaused)
+    fun cancelAllCancelaTodas() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 2)
+        center.enqueue("task-1") { thread { Thread.sleep(5000) }.join() }
+        center.enqueue("task-2") { thread { Thread.sleep(5000) }.join() }
+
+        thread { Thread.sleep(100) }.join()
+        center.cancelAll()
+
+        assertEquals(TaskStatus.CANCELLED, center.status("task-1"))
+        assertEquals(TaskStatus.CANCELLED, center.status("task-2"))
     }
 
     @Test
-    fun clearFinished_eliminaSoloTerminadas() {
-        val active = track(TaskCenter.start(TaskKind.ANALYSIS, "Activa"))
-        val done = track(TaskCenter.start(TaskKind.ANALYSIS, "Terminada"))
-        done.complete()
-        TaskCenter.clearFinished()
-        assertEquals(active.id, infoOf(active.id)?.id)
-        assertNull(infoOf(done.id))
-    }
+    fun purgeCompletedEliminaTerminadas() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        val id = center.enqueue("purge-test") { }
+        thread { Thread.sleep(300) }.join()
 
-    @Test
-    fun remove_ignoraActivasYEliminaTerminadas() {
-        val handle = track(TaskCenter.start(TaskKind.MODEL, "Modelo"))
-        TaskCenter.remove(handle.id)
-        assertTrue(infoOf(handle.id) != null)
-        handle.fail("error")
-        TaskCenter.remove(handle.id)
-        assertNull(infoOf(handle.id))
-    }
-
-    @Test
-    fun trimFinished_respetaTopeDe30() {
-        repeat(35) { index ->
-            val handle = track(TaskCenter.start(TaskKind.ANALYSIS, "Tarea $index"))
-            handle.complete()
-        }
-        val tasks = TaskCenter.tasks.value
-        assertEquals(30, tasks.size)
-        assertNull(infoOf(handles.first().id))
-        assertTrue(infoOf(handles.last().id) != null)
-        assertTrue(tasks.all { it.state == TaskState.COMPLETED })
+        assertEquals(1, center.size)
+        center.purgeCompleted()
+        assertEquals(0, center.size)
     }
 }

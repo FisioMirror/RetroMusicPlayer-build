@@ -30,6 +30,12 @@
         android:icon="@drawable/ic_website"
         android:title="@string/action_metadata"
         app:showAsAction="never" />
+    <!-- A5: elegir a mano entre portadas candidatas (CAA → Deezer → iTunes). -->
+    <item
+        android:id="@+id/action_cover_candidates"
+        android:icon="@drawable/ic_image"
+        android:title="@string/cover_candidates_action"
+        app:showAsAction="never" />
     <!-- DJ IA: análisis con el pack local; también en el overflow. -->
     <item
         android:id="@+id/action_dj_analyze"

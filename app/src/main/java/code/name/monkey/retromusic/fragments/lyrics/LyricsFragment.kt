@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.FragmentLyricsBinding
 import code.name.monkey.retromusic.extensions.accentColor
+import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.extensions.openUrl
 import code.name.monkey.retromusic.extensions.uri
@@ -49,6 +50,7 @@ import code.name.monkey.retromusic.lyrics.LyricsFormats
 import code.name.monkey.retromusic.lyrics.LyricsQuality
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LyricsRemoteSearch
+import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslator
 import code.name.monkey.retromusic.lyrics.provider.ResolvedLyrics
 import code.name.monkey.retromusic.lyrics.provider.RomanizationHelper
@@ -66,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.audio.AudioFileIO
+import org.koin.android.ext.android.inject
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
 import java.io.FileOutputStream
@@ -78,6 +81,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private var _binding: FragmentLyricsBinding? = null
     private val binding get() = _binding!!
     private lateinit var song: Song
+    private val translationStore by inject<LyricsTranslationStore>()
 
     private lateinit var normalLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
     private lateinit var editSyncedLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
@@ -237,6 +241,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 }
             }
             R.id.action_lyrics_candidates -> showCandidatePicker()
+            R.id.action_lyrics_force_refresh -> loadRemoteLyrics(force = true)
             R.id.action_lyrics_translate -> translateLyrics()
             R.id.action_lyrics_adjust_offset -> adjustLyricsOffset()
             R.id.action_lyrics_import -> {
@@ -542,7 +547,12 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 inputType = InputType.TYPE_CLASS_TEXT
             ) { _, text -> lang = text.toString() }
             positiveButton(res = R.string.lyrics_action_translate) {
-                val translated = LyricsTranslator.translateLrc(currentLrc, lang)
+                // G7: reutiliza la traducción persistida si la letra y el idioma no cambiaron.
+                val cached = translationStore.get(song.id, lang, currentLrc)
+                val translated = cached ?: LyricsTranslator.translateLrc(currentLrc, lang)
+                if (cached == null && translated != currentLrc) {
+                    translationStore.put(song.id, lang, currentLrc, translated)
+                }
                 editSyncedLyrics(lyrics = translated)
             }
             negativeButton(res = android.R.string.cancel)
@@ -579,7 +589,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         }
     }
 
-    private fun showCandidatePicker() {
+    private fun showCandidatePicker(strictDuration: Boolean = false) {
         if (isVaultSong(song)) {
             showVaultLyricsBlocked()
             return
@@ -602,13 +612,14 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                     neteaseEnabled = PreferenceUtil.lyricsNetEaseFallback,
                     context = appContext
                 )
+                val songSec = (song.duration / 1000).toInt()
                 val ranked = withContext(Dispatchers.IO) {
                     search.searchCandidates(
                         song = song,
                         title = song.title,
                         artist = song.artistName,
                         album = song.albumName.takeIf { it.isNotBlank() },
-                        durationSec = (song.duration / 1000).toInt(),
+                        durationSec = songSec,
                         includeMismatched = true
                     )
                 }
@@ -616,7 +627,29 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                     showLyricsMessage(R.string.lyrics_candidates_empty)
                     return@launch
                 }
-                val labels = ranked.map { rankedCandidate ->
+                // B3: filtro explícito por duración (±10 s) sobre las candidatas ya ordenadas.
+                val visible = if (strictDuration) {
+                    ranked.filter { rankedCandidate ->
+                        val duration = rankedCandidate.candidate.durationSec
+                        duration != null &&
+                            kotlin.math.abs(duration - songSec.toDouble()) <= CANDIDATE_DURATION_FILTER_SEC
+                    }
+                } else {
+                    ranked
+                }
+                if (visible.isEmpty()) {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.lyrics_choose_candidates)
+                        .setMessage(R.string.lyrics_candidates_none_in_range)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.lyrics_candidates_show_all) { _, _ ->
+                            showCandidatePicker(strictDuration = false)
+                        }
+                        .show()
+                        .colorButtons()
+                    return@launch
+                }
+                val labels = visible.map { rankedCandidate ->
                     val candidate = rankedCandidate.candidate
                     val details = buildString {
                         append(candidate.source.name)
@@ -638,7 +671,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 MaterialAlertDialogBuilder(requireContext())
                     .setTitle(R.string.lyrics_choose_candidates)
                     .setItems(labels) { _, which ->
-                        val candidate = ranked[which].candidate
+                        val candidate = visible[which].candidate
                         viewLifecycleOwner.lifecycleScope.launch {
                             try {
                                 val resolved = withContext(Dispatchers.IO) { search.resolve(candidate) }
@@ -654,8 +687,13 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                             }
                         }
                     }
+                    .setNeutralButton(
+                        if (strictDuration) R.string.lyrics_candidates_show_all
+                        else R.string.lyrics_candidates_filter_duration
+                    ) { _, _ -> showCandidatePicker(strictDuration = !strictDuration) }
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
+                    .colorButtons()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -716,7 +754,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
      * Busca letra remota (LRCLIB primario → NetEase fallback opt-in) y la muestra en pantalla.
      * Nunca lanza: si no hay letra o falla la red, se deja el estado "no encontrada".
      */
-    private fun loadRemoteLyrics() {
+    private fun loadRemoteLyrics(force: Boolean = false) {
         if (isVaultSong(song)) {
             showVaultLyricsBlocked()
             return
@@ -728,6 +766,9 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
+        }
+        if (force) {
+            showLyricsMessage(R.string.lyrics_force_refreshing)
         }
         val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
@@ -753,6 +794,11 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                     binding.normalLyrics.text = text
                     // Marcar que ahora hay letra (aunque no sea sincronizada).
                     binding.lyricsView.isVisible = false
+                    lyricsType = LyricsType.NORMAL_LYRICS
+                    if (force) showLyricsMessage(R.string.lyrics_force_refreshed)
+                } else if (force) {
+                    // B3: el refresco forzado no encontró nada; se avisa sin borrar lo que ya se ve.
+                    showLyricsMessage(R.string.lyrics_force_refresh_empty)
                 } else {
                     binding.noLyricsFound.isVisible = true
                 }
@@ -782,3 +828,6 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         SYNCED_LYRICS
     }
 }
+
+/** B3 — margen de duración (segundos) del filtro de candidatas de letra. */
+private const val CANDIDATE_DURATION_FILTER_SEC = 10.0

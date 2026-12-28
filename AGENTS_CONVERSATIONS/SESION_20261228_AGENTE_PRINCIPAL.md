@@ -81,8 +81,57 @@ T10 — Validación en dispositivo (Poco X4 Pro, `127.0.0.1:39689`, paquete `cod
 - Validaciones estáticas: XML parse OK, sin strings duplicadas nuevas, imports/refs R y firmas de repositorios verificadas.
 
 ### Sigue sin implementar (honesto)
-B3 filtros/forzar refresco, A5 elección manual de portada, C2 confianza YAMNet, DJ-PACK Range/Wi-Fi/rollback, DJ-A1 marcadores, AmbientSceneController cableado, G2, G4, G6/N10, G7/G8, E1, F2 crypto-erase, I5 TTL portadas, K1-K3, N13/UX1, N16 OAuth, accesibilidad, E5/J6, DJ-V-A/V-B/STT. Detalle y bloqueos en `docs/PENDIENTES_100.md`.
+B3 filtros/forzar refresco, A5 elección manual de portada, C2 confianza YAMNet, DJ-PACK Range/Wi-Fi/rollback, DJ-A1 marcadores, AmbientSceneController cableado, G2, G6/N10, E1, F2 crypto-erase, I5 TTL portadas, K1-K3, N13/UX1, N16 OAuth, accesibilidad (~129 layouts sin revisar), E5/J6 tests, DJ-V-A/DJ-V-B. G4, G7/G8 y DJ-V-STT (EXTRA_PREFER_OFFLINE) ya están en árbol; pendiente validar en CI y dispositivo. Detalle y bloqueos en `docs/PENDIENTES_100.md`.
 
 ### Próximo paso
 Commit (autor `FisioMirror`), push a `FisioMirror/RetroMusicPlayer-build` en `vibe/dj-features-0cc467` y `ci-test-apk`, dispatch CI sobre `ci-test-apk`, corregir fallos hasta verde y luego T10.
+
+
+---
+
+## 8. ACTUALIZACIÓN ~10:00 UTC — G4, G7/G8, DJ-V-STT, ACCESIBILIDAD
+
+### G4 — Playlists por reglas (implementado, código estático verificado)
+**Archivos nuevos:**
+- `model/ruleplaylist/RulePlaylist.kt` — modelo con serialización JSON, IDs negativos reservados (-1000 en adelante)
+- `model/ruleplaylist/RulePlaylistEngine.kt` — motor puro: filtro por texto (título/artista/álbum/compositor), artista, álbum, año (mín/máx), duración (mín/máx seg), orden (título A–Z/Z–A, artista, año nuevo/viejo, duración corta/larga, modificado reciente), límite 0=sin límite
+- `repository/RulePlaylistStore.kt` — SharedPreferences JSON, `save`/`delete`/`replaceAll`/`all`/`get`, asignación automática de IDs negativos sin colisión con Room
+- `activities/ruleplaylist/RulePlaylistEditorActivity.kt` — alta/edición con validación de rangos
+- `layout/activity_rule_playlist_editor.xml` — formulario con spinner de orden
+- `menu/menu_item_rule_playlist.xml` — editar/eliminar para reglas
+- `values/strings_rule_playlists.xml` — 33 strings
+- `values/ids.xml` — `action_add_rule_playlist`
+- `test/.../RulePlaylistEngineTest.kt` — 6 tests (filtros, orden, límite, JSON, descartar inválida)
+
+**Archivos editados:**
+- `fragments/playlists/PlaylistsFragment.kt` — fusiona Room + reglas en la grilla, menú "Nueva lista por reglas", click en regla navega a `detailListFragment` con `EXTRA_PLAYLIST_TYPE=RULE_PLAYLIST`
+- `adapter/playlist/PlaylistAdapter.kt` — menú diferente para IDs negativos (reglas), long-press deshabilitado para reglas
+- `fragments/other/DetailListFragment.kt` — rama `RULE_PLAYLIST`: evalúa regla en vivo contra `libraryViewModel.getSongs()`, observa cambios, menú editar, `onResume` refresca
+- `navigation/main_graph.xml` — argumento `rule_playlist_id` long default -1 en `detailListFragment`
+- `Constants.kt` — `EXTRA_RULE_PLAYLIST_ID`
+- `HomeSection.kt` — `RULE_PLAYLIST = 11`
+- `MainModule.kt` — `single { RulePlaylistStore(androidContext()) }`
+- `AndroidManifest.xml` — registra `RulePlaylistEditorActivity` (exported=false)
+
+### G7/G8 — Backup ampliado (implementado, código estático verificado)
+**Archivos nuevos:**
+- `helper/BackupDataCodec.kt` — codificación/decodificación de features DJ (`dj_audio_features`), rutas de lista negra; descarta baúl (`songId >= VaultSong.VAULT_ID_BASE`)
+- `lyrics/provider/LyricsTranslationStore.kt` — caché persistente de traducciones (SharedPreferences JSON, tope 200 entradas, descarta IDs del baúl)
+- `test/.../BackupDataCodecTest.kt` — tests de roundtrip features/paths/traducciones/reglas/tag-backup
+- `values/strings_backup_extra.xml` — 6 strings para checkboxes del restore
+
+**Archivos editados:**
+- `helper/BackupHelper.kt` — `getDataZipItems`/`restoreDataEntry` para ZIP `data/` (tags.json, dj_features.json, rule_playlists.json, translations.json, blacklist.json); `BackupContent` enum ampliado (TAGS, DJ_FEATURES, RULE_PLAYLISTS, TRANSLATIONS, BLACKLIST)
+- `service/tagflow/TagBackupRepository.kt` — `exportToFile` (escribe JSON a archivo propio), `importFromText` (restaura desde texto JSON), `validBackupSongs` (filtro de baúl)
+- `layout/activity_restore.xml` — 9 checkboxes (settings, playlists, user images, artist images, tags, features, rule playlists, translations, blacklist) dentro ScrollView
+- `fragments/backup/RestoreActivity.kt` — nuevos checkboxes y referencias
+- `MainModule.kt` — `single { LyricsTranslationStore(androidContext()) }`
+- `fragments/lyrics/LyricsFragment.kt` — inyecta `LyricsTranslationStore`, reutiliza traducción caché si letra+idioma no cambiaron, guarda nueva traducción
+
+### DJ-V-STT offline (parcial)
+- `activities/djia/DjSessionActivity.kt` — `launchVoiceRecognizer()` añade `RecognizerIntent.EXTRA_PREFER_OFFLINE=true` (API 23+, minSdk 24 compatible). Depende de que el dispositivo tenga datos de reconocimiento offline instalados.
+
+### Accesibilidad (parcial)
+- `values/strings_accessibility.xml` — ampliado de 3 a 24 strings (play/pause/siguiente/anterior/aleatorio/repetir/favoritos/menú/buscar/ajustes/agregar/eliminar/editar/atrás/cerrar/guardar/cancelar/seleccionar/deseleccionar/volumen/progreso/letras/lista)
+- Notificaciones, widgets y reproductor ya tenían `contentDescription` (trabajo previo de Vibe). ~129 layouts restantes sin revisar.
 

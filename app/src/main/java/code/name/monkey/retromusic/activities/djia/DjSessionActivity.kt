@@ -14,8 +14,8 @@ import android.media.AudioManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import android.text.InputType
+import code.name.monkey.retromusic.service.tts.TtsEngine
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
@@ -170,8 +170,7 @@ class DjSessionActivity : AppCompatActivity() {
     private var throwbackIds: Set<Long> = emptySet()
     /** Pesos de gusto aprendidos (N8/DJ-D1). Vacíos por defecto; se pueden ajustar con [adjustLearnedWeight]. */
     private var learnedWeights: Map<String, LearnedWeight> = emptyMap()
-    private var textToSpeech: TextToSpeech? = null
-    private var textToSpeechReady = false
+    private val ttsEngine by inject<TtsEngine>()
     private val djVoiceInput = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -1526,6 +1525,8 @@ class DjSessionActivity : AppCompatActivity() {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            // DJ-V-STT offline: pedir reconocimiento local cuando el dispositivo lo tenga instalado.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(
                 RecognizerIntent.EXTRA_PROMPT,
                 getString(R.string.dj_session_voice_hint)
@@ -1539,12 +1540,7 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun initDjVoice() {
-        textToSpeech = TextToSpeech(this) { status ->
-            textToSpeechReady = status == TextToSpeech.SUCCESS
-            if (textToSpeechReady) {
-                textToSpeech?.language = Locale.getDefault()
-            }
-        }
+        // TtsEngine se inicializa automáticamente vía Koin (single). No hay nada que hacer aquí.
     }
 
     /** TTS opt-in: lee la nota con ElevenLabs (si opt-in + key) o con el TTS del sistema. */
@@ -1560,13 +1556,8 @@ class DjSessionActivity : AppCompatActivity() {
                 )
                 if (spoke) return@launch
             }
-            if (!PreferenceUtil.djVoiceEnabled || !textToSpeechReady) return@launch
-            textToSpeech?.speak(
-                note,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "dj-command-${System.currentTimeMillis()}"
-            )
+            if (!PreferenceUtil.djVoiceEnabled || !ttsEngine.isReady) return@launch
+            ttsEngine.speak(note)
         }
     }
 
@@ -1916,9 +1907,7 @@ class DjSessionActivity : AppCompatActivity() {
         featureScanJob?.cancel()
         enrichmentJob?.cancel()
         healthScanJob?.cancel()
-        textToSpeech?.stop()
-        textToSpeech?.shutdown()
-        textToSpeech = null
+        ttsEngine.shutdown()
         DjAssistantContextStore.update {
             it.copy(
                 surface = DjSurface.HOME,

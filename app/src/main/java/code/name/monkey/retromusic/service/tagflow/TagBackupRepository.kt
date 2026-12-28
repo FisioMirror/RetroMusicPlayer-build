@@ -79,17 +79,57 @@ class TagBackupRepository(
     suspend fun exportToUri(context: Context, uri: Uri, songs: List<Song>): Int =
         withContext(Dispatchers.IO) {
             withTimeoutOrNull(EXPORT_TIMEOUT_MS) {
-                val validSongs = songs.asSequence()
-                    .filter { !VaultCryptoStore.isVaultFile(context, File(it.data)) }
-                    .map { songToBackupSong(it) }
-                    .mapNotNull { sanitizeSong(it) }
-                    .take(TAG_BACKUP_MAX_SONGS)
-                    .toList()
+                val validSongs = validBackupSongs(context, songs)
                 val backup = TagBackup(count = validSongs.size, songs = validSongs)
                 writeTextToUri(context, uri, encode(backup))
                 validSongs.size
             } ?: throw IOException("La exportación de etiquetas agotó el tiempo de espera")
         }
+
+    /**
+     * G7 — Igual que [exportToUri] pero escribe el JSON en un archivo propio de la app
+     * (usado por `BackupHelper` para incluirlo como entrada del ZIP de backup).
+     * Regla 8: descarta pistas del baúl privado antes de exportar.
+     */
+    suspend fun exportToFile(context: Context, file: File, songs: List<Song>): Int =
+        withContext(Dispatchers.IO) {
+            withTimeoutOrNull(EXPORT_TIMEOUT_MS) {
+                val validSongs = validBackupSongs(context, songs)
+                val backup = TagBackup(count = validSongs.size, songs = validSongs)
+                file.parentFile?.mkdirs()
+                file.writeText(encode(backup), StandardCharsets.UTF_8)
+                validSongs.size
+            } ?: throw IOException("La exportación de etiquetas agotó el tiempo de espera")
+        }
+
+    /**
+     * G7 — Restaura etiquetas desde el texto JSON de un backup (entrada `data/tags.json` del
+     * ZIP de [BackupHelper]). Aplica las mismas reglas que [restoreFromUri]: valida, guarda
+     * snapshots para undo, descarta el baúl y no borra archivos inexistentes.
+     */
+    suspend fun importFromText(context: Context, text: String): RestoreReport =
+        withContext(Dispatchers.IO) {
+            withTimeoutOrNull(RESTORE_TIMEOUT_MS) {
+                when (val decoded = decode(text)) {
+                    is TagBackupDecodeResult.Invalid -> {
+                        lastFailure = decoded
+                        RestoreReport(0, 0, 0, false)
+                    }
+                    is TagBackupDecodeResult.Success -> {
+                        lastFailure = null
+                        restoreDecoded(context, decoded.backup)
+                    }
+                }
+            } ?: throw IOException("La restauración de etiquetas agotó el tiempo de espera")
+        }
+
+    private fun validBackupSongs(context: Context, songs: List<Song>): List<TagBackupSong> =
+        songs.asSequence()
+            .filter { !VaultCryptoStore.isVaultFile(context, File(it.data)) }
+            .map { songToBackupSong(it) }
+            .mapNotNull { sanitizeSong(it) }
+            .take(TAG_BACKUP_MAX_SONGS)
+            .toList()
 
     /**
      * Importa un backup de etiquetas desde el URI de SAF [uri] solo para vista previa:

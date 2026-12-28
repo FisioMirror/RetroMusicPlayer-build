@@ -44,6 +44,7 @@ import code.name.monkey.retromusic.network.provideDefaultCache
 import code.name.monkey.retromusic.network.provideLastFmRest
 import code.name.monkey.retromusic.network.provideLastFmRetrofit
 import code.name.monkey.retromusic.network.provideOkHttp
+import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
@@ -52,6 +53,11 @@ import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.service.staging.ImportAssistant
+import code.name.monkey.retromusic.service.scene.AmbientSceneController
+import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tts.AndroidTtsEngine
+import code.name.monkey.retromusic.service.tts.PiperTtsManager
+import code.name.monkey.retromusic.service.tts.TtsEngine
 import code.name.monkey.retromusic.service.tagflow.TagBackupRepository
 import code.name.monkey.retromusic.service.tagflow.TagSnapshotStore
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
@@ -88,11 +94,19 @@ val networkModule = module {
     single { ArtistImageKeyProvider(androidContext()) }
     // A4/B3/A5 — metadatos online: clientes propios con timeouts distintos a Last.fm.
     single { LrclibService() }
-    single { CoverArtService() }
+    // I5 — caché binaria de portadas con TTL, compartida por el cliente de portadas.
+    single { CoverDiskCache(androidContext()) }
+    single { RulePlaylistStore(androidContext()) }
+    single { LyricsTranslationStore(androidContext()) }
+    single { CoverArtService(get()) }
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
     single { NvidiaAiKeyProvider(androidContext()) }
     single { NvidiaAiMetadataAssistant(get()) }
+
+    // C3 — escena de sonido ambiente (opt-in, default OFF).
+    single { AmbientSceneController(androidContext()) }
+    single { TaskCenter() }
 
     // E2/E3 — scrobbling. Clientes con timeouts propios y SIN logging de body:
     // las requests llevan el token de ListenBrainz y la session key de Last.fm.
@@ -387,4 +401,9 @@ private val viewModules = module {
     }
 }
 
-val appModules = listOf(mainModule, dataModule, autoModule, viewModules, networkModule, roomModule)
+private val ttsModule = module {
+    single { AndroidTtsEngine(androidContext()) } bind TtsEngine::class
+    single { PiperTtsManager(androidContext(), get()) }
+}
+
+val appModules = listOf(mainModule, dataModule, autoModule, viewModules, networkModule, roomModule, ttsModule)

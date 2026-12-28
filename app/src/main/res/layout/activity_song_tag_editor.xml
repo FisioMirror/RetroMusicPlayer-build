@@ -19,6 +19,7 @@
             style="@style/Toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:contentDescription="@string/accessibility_close_button"
             app:navigationIcon="@drawable/ic_arrow_back"
             app:title="@string/action_tag_editor"
             app:titleTextAppearance="@style/ToolbarTextAppearanceNormal" />
@@ -53,6 +54,7 @@
                     android:id="@+id/editorImage"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:contentDescription="@string/accessibility_album_art"
                     android:scaleType="centerCrop"
                     tools:srcCompat="@tools:sample/backgrounds/scenic[5]" />
 

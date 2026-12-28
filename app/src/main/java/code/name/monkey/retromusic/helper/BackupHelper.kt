@@ -4,14 +4,20 @@ import android.content.Context
 import android.os.Environment
 import code.name.monkey.retromusic.BuildConfig
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.extensions.zipOutputStream
 import code.name.monkey.retromusic.helper.BackupContent.*
+import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.model.ruleplaylist.RulePlaylist
+import code.name.monkey.retromusic.providers.BlacklistStore
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.repository.RulePlaylistStore
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.tagflow.TagBackupRepository
 import code.name.monkey.retromusic.util.getExternalStoragePublicDirectory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +33,10 @@ import java.util.zip.ZipInputStream
 object BackupHelper : KoinComponent {
     private val repository by inject<Repository>()
     private val songRepository by inject<SongRepository>()
+    private val tagBackupRepository by inject<TagBackupRepository>()
+    private val rulePlaylistStore by inject<RulePlaylistStore>()
+    private val translationStore by inject<LyricsTranslationStore>()
+    private val featuresDao by inject<DjAudioFeaturesDao>()
 
     suspend fun createBackup(context: Context, name: String) {
         val backupFile =
@@ -39,10 +49,62 @@ object BackupHelper : KoinComponent {
         zipItems.addAll(getSettingsZipItems(context))
         getUserImageZipItems(context)?.let { zipItems.addAll(it) }
         zipItems.addAll(getCustomArtistZipItems(context))
+        zipItems.addAll(getDataZipItems(context))
         zipAll(context, zipItems, backupFile)
         // Clean Cache Playlist Directory
         File(context.filesDir, PLAYLISTS_PATH).deleteRecursively()
+        File(context.filesDir, BACKUP_DATA_PATH).deleteRecursively()
     }
+
+    /**
+     * G7 — Datos ampliados del backup: etiquetas de tags, features de DJ IA, listas por reglas,
+     * traducciones de letras y lista negra. Cada bloque es opcional: si uno falla, el backup
+     * sigue con el resto. Nunca entra el baúl privado (Regla 8: filtros en cada bloque).
+     */
+    private suspend fun getDataZipItems(context: Context): List<ZipItem> =
+        withContext(Dispatchers.IO) {
+            val folder = File(context.filesDir, BACKUP_DATA_PATH)
+            folder.deleteRecursively()
+            folder.mkdirs()
+            val items = mutableListOf<ZipItem>()
+
+            fun writeText(name: String, content: String) {
+                runCatching {
+                    val file = File(folder, name)
+                    file.writeText(content, Charsets.UTF_8)
+                    if (file.exists()) {
+                        items.add(ZipItem(file.absolutePath, DATA_PATH.child(name)))
+                    }
+                }
+            }
+
+            runCatching {
+                val tagsFile = File(folder, DATA_TAGS_FILE)
+                tagBackupRepository.exportToFile(context, tagsFile, repository.allSongs())
+                if (tagsFile.exists()) {
+                    items.add(ZipItem(tagsFile.absolutePath, DATA_PATH.child(DATA_TAGS_FILE)))
+                }
+            }
+            runCatching {
+                writeText(
+                    DATA_FEATURES_FILE,
+                    BackupDataCodec.encodeFeatures(featuresDao.getAll())
+                )
+            }
+            runCatching {
+                writeText(DATA_RULES_FILE, RulePlaylist.listToJson(rulePlaylistStore.all()))
+            }
+            runCatching {
+                writeText(DATA_TRANSLATIONS_FILE, translationStore.exportJson())
+            }
+            runCatching {
+                writeText(
+                    DATA_BLACKLIST_FILE,
+                    BackupDataCodec.encodePaths(BlacklistStore.getInstance(context).paths)
+                )
+            }
+            items
+        }
 
     private suspend fun zipAll(context: Context, zipItems: List<ZipItem>, backupFile: File) =
         withContext(Dispatchers.IO) {
@@ -156,12 +218,50 @@ object BackupHelper : KoinComponent {
                         } else if (entry.isCustomArtistImageEntry()) {
                             restoreCustomArtistImages(context, it, entry)
                         }
+                    } else if (entry.isDataEntry()) {
+                        restoreDataEntry(context, it, entry.name, contents)
                     }
                     entry = it.nextEntry
                 }
             }
             withContext(Dispatchers.Main) {
                 context.showToast(R.string.message_restore_success)
+            }
+        }
+    }
+
+    /** G7 — Restaura un bloque de datos ampliados según el nombre de la entrada del ZIP. */
+    private suspend fun restoreDataEntry(
+        context: Context,
+        zipIn: ZipInputStream,
+        entryName: String,
+        contents: List<BackupContent>
+    ) {
+        val text = zipIn.readBytes().toString(Charsets.UTF_8)
+        val name = entryName.substringAfterLast(File.separator)
+        when (name) {
+            DATA_TAGS_FILE -> if (contents.contains(TAGS)) {
+                runCatching { tagBackupRepository.importFromText(context, text) }
+            }
+            DATA_FEATURES_FILE -> if (contents.contains(DJ_FEATURES)) {
+                runCatching {
+                    val features = BackupDataCodec.decodeFeatures(text)
+                    if (features.isNotEmpty()) featuresDao.upsertAll(features)
+                }
+            }
+            DATA_RULES_FILE -> if (contents.contains(RULE_PLAYLISTS)) {
+                runCatching { rulePlaylistStore.replaceAll(RulePlaylist.listFromJson(text)) }
+            }
+            DATA_TRANSLATIONS_FILE -> if (contents.contains(TRANSLATIONS)) {
+                runCatching { translationStore.importJson(text) }
+            }
+            DATA_BLACKLIST_FILE -> if (contents.contains(BLACKLIST)) {
+                runCatching {
+                    val blacklist = BlacklistStore.getInstance(context)
+                    BackupDataCodec.decodePaths(text).forEach { path ->
+                        blacklist.addPath(File(path))
+                    }
+                }
             }
         }
     }
@@ -262,7 +362,18 @@ object BackupHelper : KoinComponent {
     private const val SETTINGS_PATH = "prefs"
     private const val IMAGES_PATH = "userImages"
     private const val CUSTOM_ARTISTS_PATH = "artistImages"
+    private const val BACKUP_DATA_PATH = "BackupData"
+    private const val DATA_PATH = "data"
+    private const val DATA_TAGS_FILE = "tags.json"
+    private const val DATA_FEATURES_FILE = "dj_features.json"
+    private const val DATA_RULES_FILE = "rule_playlists.json"
+    private const val DATA_TRANSLATIONS_FILE = "translations.json"
+    private const val DATA_BLACKLIST_FILE = "blacklist.json"
     private const val THEME_PREFS_KEY_DEFAULT = "[[kabouzeid_app-theme-helper]]"
+
+    private fun ZipEntry.isDataEntry(): Boolean {
+        return name.startsWith(DATA_PATH + File.separator) || name.startsWith("$DATA_PATH/")
+    }
 
     private fun ZipEntry.isPlaylistEntry(): Boolean {
         return name.startsWith(PLAYLISTS_PATH)
@@ -320,5 +431,10 @@ enum class BackupContent {
     SETTINGS,
     USER_IMAGES,
     CUSTOM_ARTIST_IMAGES,
-    PLAYLISTS
+    PLAYLISTS,
+    TAGS,
+    DJ_FEATURES,
+    RULE_PLAYLISTS,
+    TRANSLATIONS,
+    BLACKLIST
 }

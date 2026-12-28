@@ -14,7 +14,11 @@
  */
 package code.name.monkey.retromusic.fragments.settings
 
+import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -32,6 +36,8 @@ import code.name.monkey.retromusic.network.LastFmSigner
 import code.name.monkey.retromusic.repository.ScrobbleDispatcher
 import code.name.monkey.retromusic.repository.ScrobbleQueueItem
 import code.name.monkey.retromusic.repository.ScrobbleQueueRepository
+import code.name.monkey.retromusic.service.scrobble.OtherAppScrobblePolicy
+import code.name.monkey.retromusic.service.scrobble.OtherAppScrobbleService
 import code.name.monkey.retromusic.service.scrobble.ScrobbleFailureKind
 import code.name.monkey.retromusic.service.scrobble.ScrobbleService
 import code.name.monkey.retromusic.util.PanoScrobblerDetector
@@ -96,6 +102,9 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             showLoginDialog()
             true
         }
+
+        // E1: scrobble de otras apps (MediaSessionManager + acceso a notificaciones)
+        bindOtherAppsScrobble()
 
         bindVaultOptIn(
             KEY_VAULT_LB_OPT_IN,
@@ -176,6 +185,75 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
             }
             false
         }
+    }
+
+    /** E1 — opt-in para scrobblear otras apps; pide «Acceso a notificaciones» si falta. */
+    private fun bindOtherAppsScrobble() {
+        val switch = findPreference<ATESwitchPreference>(KEY_OTHER_APPS_ENABLED)
+        if (switch != null) {
+            switch.isChecked = keys.otherAppsScrobbleEnabled
+            switch.setOnPreferenceChangeListener { preference, newValue ->
+                val enabled = newValue as Boolean
+                keys.otherAppsScrobbleEnabled = enabled
+                preference.isChecked = enabled
+                if (enabled && !OtherAppScrobblePolicy.isNotificationListenerEnabled(requireContext())) {
+                    promptNotificationAccess()
+                }
+                requestListenerRebind()
+                if (enabled) showDoubleScrobbleWarningIfNeeded()
+                refreshOtherAppsSummary()
+                false
+            }
+        }
+        findPreference<Preference>(KEY_OTHER_APPS_ACCESS)?.setOnPreferenceClickListener {
+            openNotificationAccessSettings()
+            true
+        }
+        refreshOtherAppsSummary()
+    }
+
+    private fun refreshOtherAppsSummary() {
+        findPreference<Preference>(KEY_OTHER_APPS_ACCESS)?.summary = getString(
+            if (OtherAppScrobblePolicy.isNotificationListenerEnabled(requireContext())) {
+                R.string.scrobble_other_apps_access_granted
+            } else {
+                R.string.scrobble_other_apps_access_missing
+            }
+        )
+    }
+
+    private fun requestListenerRebind() {
+        runCatching {
+            NotificationListenerService.requestRebind(
+                ComponentName(requireContext(), OtherAppScrobbleService::class.java)
+            )
+        }
+    }
+
+    private fun openNotificationAccessSettings() {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }.onFailure {
+            showToast(R.string.scrobble_other_apps_access_error, Toast.LENGTH_LONG)
+        }
+    }
+
+    private fun promptNotificationAccess() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.scrobble_other_apps_access_title)
+            .setMessage(R.string.scrobble_other_apps_access_message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.scrobble_other_apps_access_open) { _, _ ->
+                openNotificationAccessSettings()
+            }
+            .show()
+            .colorButtons()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Al volver de Ajustes del sistema, actualizar si ya se concedió el acceso.
+        refreshOtherAppsSummary()
     }
 
     /** E1 — Muestra aviso de doble scrobble si Pano está instalado y el nativo está activo,
@@ -667,5 +745,7 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         const val KEY_LOVE_SYNC = "scrobble_love_sync"
         const val KEY_LB_REVOKE = "scrobble_lb_revoke"
         const val KEY_LFM_REVOKE = "scrobble_lfm_revoke"
+        const val KEY_OTHER_APPS_ENABLED = "scrobble_other_apps_enabled"
+        const val KEY_OTHER_APPS_ACCESS = "scrobble_other_apps_access"
     }
 }

@@ -38,4 +38,39 @@ class CoverArtServiceTest {
         assertTrue(urls[0].contains("/release/abc-123/"))
         assertTrue(urls[1].contains("/release/abc-123/"))
     }
+
+    @Test
+    fun `coverCandidatePlan orders CAA then Deezer then iTunes`() {
+        val plan = CoverArtService.coverCandidatePlan(
+            mbid = "mbid-1",
+            deezerUrl = "https://cdn.deezer.com/xl.jpg",
+            itunesUrl = "https://is1.mzstatic.com/1000x1000bb.jpg"
+        )
+        assertEquals(3, plan.size)
+        assertEquals("CAA", plan[0].source)
+        assertEquals("https://coverartarchive.org/release/mbid-1/front-500", plan[0].url)
+        assertEquals("Deezer", plan[1].source)
+        assertEquals("iTunes", plan[2].source)
+    }
+
+    @Test
+    fun `coverCandidatePlan deduplicates repeated urls keeping higher source`() {
+        val plan = CoverArtService.coverCandidatePlan(
+            mbid = null,
+            deezerUrl = "https://img/cover.jpg",
+            itunesUrl = "https://img/cover.jpg"
+        )
+        assertEquals(1, plan.size)
+        assertEquals("Deezer", plan[0].source)
+    }
+
+    @Test
+    fun `coverCandidatePlan skips blank or missing urls`() {
+        val plan = CoverArtService.coverCandidatePlan(
+            mbid = "  ",
+            deezerUrl = " ",
+            itunesUrl = null
+        )
+        assertTrue(plan.isEmpty())
+    }
 }

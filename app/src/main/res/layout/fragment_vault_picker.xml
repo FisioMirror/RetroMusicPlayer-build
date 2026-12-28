@@ -89,8 +89,25 @@
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="8dp"
                     android:text="@string/vault_lock_setup" />
+
+                <!-- F2: rotar la clave AES del baúl y borrado criptográfico irreversible. -->
+                <Button
+                    android:id="@+id/btn_vault_rotate_key"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/vault_rotate_action" />
+
+                <Button
+                    android:id="@+id/btn_vault_crypto_erase"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="@string/vault_crypto_erase_action" />
 
                 <TextView
                     android:layout_width="match_parent"

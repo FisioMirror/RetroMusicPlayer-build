@@ -110,6 +110,18 @@ class VaultRepository(
         return item
     }
 
+    /**
+     * F2 — borrado criptográfico del baúl completo: destruye las claves del Keystore,
+     * elimina los blobs cifrados, la caché de reproducción y las filas de vault_items.
+     * Devuelve cuántos ítems había registrados. El llamante debe confirmar antes (Regla 9).
+     */
+    suspend fun wipeAll(): Int = withContext(Dispatchers.IO) {
+        val count = vaultItemDao.listAll().size
+        VaultCryptoStore.cryptoErase(context)
+        vaultItemDao.clearAll()
+        count
+    }
+
     /** Marca que el original volvió a existir tras [restoreToOriginal]. */
     suspend fun markOriginalRestored(id: Long) = withContext(Dispatchers.IO) {
         vaultItemDao.setOriginalDeleted(id, false)

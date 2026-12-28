@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-PACK: reanudación Range, sólo-Wi-Fi y rollback de packs DJ-LLM. -->
+<resources>
+    <string name="dj_ia_pack_wifi_only_title">Descargar packs sólo con Wi-Fi</string>
+    <string name="dj_ia_pack_wifi_only_summary">Evita gastar datos móviles con packs de hasta 1 GB. Si se corta la descarga, se reanuda desde donde quedó.</string>
+    <string name="dj_ia_pack_wifi_required">Conectate a una red Wi-Fi o desactivá «Descargar packs sólo con Wi-Fi» para bajar el pack.</string>
+</resources>

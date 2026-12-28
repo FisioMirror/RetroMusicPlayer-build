@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.network
 
 import android.net.Uri
+import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CancellationException
@@ -35,6 +36,12 @@ private const val COVER_USER_AGENT = "RetroMusicPlayer-DJIA/1.0 (offline local p
 data class DownloadedImage(
     val bytes: ByteArray,
     val mimeType: String
+)
+
+/** A5 — portada candidata validada, con la fuente que la propuso. */
+data class CoverCandidate(
+    val url: String,
+    val source: String
 )
 
 data class OnlineTrackCandidate(
@@ -62,9 +69,13 @@ data class OnlineTrackCandidate(
  *
  * NO se descarga la imagen: sólo se validan headers (HEAD, o GET con rango de 1 byte si el
  * servidor rechaza HEAD) y se devuelve la URL para que Glide la cargue con su propio cache.
+ * `downloadImage` (usado al escribir portadas en tags) pasa por [CoverDiskCache] con TTL (I5).
  * Ninguna de estas APIs requiere API key.
  */
-class CoverArtService private constructor(private val client: OkHttpClient) {
+class CoverArtService private constructor(
+    private val client: OkHttpClient,
+    private val cache: CoverDiskCache? = null
+) {
 
     constructor() : this(
         OkHttpClient.Builder()
@@ -96,31 +107,43 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
         title: String,
         artist: String? = null
     ): String? = withContext(Dispatchers.IO) {
-        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
+        findCoverCandidates(mbid, title, artist).firstOrNull()?.url
+    }
+
+    /**
+     * A5 — todas las portadas candidatas válidas, en orden de calidad:
+     * CAA (release exacto) → Deezer (cover_xl) → iTunes (1000 px).
+     * Cada URL se valida con HEAD / GET con rango antes de ofrecerla.
+     */
+    suspend fun findCoverCandidates(
+        mbid: String? = null,
+        title: String,
+        artist: String? = null
+    ): List<CoverCandidate> = withContext(Dispatchers.IO) {
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext emptyList()
         try {
-            val candidates = LinkedHashMap<String, String>()
-
-            if (!mbid.isNullOrBlank()) {
-                candidates[caaUrl(mbid)] = "CAA"
-            }
-            deezerCoverUrl(title, artist)?.let { candidates[it] = "Deezer" }
-            iTunesArtworkUrl(title, artist)?.let { candidates[it] = "iTunes" }
-
-            // firstOrNull con validación diferida: se prueba cada URL en orden de la cadena.
-            candidates.keys.firstOrNull { isImageUrl(it) }
+            val plan = coverCandidatePlan(
+                mbid = mbid,
+                deezerUrl = deezerCoverUrl(title, artist),
+                itunesUrl = iTunesArtworkUrl(title, artist)
+            )
+            plan.filter { isImageUrl(it.url) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Best-effort: la app funciona sin portada online.
-            null
+            emptyList()
         }
     }
 
     suspend fun downloadImage(url: String): DownloadedImage? = withContext(Dispatchers.IO) {
-        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) {
             return@withContext null
         }
+        // I5: una portada ya descargada y vigente se sirve desde la caché binaria privada
+        // aunque la red esté desactivada (no hay tráfico saliente en ese caso).
+        cache?.get(url)?.let { return@withContext it }
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
         try {
             HttpRateLimiter.acquire(HttpRateLimiter.COVER_ART, HttpRateLimiter.COVER_ART_INTERVAL_MS)
             val request = Request.Builder()
@@ -154,7 +177,9 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
                     }
                 }
                 output.toByteArray().takeIf { it.isNotEmpty() }?.let {
-                    DownloadedImage(it, contentType.orEmpty())
+                    val image = DownloadedImage(it, contentType.orEmpty())
+                    cache?.put(url, image)
+                    image
                 }
             }
         } catch (e: CancellationException) {
@@ -368,12 +393,31 @@ class CoverArtService private constructor(private val client: OkHttpClient) {
         fun caaUrls(mbid: String): List<String> =
             listOf(caaUrl(mbid, 1200), caaUrl(mbid, 500))
 
-        operator fun invoke(): CoverArtService = CoverArtService(
+        /**
+         * A5 — arma la lista ordenada de candidatas sin tocar la red (CAA → Deezer → iTunes).
+         * Las URLs repetidas se conservan una sola vez (gana la fuente de mayor prioridad).
+         */
+        fun coverCandidatePlan(
+            mbid: String?,
+            deezerUrl: String?,
+            itunesUrl: String?
+        ): List<CoverCandidate> {
+            val out = LinkedHashMap<String, String>()
+            if (!mbid.isNullOrBlank()) {
+                out[caaUrl(mbid)] = "CAA"
+            }
+            deezerUrl?.takeIf { it.isNotBlank() }?.let { out[it] = "Deezer" }
+            itunesUrl?.takeIf { it.isNotBlank() }?.let { out[it] = "iTunes" }
+            return out.map { CoverCandidate(url = it.key, source = it.value) }
+        }
+
+        operator fun invoke(cache: CoverDiskCache? = null): CoverArtService = CoverArtService(
             OkHttpClient.Builder()
                 .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
-                .build()
+                .build(),
+            cache
         )
     }
 }

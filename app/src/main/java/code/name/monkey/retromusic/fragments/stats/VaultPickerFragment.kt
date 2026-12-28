@@ -47,6 +47,7 @@ import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjSurface
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.VaultLockManager
 import code.name.monkey.retromusic.service.vault.VaultPinHasher
 import code.name.monkey.retromusic.service.vault.VaultSafAccess
@@ -175,6 +176,9 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
         // F4/N12: bloqueo con PIN y biometría opcional.
         binding.btnVaultLockSettings.setOnClickListener { showLockSettingsDialog() }
+        // F2: rotación de clave y borrado criptográfico irreversible.
+        binding.btnVaultRotateKey.setOnClickListener { confirmRotateKey() }
+        binding.btnVaultCryptoErase.setOnClickListener { confirmCryptoErase() }
         binding.btnVaultUnlock.setOnClickListener { attemptPinUnlock() }
         binding.btnVaultBiometric.setOnClickListener { launchBiometricUnlock() }
         binding.etVaultPin.setOnEditorActionListener { _, _, _ ->
@@ -396,6 +400,70 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             }
         }
         dialog.show()
+    }
+
+    // ── F2: rotación de clave y borrado criptográfico ───────────────────────
+
+    /** F2 — confirma y rota la clave AES del baúl recifrando todos los archivos. */
+    private fun confirmRotateKey() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_rotate_title)
+            .setMessage(R.string.vault_rotate_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_rotate_action) { _, _ -> rotateVaultKey() }
+            .show()
+            .colorButtons()
+    }
+
+    private fun rotateVaultKey() {
+        val appContext = requireContext().applicationContext
+        val progress = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_rotate_title)
+            .setMessage(R.string.vault_rotate_working)
+            .setCancelable(false)
+            .show()
+        lifecycleScope.launch {
+            try {
+                val rotated = withContext(Dispatchers.IO) {
+                    VaultCryptoStore.rotateKey(appContext)
+                }
+                progress.dismiss()
+                if (isAdded) showToast(getString(R.string.vault_rotate_done, rotated))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                progress.dismiss()
+                Log.e(TAG, "Vault key rotation failed: ${e.javaClass.simpleName}", e)
+                if (isAdded) showToast(getString(R.string.vault_rotate_failed))
+            }
+        }
+    }
+
+    /** F2 — pide confirmación explícita antes del borrado criptográfico irreversible. */
+    private fun confirmCryptoErase() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_crypto_erase_title)
+            .setMessage(R.string.vault_crypto_erase_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_crypto_erase_action) { _, _ -> cryptoEraseVault() }
+            .show()
+            .colorButtons()
+    }
+
+    private fun cryptoEraseVault() {
+        val previousIds = vaultAdapter.currentIds()
+        lifecycleScope.launch {
+            try {
+                val removed = withContext(Dispatchers.IO) { vaultRepository.wipeAll() }
+                // Purga la cola de reproducción de cualquier pista del baúl eliminada.
+                previousIds.forEach { MusicPlayerRemote.onVaultItemDeleted(it) }
+                if (isAdded) showToast(getString(R.string.vault_crypto_erase_done, removed))
+                reloadVault()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Vault crypto erase failed: ${e.javaClass.simpleName}", e)
+                if (isAdded) showToast(getString(R.string.vault_crypto_erase_failed))
+            }
+        }
     }
 
     // ── F3: metadatos genéricos del baúl ────────────────────────────────────

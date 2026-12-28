@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- C2 — confianza visible y voz/instrumental en el análisis con YAMNet. -->
+<resources>
+    <string name="audio_ai_label_scored">%1$s (%2$d%%)</string>
+    <string name="audio_ai_voice_detected">Voz detectada: %1$d%% de confianza</string>
+    <string name="audio_ai_instrumental">Sin voz clara: suena instrumental</string>
+</resources>

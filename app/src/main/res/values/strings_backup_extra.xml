@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- G7/G8 — backup ampliado -->
+    <string name="backup_content_tags">Etiquetas (títulos, artistas, álbumes)</string>
+    <string name="backup_content_dj_features">Análisis DJ (BPM, energía, tono…)</string>
+    <string name="backup_content_rule_playlists">Listas por reglas</string>
+    <string name="backup_content_translations">Traducciones de letras</string>
+    <string name="backup_content_blacklist">Carpetas excluidas (lista negra)</string>
+    <string name="backup_content_tags_note">Restaurar etiquetas reescribe los archivos de audio existentes; las pistas del baúl nunca se incluyen.</string>
+</resources>

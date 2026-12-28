@@ -45,6 +45,7 @@ import code.name.monkey.retromusic.extensions.isYouTubeDownloadAvailable
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
+import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -163,7 +164,9 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             val appContext = requireContext().applicationContext
             viewLifecycleOwner.lifecycleScope.launch {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { MetadataDiskCache(appContext).clear() }.isSuccess
+                    val metadataOk = runCatching { MetadataDiskCache(appContext).clear() }.isSuccess
+                    val coversOk = runCatching { CoverDiskCache(appContext).clear() }.isSuccess
+                    metadataOk && coversOk
                 }
                 showToast(if (ok) R.string.cache_clean_done else R.string.cache_clean_failed)
             }
