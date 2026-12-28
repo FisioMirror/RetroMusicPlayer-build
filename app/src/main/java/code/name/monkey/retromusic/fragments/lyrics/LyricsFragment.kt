@@ -437,7 +437,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 prefill = "es",
                 inputType = InputType.TYPE_CLASS_TEXT
             ) { _, text -> lang = text.toString() }
-            positiveButton(res = R.string.lyrics_action_translate) { _, _ ->
+            positiveButton(res = R.string.lyrics_action_translate) {
                 val translated = LyricsTranslator.translateLrc(currentLrc, lang)
                 editSyncedLyrics(lyrics = translated)
             }
@@ -467,7 +467,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 prefill = "0",
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
             ) { _, text -> offsetMs = text.toString().toLongOrNull() ?: 0L }
-            positiveButton(res = R.string.lyrics_action_adjust_offset) { _, _ ->
+            positiveButton(res = R.string.lyrics_action_adjust_offset) {
                 val adjusted = LrcOffsetAdjuster.applyOffset(currentLrc, offsetMs)
                 editSyncedLyrics(lyrics = adjusted)
             }

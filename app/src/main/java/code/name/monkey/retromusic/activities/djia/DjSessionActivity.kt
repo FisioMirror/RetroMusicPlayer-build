@@ -74,6 +74,8 @@ import code.name.monkey.retromusic.service.djia.BlockNarratorLlm
 import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.DjBlockNarrator
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
+import code.name.monkey.retromusic.service.djia.LearnedTasteWeights
+import code.name.monkey.retromusic.service.djia.LearnedWeight
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjNoteGenerator

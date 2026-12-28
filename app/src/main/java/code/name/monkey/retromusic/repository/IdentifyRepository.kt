@@ -17,10 +17,12 @@ package code.name.monkey.retromusic.repository
 import android.content.Context
 import android.util.LruCache
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.network.AcoustidReleaseGroup
 import code.name.monkey.retromusic.network.AcoustidService
 import code.name.monkey.retromusic.network.AuddService
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
+import code.name.monkey.retromusic.network.MbRelease
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.service.djia.MusicTextSimilarity
 import code.name.monkey.retromusic.service.identify.FingerprintService
@@ -283,7 +285,7 @@ class IdentifyRepository(
                 it.name ?: it.artist?.name
             }?.takeIf { it.isNotBlank() }
                 ?: bestRecording.artists?.firstOrNull()?.name,
-            album = bestReleaseTitle(bestRecording.releases)
+            album = bestReleaseTitleFromAcoustid(bestRecording.releaseGroups)
                 ?: bestReleaseTitle(enriched?.releases),
             genre = genre,
             year = year,
@@ -384,7 +386,7 @@ class IdentifyRepository(
                     mbid = recording.id,
                     title = recording.title,
                     artist = recording.artists?.firstOrNull()?.name,
-                    album = recording.releaseGroups?.firstOrNull()?.title,
+                    album = bestReleaseTitleFromAcoustid(recording.releaseGroups),
                     genre = null,
                     year = null,
                     score = score,
@@ -405,18 +407,32 @@ class IdentifyRepository(
         result
     }
 
-    /** A3: selecciona el mejor release/edición usando ReleaseGroupSelector en lugar de tomar el primero. */
-    private fun bestReleaseTitle(releases: List<code.name.monkey.retromusic.network.MusicBrainzService.MbRelease>?): String? {
+    /** A3: selecciona el mejor release de MusicBrainz (id, título, fecha) en lugar de tomar el primero. */
+    private fun bestReleaseTitle(releases: List<MbRelease>?): String? {
         if (releases.isNullOrEmpty()) return null
         val candidates = releases.map { r ->
+            val date = r.date.orEmpty()
             ReleaseGroupSelector.ReleaseInfo(
-                id = r.id ?: "",
-                title = r.title ?: "",
+                id = r.id.orEmpty(),
+                title = r.title.orEmpty(),
                 type = "",
-                year = r.date?.take(4)?.toIntOrNull() ?: 0,
+                year = date.take(4).toIntOrNull() ?: 0,
                 country = "",
                 isOfficial = true,
-                date = r.date ?: ""
+                date = date
+            )
+        }
+        return ReleaseGroupSelector.selectBestRelease(candidates)?.selected?.title
+    }
+
+    /** A3: selecciona el mejor release group de AcoustID (id, título, tipo) en lugar de tomar el primero. */
+    private fun bestReleaseTitleFromAcoustid(groups: List<AcoustidReleaseGroup>?): String? {
+        if (groups.isNullOrEmpty()) return null
+        val candidates = groups.map { g ->
+            ReleaseGroupSelector.ReleaseInfo(
+                id = g.id.orEmpty(),
+                title = g.title.orEmpty(),
+                type = g.type.orEmpty()
             )
         }
         return ReleaseGroupSelector.selectBestRelease(candidates)?.selected?.title
