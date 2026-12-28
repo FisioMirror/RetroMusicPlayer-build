@@ -1907,7 +1907,6 @@ class DjSessionActivity : AppCompatActivity() {
         featureScanJob?.cancel()
         enrichmentJob?.cancel()
         healthScanJob?.cancel()
-        ttsEngine.shutdown()
         DjAssistantContextStore.update {
             it.copy(
                 surface = DjSurface.HOME,

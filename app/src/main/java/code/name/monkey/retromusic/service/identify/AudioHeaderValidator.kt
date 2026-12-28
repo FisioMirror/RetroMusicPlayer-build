@@ -123,6 +123,12 @@ object AudioHeaderValidator {
                 return AudioFormat.MP3
             }
 
+            // AAC ADTS: 0xFF followed by 0xF0/0xF1/0xF8/0xF9 (syncword 0xFFF, layer=00).
+            // Debe chequearse ANTES que MP3 porque 0xF1 también matchea el patrón MP3 0xFx.
+            if (header.length >= 2 && b[0] == -1.toByte() && (b[1] and 0xF6.toByte()) == 0xF0.toByte()) {
+                return AudioFormat.AAC
+            }
+
             // MPEG audio frame sync: 0xFF 0xFx (x = E..F for MPEG-1 Layer III / Layer II / Layer I)
             if (header.length >= 2 && b[0] == -1.toByte() && (b[1] and 0xF0.toByte()) == 0xF0.toByte()) {
                 return AudioFormat.MP3
@@ -150,11 +156,6 @@ object AudioHeaderValidator {
                     b[6] == 'y'.code.toByte() && b[7] == 'p'.code.toByte()) {
                     return AudioFormat.M4A
                 }
-            }
-
-            // AAC ADTS: 0xFF 0xF1 (MPEG-4), 0xF9 (MPEG-2), 0xF5 (MPEG-1)
-            if (header.length >= 2 && b[0] == -1.toByte() && (b[1] and 0xFC.toByte()) == 0xF0.toByte()) {
-                return AudioFormat.AAC
             }
 
             return AudioFormat.UNKNOWN
