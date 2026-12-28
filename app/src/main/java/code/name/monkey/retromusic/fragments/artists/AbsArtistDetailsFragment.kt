@@ -224,7 +224,28 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
                     setColors(color)
                 }
             })
+        loadArtistBackground(artist)
         loadArtistLogo(artist)
+    }
+
+    /**
+     * A6: muestra el fondo difuminado del artista detrás del cover si está disponible
+     * (Fanart.tv fondos o TheAudioDB backgrounds). Oculto si no hay fondo o si la red
+     * está bloqueada o el artista incluye pistas del baúl.
+     */
+    private fun loadArtistBackground(artist: Artist) {
+        binding.artistBackground.isVisible = false
+        val ctx = context ?: return
+        if (!PreferenceUtil.isAllowedToDownloadMetadata(ctx)) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val background = withContext(Dispatchers.IO) {
+                if (artist.songs.any { it.isVaultContent(ctx) }) return@withContext null
+                runCatching { logoResolver.resolve(artist) }.getOrNull()
+            }
+            if (background.isNullOrBlank() || _binding == null) return@launch
+            binding.artistBackground.isVisible = true
+            Glide.with(ctx).load(background).into(binding.artistBackground)
+        }
     }
 
     /**
