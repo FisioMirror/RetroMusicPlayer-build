@@ -12,6 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.network.HttpClientProvider
 import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tasks.TaskHandle
@@ -27,7 +28,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
@@ -94,7 +94,7 @@ class YouTubeDownloadService : Service() {
     private val NOTIFICATION_ID = 2001
 
     /** Cliente HTTP para descargar el stream de audio (stream a archivo). */
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = HttpClientProvider.default.newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .withNetworkPolicy()

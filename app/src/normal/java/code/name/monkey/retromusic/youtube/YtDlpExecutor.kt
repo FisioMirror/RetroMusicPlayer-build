@@ -1,6 +1,8 @@
 package code.name.monkey.retromusic.youtube
 
 import android.content.Context
+import code.name.monkey.retromusic.network.HttpClientProvider
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
@@ -28,7 +30,8 @@ import java.util.concurrent.TimeUnit
  */
 class YtDlpExecutor(private val context: Context) {
 
-    private val client = okhttp3.OkHttpClient.Builder()
+    private val client = HttpClientProvider.default.newBuilder()
+        .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

@@ -1,13 +1,13 @@
 package code.name.monkey.retromusic.youtube
 
 import android.util.Log
+import code.name.monkey.retromusic.network.HttpClientProvider
 import code.name.monkey.retromusic.network.withNetworkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
@@ -78,7 +78,7 @@ data class YouTubeDownloadResult(
  * La descarga del stream de audio en sí se hace con OkHttp directo (stream a archivo),
  * no con NewPipe, para no cargar bodies grandes en memoria.
  */
-private val newPipeHttp = OkHttpClient.Builder()
+private val newPipeHttp = HttpClientProvider.default.newBuilder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .withNetworkPolicy()
