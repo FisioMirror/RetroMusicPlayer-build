@@ -32,4 +32,7 @@
     <string name="lyrics_import_error">No se pudo leer el archivo elegido.</string>
     <string name="lyrics_import_empty">El archivo no tiene letra con tiempos (LRC, LRC mejorado, Lyricsfile o TTML).</string>
     <string name="lyrics_import_success">Letra importada y guardada</string>
+
+    <string name="lyrics_action_share_verse">Compartir verso actual</string>
+    <string name="lyrics_share_empty">No hay una línea para compartir.</string>
 </resources>

@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.fragments.lyrics
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
@@ -89,6 +90,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     private lateinit var cacheFile: File
     private var syncedLyrics: String = ""
+    private var currentProgressMs: Long = 0L
     private lateinit var syncedFileUri: Uri
 
     private var lyricsType: LyricsType = LyricsType.NORMAL_LYRICS
@@ -162,6 +164,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     override fun onUpdateProgressViews(progress: Int, total: Int) {
+        currentProgressMs = progress.toLong()
         binding.lyricsView.updateTime(progress.toLong())
         binding.wordLyricsView.updateTime(progress.toLong())
     }
@@ -245,6 +248,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             R.id.action_lyrics_force_refresh -> loadRemoteLyrics(force = true)
             R.id.action_lyrics_translate -> translateLyrics()
             R.id.action_lyrics_adjust_offset -> adjustLyricsOffset()
+            R.id.action_lyrics_share_verse -> shareCurrentVerse()
             R.id.action_lyrics_import -> {
                 if (isVaultSong(song)) {
                     showVaultLyricsBlocked()
@@ -488,6 +492,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             binding.lyricsView.setLabel(getString(R.string.empty))
             return false
         }
+        syncedLyrics = lrcContent
         // B2: parsear a TimedLine y verificar si hay word sync
         val lines = LyricsFormats.parseAny(lrcContent)
         val hasWords = LyricsFormats.hasWordSync(lines)
@@ -537,6 +542,30 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             // loadLRCLyrics() ya configuró la visibilidad correcta (LrcView o WordLyricsView)
             LyricsType.SYNCED_LYRICS
         }
+    }
+
+    private fun shareCurrentVerse() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        val text = if (lyricsType == LyricsType.SYNCED_LYRICS) {
+            val lines = LyricsFormats.parseAny(syncedLyrics)
+            val current = lines.lastOrNull { it.startMs <= currentProgressMs } ?: lines.firstOrNull()
+            current?.text?.trim().orEmpty()
+        } else {
+            binding.normalLyrics.text.toString().trim()
+        }
+        if (text.isBlank()) {
+            showLyricsMessage(R.string.lyrics_share_empty)
+            return
+        }
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, song.title)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(share, getString(R.string.lyrics_action_share_verse)))
     }
 
     /** B6: traducir letra sincronizada preservando timestamps (LyricsTranslator). */
