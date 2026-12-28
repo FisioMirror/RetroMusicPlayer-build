@@ -1,51 +1,54 @@
-# PENDIENTES PARA EL 100 % — lista verificada contra el código
+# PENDIENTES PARA EL 100 % — lista reauditada contra el código
 
-**Rama verificada:** `vibe/dj-features-0cc467` @ `22db603` (28-dic-2026 03:3x UTC)
-**Autor:** Agente Lovable (auditoría; no cambia código)
-**Método:** cada punto se contrastó con `grep`/lectura del código en `app/src/main`, no sólo con la documentación. Donde la doc y el código discrepan, **manda el código**.
-**Actualización 28-dic 04:10 UTC (Agente Principal):** esta auditoría es una foto de `22db603`; entre las 03:45 y 04:00 UTC los agentes Lovable y el Agente Principal mergearon A1, A2/C6, B5, D1/J1/J2, E2/E3/E4/J6, F2/F4/N12 y el aislamiento del POC de YouTube (N2/N4/Y1). Se corrigen abajo sólo las filas verificadas contra el código actual (`bc4e13a`+): §0 CI, §4 F2/F4/N12/N14, §5 DJ-A2, §6 D1, §7 YouTube, §8 y §9. El resto de la tabla sigue siendo el diagnóstico de `22db603`.
+**Rama verificada:** `vibe/dj-features-0cc467` @ `714e788` (28-dic-2026)
+**Origen de esta reauditoría:** `ci-test-apk` @ `1109075`, corregida para `vibe`. No se porta `c1d570b` de `ci-test-apk`: cambiaba `@Synchronized` (válido en Kotlin) por `@JvmSynchronized`, que no existe. En `vibe`, `RulePlaylistStore` y `LyricsTranslationStore` usan `@Synchronized` válido.
+**Método:** cada fila se contrastó con archivos, clases, llamadores y tests reales en `app/src`, `app/src/normal`, `app/src/fdroid`, `app/src/test*` y Gradle. Donde la documentación anterior y el código discrepan, **manda el código**.
+**Estado de compilación:** no hay Gradle/kotlinc local y CI está pausado por decisión del usuario. “✅ código” significa **“existe y está cableado”**, no “compila” ni “probado en dispositivo”.
 
-**Actualización 28-dic 2026 (cierre previo al commit/CI, Agente Principal):** el árbol de trabajo suma un lote verificado sólo de forma estática (sin Gradle local; la compilación real la valida CI). Estado real de lo cerrado en esta pasada:
+Leyenda: ✅ hecho en código (falta CI/validar) · 🟡 parcial · ❌ no existe en código · 📱 sólo verificable en dispositivo · 🔒 bloqueado externamente · ⛔ descartado por decisión
 
-| Ítem | Estado | Qué hay en el código | Falta |
-|---|---|---|---|
-| Secretos de APIs | ✅ | 5 GitHub Actions Secrets cargados vía API en `FisioMirror/RetroMusicPlayer-build` (`RETRO_AUDD_TOKEN`, `RETRO_ACOUSTID_APP_KEY`, `RETRO_ACOUSTID_USER_KEY`, `RETRO_FANART_TV_API_KEY`, `RETRO_NVIDIA_API_KEY`); 2 de Spotify eliminados por no usarse. El workflow los inyecta como `BuildConfig.*_DEFAULT` (vacíos si no hay secreto). Fallback: la UI del usuario siempre manda si guardó un valor. Probadas: AudD OK, Fanart.tv 200, TheAudioDB 200, NVIDIA `qwen/qwen4-35b-a3b` OK; AcoustID acepta app key y la user key cargada (el test sintético sólo permite verificar validación de parámetros, no una huella real) | 🔒 OAuth Spotify/Deezer/Tidal/YouTube Music (requiere registrar app y flujo OAuth: N16) |
-| Binarios | ✅/🔒 | `fpcalc-android` subido a `1.0.2b` (JitPack, 4 ABI acotadas); YAMNet/MediaPipe 1.5.0 ya en dependencies | 🔒 Piper/Kokoro/Chromaprint Android oficiales no existen (DJ-V-A stingers, DJ-V-B TTS neuronal): documentado como bloqueo externo |
-| N14 «Qué sale del teléfono» | ✅ código | `NetworkOutgoingLog` (sólo host+propósito+contadores, sin tokens/rutas/queries), `NetworkPolicyInterceptor` con `logRequests`, `NetworkOutgoingActivity` + layout/strings, preferencia en Avanzado, test Robolectric | CI + 📱 |
-| A6 logos de artista | ✅ código | `ArtistImageResolver.resolveLogo`/`selectFanartLogo`/`selectAudioDbLogo`, `AbsArtistDetailsFragment.loadArtistLogo` (red y chequeo de baúl en IO), layout `fragment_artist_details.xml`, tests | CI + 📱 |
-| B2 importar letras | ✅ código | `LyricsFragment` con `OpenDocument`, botón en `menu_lyrics.xml`, parseo `LyricsFormats.parseAny/toLrc/hasWordSync`, validación `LrcValidator`, recarga en editores | CI + 📱 |
-| H3 letra lateral al renombrar | ✅ código | `RenameService.renameLyricSidecars` mueve `.lrc`/`.LRC` hermanos sin pisar; test `RenameServiceSidecarTest` | CI + 📱 |
-| A2 descartes (UI) | ✅ código | `DismissedSongsDialog` abierto desde Avanzado (`dismissed_songs_open`), fila en `pref_advanced.xml` | CI + 📱 |
-| DJ-D2/N1 salud con score | ✅ código | `LibraryHealthAnalyzer` arma `HealthFlagsCollection`/`healthScore`; `LibraryHealthActivity` muestra score y canciones con problemas | CI + 📱 |
-| Búsqueda por voz (Auto/Assistant) | ✅ código | `MediaSessionCallback.onPlayFromSearch` con `VoiceSearchQuery.parse` + `VoiceSearchRanker`, foco estructurado (artista/álbum/género/playlist) y texto libre, shuffle y tope 50 | CI + 📱 |
-| C1 AcoustID error 21 | ✅ código | `IdentifyRepository.acoustidErrorMessage` + string `identify_acoustid_user_key_required` | CI + 📱 |
-| DJ-META-AI NVIDIA | ✅ código | modelo actualizado a `qwen/qwen4-35b-a3b`, timeouts 65/80 s, key default por BuildConfig y `clear()` con `KEY_DEFAULT_DISABLED` | CI + 📱 |
-| B3 candidatas LRCLIB | 🟡 código | `LyricsFragment.showCandidatePicker` y `menu_lyrics.xml` ya existen en la rama (verificado); falta UI de filtro por duración y "forzar refresco" explícitos | CI + 📱 |
-
-**Sigue pendiente de implementación (no está en este lote; no se declara hecho):** B3 filtros/forzar refresco; A5 elección manual entre portadas candidatas; C2 confianza visible YAMNet/voz-instrumental/CPU/retry; DJ-PACK Range/Wi-Fi/rollback; DJ-A1 marcadores reales; AmbientSceneController cableado; G2 notificación custom; G6/N10 pedidos libres; E1 scrobble de otras apps; F2 crypto-erase/rotación; I5 TTL de portadas; K1-K3 validación de cabecera; N13/UX1 TaskCenter; N16 Spotify OAuth/escritura; accesibilidad del resto de layouts (~129 layouts sin contentDescription); E5/J6 tests; DJ-V-A/DJ-V-B. DJ-V-STT offline parcialmente (EXTRA_PREFER_OFFLINE añadido a DjSessionActivity, depende de datos de reconocimiento offline del dispositivo).
-**Bloqueado externamente:** OAuth de streaming (requiere app registrada por el usuario y flujo OAuth); binarios Android oficiales de Piper/Kokoro/Chromaprint (TTS neuronal/stingers); validación en dispositivo (T10) hasta CI verde + APK.
-
-Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no existe en código · 📱 sólo verificable en dispositivo · 🔒 bloqueado por algo externo (key, OAuth, binarios)
-
-> Nada de esto está compilado ni probado en dispositivo todavía. "✅" significa "el código existe", no "funciona".
+> **Nota:** esta versión reemplaza la foto de `22db603`. Varias filas viejas (A1, A2, A5, A6, A9, B1, B3, B4, C2, C5, C6, D1, E1–E4, F2, G6/N10, I5, N14, DJ-A1, DJ-PACK, DJ-B1, DJ-D2) ya no reflejaban el código.
 
 ---
 
-## 0. Contradicciones documentales — resueltas leyendo el código
+## 0. Bloqueantes de compilación y bugs críticos (prioridad 0)
 
-| Tema | Doc decía | Código dice | Veredicto |
+| # | Problema | Evidencia | Qué rompe |
 |---|---|---|---|
-| A2 «Descartar» persistente | sí / no | `PreferenceUtil.dismissedSongIds` (L991) persistido; lo usan `TasteProfile` y `NowPlayingInsightDialog` | ✅ persiste. Falta: UI para ver/deshacer descartes |
-| AmbientSceneController (C3) | "completo" (COORD #9) | `CrossFadePlayer.ambientVolumeFactor` existe, pero **nadie lo asigna** y `AmbientSceneController(` **no se instancia en ningún lado** | ❌ **no cableado**. El tablero T9 está mal |
-| DJ-A1 marcadores de silencio | "completo" (COORD #8) | `crossFade()` lee `CrossFadeMarkerSource.markers`, pero **`setMarkers()` no se llama en ningún sitio** → siempre `null` | 🟡 el plan adaptativo corre **sin marcadores reales**. El tablero T8 está mal |
-| A4 ReplayGain/key/copyright en lote | implementado / pendiente | `BatchTagEditorActivity` L345-358 escribe KEY, COPYRIGHT, REPLAYGAIN_*; `TagWriter` maneja TXXX | ✅ en código; falta validar MP4/WAV 📱 |
-| A6 Fanart/TheAudioDB | verificado / falta UI | `ArtistImageLoader` usa ambos para la **foto** de artista; los modelos traen `artistbackground`/`hdmusiclogo` pero **ninguna pantalla los usa** | 🟡 thumbnail sí; fondos y logos ❌ |
-| C5 bandeja persistente | sí / no | `PendingTagQueueRepository` persiste (JSON, tope, excluye baúl) | ✅ persiste; **sin reintento/backoff** |
-| N6/N7 | aplicado / no | `loudnessGain()` en `CrossFadePlayer` (L167, 323, 490); `SleepTimerController` con fundido | ✅ en código; 📱 validar oído |
-| F4 PIN/`FLAG_SECURE` | verificado / pendiente | `VaultLock.kt` + `VaultScreenSecurity` (`shouldSecure`/`apply`) en `AbsMusicServiceActivity` (`onResume`/`onServiceConnected`/`onPlayingMetaChanged`) y `VaultPickerFragment` conserva `FLAG_SECURE` al salir si suena una pista del baúl (`bed76e2`) | ✅ en código; 📱 falta validar en dispositivo |
-| StagingAssetDraft | existe / no existe | `service/staging/StagingAssetDraft.kt` existe | ✅ existe; actualizar la matriz 09 |
-| N14 corte global | no hay / hay | `NetworkPolicy` usado por 19 clientes HTTP | ✅ (ya reconciliado por Vibe en 11-online) |
-| CI | run `in_progress` / no checks | `.github/workflows/build-apk.yml` **sí existe** y es el workflow real (`workflow_dispatch` en cualquier rama + push a `dev`): corre `assembleNormalDebug`, `testNormalDebugUnitTest` y desde 28-dic también `assembleFdroidDebug` (aislamiento N4). `android.yml` sigue escuchando sólo push/PR a `dev` | el "no checks reported" aplica a `android.yml`; para la rama de trabajo hay que hacer `workflow_dispatch` (o push a `dev`). Los últimos runs fallaban en `compileNormalDebugUnitTestKotlin` por `ImportAssistantTest.kt` (Robolectric 4.16), corregido en `9aa2e12` |
+| 1 | `TaskCenter`/`TaskHandle` incompletos y API incompatible | `service/tasks/TaskCenter.kt`: sólo hay `TaskCenter`, `TaskStatus`, `TaskId`, `enqueue/enqueueBlocking/status/cancel/cancelAll/purgeCompleted/runNow`. Faltan `TaskHandle`, `TaskKind`, `TaskInfo`, `TaskState`, `TaskCenter.start`, `TaskCenter.tasks`, `clearFinished`, `togglePause`, `remove`. `all()/active()/pending()` exponen `TaskEntry`, que es `private` (error de visibilidad). `processQueue()` lanza un job vacío: no ejecuta el bloque y nunca marca `COMPLETED`/`FAILED` | `TaskCenterActivity`, `SongTagEditorActivity` (C2), `DjIaSettingsFragment` (modelos/DJ-PACK), `YouTubeDownloadService` (N2), `AudioTagService`/`AudioModelDownloader`/`LlmPackManager` (importan `TaskHandle`), `TaskCenterTest` |
+| 2 | Entorno de escena ambiental (C3) no compila | Tipos duplicados (`AudioScene`, `SceneAnalysis`, `VolumeMapping`, `SceneConfig`, `SceneVolumePolicy`) en `AudioScene.kt` y `SceneVolumePolicy.kt`; `object AmbientSceneRuntime` duplicado en `AmbientSceneController.kt` L164-187 y `AmbientSceneRuntime.kt` L26-122; `MainModule.kt:108` y `AmbientSceneRuntime.kt:99` llaman `AmbientSceneController(ctx)` con 1 argumento (constructor exige `context, detector, policy`); `AmbientSceneRuntime.kt:103` llama `ctrl.applyAnalysis(analysis, config)`, inexistente | Todo `service/scene` y **C3** |
+| 3 | Test de AAC falla | `service/identify/AudioHeaderValidator.kt`: el chequeo MP3 (`0xFF 0xFx`, L126) va antes que AAC ADTS (`0xFF 0xF1`, L155); `AudioHeaderValidatorTest.detectaAacAdts` envía `FF F1` y espera AAC | `AudioHeaderValidatorTest` (identify) |
+| 4 | TTS singleton queda muerto tras la sesión DJ | `DjSessionActivity:173` inyecta `TtsEngine`; `onDestroy()` L1910 llama `ttsEngine.shutdown()` sobre el singleton de `AndroidTtsEngine`; `isReady` sigue `true` y no se reinicializa | DJ-V-B / voz del DJ tras salir de una sesión |
+
+---
+
+## 0.bis Contradicciones documentales — resueltas leyendo el código
+
+| Tema | La doc vieja decía | El código dice hoy | Veredicto |
+|---|---|---|---|
+| A1 limpieza | ❌ | `TitleCleanEngine`, `TitleCleanRules`, diálogo y prefs cableados | ✅ código |
+| A2/C6 score | ❌ | `MatchConfidence` + prefs + UI + `MatchSignalsFactory` cableados | ✅ código |
+| A2 descartes | sin UI | `DismissedSongsDialog` en Avanzado + persistencia | ✅ código |
+| A9 previews | ❌ | `previewCleanTitles`/diff con undo | ✅ código |
+| B1/B3/B4 | 🟡/❌ | calidad, candidatas ±10 s + forzar refresco, desfase global | ✅ código (B4 sin tap por línea) |
+| B6 traducción | “la clase no existe” | `LyricsTranslator` + `LyricsTranslationStore` + acción + caché; motor real ausente (`PassthroughEngine`) | 🟡 (falta motor real; el store compila con `@Synchronized`) |
+| Stores G4/G7 | (en `ci-test-apk` eran bloqueante por `@JvmSynchronized`) | En `vibe`, `RulePlaylistStore` y `LyricsTranslationStore` usan `@Synchronized` | ✅ sin bloqueo de anotación en esta rama |
+| C2 YAMNet | faltan voz/CPU/retry | `voiceScore`, `instrumental`, CPU forzada, reintento con `.part`/SHA-256 y UI | ✅ lógica; **no compila por TaskCenter** |
+| C5 bandeja | sin reintento/backoff | `PendingTagRetryPolicy` ±3 s + backoff 60 s→30 min + rank; cola persistente y UI | 🟡 (✅ manual, ❌ automático) |
+| C6 artista erróneo | ❌ | `ArtistMismatch*` cableado + heurísticas locales | ✅ código |
+| DJ-A1 marcadores | “siempre null” | `CrossfadeMarkerStore.ensure/planMarkers` en `CrossFadePlayer` y `DjSessionActivity` | ✅ código |
+| C3 controller | “no cableado” | Cableado en `MusicService` (L337/401/1294), `CrossFadePlayer` y `DjIaSettingsFragment` | 🟡 cableado pero **no compila** |
+| DJ-PACK | sin Range/Wi-Fi/rollback | Range/206/416, `.part`, rollback `.bak`, Wi-Fi-only default y gate | ✅ código |
+| DJ-LLM | “interfaz no existe” | `LlmEngine` + `MockEngine` existen; `LlmDjAdapter` no usa la interfaz | 🟡 |
+| DJ-B1/B2 | no se puede guardar | `SmartMixPlaylistBuilder` + guardado como playlist | 🟡 (falta compartir) |
+| DJ-D2/N1 | ❌ | `HealthFlags`, score, `LibraryHealthActivity`, `HealthIssueActionPlanner` | ✅ código |
+| D1/E2/E3/E4 | ❌ | `origin` en Room v30; `onNowPlaying`, `sendLove`, motivo/reintento | ✅ código |
+| F2 crypto-erase/rotación | ❌ | `rotateKey`/`cryptoErase` + UI en `VaultPickerFragment` | ✅ código |
+| N14 pantalla de red | 🟡 | `NetworkOutgoingLog`/Activity/Interceptor + test | ✅ código |
+| I5 caché de portadas | 🟡 | `CoverDiskCache` inyectado en `CoverArtService`, purga al arrancar y limpieza | ✅ código |
+| G6/N10 pedidos libres | ❌ | `DjFreeTextParser` cableado en `DjSessionActivity` | ✅ código |
+| H3 `.lrc` | “no mueve el .lrc” | `renameLyricSidecars` mueve `.lrc`/`.LRC`; último patrón precargado | 🟡 (faltan favoritos y undo) |
+| Accesibilidad | ~129 layouts sin revisar | 188 layouts, 166 sin `contentDescription` | 🟡 medido |
 
 ---
 
@@ -53,148 +56,157 @@ Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no ex
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| A1 limpieza configurable | ❌ | `TitleCleaner` tiene 3 regex fijas; no hay Nightcore/8D/Slowed+Reverb/Remastered ni reglas por usuario ni excepciones |
-| A2/C6 score multi-señal | ❌ | no hay score combinado ni umbral ajustable visible |
-| A2 descartes | ✅ | ver §0. Falta lista "descartados" con deshacer |
-| A3 release/edición | 🟡 | `IdentifyRepository`/`AcoustidService` tocan release groups; no hay selector de edición ni año original vs reedición ni fallback Deezer/iTunes de año |
-| A4 editor avanzado | ✅/📱 | campos en individual y lote; validar MP4/WAV |
-| A4 fork jaudiotagger | ❌ | evaluación pendiente (licencia LGPL) |
-| A5 portada | 🟡 | `CoverArtService` tiene `front-1200`; `AudioFileCoverUtils` lee `folder.jpg`; **sin** resolución mínima configurable ni elección manual entre candidatas |
-| A6 | 🟡 | ver §0 |
-| A7 export/import tags | 🟡 | sólo hay entrada en `OtherSettingsFragment`; falta formato, import y migración |
-| A8 SAF | ✅/📱 | validar Android 10-15 |
-| A9 previews antes de escribir | ❌ | |
-| H3 renombrado | 🟡 | `RenameService` existe; sin patrones favoritos, sin undo, **no mueve el `.lrc`** |
+| A1 limpieza configurable | ✅ código | `TitleCleanEngine`, `TitleCleanRules`, `TitleCleanRulesDialog`, `TagCleanPrefs`; cableado en `BatchTagEditorActivity`; tests `TitleCleanEngineTest`, `TitleCleanerTest`. Falta CI/📱 |
+| A2/C6 score multi-señal | ✅ código | `MatchConfidence`, `MatchConfidencePrefs`, `ConfidenceUi`, `MatchSignalsFactory`; cableado en `SongTagEditorActivity` y `TagAutomationActivity`. Falta CI/📱 |
+| A2 descartes | ✅ código | `DismissedSongsDialog` abierto desde Avanzado; `PreferenceUtil.dismissedSongIds` persistido; usado por `TasteProfile` y `NowPlayingInsightDialog` |
+| A3 release/edición | 🟡 | `ReleaseGroupSelector` (`selectBestRelease`, `originalYear`, `filterReleases`, `isReissueOf`) sólo se usa en `IdentifyRepository` para el título de álbum; **falta selector manual de edición y UI de año original vs reedición** |
+| A4 editor avanzado (lote) | ✅/📱 | `BatchTagEditorActivity` escribe KEY, COPYRIGHT, REPLAYGAIN_* (TXXX); `jaudiotagger` en `build.gradle.kts`; validar MP4/WAV en dispositivo |
+| A4 fork jaudiotagger | 🟡 | Evaluación completa en `docs/PLAN_BC_FUNCIONES_DIFICILES.md` (`jaudiotagger-kt`, KTagLib/Kyant0-taglib, interfaz `TagStore`, LGPL); falta decidir/migrar |
+| A5 portada | 🟡 | Candidatas y selección manual sí (`CoverArtService.findCoverCandidates`, `SongTagEditorActivity`); `caaUrl` acepta resolución; **falta preferencia de resolución mínima configurable** |
+| A6 logos y fondos | 🟡 | Logos sí (`ArtistImageResolver.resolveLogo/selectFanartLogo/selectAudioDbLogo`, `AbsArtistDetailsFragment.loadArtistLogo`); los fondos se consultan (`artistBackground`/`hdmusiclogo`) pero **ninguna pantalla los muestra** |
+| A7 export/import de tags | ✅ código | `TagBackupRepository` (exportar URI/archivo, importar, preview, restaurar, undo) cableado en `MainModule`, `TagAutomationActivity`, `OtherSettingsFragment`, `BackupHelper`; test `TagBackupTest` |
+| A8 SAF | ✅/📱 | Edición por SAF + `MediaStore.createWriteRequest` en `AbsTagEditorActivity`; `SAFGuideActivity`; validar Android 10-15 |
+| A9 previews | ✅ código | `previewCleanTitles()` y diálogo diff antes/después con undo en `BatchTagEditorActivity` |
+| H3 renombrado | 🟡 | `RenameService.renameLyricSidecars` mueve `.lrc`/`.LRC`; `renameLastPattern` precarga el último patrón; test de sidecars; **faltan patrones favoritos múltiples y undo** |
+
+---
 
 ## 2. Letras y traducción
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| B1 | 🟡 | sin aviso de letra corta o basura |
-| B2 word-level/TTML | 🟡 | sólo referencias en `LrclibService`/`MetadataRepository`; sin render palabra a palabra, sin guardar `.lrc` junto al audio |
-| B3 LRCLIB | 🟡 | `Lrclib-App-Id` y `/api/v2` presentes; **sin** comparador manual de candidatas, filtro por duración visible, fuente mostrada ni "forzar refresco" |
-| B4 tap para sincronizar | ❌ | no existe editor LRC ni desfase global |
-| B5 pestaña traducción | ❌ | |
-| B6 `LyricsTranslator` | ❌ | la clase no existe (el modelo Qwen sí está) |
-| N5 romanización/compartir verso | ❌ | |
+| B1 calidad de letra | ✅ código | `LyricsQuality` + aviso en `LyricsFragment` L460-473 |
+| B2 word-level/TTML | 🟡 | `LyricsFormats` parsea LRC/Enhanced/TTML/Lyricsfile con `TimedWord`, `hasWordSync`, `toLrc(withWords)`; `LyricsFragment` importa y guarda; búsqueda remota usa word sync; **falta render visual palabra a palabra** (ningún view consume `.words`) |
+| B3 LRCLIB | ✅ código | `showCandidatePicker` L592, filtro ±10 s (`CANDIDATE_DURATION_FILTER_SEC=10.0`), toggle `strictDuration`, acción `action_lyrics_force_refresh` → `loadRemoteLyrics(force=true)` L244 |
+| B4 desfase | 🟡 | `LrcOffsetAdjuster` cableado en `LyricsFragment` L562-585 (diálogo de desfase global); **falta editor tap-para-sincronizar por línea** |
+| B5 letras remotas | ✅ código | LRCLIB/NetEase, `LyricsRemoteSearch`, `strings_b5.xml`, acción remota. Si B5 se interpreta como “pestaña de traducción”, esa pestaña ❌ no existe; la traducción se dispara desde `menu_lyrics` (`action_lyrics_translate`) |
+| B6 traducción | 🟡 | `LyricsTranslator`, `LyricsTranslationStore`, acción y caché; motor por defecto `PassthroughEngine` (devuelve original) y **no hay motor real inyectado** (LLM no conectado). El store usa `@Synchronized` (válido en esta rama). |
+| N5 romanización/compartir verso | 🟡 | `RomanizationHelper` + `mergeRomanization` en `LyricsFragment` L710-744 y `romalrc` de NetEase; **falta compartir verso** |
+
+---
 
 ## 3. Identificación y duplicados
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| C1 AudD/AcoustID | 🟡🔒 | user key soportada; **sin manejo del error 21**, sin caché Room de huellas/MBID (sólo en `DuplicateScanRepository`), sin cola con backoff |
-| C1 diagnóstico ABI `fpcalc` | ❌📱 | |
-| C2 YAMNet | 🟡 | integrado; falta confianza visible, etiqueta voz/instrumental, fallback CPU, reintento de descarga |
-| C3 reconocer entorno | 🟡 | `AmbientSceneDetector` con `RECORD_AUDIO`; **controller no cableado** (§0); sin `AudioPlaybackCapture`; sin acciones "buscar en biblioteca / lista de deseos" |
-| C4 duplicados | 🟡 | Hamming + clusters existen; falta comparar bitrate/calidad y acciones de grupo |
-| C5 bandeja | 🟡 | persiste; sin reintento ±3 s ni backoff |
-| C6 heurísticas sin match | ❌ | |
-| DJ-META-AI NVIDIA | 🟡🔒 | `NvidiaAiKeyProvider` y asistente existen; falta key y prueba |
+| C1 AudD/AcoustID | 🟡/🔒 | `HttpRateLimiter.withRetryOnRateLimit`; error 21 (`ACOUSTID_ERROR_USER_KEY_REQUIRED`) con string; `FingerprintService.lastError()` se propaga a `IdentifyResult.error` y a la UI; diagnóstico de ABI como mensaje visible. **Falta caché Room persistente de huellas/MBID y cola/backoff propio del identify** (hoy `LruCache` en memoria + cola de no-matches). Depende de claves externas |
+| C2 YAMNet | ✅ lógica / 🟡 compilación | `voiceScore`/`instrumental`, `Delegate.CPU` forzado, retry de descarga (`.part`, tamaño+SHA-256, rename atómico), UI voz/instrumental/confianza en `SongTagEditorActivity` L1253-1260. **No compila** por `TaskCenter.start`/`TaskHandle` en `SongTagEditorActivity` y `DjIaSettingsFragment` |
+| C3 reconocer entorno | 🟡/❌ | `AmbientSceneRuntime.attach/detach/onPlayStateChanged` en `MusicService` L337/401/1294; `CrossFadePlayer.ambientVolumeFactor`; `DjIaSettingsFragment.reevaluate()`. **No compila** por el bloqueante 2; **no hay `AudioPlaybackCapture` ni acciones “buscar en biblioteca / lista de deseos”** |
+| C4 duplicados | 🟡 | Huellas/Hamming, bitrate (`bitrateKbps`), clusters, `TrackIdentity`/`CanonicalWorkEntry` y `audioClustersForSongs` existen; `DuplicateScanActivity` sólo permite elegir referencia (`showReferencePicker`/`selectRepresentative`); **faltan acciones de grupo (borrar/fusionar)** |
+| C5 bandeja de pendientes | 🟡 (manual ✅ / auto ❌) | `PendingTagRetryPolicy` con `DURATION_TOLERANCE_SECONDS=3`, backoff exponencial 60 s→30 min y `rank`; `PendingTagQueueRepository` persiste `attemptCount`/`nextAttemptAt`; UI de espera y reintento en `AudioIdentifyActivity`. **Falta reintento automático en segundo plano**: `dueSnapshot()` no tiene llamadores y no hay WorkManager |
+| C6 artista erróneo | ✅ código | `ArtistMismatchScanRepository`, `ArtistMismatchActivity`, `ArtistMismatchBatch`, `ArtistMismatchDismissStore` cableados en `MainModule:309` y `AudioIdentifyActivity:104`; heurísticas locales además de AcoustID; validar umbrales/📱 |
+| DJ-META-AI NVIDIA | ✅ código | Modelo `qwen/qwen4-35b-a3b`, timeouts 65/80 s, key default por `BuildConfig`, `clear()`; validar CI/📱 |
+
+---
 
 ## 4. Baúl, privacidad y red
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| F1/J7 mover al baúl | 🟡 | `MoveToVaultDialog` + `deleteOriginal` existen; verificar que borre **sólo** tras SHA-256 📱 |
-| F2 limpieza `vault-playback` | ✅/📱 | `App.onCreate()` lanza `VaultCryptoStore.clearPlaybackCache(this)` en IO (`bed76e2`); test en `VaultCryptoStorePathTest`. Falta validar en dispositivo |
-| F2 crypto-erase/rotación | ❌ | |
-| F3/F4 | ✅/📱 | `VaultScreenSecurity` en `AbsMusicServiceActivity` (`onResume`/`onServiceConnected`/`onPlayingMetaChanged`) + `VaultPickerFragment.onDestroyView` conserva `FLAG_SECURE` si sigue sonando el baúl; tests `VaultScreenSecurityTest` (`bed76e2`). Falta validar 📱 y letras/"¿Por qué suena?" si aplica |
-| F6 | ✅/📱 | `VaultBackupRepository` existe; doc de riesgo de desinstalación pendiente |
-| N12 fugas | ✅ en código/🟡📱 | `onPlayingMetaChanged` + `RoomRepository` no escriben pistas del baúl en historial/playcount; `HistoryDao`/`PlayCountDao` filtran filas legacy con `VAULT_ID_BASE` (`bed76e2`); test `VaultHistoryPrivacyTest`. Falta prueba real y caché binaria de Glide |
-| N14 pantalla "qué sale del teléfono" | 🟡 | el switch `network_metadata_enabled` **sí tiene UI** en `res/xml/pref_advanced.xml` + `OtherSettingsFragment.kt` ("Conexiones en línea") y `NetworkPolicy` bloquea clientes HTTP; **falta** el registro/pantalla de salidas ("qué sale del teléfono") |
-| I5 caché binaria con TTL | 🟡 | `MetadataDiskCache` sí; portadas no |
+| F1/J7 mover al baúl | ✅/📱 | `VaultRepository.addToVault` copia, verifica SHA-256 antes de borrar (`deleteOriginal`, `verifyAndDeleteOriginal`, `findBySha256`); validar en dispositivo |
+| F2 limpieza `vault-playback` | ✅/📱 | `App.onCreate()` llama `VaultCryptoStore.clearPlaybackCache` en IO; test `VaultCryptoStorePathTest`; validar 📱 |
+| F2 crypto-erase/rotación | ✅/📱 | `rotateKey`/`cryptoErase` + diálogos de confirmación en `VaultPickerFragment` L410-464; validar 📱. (StreamingAead sin copia en claro queda como mejora futura) |
+| F3/F4 PIN/`FLAG_SECURE` | ✅/📱 | `VaultScreenSecurity` en `AbsMusicServiceActivity` (`onResume`/`onServiceConnected`/`onPlayingMetaChanged`) y `VaultPickerFragment`; `NowPlayingInsightDialog` verifica pista del baúl; tests `VaultScreenSecurityTest`; falta validar letras/“por qué suena” y 📱 |
+| F6 backup `.rmvault` | 🟡 | `VaultBackupRepository` y exportación desde `VaultPickerFragment` (`.rmvault`, PBKDF2+AES-GCM); **falta aviso visible/documentación de que desinstalar borra `filesDir`** |
+| N12 fugas | ✅/🟡 | `onPlayingMetaChanged` + `RoomRepository` no escriben pistas del baúl; `HistoryDao`/`PlayCountDao` filtran filas legacy con `VAULT_ID_BASE`; `RetroGlideExtension` usa placeholder para baúl; `VaultPresentationPolicy` en `MusicService`; test `VaultHistoryPrivacyTest`; falta prueba real y verificar caché binaria de Glide |
+| N14 “Qué sale del teléfono” | ✅ código | `NetworkOutgoingLog`, `NetworkPolicyInterceptor`, `NetworkOutgoingActivity`, preferencia en Avanzado, test Robolectric; validar CI/📱 |
+| I5 caché de portadas con TTL | ✅ código | `CoverDiskCache` inyectado en `CoverArtService` vía Koin (`MainModule:101`), `purgeExpired()` en `App.onCreate`, limpieza manual en `OtherSettingsFragment`; validar |
 
-## 5. Reproductor, audio y DJ IA
+---
+
+## 5. Reproductor, audio, UI y DJ IA
+
+### 5.1 Reproductor, audio y UI
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| G2 notificación custom | ✅/📱 | `PlayingNotification.kt` con `RemoteViews` custom (collapsed/expanded), clicks, `action_quit`, `setAlbumArtImage`, IDs verificados en layouts base y v31. Pendiente: validar en dispositivo. |
-| G4 playlists por reglas | ✅/📱 | `RulePlaylist` (model), `RulePlaylistEngine` (filtro/orden/límite puro), `RulePlaylistStore` (SharedPreferences JSON, IDs negativos), `RulePlaylistEditorActivity`, `PlaylistsFragment` (fusiona Room+reglas, menú editar/eliminar), `DetailListFragment` (rama RULE_PLAYLIST), nav arg `rule_playlist_id`, `HomeSection.RULE_PLAYLIST=11`, `EXTRA_RULE_PLAYLIST_ID`, `ids.xml`+`menu_item_rule_playlist.xml`+`strings_rule_playlists.xml`, Koin + manifest registrados. Test JVM `RulePlaylistEngineTest`. Pendiente: validar en CI y dispositivo. |
-| G6 «Pon algo tranquilo» ↔ N10 | ❌ | depende de N10 |
-| G7/G8 backup ampliado | ✅/📱 | `BackupContent` ampliado (TAGS, DJ_FEATURES, RULE_PLAYLISTS, TRANSLATIONS, BLACKLIST). `BackupHelper.getDataZipItems`/`restoreDataEntry` para ZIP `data/`. `TagBackupRepository.exportToFile`/`importFromText` (Regla 8: sin baúl). `BackupDataCodec` (features, rutas, reglas, traducciones, blacklist). `LyricsTranslationStore` (caché persistente de traducciones). `RestoreActivity` con 9 checkboxes + `strings_backup_extra.xml`. Test JVM `BackupDataCodecTest`. Pendiente: validar en CI y dispositivo. |
-| DJ-A1 | ✅/📱 | `CrossfadeMarkerStore.kt` carga marcadores de Room o los analiza en segundo plano (SilenceDetector, 30s cabeza/cola). `CrossFadePlayer.crossFade()` ya llama a `CrossfadeMarkerStore.ensure()` y usa `planMarkers()`. `CrossFadeMarkerSource.markers` se consume y limpia automáticamente. Pendiente: validar en dispositivo. |
-| AmbientSceneController (C3) | ✅/📱 | `AmbientSceneController.kt` + `AmbientSceneRuntime` + `AudioScene.kt` (enums, SceneAnalysis, VolumeMapping, SceneConfig, SceneVolumePolicy). Koin `single` registrado en MainModule. `AmbientSceneRuntime.attach()` llamado desde MusicService.onCreate(). `CrossFadePlayer.ambientVolumeFactor` ya existe y se actualiza. Opt-in `sceneAmbientEnabled` default OFF. Pendiente: validar en dispositivo. |
-| DJ-A2 | 🟡 | `analyzer_version` **ya existe** (`RoomMigrations.kt` L182 y entidad de features, Room v30); falta verificar que el análisis lo escriba/lean los consumidores |
-| DJ-PACK | 🟡 | SHA-256 sí; **sin reanudar descarga (Range), sin sólo-Wi-Fi, sin rollback** |
-| DJ-LLM `LlmEngine` | ❌ | la interfaz no existe |
-| DJ-B1/B2 | 🟡 | "Más como esta" sólo en `NowPlayingInsightDialog`; **no se puede guardar Smart Mix como playlist** |
-| DJ-B3/B4 embeddings | ❌ | sin embeddings; `EnergyBpmAntiFatigue`/`SmartMixGenerator`/`DjBlockCurator` son helpers puros sin usar (decisión documentada por Vibe) |
-| DJ-B5/B6 | 📱 | |
-| DJ-D1/N8 pesos aprendidos | ❌ | no hay persistencia de pesos |
-| DJ-D2/N1 `healthFlags` | ❌ | |
-| DJ-D4 cápsula | 🟡 | `playlists` se exporta con nota "vacía en esta versión"; `beforeAfter` igual |
-| DJ-V-A stingers | ❌ | |
-| DJ-V-B TTS neuronal | ❌🔒 | |
-| DJ-V-STT offline | 🟡/📱 | `RecognizerIntent.EXTRA_PREFER_OFFLINE=true` añadido a `DjSessionActivity.launchVoiceRecognizer()` (API 23+, minSdk 24 OK). Depende de que el dispositivo tenga datos de reconocimiento de voz offline instalados. Pendiente: validar en dispositivo. |
-| N10 pedidos libres | ❌ | no hay parser en esta rama (mi trabajo previo se perdió sin subir) |
-| N11 | ✅/📱 | `NowPlayingInsightDialog` abierto desde `AbsPlayerFragment` |
-| UX1 bandeja de actividad | 🟡 | |
-| Accesibilidad | 🟡 | `strings_accessibility.xml` ampliado (24 strings: play/pause/siguiente/anterior/aleatorio/repetir/favoritos/menú/buscar/ajustes/agregar/eliminar/editar/atrás/cerrar/guardar/cancelar/seleccionar/deseleccionar/volumen/progreso/letras/lista). Notificaciones, widgets y reproductor ya tienen `contentDescription` (trabajo previo de Vibe). ~129 layouts restantes sin revisar. Pendiente: auditoría 48 dp y reducción de movimiento global. |
+| G1–G3 base | ✅ base | Media3, cola, foco, notificación, Android Auto y widgets existentes; validar 📱 |
+| G2 notificación custom | ✅/📱 | `service/notification/PlayingNotification.kt` con `RemoteViews` collapsed/expanded y `setCustomContentView`/`setCustomBigContentView`; validar 📱 |
+| G4 playlists por reglas | ✅ código/tests | `RulePlaylist`, `RulePlaylistEngine`, `RulePlaylistStore`, `RulePlaylistEditorActivity`, integración en `PlaylistsFragment`/`DetailListFragment`/nav/Koin/manifest; test `RulePlaylistEngineTest`. Usa `@Synchronized` (válido); sin bloqueo por anotación en esta rama |
+| G5 ecualizador interno | ⛔ | Descartado por decisión del usuario (23-dic); no es pendiente |
+| G6/N10 pedidos libres | ✅/📱 | `DjFreeTextParser` (duración, mood, género, época, BPM) cableado en `DjSessionActivity.applyTypedDjCommand` L1339; validar 📱 |
+| G7/G8 backup ampliado | ✅ código/tests | `BackupContent`, `BackupHelper`, `BackupDataCodec`, `LyricsTranslationStore`, `RestoreActivity`; test `BackupDataCodecTest`. Usa `@Synchronized` (válido); sin bloqueo por anotación en esta rama |
+| N6 normalización | ✅/📱 | `loudnessGain()` aplicado en `CrossFadePlayer` (volumen, fade in/out y restore); validar de oído |
+| N7 temporizador y velocidad | ✅/📱 | `SleepTimerController` con fundido + `SleepTimerDialog`; velocidad/tono en `CrossFadePlayer`/`RetroExoPlayer` (`PlaybackParams`/`PlaybackParameters`); validar 📱 |
+| Búsqueda por voz Auto/Assistant | ✅ código | `MediaSessionCallback.onPlayFromSearch` con `VoiceSearchQuery` + `VoiceSearchRanker`; foco artista/álbum/género/playlist/texto, shuffle y tope 50; validar Auto/Asistente |
+| N11 “¿por qué suena?” | ✅/📱 | `NowPlayingInsightDialog` abierto desde `AbsPlayerFragment` L219-220; validar 📱 |
+| N13/UX1 TaskCenter | ❌/roto | Ver bloqueante 1: UI y llamadores incompatibles con el motor; no ejecuta tareas ni emite estados |
+| I4 cliente HTTP único | 🟡 | 20 `OkHttpClient.Builder()` en el código; existe `HttpRateLimiter` pero no un cliente único |
+| Accesibilidad | 🟡 | Medido: 188 layouts, **166 sin `contentDescription`**; 296 tags de imagen/botón y **237 sin `contentDescription`**; 54 clickeables y **36 sin texto/CD**; 13 controles clickeables <48 dp (varios `ImageButton` de notificación de 38/42 dp); reduce motion sólo en `StatsFragment` y `AudioFader`; `strings_accessibility.xml` con 26 strings y **16 sin uso**. Falta auditoría completa, 48 dp y reducción de movimiento global |
+
+### 5.2 DJ IA
+
+| ID | Estado | Evidencia / qué falta |
+|---|---|---|
+| DJ-A1 marcadores de silencio | ✅/📱 | `CrossfadeMarkerStore` (`ensure`, `cached`, `planMarkers`, `invalidate`) cableado en `CrossFadePlayer.crossFade` y `DjSessionActivity`; `SilenceDetector`, `SilenceEdgeMerger`; validar 📱 |
+| DJ-A2 features/versión | 🟡 | Columna `analyzer_version` en `DjAudioFeaturesEntity`, migración Room v30, `BackupDataCodec` y tests; **el constructor de producción (`DjSessionActivity` L1817) no pasa `analyzerVersion` (queda 0) y ningún consumidor relee/reanaliza por versión** |
+| DJ-PACK descarga de modelos | ✅/📱 | `LlmPackManager` con Range/206/416, `Content-Range`, `.part`, rollback `.bak` atómico; Wi-Fi-only default true y gate en manager/ajustes; validar 📱 |
+| DJ-LLM `LlmEngine` | 🟡 | `LlmEngine` + `MockEngine` (sólo tests); `LlmDjAdapter` no usa la interfaz y carga GGUF directo con `Llama`/`LlamaModel`; no hay implementación real ni gate de batería/temperatura/cancelación en la generación (sí cancelación al bajar packs) |
+| DJ-B1/B2 Smart Mix | 🟡 | `SmartMixPlaylistBuilder` y guardado como playlist en `DjSessionActivity` L298-320 (validación, nombre default, Room); **falta compartir mix** |
+| DJ-B3/B4 embeddings | ❌/🟡 | Sin embeddings (sólo `AudioCluster`/`TrackSimilarity`); helpers puros `EnergyBpmAntiFatigue`, `SmartMixGenerator`, `DjBlockCurator` sin cablear; `ArtistFatigueDecay` y `TrackSimilarity` sí tienen usos |
+| DJ-B5/B6 | ✅/📱 | `DayPartMixPlanner` cableado en `DjSessionActivity` L402/411/626; `DjVoiceCommands` + `DjFreeTextParser`; STT con `EXTRA_PREFER_OFFLINE`; validar 📱 |
+| DJ-D1/N8 pesos aprendidos | 🟡 | `LearnedTasteWeights` ajusta en sesión y `DjIaEngine`; `reset()` existe; **sin persistencia** (sólo memoria) y sin UI de reinicio |
+| DJ-D2/N1 salud | ✅ código | `HealthFlags`, `LibraryHealthAnalyzer`/`healthScore`, `LibraryHealthActivity`, `HealthIssueActionPlanner` + test; validar 📱. El ítem “artistas casi iguales” (fuzzy) no está confirmado |
+| DJ-D4 cápsula | 🟡 | `CapsuleExportImport` exporta `playlists`/`beforeAfter` vacíos con nota “vacía en esta versión”; falta implementar |
+| DJ-V-A stingers | ❌🔒 | Sin implementación; bloqueado por binarios |
+| DJ-V-B TTS neuronal | 🟡🔒 | Assets Piper presentes (`app/src/main/assets/piper/es_ES-*.onnx` + `.json`), pero `PiperTtsManager` tiene sherpa comentado y `engine = fallback`; no está bindeado como `TtsEngine`; `AndroidTtsEngine` queda inutilizable tras `shutdown()` del singleton; falta AAR sherpa-onnx + datos |
+| DJ-V-STT offline | 🟡/📱 | `EXTRA_PREFER_OFFLINE` presente en `launchVoiceRecognizer`; depende de datos offline del dispositivo |
+
+---
 
 ## 6. Estadísticas y scrobbling
 
 | ID | Estado | Evidencia / qué falta |
 |---|---|---|
-| D1/J1/J2 `origin` | ✅ | Room **v30**: columna `origin` en `PlayEventEntity` L66 y `RoomMigrations.kt` L176 (`8b0df38`, Lovable-Stats); falta validar 📱 |
-| D2 período anterior / compartir | ❌ | |
-| D3 mood con confianza | ❌ | |
-| D4/F5 público/privado | 🟡 | exclusión del baúl en `PlayEventDao` y exportador; falta auditar todas las consultas |
-| D6 dedup reimport | ❌🔒 | sólo si hay lectura Pro |
-| E1 | ✅/📱 | `MediaSessionManager` (scrobble de otras apps) ❌ |
-| E2 now playing | ❌ | |
-| E3 favoritos remotos | ❌ | |
-| E4 motivo de fallo / reintento forzado | ❌ | |
-| E5/J6 tests de salidas del baúl | 🟡 | |
-| D5b acciones desde el radar de salud | ❌ | |
-
-## 7. Online, playlists y YouTube
-
-Todo lo de esta sección es **del Vibe Agent (T11/T12)** o está 🔒 por OAuth/proveedor. N3/K1-K3: implementado por Vibe con el diálogo (T2-T4); falta validar cabecera con `MediaExtractor`, y build/dispositivo.
-
-**POC YouTube (N2/N4/Y1 — Agente Principal, en curso 28-dic):**
-- **N4 aislamiento**: `youtube/**`, layout y `strings_youtube.xml` viven sólo en `app/src/normal`; `fdroid` tiene stubs y no depende de NewPipe (`normalImplementation`), menú/ajuste ocultos por `isYouTubeDownloadAvailable()`. CI agrega `assembleFdroidDebug`.
-- **Opt-in**: switch `youtube_download_enabled` (default OFF) en Avanzado; gate en Activity y Service.
-- **N2**: parser de enlaces (`watch?v=`, `youtu.be`, `/shorts/`, `/embed/`, `/live/`, `music.youtube.com`) + ACTION_SEND text/plain; cola secuencial; reintentos con backoff sólo para red/429/5xx; errores claros 403/PoToken/extracción/sin stream/red bloqueada; descarga a `.part` y rename; publicación en MediaStore `Music/RetroMusic/` (API 29+) o `MediaScannerConnection` (API <29/carpeta propia); permiso `POST_NOTIFICATIONS`; `NetworkPolicy` aplicada; versión del extractor visible.
-- **Pendiente**: CI verde + pruebas en Poco X4 Pro (búsqueda real, enlace, cola, archivo en biblioteca, permisos, Reintentos). Tests JVM puros en `app/src/testNormal/.../youtube/`.
-
-## 8. Arquitectura
-
-`origin` (Room 29→30) y `analyzer_version` **ya existen** (ver §6 y §5, Lovable-Stats). Siguen ❌: `DjSessionState`, `PipelineEventBus`, `healthFlags`, `TrackAssetId`/`CanonicalWorkId`, `LlmEngine`, presupuestos de recursos, graduación de confianza unificada.
+| D1/J1/J2 `origin` | ✅/📱 | Room v30 con `origin` y `pause_count`; migración `RoomMigrations`; `PlayEventRecorder` usa `PlayOriginResolver`; validar 📱 |
+| D2/J3/J4 períodos y compartir | 🟡 | `StatsViewModel.Period`/`rangeFor`, selector de período, exportación de tarjetas/datos (`StatsCardExporter`, `StatsDataExporter`); **falta comparación con el período anterior** |
+| D3 mood | 🟡 | Distribución por género + heurística de título/letra (`DjIaEngine.analyzeLyrics`), mostrada como % con barras; **no guarda ni muestra confianza por pista** ni integra C2/B3 |
+| D4/F5/J5 público/privado | ✅/🟡 | `PlayEventDao` filtra `in_vault = 0 OR :includeVault = 1`; `StatsRepository` propaga `includeVault`; exportadores lo respetan; modo privado por triple toque; test `VaultHistoryPrivacyTest`; falta auditoría exhaustiva de todas las superficies y 📱 |
+| D5 exportar | ✅ código | PNG/CSV/JSON respetan `includeVault`; validar |
+| D6 importar historial | 🟡🔒 | ListenBrainz remoto opt-in/manual en `StatsFragment` + `RemoteStatsAggregator`/test; **falta deduplicación al reimportar**; Last.fm bloqueado por lectura Pro |
+| E1 scrobble de otras apps | ✅/📱 | `OtherAppScrobbleService` (NotificationListener + MediaSessionManager), manifest, ajustes, `OtherAppScrobbleTest`; aviso de doble scrobble con Pano (`PanoScrobblerDetector`); validar 📱 |
+| E2 now playing | ✅ código | `PlayEventRecorder` llama `onNowPlaying` (L89/L141); `ScrobbleDispatcher` envía Last.fm `track.updateNowPlaying` firmado y ListenBrainz playing-now; preferencia `scrobble_now_playing`; tests |
+| E3 favoritos remotos | ✅ código | `onFavoriteChanged`/`sendLove` (Last.fm + ListenBrainz) con `scrobble_love_sync`; tests |
+| E4 motivo de fallo / reintento | ✅ código | `ScrobbleFailureKind`, `lastFailedReason`, `canForceRetry`, `forceRetry`; UI de reintento individual; tests |
+| E5/J6 tests de salidas del baúl | 🟡 | Existen `VaultHistoryPrivacyTest`, `ScrobbleExtrasTest`, `ScrobbleDispatcherTest`, `ScrobbleRepositoryTest`, `BackupDataCodecTest`; falta cubrir todas las salidas (widgets, Auto, letras, logs) y 📱 |
+| D5b acciones del radar | ✅ código | `HealthIssueActionPlanner` cableado en `LibraryHealthActivity` + test |
 
 ---
 
-## 9. NUEVOS — puntos que no estaban en la lista
+## 7. Online, importación y YouTube
 
-1. **`clearPlaybackCache()` nunca se llama** (F2): ✅ corregido en `bed76e2` (`App.onCreate()` lo llama en IO).
-2. **`AmbientSceneController` no se instancia** y el tablero lo da por completo.
-3. **`CrossFadeMarkerSource.setMarkers()` no tiene llamadores**: DJ-A1 funciona "a ciegas".
-4. **Layouts de notificación custom sin uso** (código muerto) — G2.
-5. **CI no corre en las ramas de trabajo**: `android.yml` sólo escucha `dev`, pero **`build-apk.yml` sí existe** y se puede lanzar con `workflow_dispatch` sobre `vibe/dj-features-0cc467`; corre `assembleNormalDebug`, `assembleFdroidDebug` y `testNormalDebugUnitTest` (los tests JVM sí corren). Los runs de 03:4x fallaban por `ImportAssistantTest.kt` (corregido en `9aa2e12`); verificar el run nuevo.
-6. **`AGENTS.md` documenta `build-apk.yml` y el workflow id 463330553**: el workflow sí está en `.github/workflows/build-apk.yml`; el id 463330553 refiere a un run viejo de la UI de Actions, no a un archivo.
-7. **Room `exportSchema = false`**: sin esquemas exportados no se pueden escribir tests de migración para 29→30.
-8. **`FLAG_SECURE` sólo en la lista del baúl**: ✅ reproductor cubierto por `VaultScreenSecurity` en `AbsMusicServiceActivity` y N12 corta historial/playcount (`bed76e2`). Queda revisar letras/"¿Por qué suena?" si muestran pista del baúl.
-9. **Accesibilidad casi nula** en layouts (≈98 % sin `contentDescription`).
-10. **No hay UI para revisar/deshacer "descartados"** (A2), aunque persistan.
-11. **Smart Mix no se puede guardar como playlist** ni compartir.
-12. **`AutoMediaIDHelper.MEDIA_ID_MUSICS_BY_SEARCH` con TODO**: búsqueda por voz en Android Auto sin terminar.
-13. **Mi trabajo previo (N10 parser + ImportAssistantActivity) se perdió sin subir**; N3 ya lo cubrió Vibe con el diálogo, así que sólo hay que rehacer N10.
+| ID | Estado | Evidencia / qué falta |
+|---|---|---|
+| N16 OAuth streaming | ❌🔒 | Sin implementación OAuth (Spotify/Deezer/Tidal/YouTube Music); requiere app registrada y flujo del usuario |
+| N2/N4/Y1 POC YouTube | 🟡/roto | Aislado en flavor `normal` (`youtube/**`, layout y `strings_youtube.xml`); `fdroid` tiene stubs; opt-in `youtube_download_enabled`; parser de enlaces, cola, reintentos, `.part`, MediaStore/MediaScanner, `NetworkPolicy`, tests `testNormal`. **No compila** por `TaskCenter.start`/`TaskHandle` en `YouTubeDownloadService`. Usa NewPipeExtractor; yt-dlp queda como opción protegida; faltan binarios/entorno JS/PoToken y pruebas reales 📱 |
+| K1-K3 staging/header | ✅/🟡 | `service/staging/AudioHeaderValidator` valida con `MediaExtractor` (fd/file); `ImportAssistant` + `ImportAssistantDialogFragment` cableados en `VaultPickerFragment`; `YouTubePostProcessor` agrega metadatos/portada/letra; tests de staging. Falta validar cuerpo real/duplicados/destino y 📱. No confundir con `service/identify/AudioHeaderValidator` (otra clase, test AAC roto) |
+| N3 importación asistida | ✅/🟡 | Diálogo con pasos, detección de duplicados y destino; validar 📱 |
 
 ---
 
-## 10. Propuesta de reparto (para no chocar)
+## 8. Arquitectura transversal
 
-**Vibe Agent (ya es dueño):** T2-T4/N3, T11, T12, T13/N12, T14, T15 — privacidad, online, playlists, importación, navegación del reproductor.
+- ✅ **Existen y están cableados:** `TrackIdentity`/`CanonicalWorkEntry` (duplicados), `MatchConfidence` (tags), `HealthFlags`/`LibraryHealthAnalyzer` (salud).
+- 🟡 **Existen pero no tienen usos fuera de sí mismos:** `DjSessionState`, `PipelineEventBus`, `ResourceBudgetManager` (código muerto por ahora).
+- 🟡 **Room:** versión 30 y `RoomMigrationTest` manual 23→30; `exportSchema = false` sigue sin exportar esquemas para validación automática.
+- 🟡 **Graduación de confianza unificada:** sólo parcial (tags); no está aplicada a todas las sugerencias (letras, carátula, atribución).
+- 🟡 **CanonicalWorkId / TrackAssetId:** cubiertos parcialmente vía `TrackIdentity`; no hay agrupación por obra canónica en Stats ni toggle “Agrupar ediciones”.
+- ❌ **N9/DJ-LLM acoplado a llama.cpp:** no hay implementación real de `LlmEngine` que permita cambiar de binding.
 
-**Agente Lovable (propuesto), en este orden (Regla 13: una función a la vez):**
-1. F2 limpieza `vault-playback` + `FLAG_SECURE` en superficies con pista del baúl (coordinar con Vibe por T13: son archivos distintos de los suyos).
-2. C3 cablear `AmbientSceneController` (opt-in, por defecto 1.0, sin cambiar el comportamiento).
-3. DJ-A1 alimentar `CrossFadeMarkerSource` desde `dj_audio_features`.
-4. N10 + G6 parser de pedidos libres (toca `DjSessionActivity`: reclamar antes, Vibe lo editó por última vez en `79830a42`).
-5. DJ-B1 guardar Smart Mix como playlist.
-6. B4 tap-para-sincronizar + B6 `LyricsTranslator`.
-7. A1 reglas de limpieza configurables.
-8. E2/E3/E4 scrobbling.
-9. D1 Room 29→30 (`origin`) con `exportSchema = true`.
-10. Accesibilidad.
+---
 
-CI (punto 5 de §9) queda para el final, como pidió el usuario.
+## 9. Bloqueado externamente o sólo dispositivo
+
+- 🔒 **N16** OAuth de servicios de streaming.
+- 🔒 **DJ-V-A / DJ-V-B / N9 neuronal:** binarios Android oficiales de Piper/Kokoro/Chromaprint y AAR de sherpa-onnx + datos; los assets de voces Piper ya están.
+- 🔒 **D6 Last.fm:** requiere lectura Pro para deduplicar.
+- 📱 **T10:** validación en dispositivo de todo lo marcado ✅/📱 (espera build/APK).
+
+---
+
+## 10. Próximos pasos sugeridos (cuando se retome)
+
+1. **Desbloquear compilación:** completar/rehacer `TaskCenter`/`TaskHandle` (o volver a la API que esperan los llamadores), resolver duplicados y constructor/`applyAnalysis` de `scene`, y el orden MP3/AAC en `AudioHeaderValidator`. Correr `TaskCenterTest`, `RulePlaylistEngineTest` y `AudioHeaderValidatorTest`.
+2. **Arreglar TTS:** no hacer `shutdown()` del singleton en `onDestroy()`; bindear `PiperTtsManager` a `TtsEngine` cuando exista el AAR.
+3. **Completar huecos reales:** A3 selector de edición, A5 resolución mínima, A6 fondos, B2 render word-level, B4 tap-para-sincronizar, B6 motor real, C1 caché/cola persistente, C3 captura interna + acciones, C4 acciones de grupo, C5 reintento automático, DJ-B3/B4 embeddings, DJ-D4 cápsula, DJ-LLM real, D2 comparación de período, D6 dedup, N13 TaskCenter, accesibilidad, `DjSessionState`/`PipelineEventBus`/`ResourceBudgetManager`.
+4. **CI y dispositivo:** cuando el usuario lo habilite, correr `build-apk.yml` (normal + fdroid + tests) y después T10 en el Poco X4 Pro.
