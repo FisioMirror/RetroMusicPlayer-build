@@ -40,13 +40,18 @@ class NetworkPolicyInterceptor(
     private val logRequests: Boolean = true
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request()
         try {
             policy.ensureAllowed()
         } catch (e: NetworkDisabledException) {
-            if (logRequests) runCatching { NetworkOutgoingLog.recordBlocked(request.url) }
+            // Sin red permitida, el host bloqueado sólo se registra como intento (mejor
+            // esfuerzo): nunca se llama a chain.proceed() y un Chain que no exponga el
+            // request no rompe el bloqueo.
+            if (logRequests) {
+                runCatching { NetworkOutgoingLog.recordBlocked(chain.request().url) }
+            }
             throw e
         }
+        val request = chain.request()
         if (logRequests) runCatching { NetworkOutgoingLog.recordAllowed(request.url) }
         return chain.proceed(request)
     }
