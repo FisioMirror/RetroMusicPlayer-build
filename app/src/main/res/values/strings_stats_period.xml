@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_period_comparison">Periodo anterior: %1$d reproducciones · %2$d min · %3$d canciones | Actual: %4$d · %5$d min · %6$d</string>
+</resources>

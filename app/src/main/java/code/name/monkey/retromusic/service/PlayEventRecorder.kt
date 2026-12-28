@@ -19,6 +19,7 @@ import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.ScrobbleDispatcher
+import code.name.monkey.retromusic.service.djia.MoodConfidence
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,6 +64,7 @@ class PlayEventRecorder(
     /** Abre el evento de una pista; si había otro abierto, lo cierra como salteado. */
     suspend fun trackStarted(song: Song, playing: Boolean = true) {
         val genre = resolveGenre(song)
+        val mood = MoodConfidence.analyze(song.title, genre)
         var closed: PlayEventEntity? = null
         mutex.withLock {
             val now = clockSource()
@@ -80,7 +82,9 @@ class PlayEventRecorder(
                 durationMs = song.duration,
                 source = source,
                 inVault = inVault,
-                origin = PlayOriginResolver.resolve(PlaybackOriginTag.queueOrigin, song.data)
+                origin = PlayOriginResolver.resolve(PlaybackOriginTag.queueOrigin, song.data),
+                mood = mood.mood.name.lowercase(),
+                moodConfidence = mood.confidence
             )
             clock.start(now, playing)
         }

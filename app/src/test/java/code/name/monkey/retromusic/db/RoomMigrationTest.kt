@@ -31,7 +31,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * I3 — cadena de migraciones Room 23 → 29.
+ * I3 — cadena de migraciones Room 23 → 31.
  *
  * Crea una base v23 mínima con datos, abre una v29 con el helper framework y verifica que
  * las migraciones crean las tablas nuevas, conservan las ajenas y eliminan las obsoletas.
@@ -55,7 +55,7 @@ class RoomMigrationTest {
     }
 
     @Test
-    fun versionDeRoomYCadenaDeMigracionesCubrenDe23A30() {
+    fun versionDeRoomYCadenaDeMigracionesCubrenDe23A31() {
         assertEquals(23 to 24, MIGRATION_23_24.startVersion to MIGRATION_23_24.endVersion)
         assertEquals(24 to 25, MIGRATION_24_25.startVersion to MIGRATION_24_25.endVersion)
         assertEquals(25 to 26, MIGRATION_25_26.startVersion to MIGRATION_25_26.endVersion)
@@ -63,24 +63,25 @@ class RoomMigrationTest {
         assertEquals(27 to 28, MIGRATION_27_28.startVersion to MIGRATION_27_28.endVersion)
         assertEquals(28 to 29, MIGRATION_28_29.startVersion to MIGRATION_28_29.endVersion)
         assertEquals(29 to 30, MIGRATION_29_30.startVersion to MIGRATION_29_30.endVersion)
+        assertEquals(30 to 31, MIGRATION_30_31.startVersion to MIGRATION_30_31.endVersion)
 
-        // La base real que genera Room (RetroDatabase_Impl) declara versión 30.
+        // La base real que genera Room (RetroDatabase_Impl) declara versión 31.
         val db = Room.databaseBuilder(context, RetroDatabase::class.java, dbName)
             .addMigrations(
                 MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
-                MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30
+                MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(30, db.openHelper.readableDatabase.version)
+            assertEquals(31, db.openHelper.readableDatabase.version)
         } finally {
             db.close()
         }
     }
 
     @Test
-    fun migracion23a30_creaTablasNuevasConservaDatosYEliminaObsoletas() {
+    fun migracion23a31_creaTablasNuevasConservaDatosYEliminaObsoletas() {
         val factory = FrameworkSQLiteOpenHelperFactory()
 
         // 1) Base v23 con tablas obsoletas y una tabla de usuario que debe sobrevivir intacta.
@@ -102,11 +103,11 @@ class RoomMigrationTest {
         oldHelper.writableDatabase.close()
         oldHelper.close()
 
-        // 2) Abrir la misma base como v30 aplicando toda la cadena real.
+        // 2) Abrir la misma base como v31 aplicando toda la cadena real.
         val newHelper = factory.create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbName)
-                .callback(object : SupportSQLiteOpenHelper.Callback(30) {
+                .callback(object : SupportSQLiteOpenHelper.Callback(31) {
                     override fun onCreate(db: SupportSQLiteDatabase) = Unit
                     override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
                         var version = oldVersion
@@ -119,6 +120,7 @@ class RoomMigrationTest {
                                 27 -> { MIGRATION_27_28.migrate(db); version = 28 }
                                 28 -> { MIGRATION_28_29.migrate(db); version = 29 }
                                 29 -> { MIGRATION_29_30.migrate(db); version = 30 }
+                                30 -> { MIGRATION_30_31.migrate(db); version = 31 }
                             }
                         }
                     }
@@ -192,6 +194,11 @@ class RoomMigrationTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals("unknown", cursor.getString(0))
                 assertEquals(0, cursor.getInt(1))
+            }
+            db.query("SELECT mood, mood_confidence FROM play_events WHERE song_id = 1").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("", cursor.getString(0))
+                assertEquals(0f, cursor.getFloat(1), 0.001f)
             }
             db.query("SELECT analyzer_version FROM dj_audio_features").use { cursor ->
                 // Tabla vacía: solo se verifica que la columna exista y sea consultable.

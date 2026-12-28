@@ -183,3 +183,12 @@ val MIGRATION_29_30 = object : Migration(29, 30) {
         )
     }
 }
+
+val MIGRATION_30_31 = object : Migration(30, 31) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE `play_events` ADD COLUMN `mood` TEXT NOT NULL DEFAULT ''")
+        database.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `mood_confidence` REAL NOT NULL DEFAULT 0.0"
+        )
+    }
+}

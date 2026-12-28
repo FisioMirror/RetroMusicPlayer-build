@@ -176,8 +176,29 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
             binding.tvSkipRate.text =
                 getString(R.string.stats_skip_rate, (metrics.skipRate * 100).toInt())
 
+            val previous = metrics.previousPeriod
+            binding.tvPeriodComparison.visibility = if (previous == null) View.GONE else View.VISIBLE
+            if (previous != null) {
+                binding.tvPeriodComparison.text = getString(
+                    R.string.stats_period_comparison,
+                    previous.countEvents,
+                    previous.totalMinutes,
+                    previous.distinctSongs,
+                    metrics.countEvents,
+                    metrics.totalMinutes,
+                    metrics.distinctSongs
+                )
+            }
+
             songsAdapter.submit(
-                metrics.topSongs.map { "${it.title} — ${it.artist} (${it.plays}x)" }
+                metrics.topSongs.map { song ->
+                    val mood = if (song.mood.isBlank() || song.moodConfidence <= 0f) {
+                        ""
+                    } else {
+                        " · ${song.mood} ${(song.moodConfidence * 100).toInt()}%"
+                    }
+                    "${song.title} — ${song.artist} (${song.plays}x)$mood"
+                }
             )
             artistsAdapter.submit(
                 metrics.topArtists.map { "${it.artist} (${it.plays}x)" }
@@ -217,12 +238,12 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 else -> StatsViewModel.Period.YEAR
             }
             val (from, to) = StatsViewModel.rangeFor(period)
-            statsViewModel.setRange(from, to)
+            statsViewModel.setRange(from, to, period)
         }
 
         // Rango predeterminado: último año.
         val (from, to) = StatsViewModel.defaultRange()
-        statsViewModel.setRange(from, to)
+        statsViewModel.setRange(from, to, StatsViewModel.Period.YEAR)
 
         // Panel de salud: análisis explícito, nunca automático al abrir.
         binding.btnAnalyzeHealth.setOnClickListener { runHealthScan() }

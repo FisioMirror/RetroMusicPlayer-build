@@ -66,7 +66,10 @@ data class PlayEventEntity(
     val origin: String = ORIGIN_MANUAL,
     /** D1/J2 — cantidad de pausas dentro de este evento (la pausa ya no corta el evento). */
     @ColumnInfo(name = "pause_count")
-    val pauseCount: Int = 0
+    val pauseCount: Int = 0,
+    val mood: String = "",
+    @ColumnInfo(name = "mood_confidence")
+    val moodConfidence: Float = 0f
 ) {
     companion object {
         const val SOURCE_QUEUE = "queue"

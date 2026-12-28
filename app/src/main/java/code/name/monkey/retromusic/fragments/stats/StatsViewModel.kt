@@ -21,6 +21,7 @@ import code.name.monkey.retromusic.repository.TopArtistRow
 import code.name.monkey.retromusic.repository.TopGenreRow
 import code.name.monkey.retromusic.repository.TopSongRow
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.MoodConfidence
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +45,8 @@ class StatsViewModel(
     private val statsRepository: StatsRepository
 ) : ViewModel() {
 
+    private var selectedPeriod: Period = Period.YEAR
+
     private val _includeVault = MutableLiveData<Boolean>(false)
     val includeVault: LiveData<Boolean> = _includeVault
 
@@ -65,7 +68,8 @@ class StatsViewModel(
         reload()
     }
 
-    fun setRange(from: Long, to: Long) {
+    fun setRange(from: Long, to: Long, period: Period = selectedPeriod) {
+        selectedPeriod = period
         _fromMs.value = from
         _toMs.value = to
         reload()
@@ -98,6 +102,17 @@ class StatsViewModel(
                 // D3 — distribución de emociones (determinista, local, sin red).
                 val events = statsRepository.getEvents(from, to, includeVault)
                 val emotionDistribution = computeEmotionDistribution(events)
+                val (previousFrom, previousTo) = previousRangeFor(selectedPeriod, to)
+                val previousEvents = statsRepository.getEvents(previousFrom, previousTo, includeVault)
+                val previousPeriod = PreviousPeriodMetrics(
+                    countEvents = previousEvents.size.toLong(),
+                    totalMinutes = previousEvents.sumOf { it.msPlayed } / 60_000L,
+                    distinctSongs = previousEvents.map { it.songId }.distinct().size,
+                    distinctArtists = previousEvents.map { it.artist }.distinct().size,
+                    activeDays = previousEvents.map { it.startedAt / 86_400_000L }.distinct().size,
+                    skipRate = if (previousEvents.isEmpty()) 0f else
+                        previousEvents.count { it.skipped }.toFloat() / previousEvents.size
+                )
 
                 withContext(Dispatchers.Main) {
                     _metrics.value = Metrics(
@@ -111,7 +126,8 @@ class StatsViewModel(
                         topArtists = topArtists,
                         topAlbums = topAlbums,
                         topGenres = topGenres,
-                        emotionDistribution = emotionDistribution
+                        emotionDistribution = emotionDistribution,
+                        previousPeriod = previousPeriod
                     )
                 }
             } finally {
@@ -136,15 +152,10 @@ class StatsViewModel(
     private fun computeEmotionDistribution(events: List<code.name.monkey.retromusic.repository.PlayEventRow>): Map<String, Float> {
         val counts = mutableMapOf<DjIaEngine.Mood, Int>()
         for (event in events) {
-            // (a) género → emoción (diccionario local).
-            var mood = genreToMood(event.genre)
-            // (b) analyzeLyrics sobre el título como refinamiento local y determinista.
-            // Cuando haya letra embebida disponible, se pasa en lugar del título.
-            val lyricMood = DjIaEngine.analyzeLyrics(event.title).mood
-            if (lyricMood != DjIaEngine.Mood.UNKNOWN) {
-                mood = lyricMood
-            }
-            if (mood != null) {
+            val stored = MoodConfidence.fromStored(event.mood, event.moodConfidence)
+            val mood = stored?.mood
+                ?: MoodConfidence.analyze(event.title, event.genre).mood
+            if (mood != DjIaEngine.Mood.UNKNOWN) {
                 counts[mood] = (counts[mood] ?: 0) + 1
             }
         }
@@ -154,29 +165,14 @@ class StatsViewModel(
             .mapValues { (it.value.toFloat() / total) * 100f }
     }
 
-    /**
-     * D3 — Mapea un género (tag del archivo, en `play_events.genre`) a una emoción.
-     * Diccionario pequeño, fijo y local. Devuelve null si el género no se reconoce.
-     * Las minúsculas/espacios ya fueron normalizadas en el repositorio.
-     */
-    private fun genreToMood(genre: String): DjIaEngine.Mood? = when (genre.lowercase()) {
-        "pop", "dance", "disco", "funk", "electronic", "house", "techno", "trance",
-        "edm", "electronic dance music" -> DjIaEngine.Mood.ENERGETIC
-        "rock", "metal", "punk", "punk rock", "grunge", "heavy metal", "hard rock" ->
-            DjIaEngine.Mood.ENERGETIC
-        "hip hop", "rap", "trap" -> DjIaEngine.Mood.ENERGETIC
-        "jazz", "blues", "soul", "rhythm and blues", "r&b", "gospel" ->
-            DjIaEngine.Mood.ROMANTIC
-        "classical", "ambient", "new-age", "lullaby", "relaxing" ->
-            DjIaEngine.Mood.CALM
-        "country", "folk", "bluegrass" -> DjIaEngine.Mood.CALM
-        "reggae", "ska", "afrobeat", "latin", "salsa", "flamenco", "bossa nova" ->
-            DjIaEngine.Mood.HAPPY
-        "romantic", "love ballad" -> DjIaEngine.Mood.ROMANTIC
-        "angry", "aggressive" -> DjIaEngine.Mood.AGGRESSIVE
-        "sad", "blues" -> DjIaEngine.Mood.SAD
-        else -> null
-    }
+    data class PreviousPeriodMetrics(
+        val countEvents: Long,
+        val totalMinutes: Long,
+        val distinctSongs: Int,
+        val distinctArtists: Int,
+        val activeDays: Int,
+        val skipRate: Float
+    )
 
     data class Metrics(
         val countEvents: Long,
@@ -191,7 +187,8 @@ class StatsViewModel(
         // D2 — top géneros del período.
         val topGenres: List<TopGenreRow> = emptyList(),
         // D3 — distribución de emociones (emoción → porcentaje 0..100).
-        val emotionDistribution: Map<String, Float> = emptyMap()
+        val emotionDistribution: Map<String, Float> = emptyMap(),
+        val previousPeriod: PreviousPeriodMetrics? = null
     )
 
     /** Períodos que el usuario puede elegir en la pantalla de estadísticas (D2). */
@@ -212,8 +209,10 @@ class StatsViewModel(
          * - [Period.MONTH] y [Period.YEAR] usan calendario (mismo día el mes/año pasado),
          *   que coincide con la intuición de «este mes» / «este año».
          */
-        fun rangeFor(period: Period): Pair<Long, Long> {
-            val now = System.currentTimeMillis()
+        fun rangeFor(period: Period): Pair<Long, Long> =
+            rangeFor(period, System.currentTimeMillis())
+
+        fun rangeFor(period: Period, now: Long): Pair<Long, Long> {
             val calendar = Calendar.getInstance()
             return when (period) {
                 Period.DAY -> {
@@ -235,6 +234,24 @@ class StatsViewModel(
                     calendar.timeInMillis to now
                 }
             }
+        }
+
+        /**
+         * Devuelve el intervalo inmediatamente anterior al rango actual calculado con [now].
+         * El extremo final coincide con el inicio actual, sin solapes ni huecos.
+         */
+        fun previousRangeFor(period: Period, now: Long): Pair<Long, Long> {
+            val currentStart = rangeFor(period, now).first
+            val previousStart = Calendar.getInstance().apply {
+                timeInMillis = currentStart
+                when (period) {
+                    Period.DAY -> add(Calendar.DAY_OF_YEAR, -1)
+                    Period.WEEK -> add(Calendar.DAY_OF_YEAR, -7)
+                    Period.MONTH -> add(Calendar.MONTH, -1)
+                    Period.YEAR -> add(Calendar.YEAR, -1)
+                }
+            }.timeInMillis
+            return previousStart to currentStart
         }
 
         /** Alinea el inicio a la medianoche local para que «7 días» no quede cortito. */

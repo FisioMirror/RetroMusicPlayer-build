@@ -124,7 +124,9 @@ class StatsRepository(private val playEventDao: PlayEventDao) {
                     artist = e.artist,
                     album = e.album,
                     plays = events.size,
-                    minutes = events.sumOf { it.msPlayed } / 60_000L
+                    minutes = events.sumOf { it.msPlayed } / 60_000L,
+                    mood = e.mood,
+                    moodConfidence = e.moodConfidence
                 )
             }
             .sortedByDescending { it.plays }
@@ -219,7 +221,9 @@ data class PlayEventRow(
     val completed: Boolean,
     val skipped: Boolean,
     val inVault: Boolean,
-    val source: String
+    val source: String,
+    val mood: String = "",
+    val moodConfidence: Float = 0f
 ) {
     companion object {
         fun from(e: code.name.monkey.retromusic.db.PlayEventEntity): PlayEventRow =
@@ -234,7 +238,9 @@ data class PlayEventRow(
                 completed = e.completed,
                 skipped = e.skipped,
                 inVault = e.inVault,
-                source = e.source
+                source = e.source,
+                mood = e.mood,
+                moodConfidence = e.moodConfidence
             )
     }
 }
@@ -246,7 +252,9 @@ data class TopSongRow(
     val artist: String,
     val album: String,
     val plays: Int,
-    val minutes: Long
+    val minutes: Long,
+    val mood: String = "",
+    val moodConfidence: Float = 0f
 )
 
 /** Top artista agregado. */
