@@ -19,4 +19,8 @@
         android:id="@+id/action_lyrics_adjust_offset"
         android:title="@string/lyrics_action_adjust_offset"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_import"
+        android:title="@string/lyrics_action_import"
+        app:showAsAction="never" />
 </menu>

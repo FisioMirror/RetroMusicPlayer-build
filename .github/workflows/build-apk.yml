@@ -9,6 +9,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Claves opcionales inyectadas como BuildConfig.*_DEFAULT (nunca se commitean).
+      RETRO_AUDD_TOKEN: ${{ secrets.RETRO_AUDD_TOKEN }}
+      RETRO_ACOUSTID_APP_KEY: ${{ secrets.RETRO_ACOUSTID_APP_KEY }}
+      RETRO_ACOUSTID_USER_KEY: ${{ secrets.RETRO_ACOUSTID_USER_KEY }}
+      RETRO_FANART_TV_API_KEY: ${{ secrets.RETRO_FANART_TV_API_KEY }}
+      RETRO_NVIDIA_API_KEY: ${{ secrets.RETRO_NVIDIA_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 

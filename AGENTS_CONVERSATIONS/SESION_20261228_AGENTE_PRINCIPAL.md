@@ -56,3 +56,33 @@ Diagnóstico previo del cuelgue: `PipelineEventBus` se mantiene con `MutableShar
 ## 6. PRÓXIMO PASO
 
 T10 — Validación en dispositivo (Poco X4 Pro, `127.0.0.1:39689`, paquete `code.name.monkey.retromusic.debug`, PIN baúl `0000`), con el APK del artifact `18052005221`, una vez cerrados los pendientes de implementación.
+
+---
+
+## 7. ACTUALIZACIÓN ~08:00 UTC — CIERRE PREVIO A COMMIT/CI
+
+### Secretos y binarios
+- 5 secrets cargados vía API en `FisioMirror/RetroMusicPlayer-build`: `RETRO_AUDD_TOKEN`, `RETRO_ACOUSTID_APP_KEY`, `RETRO_ACOUSTID_USER_KEY`, `RETRO_FANART_TV_API_KEY`, `RETRO_NVIDIA_API_KEY`. Verificado con `GET /actions/secrets`: sólo esos 5; se borraron `RETRO_SPOTIFY_CLIENT_ID`/`RETRO_SPOTIFY_CLIENT_SECRET` (HTTP 204, no se usaban).
+- `app/build.gradle.kts`: `envSecret(...)` + 5 `BuildConfig.*_DEFAULT` + `fpcalc-android:1.0.2b`. Workflow `build-apk.yml`: 5 env desde secrets.
+- Proveedores: AudD OK; Fanart.tv 200 (`artistbackground=16`); TheAudioDB 200; NVIDIA `qwen/qwen4-35b-a3b` JSON real; AcoustID acepta app/user key y valida parámetros (el test sintético no valida una huella real; error 21 implementado en la app).
+- Spotify no tiene OAuth: decisión de eliminar los secrets sobrantes y documentar N16 como bloqueado externo.
+
+### Implementado en árbol (revisión estática, sin Gradle local)
+- N14: `NetworkOutgoingLog.kt`, `NetworkOutgoingActivity.kt` + layout/strings, `NetworkPolicyInterceptor(logRequests)`, preferencia Avanzado, init en `App.kt`, test `NetworkOutgoingLogTest.kt`.
+- A6: `ArtistImageResolver` (`resolveLogo`, `selectFanartLogo`, `selectAudioDbLogo`), `AbsArtistDetailsFragment.loadArtistLogo` (red/baúl en IO), `fragment_artist_details.xml`, test de resolver.
+- B2: importación de letras en `LyricsFragment` (OpenDocument, `LyricsFormats`, `LrcValidator`, recarga).
+- H3: `RenameService.renameLyricSidecars` + test.
+- A2: `DismissedSongsDialog` desde Avanzado.
+- Salud: `LibraryHealthAnalyzer` arma `HealthFlagsCollection`/`healthScore`; `LibraryHealthActivity` lo muestra.
+- Voz: `onPlayFromSearch` con `VoiceSearchQuery` + `VoiceSearchRanker` (foco artista/álbum/género/playlist, texto libre, shuffle, tope 50).
+- C1: `IdentifyRepository.acoustidErrorMessage` (error 21).
+- NVIDIA: modelo `qwen/qwen4-35b-a3b`, timeouts 65/80 s, key default BuildConfig con `KEY_DEFAULT_DISABLED` al limpiar.
+- Fix: `VaultHistoryPrivacyTest.kt` constructor de `RealRoomRepository` con `djAudioFeaturesDao`.
+- Validaciones estáticas: XML parse OK, sin strings duplicadas nuevas, imports/refs R y firmas de repositorios verificadas.
+
+### Sigue sin implementar (honesto)
+B3 filtros/forzar refresco, A5 elección manual de portada, C2 confianza YAMNet, DJ-PACK Range/Wi-Fi/rollback, DJ-A1 marcadores, AmbientSceneController cableado, G2, G4, G6/N10, G7/G8, E1, F2 crypto-erase, I5 TTL portadas, K1-K3, N13/UX1, N16 OAuth, accesibilidad, E5/J6, DJ-V-A/V-B/STT. Detalle y bloqueos en `docs/PENDIENTES_100.md`.
+
+### Próximo paso
+Commit (autor `FisioMirror`), push a `FisioMirror/RetroMusicPlayer-build` en `vibe/dj-features-0cc467` y `ci-test-apk`, dispatch CI sobre `ci-test-apk`, corregir fallos hasta verde y luego T10.
+

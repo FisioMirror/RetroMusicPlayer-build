@@ -29,11 +29,20 @@ import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.MusicService.Companion.CYCLE_REPEAT
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_SHUFFLE
+import code.name.monkey.retromusic.service.voice.VoiceSearchQuery
+import code.name.monkey.retromusic.service.voice.VoiceSearchRanker
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.logD
 import code.name.monkey.retromusic.util.logE
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
+
+private const val MAX_VOICE_RESULTS = 50
+
+// Extras de voz no expuestos como constantes públicas en MediaStore (Android Auto/Asistente
+// los envían con estas claves de Intent).
+private const val EXTRA_MEDIA_GENRE = "android.intent.extra.media_genre"
+private const val EXTRA_MEDIA_PLAYLIST = "android.intent.extra.media_playlist"
 
 /**
  * Created by hemanths on 2019-08-01.
@@ -110,41 +119,125 @@ class MediaSessionCallback(
     }
 
     override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+        // Búsqueda por voz (Android Auto / Asistente): parser puro VoiceSearchQuery combina
+        // el foco estructurado de Android con el texto libre ("poné X de Y", "álbum Z", etc.).
+        val search = VoiceSearchQuery.parse(
+            query = query,
+            focus = voiceFocus(extras?.getString(MediaStore.EXTRA_MEDIA_FOCUS)),
+            extraTitle = extras?.getString(MediaStore.EXTRA_MEDIA_TITLE),
+            extraArtist = extras?.getString(MediaStore.EXTRA_MEDIA_ARTIST),
+            extraAlbum = extras?.getString(MediaStore.EXTRA_MEDIA_ALBUM),
+            extraGenre = extras?.getString(EXTRA_MEDIA_GENRE),
+            extraPlaylist = extras?.getString(EXTRA_MEDIA_PLAYLIST)
+        )
         val songs = ArrayList<Song>()
-        if (query.isNullOrEmpty()) {
-            // The user provided generic string e.g. 'Play music'
-            // Build appropriate playlist queue
+        if (search.isGeneric) {
+            // Pedido genérico ("poné música"): toda la biblioteca.
             songs.addAll(songRepository.songs())
         } else {
-            // Build a queue based on songs that match "query" or "extras" param
-            val mediaFocus: String? = extras?.getString(MediaStore.EXTRA_MEDIA_FOCUS)
-            if (mediaFocus == MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE) {
-                val artistQuery = extras.getString(MediaStore.EXTRA_MEDIA_ARTIST)
-                if (artistQuery != null) {
-                    artistRepository.artists(artistQuery).forEach {
-                        songs.addAll(it.songs)
-                    }
-                }
-            } else if (mediaFocus == MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE) {
-                val albumQuery = extras.getString(MediaStore.EXTRA_MEDIA_ALBUM)
-                if (albumQuery != null) {
-                    albumRepository.albums(albumQuery).forEach {
-                        songs.addAll(it.songs)
-                    }
-                }
-            }
+            songs.addAll(resolveVoiceSearch(search))
         }
 
         if (songs.isEmpty()) {
-            // No focus found, search by query for song title
-            query?.also {
+            // Sin coincidencias por foco: último recurso, búsqueda textual por título.
+            query?.takeIf { it.isNotBlank() }?.let {
                 songs.addAll(songRepository.songs(it))
             }
         }
+        if (search.shuffle && songs.size > 1) {
+            makeShuffleList(songs, -1)
+        }
 
+        if (songs.isEmpty()) {
+            logD("Búsqueda por voz sin resultados: query=$query")
+            return
+        }
         musicService.openQueue(songs, 0, true)
-
         musicService.play()
+    }
+
+    private fun voiceFocus(mediaFocus: String?): VoiceSearchQuery.Focus = when (mediaFocus) {
+        MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE,
+        MediaStore.Audio.Artists.CONTENT_TYPE -> VoiceSearchQuery.Focus.ARTIST
+        MediaStore.Audio.Albums.ENTRY_CONTENT_TYPE,
+        MediaStore.Audio.Albums.CONTENT_TYPE -> VoiceSearchQuery.Focus.ALBUM
+        MediaStore.Audio.Genres.ENTRY_CONTENT_TYPE,
+        MediaStore.Audio.Genres.CONTENT_TYPE -> VoiceSearchQuery.Focus.GENRE
+        MediaStore.Audio.Playlists.ENTRY_CONTENT_TYPE,
+        MediaStore.Audio.Playlists.CONTENT_TYPE -> VoiceSearchQuery.Focus.PLAYLIST
+        MediaStore.Audio.Media.ENTRY_CONTENT_TYPE,
+        MediaStore.Audio.Media.CONTENT_TYPE -> VoiceSearchQuery.Focus.SONG
+        else -> VoiceSearchQuery.Focus.ANY
+    }
+
+    private fun resolveVoiceSearch(search: VoiceSearchQuery): List<Song> {
+        val songs = mutableListOf<Song>()
+        when (search.focus) {
+            VoiceSearchQuery.Focus.ARTIST -> {
+                val artistName = search.artist ?: search.text
+                if (artistName.isNotBlank()) {
+                    artistRepository.artists(artistName).forEach { songs.addAll(it.songs) }
+                }
+            }
+            VoiceSearchQuery.Focus.ALBUM -> {
+                val albumName = search.album ?: search.text
+                if (albumName.isNotBlank()) {
+                    albumRepository.albums(albumName).forEach { songs.addAll(it.songs) }
+                }
+            }
+            VoiceSearchQuery.Focus.GENRE -> {
+                val genreName = search.genre ?: search.text
+                if (genreName.isNotBlank()) {
+                    genreRepository.genres(genreName).forEach { genre ->
+                        songs.addAll(genreRepository.songs(genre.id))
+                    }
+                }
+            }
+            VoiceSearchQuery.Focus.PLAYLIST -> {
+                val playlistName = search.playlist ?: search.text
+                if (playlistName.isNotBlank()) {
+                    playlistRepository.searchPlaylist(playlistName).forEach {
+                        songs.addAll(it.getSongs())
+                    }
+                }
+            }
+            VoiceSearchQuery.Focus.SONG, VoiceSearchQuery.Focus.ANY -> {
+                val candidates = LinkedHashMap<Long, Song>()
+                val title = search.title
+                val artist = search.artist
+                if (!title.isNullOrBlank()) {
+                    songRepository.songs(title).forEach { candidates[it.id] = it }
+                }
+                if (!search.text.isNullOrBlank()) {
+                    songRepository.songs(search.text).forEach { candidates[it.id] = it }
+                }
+                if (!artist.isNullOrBlank() && title.isNullOrBlank()) {
+                    artistRepository.artists(artist).forEach { artistResult ->
+                        artistResult.songs.forEach { candidates[it.id] = it }
+                    }
+                }
+                if (candidates.isEmpty()) {
+                    // La consulta SQL sólo busca por título: si el pedido combina título y
+                    // artista con acentos/orden distinto, rankeamos sobre la biblioteca.
+                    songRepository.songs().forEach { candidates[it.id] = it }
+                }
+                val ranker = VoiceSearchRanker<Song>(
+                    title = { it.title },
+                    artist = { it.artistName },
+                    album = { it.albumName }
+                )
+                songs.addAll(ranker.rank(search, candidates.values.toList()).take(MAX_VOICE_RESULTS))
+            }
+        }
+        if (songs.isEmpty() && !search.text.isNullOrBlank()) {
+            val ranker = VoiceSearchRanker<Song>(
+                title = { it.title },
+                artist = { it.artistName },
+                album = { it.albumName }
+            )
+            songs.addAll(ranker.rank(search, songRepository.songs()).take(MAX_VOICE_RESULTS))
+        }
+        return songs.distinctBy { it.id }
     }
 
     override fun onPrepare() {

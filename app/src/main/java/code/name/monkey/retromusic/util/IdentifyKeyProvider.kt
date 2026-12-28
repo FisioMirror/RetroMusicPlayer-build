@@ -15,11 +15,17 @@
 package code.name.monkey.retromusic.util
 
 import android.content.Context
+import code.name.monkey.retromusic.BuildConfig
 
 /**
  * C1 — Guarda el proveedor y las credenciales del usuario en SharedPreferences privadas.
  * AudD requiere token y consentimiento explícito antes de enviar audio; AcoustID queda
  * disponible únicamente como proveedor legado seleccionado manualmente.
+ *
+ * Si el usuario nunca guardó un valor en la app, se usa el valor compilado desde los
+ * secrets de CI ([BuildConfig]); en cuanto el usuario guarda algo (aunque sea vacío)
+ * manda su valor. Así el APK de CI funciona sin pegar claves a mano y la UI sigue
+ * permitiendo cambiarlas o borrarlas.
  */
 class IdentifyKeyProvider(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(
@@ -32,7 +38,7 @@ class IdentifyKeyProvider(context: Context) {
         set(value) = prefs.edit().putString(KEY_PROVIDER, value.value).apply()
 
     var auddToken: String
-        get() = prefs.getString(KEY_AUDD_TOKEN, "").orEmpty()
+        get() = storedOrDefault(KEY_AUDD_TOKEN, BuildConfig.AUDD_API_TOKEN_DEFAULT)
         set(value) = prefs.edit().putString(KEY_AUDD_TOKEN, value.trim()).apply()
 
     var auddAudioConsent: Boolean
@@ -41,12 +47,18 @@ class IdentifyKeyProvider(context: Context) {
 
     /** Credenciales legadas; solo se usan si el usuario elige expresamente AcoustID. */
     var appKey: String
-        get() = prefs.getString(KEY_APP, "").orEmpty()
+        get() = storedOrDefault(KEY_APP, BuildConfig.ACOUSTID_APP_KEY_DEFAULT)
         set(value) = prefs.edit().putString(KEY_APP, value.trim()).apply()
 
     var userKey: String
-        get() = prefs.getString(KEY_USER, "").orEmpty()
+        get() = storedOrDefault(KEY_USER, BuildConfig.ACOUSTID_USER_KEY_DEFAULT)
         set(value) = prefs.edit().putString(KEY_USER, value.trim()).apply()
+
+    /** true si la key viene de la configuración guardada por el usuario. */
+    fun hasStoredAuddToken(): Boolean = prefs.contains(KEY_AUDD_TOKEN)
+
+    private fun storedOrDefault(key: String, default: String): String =
+        if (prefs.contains(key)) prefs.getString(key, "").orEmpty() else default.trim()
 
     fun hasAppKey(): Boolean = appKey.isNotBlank()
 

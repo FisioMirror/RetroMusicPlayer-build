@@ -68,6 +68,30 @@ class ArtistImageResolver private constructor(
         return null
     }
 
+    /**
+     * A6: resuelve el logo del artista (Fanart.tv `hdlogo`/`hdmusiclogo`/`musiclogo` primero,
+     * luego TheAudioDB `strArtistLogo`). Misma caché de MBID; nunca lanza.
+     */
+    suspend fun resolveLogo(artist: Artist): String? {
+        val name = artist.name
+        if (name.isBlank()) return null
+        val mbid = mbidCache[artist.id] ?: run {
+            val resolved = selectMusicBrainzMbid(
+                safe { musicBrainzService.searchArtist("artist:$name", "json") }
+            )
+            mbidCache[artist.id] = resolved
+            resolved
+        }
+        if (keyProvider.hasFanartTv() && !mbid.isNullOrBlank()) {
+            val fanartLogo = safe {
+                fanartTvService.getArtistImages(mbid, keyProvider.fanartTvApiKey)
+            }.let { selectFanartLogo(it) }
+            if (!fanartLogo.isNullOrBlank()) return fanartLogo
+        }
+        val search = safe { audioDbService.searchArtist(name, keyProvider.audioDbApiKey) }
+        return selectAudioDbLogo(search, mbid)
+    }
+
     private suspend fun resolveAudioDb(
         name: String,
         mbid: String?,
@@ -103,6 +127,26 @@ class ArtistImageResolver private constructor(
 /** Elige la mejor URL de Fanart.tv: fondos/logos/HD primero, luego thumbnails/portadas. */
 fun selectFanartUrl(response: FanartTvService.FanartTvResponse?): String? =
     response?.urls()?.firstOrNull { it.isNotBlank() }
+
+/** A6: logo de Fanart.tv en orden de preferencia (hdLogo, hdMusicLogo, musicLogo). */
+fun selectFanartLogo(response: FanartTvService.FanartTvResponse?): String? {
+    if (response == null) return null
+    return listOfNotNull(response.hdLogo, response.hdMusicLogo, response.musicLogo)
+        .flatten()
+        .mapNotNull { it.url?.trim()?.takeIf { u -> u.isNotBlank() } }
+        .firstOrNull()
+}
+
+/** A6: logo de TheAudioDB (`strArtistLogo`) del artista que coincide con el MBID si existe. */
+fun selectAudioDbLogo(search: AudioDbService.AudioDbSearchResponse?, mbid: String?): String? {
+    val artists = search?.artists ?: return null
+    val selected = if (!mbid.isNullOrBlank()) {
+        artists.firstOrNull { it.strMusicBrainzID == mbid } ?: artists.firstOrNull()
+    } else {
+        artists.firstOrNull()
+    }
+    return selected?.strArtistLogo?.trim()?.takeIf { it.isNotBlank() }
+}
 
 /** Elige la mejor URL de TheAudioDB: backgrounds, thumbs, cutouts (en ese orden). */
 fun selectAudioDbUrl(

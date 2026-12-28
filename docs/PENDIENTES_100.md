@@ -5,6 +5,26 @@
 **Método:** cada punto se contrastó con `grep`/lectura del código en `app/src/main`, no sólo con la documentación. Donde la doc y el código discrepan, **manda el código**.
 **Actualización 28-dic 04:10 UTC (Agente Principal):** esta auditoría es una foto de `22db603`; entre las 03:45 y 04:00 UTC los agentes Lovable y el Agente Principal mergearon A1, A2/C6, B5, D1/J1/J2, E2/E3/E4/J6, F2/F4/N12 y el aislamiento del POC de YouTube (N2/N4/Y1). Se corrigen abajo sólo las filas verificadas contra el código actual (`bc4e13a`+): §0 CI, §4 F2/F4/N12/N14, §5 DJ-A2, §6 D1, §7 YouTube, §8 y §9. El resto de la tabla sigue siendo el diagnóstico de `22db603`.
 
+**Actualización 28-dic 2026 (cierre previo al commit/CI, Agente Principal):** el árbol de trabajo suma un lote verificado sólo de forma estática (sin Gradle local; la compilación real la valida CI). Estado real de lo cerrado en esta pasada:
+
+| Ítem | Estado | Qué hay en el código | Falta |
+|---|---|---|---|
+| Secretos de APIs | ✅ | 5 GitHub Actions Secrets cargados vía API en `FisioMirror/RetroMusicPlayer-build` (`RETRO_AUDD_TOKEN`, `RETRO_ACOUSTID_APP_KEY`, `RETRO_ACOUSTID_USER_KEY`, `RETRO_FANART_TV_API_KEY`, `RETRO_NVIDIA_API_KEY`); 2 de Spotify eliminados por no usarse. El workflow los inyecta como `BuildConfig.*_DEFAULT` (vacíos si no hay secreto). Fallback: la UI del usuario siempre manda si guardó un valor. Probadas: AudD OK, Fanart.tv 200, TheAudioDB 200, NVIDIA `qwen/qwen4-35b-a3b` OK; AcoustID acepta app key y la user key cargada (el test sintético sólo permite verificar validación de parámetros, no una huella real) | 🔒 OAuth Spotify/Deezer/Tidal/YouTube Music (requiere registrar app y flujo OAuth: N16) |
+| Binarios | ✅/🔒 | `fpcalc-android` subido a `1.0.2b` (JitPack, 4 ABI acotadas); YAMNet/MediaPipe 1.5.0 ya en dependencies | 🔒 Piper/Kokoro/Chromaprint Android oficiales no existen (DJ-V-A stingers, DJ-V-B TTS neuronal): documentado como bloqueo externo |
+| N14 «Qué sale del teléfono» | ✅ código | `NetworkOutgoingLog` (sólo host+propósito+contadores, sin tokens/rutas/queries), `NetworkPolicyInterceptor` con `logRequests`, `NetworkOutgoingActivity` + layout/strings, preferencia en Avanzado, test Robolectric | CI + 📱 |
+| A6 logos de artista | ✅ código | `ArtistImageResolver.resolveLogo`/`selectFanartLogo`/`selectAudioDbLogo`, `AbsArtistDetailsFragment.loadArtistLogo` (red y chequeo de baúl en IO), layout `fragment_artist_details.xml`, tests | CI + 📱 |
+| B2 importar letras | ✅ código | `LyricsFragment` con `OpenDocument`, botón en `menu_lyrics.xml`, parseo `LyricsFormats.parseAny/toLrc/hasWordSync`, validación `LrcValidator`, recarga en editores | CI + 📱 |
+| H3 letra lateral al renombrar | ✅ código | `RenameService.renameLyricSidecars` mueve `.lrc`/`.LRC` hermanos sin pisar; test `RenameServiceSidecarTest` | CI + 📱 |
+| A2 descartes (UI) | ✅ código | `DismissedSongsDialog` abierto desde Avanzado (`dismissed_songs_open`), fila en `pref_advanced.xml` | CI + 📱 |
+| DJ-D2/N1 salud con score | ✅ código | `LibraryHealthAnalyzer` arma `HealthFlagsCollection`/`healthScore`; `LibraryHealthActivity` muestra score y canciones con problemas | CI + 📱 |
+| Búsqueda por voz (Auto/Assistant) | ✅ código | `MediaSessionCallback.onPlayFromSearch` con `VoiceSearchQuery.parse` + `VoiceSearchRanker`, foco estructurado (artista/álbum/género/playlist) y texto libre, shuffle y tope 50 | CI + 📱 |
+| C1 AcoustID error 21 | ✅ código | `IdentifyRepository.acoustidErrorMessage` + string `identify_acoustid_user_key_required` | CI + 📱 |
+| DJ-META-AI NVIDIA | ✅ código | modelo actualizado a `qwen/qwen4-35b-a3b`, timeouts 65/80 s, key default por BuildConfig y `clear()` con `KEY_DEFAULT_DISABLED` | CI + 📱 |
+| B3 candidatas LRCLIB | 🟡 código | `LyricsFragment.showCandidatePicker` y `menu_lyrics.xml` ya existen en la rama (verificado); falta UI de filtro por duración y "forzar refresco" explícitos | CI + 📱 |
+
+**Sigue pendiente de implementación (no está en este lote; no se declara hecho):** B3 filtros/forzar refresco; A5 elección manual entre portadas candidatas; C2 confianza visible YAMNet/voz-instrumental/CPU/retry; DJ-PACK Range/Wi-Fi/rollback; DJ-A1 marcadores reales; AmbientSceneController cableado; G2 notificación custom; G4 playlists por reglas; G6/N10 pedidos libres; G7/G8 backup ampliado; E1 scrobble de otras apps; F2 crypto-erase/rotación; I5 TTL de portadas; K1-K3 validación de cabecera; N13/UX1 TaskCenter; N16 Spotify OAuth/escritura; accesibilidad del resto de layouts; E5/J6 tests; DJ-V-A/DJ-V-B/DJ-V-STT.
+**Bloqueado externamente:** OAuth de streaming (requiere app registrada por el usuario y flujo OAuth); binarios Android oficiales de Piper/Kokoro/Chromaprint (TTS neuronal/stingers); validación en dispositivo (T10) hasta CI verde + APK.
+
 Leyenda: ✅ hecho en código (falta sólo validar) · 🟡 parcial · ❌ no existe en código · 📱 sólo verificable en dispositivo · 🔒 bloqueado por algo externo (key, OAuth, binarios)
 
 > Nada de esto está compilado ni probado en dispositivo todavía. "✅" significa "el código existe", no "funciona".

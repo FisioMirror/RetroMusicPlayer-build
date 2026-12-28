@@ -46,7 +46,8 @@ class VaultHistoryPrivacyTest {
         repository = RealRoomRepository(
             database.playlistDao(),
             database.playCountDao(),
-            database.historyDao()
+            database.historyDao(),
+            database.djAudioFeaturesDao()
         )
     }
 

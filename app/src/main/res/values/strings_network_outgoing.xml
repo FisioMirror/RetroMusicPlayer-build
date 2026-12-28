@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- N14: pantalla «Qué sale del teléfono». -->
+    <string name="network_outgoing_title">Qué sale del teléfono</string>
+    <string name="network_outgoing_pref_summary">Mirá qué servicios contactó la app y cortá o restablecé todas las conexiones en línea.</string>
+    <string name="network_outgoing_switch">Permitir conexiones en línea</string>
+    <string name="network_outgoing_summary_enabled">%1$d hosts contactados · %2$d pedidos permitidos · %3$d bloqueados</string>
+    <string name="network_outgoing_summary_disabled">Conexiones en línea cortadas · %1$d intentos bloqueados</string>
+    <string name="network_outgoing_empty">Todavía no hay pedidos registrados. Solo se guarda el host, el propósito y la fecha: nunca rutas, tokens, letras ni audio.</string>
+    <string name="network_outgoing_entry">%1$s\n%2$s · %3$s\nÚltimo: %4$s</string>
+    <string name="network_outgoing_counts">%1$d pedidos</string>
+    <string name="network_outgoing_counts_with_blocked">%1$d permitidos · %2$d bloqueados</string>
+    <string name="network_outgoing_clear">Borrar registro</string>
+    <string name="network_outgoing_clear_title">¿Borrar el registro de salidas?</string>
+    <string name="network_outgoing_clear_message">Se borra la lista local de hosts contactados. No cambia el estado de las conexiones en línea.</string>
+    <string name="network_outgoing_clear_confirm">Borrar</string>
+</resources>

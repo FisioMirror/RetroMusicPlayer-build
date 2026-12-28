@@ -22,7 +22,7 @@
 ## 1. AudD
 
 **Para qué:** Identificación de canciones por huella de audio (Shazam-like).
-**Estado actual:** Implementado en `AuddService.kt`, requiere token y consentimiento.
+**Estado actual:** Implementado en `AuddService.kt`, requiere token y consentimiento. El APK de CI ya trae el token inyectado desde el secret `RETRO_AUDD_TOKEN` como `BuildConfig.AUDD_API_TOKEN_DEFAULT` (si el usuario guarda otro en la UI, manda el suyo). Cuenta probada (HTTP 200).
 
 ### Cómo obtener el token
 
@@ -58,7 +58,7 @@ AudD requiere que el usuario autorice explícitamente la subida de audio a sus s
 ## 2. AcoustID
 
 **Para qué:** Proveedor legado de identificación por huella (Chromaprint).
-**Estado actual:** Implementado como fallback. Requiere user key antes de 2027-01-01.
+**Estado actual:** Implementado como fallback. Requiere user key antes de 2027-01-01. App key y user key ya se inyectan desde los secrets `RETRO_ACOUSTID_APP_KEY`/`RETRO_ACOUSTID_USER_KEY` como `BuildConfig.*_DEFAULT`; el error 21 (`user_key_required`) muestra un mensaje con dónde cargarla. Probado: la API acepta las credenciales y valida parámetros (falta prueba con huella real en dispositivo).
 
 ### Cómo obtener la user key
 
@@ -89,7 +89,7 @@ La app ya maneja este error y muestra un mensaje claro al usuario.
 ## 3. Fanart.tv / TheAudioDB
 
 **Para qué:** Portadas de artista, fondos y logos.
-**Estado actual:** Implementado en `FanartTvService` y `AudioDbService`. Requiere API keys si se habilitan.
+**Estado actual:** Implementado en `FanartTvService` y `AudioDbService`. La API key de Fanart.tv se inyecta desde el secret `RETRO_FANART_TV_API_KEY` (`BuildConfig.FANART_TV_API_KEY_DEFAULT`); TheAudioDB usa la key pública `123` por defecto. Probado: Fanart.tv 200 (con `artistbackground`), TheAudioDB 200; logos de artista visibles en la ficha (A6, pendiente validar en dispositivo).
 
 ### Fanart.tv
 
@@ -122,7 +122,7 @@ La app ya maneja este error y muestra un mensaje claro al usuario.
 ## 4. NVIDIA API key
 
 **Para qué:** Sugerencias de metadatos con IA (DJ-META-AI).
-**Estado actual:** Implementado en `NvidiaAiMetadataAssistant`. Requiere key cifrada y consentimiento por uso.
+**Estado actual:** Implementado en `NvidiaAiMetadataAssistant`. Modelo vigente: `qwen/qwen4-35b-a3b` (el anterior `meta/llama-3.1-8b-instruct` quedó EOL, HTTP 410). La key se inyecta desde el secret `RETRO_NVIDIA_API_KEY` (`BuildConfig.NVIDIA_API_KEY_DEFAULT`); si el usuario guarda una en la UI, se cifra en Keystore y manda esa; `clear()` desactiva también la default. Probado contra la API: devuelve JSON real.
 
 ### Cómo obtener la API key
 
@@ -158,7 +158,7 @@ Cada vez que la app usa NVIDIA AI:
 ## 5. Proveedores de streaming (OAuth)
 
 **Para qué:** Reproducción online completa, recomendaciones con cuenta, transferencia de playlists.
-**Estado actual:** Solo previews de 30s implementados. Requiere proveedor, SDK/OAuth y autorización.
+**Estado actual:** Solo previews de 30s implementados. Requiere proveedor, SDK/OAuth y autorización. Los secrets de Spotify que se habían cargado se eliminaron porque el workflow no los usa y la app no tiene flujo OAuth: N16 sigue bloqueado por decisión/registro de app del usuario.
 
 ### Proveedores disponibles
 
@@ -208,7 +208,7 @@ Cada vez que la app usa NVIDIA AI:
 ## 6. TTS neuronal (Piper/Kokoro)
 
 **Para qué:** Voz del DJ entre bloques (N9, DJ-V-B).
-**Estado actual:** Limitación conocida. `piper-jni 1.4.1` no trae binarios Android.
+**Estado actual:** Bloqueado externamente. `piper-jni 1.4.1` no trae binarios Android y no hay builds oficiales de Piper/Kokoro/Chromaprint para Android sin compilar con NDK. La app usa el TTS del sistema como fallback (stingers DJ-V-A y voz neuronal DJ-V-B quedan bloqueados hasta que existan binarios).
 
 ### Opciones
 
@@ -287,6 +287,8 @@ El workflow `.github/workflows/build-apk.yml` está configurado para:
 - `testNormalDebugUnitTest`
 
 ### Despachar CI manualmente
+
+> **28-dic-2026:** dispatch ya verificado vía API sobre `ci-test-apk` (funciona con el `GITHUB_TOKEN` de `.infra/secrets.env`; el 403 de sesiones viejas era del token/permisos anteriores).
 
 ```bash
 # Desde un terminal con gh CLI autenticado:

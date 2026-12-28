@@ -3,4 +3,5 @@
     <string name="library_health_analysis_error">No se pudo completar el análisis de la biblioteca.</string>
     <string name="library_health_read_error_generic">El archivo no se puede leer.</string>
     <string name="library_health_actions">Acciones recomendadas</string>
+    <string name="library_health_score">Índice de salud: %1$d/100 · %2$d canciones con algún problema</string>
 </resources>

@@ -36,7 +36,9 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.TAG_BACKUP_EXPORT
 import code.name.monkey.retromusic.TAG_BACKUP_IMPORT
 import code.name.monkey.retromusic.TAG_BACKUP_UNDO
+import code.name.monkey.retromusic.activities.NetworkOutgoingActivity
 import code.name.monkey.retromusic.activities.TaskCenterActivity
+import code.name.monkey.retromusic.dialogs.DismissedSongsDialog
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
 import code.name.monkey.retromusic.extensions.isYouTubeDownloadAvailable
@@ -175,6 +177,18 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             } catch (e: Exception) {
                 showToast(getString(R.string.task_center_error_open, e.message.orEmpty()))
             }
+            true
+        }
+
+        // N14: pantalla «Qué sale del teléfono» (hosts contactados + corte de conexiones).
+        findPreference<Preference>("open_network_outgoing")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), NetworkOutgoingActivity::class.java))
+            true
+        }
+
+        // A2: lista de canciones descartadas («No me la recomiendes») con opción de restaurar.
+        findPreference<Preference>("dismissed_songs_open")?.setOnPreferenceClickListener {
+            DismissedSongsDialog().show(parentFragmentManager, DismissedSongsDialog.TAG)
             true
         }
 

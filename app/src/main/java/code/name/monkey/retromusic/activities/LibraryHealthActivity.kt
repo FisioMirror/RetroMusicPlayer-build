@@ -73,6 +73,10 @@ class LibraryHealthActivity : AppCompatActivity() {
                     report.criticalCount,
                     report.warningCount,
                     report.infoCount
+                ) + "\n" + getString(
+                    R.string.library_health_score,
+                    report.healthScore,
+                    report.flags.songsWithIssues
                 )
                 val visibleIssues = report.issues.take(MAX_VISIBLE_ISSUES)
                 showIssues(visibleIssues)

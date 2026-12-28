@@ -26,4 +26,10 @@
     <string name="lyrics_lrc_invalid_message">La letra sincronizada tiene errores (sin marcas de tiempo, marcas mal formadas o fuera de la duración). Podés corregirla automáticamente o guardarla igual.</string>
     <string name="lyrics_lrc_autofix">Corregir automáticamente</string>
     <string name="lyrics_lrc_save_anyway">Guardar igual</string>
+
+    <!-- B2 — Importar letra desde LRC/Lyricsfile/TTML (LyricsFormats). -->
+    <string name="lyrics_action_import">Importar letra (LRC, TTML, Lyricsfile)</string>
+    <string name="lyrics_import_error">No se pudo leer el archivo elegido.</string>
+    <string name="lyrics_import_empty">El archivo no tiene letra con tiempos (LRC, LRC mejorado, Lyricsfile o TTML).</string>
+    <string name="lyrics_import_success">Letra importada y guardada</string>
 </resources>

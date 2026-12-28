@@ -23,6 +23,7 @@ import code.name.monkey.retromusic.activities.ErrorActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.appshortcuts.DynamicShortcutManager
 import code.name.monkey.retromusic.helper.WallpaperAccentManager
+import code.name.monkey.retromusic.network.NetworkOutgoingLog
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,9 @@ class App : Application() {
         // al arranque del proceso (muerte previa, crash o una liberación fallida del player).
         // Se borra antes de que cualquier reproductor/servicio cree copias nuevas.
         appScope.launch { VaultCryptoStore.clearPlaybackCache(this@App) }
+
+        // N14: registro de hosts contactados (solo host + propósito, sin tokens ni queries).
+        NetworkOutgoingLog.init(this)
 
         // En Robolectric se recrea la Application por test pero Koin vive en el classloader
         // del sandbox: sin reiniciarlo el 2.º test falla con KoinAppAlreadyStartedException.

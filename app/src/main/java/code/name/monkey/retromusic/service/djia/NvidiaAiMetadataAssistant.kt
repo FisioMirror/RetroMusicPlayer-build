@@ -41,8 +41,8 @@ class NvidiaAiMetadataAssistant(
     private val client = OkHttpClient.Builder()
         .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(50, TimeUnit.SECONDS)
-        .callTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(65, TimeUnit.SECONDS)
+        .callTimeout(80, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
 
@@ -174,7 +174,8 @@ class NvidiaAiMetadataAssistant(
 
     private companion object {
         const val ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
-        const val MODEL = "meta/llama-3.1-8b-instruct"
+        // Vigente verificado 28-dic-2026: meta/llama-3.1-8b-instruct quedó EOL (HTTP 410).
+        const val MODEL = "qwen/qwen4-35b-a3b"
         const val MAX_FIELD_LENGTH = 200
         const val MIN_YEAR = 1880
         const val MAX_YEAR = 2100

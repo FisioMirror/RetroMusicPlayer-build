@@ -30,17 +30,29 @@ class NetworkPolicy(
     }
 }
 
+/**
+ * Aplica [NetworkPolicy] a cada request. Si [logRequests] es true (interceptor de aplicación),
+ * además anota host/propósito en [NetworkOutgoingLog] (N14); el interceptor de red no se loguea
+ * para no contar dos veces el mismo pedido.
+ */
 class NetworkPolicyInterceptor(
-    private val policy: NetworkPolicy = NetworkPolicy { NetworkPolicy.isEnabled() }
+    private val policy: NetworkPolicy = NetworkPolicy { NetworkPolicy.isEnabled() },
+    private val logRequests: Boolean = true
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        policy.ensureAllowed()
-        return chain.proceed(chain.request())
+        val request = chain.request()
+        try {
+            policy.ensureAllowed()
+        } catch (e: NetworkDisabledException) {
+            if (logRequests) runCatching { NetworkOutgoingLog.recordBlocked(request.url) }
+            throw e
+        }
+        if (logRequests) runCatching { NetworkOutgoingLog.recordAllowed(request.url) }
+        return chain.proceed(request)
     }
 }
 
 fun OkHttpClient.Builder.withNetworkPolicy(): OkHttpClient.Builder {
-    val interceptor = NetworkPolicyInterceptor()
-    return addInterceptor(interceptor)
-        .addNetworkInterceptor(interceptor)
+    return addInterceptor(NetworkPolicyInterceptor(logRequests = true))
+        .addNetworkInterceptor(NetworkPolicyInterceptor(logRequests = false))
 }

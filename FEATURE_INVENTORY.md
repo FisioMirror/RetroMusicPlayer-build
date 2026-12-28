@@ -292,3 +292,22 @@
 4. **Qwen3.5 0.8B/2B:** **pack candidato con rollback**; no reemplaza al pack estable hasta validar arquitectura híbrida en el Poco.
 5. **Traducción:** **múltiples motores enchufables** — Qwen2.5 0.5B actual, Qwen3.5 0.8B/2B candidato, ML Kit Translate fallback liviano, y motor remoto/diccionario opcional. La UI muestra qué motor tradujo cada letra.
 6. **K1–K3:** se registran como subflujo de ingesta del bloque Y (K1 enlace→staging, K2 análisis/match/duplicado, K3 confirmar→guardar y reproducir), sin duplicar Y1/N2–N3.
+
+---
+
+## Actualización 28-dic-2026 — cierre previo a commit/CI (Agente Principal)
+
+Estados reales tras el último lote en árbol de trabajo (verificado estáticamente; compilación/CI y dispositivo pendientes):
+
+- ✅ **Secretos de APIs**: `RETRO_AUDD_TOKEN`, `RETRO_ACOUSTID_APP_KEY`, `RETRO_ACOUSTID_USER_KEY`, `RETRO_FANART_TV_API_KEY`, `RETRO_NVIDIA_API_KEY` cargados como GitHub Actions Secrets e inyectados como `BuildConfig.*_DEFAULT`; la UI del usuario manda si guardó valor. Secrets sobrantes de Spotify eliminados. Detalle en `docs/GUIA_RECURSOS_EXTERNOS.md`.
+- ✅ **N14 salidas de red**: registro local por host+propósito (`NetworkOutgoingLog`), pantalla «Qué sale del teléfono» desde Avanzado y corte/restablecimiento de conexiones.
+- ✅ **A6 logos de artista**: Fanart.tv / TheAudioDB en la ficha de artista; oculto si no hay logo, hay red bloqueada o el artista tiene pistas del baúl.
+- ✅ **B2 importar letras**: desde archivo LRC/Lyricsfile/TTML en el editor de letras, con validación y recarga.
+- ✅ **H3 renombrado**: mueve también la letra lateral `.lrc`/`.LRC` sin pisar la existente.
+- ✅ **A2 descartes**: diálogo para revisar y restaurar canciones descartadas desde Avanzado.
+- ✅ **Salud de biblioteca**: `LibraryHealthAnalyzer` expone `HealthFlagsCollection`/`healthScore` y la pantalla muestra el score.
+- ✅ **Búsqueda por voz**: `onPlayFromSearch` con foco estructurado + texto libre y ranking (tope 50, shuffle opcional).
+- ✅ **AcoustID error 21**: mensaje claro con dónde cargar la user key; **NVIDIA** actualizado a `qwen/qwen4-35b-a3b`; **fpcalc-android** `1.0.2b`.
+- 🟡 **Parcial / pendiente de implementación**: B3 filtros de candidatas y forzar refresco; A5 elección manual de portada; C2 confianza YAMNet; DJ-PACK Range/Wi-Fi/rollback; DJ-A1 marcadores; AmbientSceneController cableado; G2 notificación custom; G4 reglas; G6/N10 pedidos libres; G7/G8 backup; E1 scrobble de otras apps; F2 crypto-erase; I5 TTL portadas; K1-K3 cabecera; N13/UX1; N16 OAuth; accesibilidad; E5/J6 tests; DJ-V-A/B/STT.
+- 🔒 **Bloqueado externamente**: OAuth de Spotify/Deezer/Tidal/YouTube Music (registro de app + flujo OAuth); binarios Android oficiales de Piper/Kokoro/Chromaprint (TTS neuronal/stingers); T10 en dispositivo hasta CI verde.
+

@@ -45,6 +45,7 @@ import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.lyrics.LrcOffsetAdjuster
 import code.name.monkey.retromusic.lyrics.LrcValidator
 import code.name.monkey.retromusic.lyrics.LrcView
+import code.name.monkey.retromusic.lyrics.LyricsFormats
 import code.name.monkey.retromusic.lyrics.LyricsQuality
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LyricsRemoteSearch
@@ -80,6 +81,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     private lateinit var normalLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
     private lateinit var editSyncedLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
+    private lateinit var importLyricsLauncher: ActivityResultLauncher<Array<String>>
 
     private lateinit var cacheFile: File
     private var syncedLyrics: String = ""
@@ -106,6 +108,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
                 if (it.resultCode == Activity.RESULT_OK && !isVaultSong(song)) {
                     FileUtils.copyFileToUri(requireContext(), cacheFile, song.uri)
+                    loadLyrics()
                 }
             }
         editSyncedLyricsLauncher =
@@ -116,7 +119,13 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                         os.write(syncedLyrics.toByteArray())
                         os.flush()
                     }
+                    loadLyrics()
                 }
+            }
+        // B2: importar letra desde archivo LRC/LRC mejorado, Lyricsfile (LRCLIB) o TTML.
+        importLyricsLauncher =
+            registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) importLyricsFromUri(uri)
             }
     }
 
@@ -230,8 +239,53 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             R.id.action_lyrics_candidates -> showCandidatePicker()
             R.id.action_lyrics_translate -> translateLyrics()
             R.id.action_lyrics_adjust_offset -> adjustLyricsOffset()
+            R.id.action_lyrics_import -> {
+                if (isVaultSong(song)) {
+                    showVaultLyricsBlocked()
+                } else {
+                    importLyricsLauncher.launch(arrayOf("*/*"))
+                }
+            }
         }
         return false
+    }
+
+    /**
+     * B2: lee un archivo elegido por el usuario, detecta el formato (LRC, LRC mejorado,
+     * Lyricsfile YAML o TTML), lo convierte a LRC y lo guarda como letra sincronizada.
+     */
+    private fun importLyricsFromUri(uri: Uri) {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val content = withContext(Dispatchers.IO) {
+                runCatching {
+                    appContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (content.isNullOrBlank()) {
+                showLyricsMessage(R.string.lyrics_import_error)
+                return@launch
+            }
+            val lines = LyricsFormats.parseAny(content)
+            if (lines.isEmpty()) {
+                showLyricsMessage(R.string.lyrics_import_empty)
+                return@launch
+            }
+            var lrc = LyricsFormats.toLrc(lines, withWords = LyricsFormats.hasWordSync(lines))
+            val validation = LrcValidator.validate(lrc, song.duration)
+            if (validation.hasErrors) {
+                lrc = LrcValidator.autoFix(lrc, song.duration)
+            }
+            saveSyncedLyricsContent(lrc)
+            showLyricsMessage(R.string.lyrics_import_success)
+            if (!VersionUtils.hasR()) {
+                loadLyrics()
+            }
+        }
     }
 
     @SuppressLint("CheckResult")

@@ -160,6 +160,7 @@
         <activity android:name=".activities.tagflow.TagAutomationActivity" />
         <activity android:name=".activities.djia.DjSessionActivity" />
         <activity android:name=".activities.LibraryHealthActivity" />
+        <activity android:name=".activities.NetworkOutgoingActivity" />
         <activity android:name=".activities.djia.RecommendationsActivity" />
         <activity android:name=".activities.PlaylistDraftImportActivity" />
         <activity android:name=".activities.RenameFilesActivity" />

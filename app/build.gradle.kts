@@ -30,6 +30,15 @@ android {
         versionName = "7.0.3"
 
         buildConfigField("String", "GOOGLE_PLAY_LICENSING_KEY", "\"${getProperty(getProperties("../public.properties"), "GOOGLE_PLAY_LICENSE_KEY")}\"")
+
+        // Claves de APIs opcionales inyectadas por CI desde GitHub Actions Secrets.
+        // Nunca se versionan en el repo: sin secretos quedan vacías y la app usa la UI
+        // de configuración del usuario (Preferencias / editor de etiquetas).
+        buildConfigField("String", "AUDD_API_TOKEN_DEFAULT", "\"${envSecret("RETRO_AUDD_TOKEN")}\"")
+        buildConfigField("String", "ACOUSTID_APP_KEY_DEFAULT", "\"${envSecret("RETRO_ACOUSTID_APP_KEY")}\"")
+        buildConfigField("String", "ACOUSTID_USER_KEY_DEFAULT", "\"${envSecret("RETRO_ACOUSTID_USER_KEY")}\"")
+        buildConfigField("String", "FANART_TV_API_KEY_DEFAULT", "\"${envSecret("RETRO_FANART_TV_API_KEY")}\"")
+        buildConfigField("String", "NVIDIA_API_KEY_DEFAULT", "\"${envSecret("RETRO_NVIDIA_API_KEY")}\"")
     }
     val signingProperties = getProperties("retro.properties")
     val theSigningConfig = if (signingProperties != null) {
@@ -203,7 +212,7 @@ dependencies {
     implementation(libs.org.eclipse.egit.github.core)
     implementation(libs.jaudiotagger)
     // C1 — huella acústica: Chromaprint/fpcalc precompilado (arm64/armeabi), sin compilar NDK.
-    implementation("com.github.QuickLyric:fpcalc-android:1.0.0")
+    implementation("com.github.QuickLyric:fpcalc-android:1.0.2b")
     // C2 — clasificación local de audio (YAMNet). Versión 1.5.0 verificada en el metadata de
     // Google Maven: https://maven.google.com/com/google/mediapipe/tasks-audio/maven-metadata.xml
     implementation("com.google.mediapipe:tasks-audio:1.5.0")
@@ -241,3 +250,11 @@ fun getProperties(fileName: String): Properties? {
 
 fun getProperty(properties: Properties?, name: String): String =
     properties?.getProperty(name) ?: "$name missing"
+
+/** Lee un secreto de entorno para BuildConfig, vacío si no está configurado, escapando comillas. */
+fun envSecret(name: String): String =
+    System.getenv(name)
+        ?.trim()
+        .orEmpty()
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")

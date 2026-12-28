@@ -133,3 +133,13 @@
 **Último commit en rama:** `61911a3` (fix 5 tests de Vibe) + documentación  
 **CI:** ✅ verde — run `52296275775` (commit `61911a3`): normal + fdroid + 1043 tests, 0 fallas.  
 **Artifacts del run verde:** `retro-debug-apk` (id `18052005221`, 101.9 MB), `unit-test-reports` (id `18049009700`).
+
+---
+
+## ACTUALIZACIÓN 28-dic-2026 ~08:00 UTC — cierre previo a commit/CI (Agente Principal)
+
+- **Secretos**: 5 GitHub Actions Secrets cargados y probados (`RETRO_AUDD_TOKEN`, `RETRO_ACOUSTID_APP_KEY`, `RETRO_ACOUSTID_USER_KEY`, `RETRO_FANART_TV_API_KEY`, `RETRO_NVIDIA_API_KEY`); 2 de Spotify eliminados. Inyección por `BuildConfig.*_DEFAULT` desde `.github/workflows/build-apk.yml` + `app/build.gradle.kts`; fallback a UI/Keystore.
+- **Lote en árbol de trabajo (sin compilar local)**: N14 (registro y pantalla de salidas de red), A6 (logos de artista), B2 (importar letras), H3 (letras laterales al renombrar), A2 (UI de descartes), salud con `HealthFlags`/score, búsqueda por voz en `onPlayFromSearch`, AcoustID error 21, NVIDIA `qwen/qwen4-35b-a3b`, fpcalc `1.0.2b`, fix del test `VaultHistoryPrivacyTest`.
+- **Vibe Agent**: inactivo desde 05:28 UTC (`c0fd9c4`); sus claims quedaron tomables por la regla de inactividad >3 h. Las filas de Vibe en `AGENTS_CLAIMS.md` se conservan como antecedente.
+- **Pendiente**: ver detalle en `docs/PENDIENTES_100.md` (sección «Actualización 28-dic 2026»): ítems 🟡 sin implementar en este lote, bloqueos externos (OAuth, binarios Piper/Chromaprint, T10) y pasos siguientes (commit, push a build, dispatch CI, corregir, APK, T10).
+

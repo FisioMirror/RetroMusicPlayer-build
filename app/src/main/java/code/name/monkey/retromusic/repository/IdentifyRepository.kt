@@ -104,6 +104,7 @@ private fun normalizeIdentity(value: String): String =
         .filter(Char::isLetterOrDigit)
 
 private const val MIN_ARTIST_MISMATCH_SCORE = 85f
+private const val ACOUSTID_ERROR_USER_KEY_REQUIRED = 21
 private val ARTIST_CREDIT_SEPARATOR =
     Regex("""(?i)\s*(?:[,;]|&|\bfeat(?:uring)?\.?|\bft\.?|\bwith\b|\band\b)\s*""")
 
@@ -247,7 +248,7 @@ class IdentifyRepository(
         if (!response.status.equals("ok", ignoreCase = true)) {
             return@withContext IdentifyResult(
                 ok = false,
-                error = "AcoustID: ${response.error?.message ?: "error ${response.error?.code ?: "desconocido"}"}"
+                error = acoustidErrorMessage(response)
             )
         }
 
@@ -374,7 +375,7 @@ class IdentifyRepository(
         )
         if (!response.status.equals("ok", ignoreCase = true)) {
             return@withContext IdentifyCandidatesResult(
-                error = "AcoustID: ${response.error?.message ?: "error ${response.error?.code ?: "desconocido"}"}"
+                error = acoustidErrorMessage(response)
             )
         }
         val candidates = response.results.orEmpty().flatMap { result ->
@@ -405,6 +406,20 @@ class IdentifyRepository(
         }
         candidateCache.put(cacheKey, result)
         result
+    }
+
+    /**
+     * C1: mensaje de error de AcoustID. El código 21 (`user_key_required`) indica que falta
+     * la user key personal (obligatoria desde el 1-ene-2027); se explica dónde cargarla en
+     * lugar de mostrar el mensaje crudo de la API.
+     */
+    private fun acoustidErrorMessage(response: code.name.monkey.retromusic.network.AcoustidResponse): String {
+        val code = response.error?.code
+        if (code == ACOUSTID_ERROR_USER_KEY_REQUIRED) {
+            return context?.getString(R.string.identify_acoustid_user_key_required)
+                ?: "AcoustID requiere tu user key personal. Cargala en el editor de etiquetas → Identificar (AcoustID legado)."
+        }
+        return "AcoustID: ${response.error?.message ?: "error ${code ?: "desconocido"}"}"
     }
 
     /** A3: selecciona el mejor release de MusicBrainz (id, título, fecha) en lugar de tomar el primero. */

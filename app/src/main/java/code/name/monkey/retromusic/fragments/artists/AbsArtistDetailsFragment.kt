@@ -30,15 +30,20 @@ import code.name.monkey.retromusic.extensions.*
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.artistImageOptions
+import code.name.monkey.retromusic.glide.artistimage.ArtistImageResolver
 import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.SingleColorTarget
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.SortOrder
 import code.name.monkey.retromusic.interfaces.IAlbumClickListener
 import code.name.monkey.retromusic.model.Artist
+import code.name.monkey.retromusic.network.AudioDbService
+import code.name.monkey.retromusic.network.FanartTvService
+import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.Result
 import code.name.monkey.retromusic.network.model.LastFmArtist
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.*
 import com.bumptech.glide.Glide
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -63,6 +68,16 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
     private var forceDownload: Boolean = false
     private var lang: String? = null
     private var biography: Spanned? = null
+
+    /** A6: resolver de logos de artista (Fanart.tv / TheAudioDB), creado recién al usarse. */
+    private val logoResolver by lazy {
+        ArtistImageResolver.create(
+            MusicBrainzService.invoke(),
+            FanartTvService.invoke(FanartTvService.createDefaultClient()),
+            AudioDbService.invoke(AudioDbService.createDefaultClient()),
+            code.name.monkey.retromusic.util.ArtistImageKeyProvider(requireContext())
+        )
+    }
 
     private val savedSongSortOrder: String
         get() = PreferenceUtil.artistDetailSongSortOrder
@@ -209,6 +224,29 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
                     setColors(color)
                 }
             })
+        loadArtistLogo(artist)
+    }
+
+    /**
+     * A6: muestra el logo del artista sobre la portada si Fanart.tv (hdLogo/hdMusicLogo/
+     * musicLogo) o TheAudioDB (strArtistLogo) tienen uno. Nunca consulta si la red está
+     * bloqueada o si el artista incluye pistas del baúl; si no hay logo queda oculto.
+     */
+    private fun loadArtistLogo(artist: Artist) {
+        binding.artistLogo.isVisible = false
+        val ctx = context ?: return
+        if (!PreferenceUtil.isAllowedToDownloadMetadata(ctx)) return
+        val resolver = logoResolver
+        viewLifecycleOwner.lifecycleScope.launch {
+            val logo = withContext(Dispatchers.IO) {
+                // La comprobación del baúl y la consulta de red van fuera del hilo principal.
+                if (artist.songs.any { it.isVaultContent(ctx) }) return@withContext null
+                runCatching { resolver.resolveLogo(artist) }.getOrNull()
+            }
+            if (logo.isNullOrBlank() || _binding == null) return@launch
+            binding.artistLogo.isVisible = true
+            Glide.with(ctx).load(logo).into(binding.artistLogo)
+        }
     }
 
     private fun setColors(color: Int) {

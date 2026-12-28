@@ -109,6 +109,22 @@
             android:title="@string/yt_pref_enabled_title"
             app:icon="@drawable/ic_queue_music" />
 
+        <!-- N14: detalle de hosts contactados y corte total de conexiones. -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_network_outgoing"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/network_outgoing_pref_summary"
+            android:title="@string/network_outgoing_title"
+            app:icon="@drawable/ic_website" />
+
+        <!-- A2: revisar y deshacer las canciones descartadas del DJ. -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="dismissed_songs_open"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/dismissed_songs_pref_summary"
+            android:title="@string/dismissed_songs_title"
+            app:icon="@drawable/ic_music_note_off" />
+
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="tag_backup_export"
             android:layout="@layout/list_item_view"

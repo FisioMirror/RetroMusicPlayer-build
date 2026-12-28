@@ -6,6 +6,8 @@ import android.media.MediaMetadataRetriever
 import android.util.Log
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.health.HealthFlags
+import code.name.monkey.retromusic.service.health.HealthFlagsCollection
 import code.name.monkey.retromusic.util.filterPublicLibraryHealthSongs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,11 +46,13 @@ object LibraryHealthAnalyzer {
     data class HealthReport(
         val totalSongs: Int,
         val issues: List<HealthIssue>,
-        val scannedAt: Long = System.currentTimeMillis()
+        val scannedAt: Long = System.currentTimeMillis(),
+        val flags: HealthFlagsCollection = HealthFlagsCollection()
     ) {
         val criticalCount get() = issues.count { it.severity == Severity.CRITICAL }
         val warningCount get() = issues.count { it.severity == Severity.WARNING }
         val infoCount get() = issues.count { it.severity == Severity.INFO }
+        val healthScore get() = flags.healthScore
     }
 
     suspend fun analyzeLibrary(context: Context, songs: List<Song>): HealthReport =
@@ -65,13 +69,33 @@ object LibraryHealthAnalyzer {
                     Log.w(TAG, "Error analizando una canción de biblioteca: ${e.javaClass.simpleName}")
                 }
             }
+            val scannedAt = System.currentTimeMillis()
+            val issuesBySong = issues.groupBy { it.songId }
+            val flags = publicSongs.map { song ->
+                HealthFlags.fromIssues(
+                    songId = song.id,
+                    issues = issuesBySong[song.id].orEmpty().map { it.type.toHealthFlagType() },
+                    scannedAt = scannedAt
+                )
+            }
             HealthReport(
                 totalSongs = publicSongs.size,
                 issues = issues.sortedWith(
                     compareBy<HealthIssue> { it.severity.ordinal }.thenBy { it.title }
-                )
+                ),
+                scannedAt = scannedAt,
+                flags = HealthFlagsCollection.fromFlags(flags)
             )
         }
+
+    private fun IssueType.toHealthFlagType(): HealthFlags.IssueType = when (this) {
+        IssueType.NO_COVER -> HealthFlags.IssueType.NO_COVER
+        IssueType.LOW_RES_COVER -> HealthFlags.IssueType.LOW_RES_COVER
+        IssueType.NO_LYRICS -> HealthFlags.IssueType.NO_LYRICS
+        IssueType.LOW_BITRATE -> HealthFlags.IssueType.LOW_BITRATE
+        IssueType.DIRTY_NAME -> HealthFlags.IssueType.DIRTY_NAME
+        IssueType.CORRUPTED -> HealthFlags.IssueType.CORRUPTED
+    }
 
     private fun analyzeSong(context: Context, song: Song, issues: MutableList<HealthIssue>) {
         val file = File(song.data)

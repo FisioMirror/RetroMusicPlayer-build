@@ -159,4 +159,33 @@ class ArtistImageResolverTest {
         assertNull(selectAudioDbIdArtist(null, "cualquier-mbid"))
         assertNull(selectAudioDbIdArtist(AudioDbService.AudioDbSearchResponse(), "mbid"))
     }
+
+    @Test
+    fun logoDeFanartPrefiereHdLogoYLuegoHdMusicLogo() {
+        val soloMusic = FanartTvService.FanartTvResponse(
+            hdMusicLogo = listOf(FanartTvService.FanartTvImage("https://fanart.tv/music.png"))
+        )
+        assertEquals("https://fanart.tv/music.png", selectFanartLogo(soloMusic))
+        val ambos = FanartTvService.FanartTvResponse(
+            hdLogo = listOf(FanartTvService.FanartTvImage(" ")),
+            hdMusicLogo = listOf(FanartTvService.FanartTvImage("https://fanart.tv/hdmusic.png"))
+        )
+        assertEquals("https://fanart.tv/hdmusic.png", selectFanartLogo(ambos))
+    }
+
+    @Test
+    fun logoDeAudioDbPrefiereElArtistaConMbid() {
+        val response = AudioDbService.AudioDbSearchResponse(
+            listOf(
+                AudioDbService.AudioDbArtist(idArtist = "1", strArtistLogo = "https://adb/otro.png"),
+                AudioDbService.AudioDbArtist(
+                    idArtist = "2",
+                    strArtistLogo = "https://adb/logo.png",
+                    strMusicBrainzID = "mbid-2"
+                )
+            )
+        )
+        assertEquals("https://adb/logo.png", selectAudioDbLogo(response, "mbid-2"))
+        assertNull(selectAudioDbLogo(null, "mbid-2"))
+    }
 }
