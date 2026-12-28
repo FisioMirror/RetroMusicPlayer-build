@@ -43,11 +43,14 @@ import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.lyrics.LrcOffsetAdjuster
+import code.name.monkey.retromusic.lyrics.LrcValidator
 import code.name.monkey.retromusic.lyrics.LrcView
+import code.name.monkey.retromusic.lyrics.LyricsQuality
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LyricsRemoteSearch
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslator
 import code.name.monkey.retromusic.lyrics.provider.ResolvedLyrics
+import code.name.monkey.retromusic.lyrics.provider.RomanizationHelper
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.vault.isVaultContent
@@ -305,46 +308,72 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 prefill = content,
                 inputType = InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_CLASS_TEXT
             ) { _, input ->
-                if (VersionUtils.hasR()) {
-                    syncedLyrics = input.toString()
-                    val lrcFile = LyricUtil.getSyncedLyricsFile(song)
-                    if (lrcFile?.exists() == true) {
-                        syncedFileUri =
-                            UriUtil.getUriFromPath(requireContext(), lrcFile.absolutePath)
-                        val pendingIntent =
-                            MediaStore.createWriteRequest(
-                                requireContext().contentResolver,
-                                listOf(syncedFileUri)
-                            )
-                        editSyncedLyricsLauncher.launch(
-                            IntentSenderRequest.Builder(pendingIntent).build()
-                        )
-                    } else {
-                        val fieldKeyValueMap = EnumMap<FieldKey, String>(FieldKey::class.java)
-                        fieldKeyValueMap[FieldKey.LYRICS] = input.toString()
-                        viewLifecycleOwner.lifecycleScope.launch {
-                            cacheFile = TagWriter.writeTagsToFilesR(
-                                requireContext(),
-                                AudioTagInfo(listOf(song.data), fieldKeyValueMap, null)
-                            )[0]
-                            val pendingIntent = MediaStore.createWriteRequest(
-                                requireContext().contentResolver,
-                                listOf(song.uri)
-                            )
-
-                            normalLyricsLauncher.launch(
-                                IntentSenderRequest.Builder(pendingIntent).build()
-                            )
+                val candidate = input.toString()
+                // B4: valida el LRC antes de guardar (errores bloquean salvo que el usuario insista).
+                val validation = LrcValidator.validate(candidate, song.duration)
+                if (validation.hasErrors) {
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.lyrics_lrc_invalid_title)
+                        .setMessage(R.string.lyrics_lrc_invalid_message)
+                        .setPositiveButton(R.string.lyrics_lrc_autofix) { _, _ ->
+                            saveSyncedLyricsContent(LrcValidator.autoFix(candidate, song.duration))
                         }
-                    }
+                        .setNeutralButton(R.string.lyrics_lrc_save_anyway) { _, _ ->
+                            saveSyncedLyricsContent(candidate)
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
                 } else {
-                    LyricUtil.writeLrc(song, input.toString())
+                    saveSyncedLyricsContent(candidate)
                 }
             }
             positiveButton(res = R.string.save) {
                 loadLRCLyrics()
             }
             negativeButton(res = android.R.string.cancel)
+        }
+    }
+
+    /** B4: escribe el LRC validado/corregido según API (con MediaStore.createWriteRequest en R+). */
+    private fun saveSyncedLyricsContent(content: String) {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        if (VersionUtils.hasR()) {
+            syncedLyrics = content
+            val lrcFile = LyricUtil.getSyncedLyricsFile(song)
+            if (lrcFile?.exists() == true) {
+                syncedFileUri =
+                    UriUtil.getUriFromPath(requireContext(), lrcFile.absolutePath)
+                val pendingIntent =
+                    MediaStore.createWriteRequest(
+                        requireContext().contentResolver,
+                        listOf(syncedFileUri)
+                    )
+                editSyncedLyricsLauncher.launch(
+                    IntentSenderRequest.Builder(pendingIntent).build()
+                )
+            } else {
+                val fieldKeyValueMap = EnumMap<FieldKey, String>(FieldKey::class.java)
+                fieldKeyValueMap[FieldKey.LYRICS] = content
+                viewLifecycleOwner.lifecycleScope.launch {
+                    cacheFile = TagWriter.writeTagsToFilesR(
+                        requireContext(),
+                        AudioTagInfo(listOf(song.data), fieldKeyValueMap, null)
+                    )[0]
+                    val pendingIntent = MediaStore.createWriteRequest(
+                        requireContext().contentResolver,
+                        listOf(song.uri)
+                    )
+
+                    normalLyricsLauncher.launch(
+                        IntentSenderRequest.Builder(pendingIntent).build()
+                    )
+                }
+            }
+        } else {
+            LyricUtil.writeLrc(song, content)
         }
     }
 
@@ -366,6 +395,25 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         binding.normalLyrics.isVisible = !lyrics.isNullOrEmpty()
         binding.noLyricsFound.isVisible = lyrics.isNullOrEmpty()
         binding.normalLyrics.text = lyrics
+        warnIfLyricsSuspicious(lyrics)
+    }
+
+    /** B1: avisa si la letra parece corta, basura, mojibake o texto de relleno. */
+    private fun warnIfLyricsSuspicious(text: String?) {
+        val report = LyricsQuality.assess(text)
+        if (!report.isSuspicious) return
+        val message = when {
+            LyricsQuality.Problem.URL_OR_AD in report.problems ->
+                R.string.lyrics_quality_warning_ad
+            LyricsQuality.Problem.MOJIBAKE in report.problems ->
+                R.string.lyrics_quality_warning_mojibake
+            LyricsQuality.Problem.PLACEHOLDER in report.problems ->
+                R.string.lyrics_quality_warning_placeholder
+            LyricsQuality.Problem.REPEATED in report.problems ->
+                R.string.lyrics_quality_warning_repeated
+            else -> R.string.lyrics_quality_warning_short
+        }
+        showLyricsMessage(message)
     }
 
     /**
@@ -376,10 +424,12 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         val lrcFile = LyricUtil.getSyncedLyricsFile(song)
         if (lrcFile != null) {
             binding.lyricsView.loadLrc(lrcFile)
+            warnIfLyricsSuspicious(LyricUtil.getStringFromLrc(lrcFile))
         } else {
             val embeddedLyrics = LyricUtil.getEmbeddedSyncedLyrics(song)
             if (embeddedLyrics != null) {
                 binding.lyricsView.loadLrc(embeddedLyrics)
+                warnIfLyricsSuspicious(embeddedLyrics)
             } else {
                 binding.lyricsView.setLabel(getString(R.string.empty))
                 return false
@@ -564,9 +614,43 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         val synced = resolved.synced?.takeIf { it.isNotBlank() }
         val plain = resolved.plain?.takeIf { it.isNotBlank() }
         when {
-            synced != null -> editSyncedLyrics(lyrics = synced)
+            // N5: si la letra es no latina y hay romanización, se muestra junto al original.
+            synced != null -> editSyncedLyrics(lyrics = mergeRomanization(synced, resolved.romanized))
             plain != null -> editNormalLyrics(lyrics = plain)
             else -> showLyricsMessage(R.string.lyrics_candidates_error)
+        }
+    }
+
+    /**
+     * N5: combina cada línea sincronizada con su romanización (misma marca de tiempo)
+     * cuando el texto original necesita romanización (CJK, hangul, cirílico, etc.).
+     */
+    private fun mergeRomanization(synced: String, romanized: String?): String {
+        if (romanized.isNullOrBlank()) return synced
+        val timeTag = Regex("""^\[[^\]]+]""")
+        val originalText = synced.lines().joinToString(" ") { line ->
+            val trimmed = line.trim()
+            val tag = timeTag.find(trimmed)?.value
+            if (tag != null) trimmed.removePrefix(tag).trim() else trimmed
+        }
+        if (!RomanizationHelper.needsRomanization(originalText)) return synced
+        val romanizedByTag = romanized.lines().mapNotNull { line ->
+            val trimmed = line.trim()
+            val tag = timeTag.find(trimmed)?.value ?: return@mapNotNull null
+            val text = trimmed.removePrefix(tag).trim()
+            if (text.isBlank()) null else tag to text
+        }.toMap()
+        if (romanizedByTag.isEmpty()) return synced
+        return synced.lines().joinToString("\n") { line ->
+            val trimmed = line.trim()
+            val tag = timeTag.find(trimmed)?.value ?: return@joinToString line
+            val text = trimmed.removePrefix(tag).trim()
+            val rom = romanizedByTag[tag]
+            if (text.isBlank() || rom.isNullOrBlank()) {
+                line
+            } else {
+                tag + RomanizationHelper.formatForDisplay(text, rom)
+            }
         }
     }
 
