@@ -18,6 +18,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Candidato guardado por el reintento en segundo plano; todavía requiere revisión del usuario. */
+data class PendingTagReviewCandidate(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val genre: String? = null,
+    val year: Int? = null,
+    val score: Float = 0f,
+    val source: String = ""
+)
+
 /** Una canción que quedó sin coincidencia y puede revisarse más tarde en el editor de tags. */
 data class PendingTagItem(
     val songId: Long,
@@ -29,7 +40,9 @@ data class PendingTagItem(
     val lastError: String? = null,
     val durationSeconds: Int? = null,
     val attemptCount: Int = 0,
-    val nextAttemptAt: Long = 0L
+    val nextAttemptAt: Long = 0L,
+    val reviewCandidate: PendingTagReviewCandidate? = null,
+    val awaitingReview: Boolean = false
 ) {
     companion object {
         fun from(song: Song, error: String? = null): PendingTagItem = PendingTagItem(
@@ -109,7 +122,9 @@ class PendingTagQueueRepository(context: Context) {
             val updated = previous.copy(
                 lastError = error,
                 attemptCount = attempt,
-                nextAttemptAt = now + PendingTagRetryPolicy.backoffDelayMs(attempt)
+                nextAttemptAt = now + PendingTagRetryPolicy.backoffDelayMs(attempt),
+                reviewCandidate = null,
+                awaitingReview = false
             )
             current[index] = updated
             saveLocked(current)
@@ -122,16 +137,43 @@ class PendingTagQueueRepository(context: Context) {
             val current = loadLocked()
             val index = current.indexOfFirst { it.songId == songId }
             if (index < 0) return@withLock false
-            current[index] = current[index].copy(nextAttemptAt = 0L)
+            current[index] = current[index].copy(
+                nextAttemptAt = 0L,
+                reviewCandidate = null,
+                awaitingReview = false
+            )
             saveLocked(current)
             true
+        }
+    }
+
+    /** Marca un candidato encontrado en segundo plano como pendiente de revisión manual. */
+    suspend fun markReviewReady(
+        songId: Long,
+        candidate: PendingTagReviewCandidate
+    ): PendingTagItem? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val current = loadLocked()
+            val index = current.indexOfFirst { it.songId == songId }
+            if (index < 0) return@withLock null
+            val updated = current[index].copy(
+                reviewCandidate = candidate,
+                awaitingReview = true,
+                nextAttemptAt = Long.MAX_VALUE,
+                lastError = null
+            )
+            current[index] = updated
+            saveLocked(current)
+            updated
         }
     }
 
     suspend fun dueSnapshot(now: Long = System.currentTimeMillis()): List<PendingTagItem> =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                loadLocked().filter { it.nextAttemptAt <= now }.sortedBy { it.queuedAt }
+                loadLocked()
+                    .filter { !it.awaitingReview && it.nextAttemptAt <= now }
+                    .sortedBy { it.queuedAt }
             }
         }
 

@@ -122,6 +122,31 @@ class PendingTagQueueRepositoryTest {
     }
 
     @Test
+    fun candidatoAutomaticoEsperaRevisionYNoEntraEnDueSnapshot() = runBlocking {
+        repository.enqueue(item(songId = 1L))
+        val candidate = PendingTagReviewCandidate(
+            title = "Candidato",
+            artist = "Artista",
+            score = 92f,
+            source = "Deezer"
+        )
+
+        val marked = repository.markReviewReady(1L, candidate)
+
+        assertTrue(marked?.awaitingReview == true)
+        assertEquals(candidate, marked?.reviewCandidate)
+        assertEquals(Long.MAX_VALUE, marked?.nextAttemptAt)
+        assertTrue(repository.dueSnapshot().isEmpty())
+        assertEquals(1, repository.snapshot().size)
+
+        assertTrue(repository.resetBackoff(1L))
+        val reset = repository.snapshot().single()
+        assertFalse(reset.awaitingReview)
+        assertEquals(null, reset.reviewCandidate)
+        assertEquals(0L, reset.nextAttemptAt)
+    }
+
+    @Test
     fun resetBackoffPermiteReintentarYConservaIntentos() = runBlocking {
         val now = 1_700_000_100_000L
         repository.enqueue(item(songId = 1L))

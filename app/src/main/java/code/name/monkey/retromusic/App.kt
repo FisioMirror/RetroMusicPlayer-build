@@ -25,6 +25,7 @@ import code.name.monkey.retromusic.appshortcuts.DynamicShortcutManager
 import code.name.monkey.retromusic.helper.WallpaperAccentManager
 import code.name.monkey.retromusic.network.NetworkOutgoingLog
 import code.name.monkey.retromusic.repository.CoverDiskCache
+import code.name.monkey.retromusic.service.identify.PendingTagRetryWorker
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +67,8 @@ class App : Application() {
             androidContext(this@App)
             modules(appModules)
         }
+        // C5: solo consulta la cola vencida; nunca modifica tags sin revisión.
+        PendingTagRetryWorker.schedule(this)
         // default theme
         if (!ThemeStore.isConfigured(this, 3)) {
             ThemeStore.editTheme(this)

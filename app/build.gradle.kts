@@ -170,6 +170,9 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // C5 — reintento periódico de candidatos pendientes, sin escritura automática de tags.
+    implementation("androidx.work:work-runtime:2.9.1")
+
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.livedata.ktx)
     implementation(libs.androidx.lifecycle.common.java8)

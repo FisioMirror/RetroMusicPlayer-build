@@ -29,10 +29,12 @@ import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.OnlineTrackCandidate
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.IdentifyResult
 import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
+import code.name.monkey.retromusic.repository.PendingTagReviewCandidate
 import code.name.monkey.retromusic.repository.PendingTagRetryMatch
 import code.name.monkey.retromusic.repository.PendingTagRetryPolicy
 import code.name.monkey.retromusic.repository.SongRepository
@@ -384,13 +386,22 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             IdentifyListItem(
                                 songId = item.songId,
                                 title = item.title,
-                                detail = getString(
-                                    R.string.identify_pending_detail,
-                                    item.lastError ?: getString(R.string.identify_no_match)
-                                ),
+                                detail = if (item.awaitingReview) {
+                                    getString(
+                                        R.string.identify_pending_review_ready,
+                                        item.reviewCandidate?.title ?: item.title
+                                    )
+                                } else {
+                                    getString(
+                                        R.string.identify_pending_detail,
+                                        item.lastError ?: getString(R.string.identify_no_match)
+                                    )
+                                },
                                 artist = item.artist,
                                 matched = false,
-                                pending = true
+                                pending = true,
+                                awaitingReview = item.awaitingReview,
+                                reviewCandidate = item.reviewCandidate
                             )
                         }
                     )
@@ -409,10 +420,6 @@ class AudioIdentifyActivity : AppCompatActivity() {
             showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
             return
         }
-        if (!PreferenceUtil.networkMetadataEnabled) {
-            showToast(R.string.network_metadata_disabled, Toast.LENGTH_LONG)
-            return
-        }
         lifecycleScope.launch {
             try {
                 val pending = withContext(Dispatchers.IO) {
@@ -425,6 +432,18 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 }
                 if (VaultCryptoStore.isVaultPath(this@AudioIdentifyActivity, pending.path)) {
                     showToast(R.string.tag_editor_vault_blocked, Toast.LENGTH_LONG)
+                    return@launch
+                }
+                val storedCandidate = pending.reviewCandidate
+                if (pending.awaitingReview && storedCandidate != null) {
+                    showRetryCandidates(
+                        pending,
+                        listOf(storedCandidate.toRetryMatch(pending.durationSeconds))
+                    )
+                    return@launch
+                }
+                if (!PreferenceUtil.networkMetadataEnabled) {
+                    showToast(R.string.network_metadata_disabled, Toast.LENGTH_LONG)
                     return@launch
                 }
                 val remainingMs = pending.nextAttemptAt - System.currentTimeMillis()
@@ -478,6 +497,22 @@ class AudioIdentifyActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun PendingTagReviewCandidate.toRetryMatch(
+        durationSeconds: Int?
+    ): PendingTagRetryMatch = PendingTagRetryMatch(
+        candidate = OnlineTrackCandidate(
+            title = title,
+            artist = artist,
+            album = album,
+            year = year,
+            genre = genre,
+            durationSeconds = durationSeconds,
+            coverUrl = null,
+            source = source
+        ),
+        score = score
+    )
 
     private fun showRetryCandidates(
         pending: PendingTagItem,
@@ -568,7 +603,9 @@ private data class IdentifyListItem(
     val detail: String,
     val artist: String?,
     val matched: Boolean,
-    val pending: Boolean = false
+    val pending: Boolean = false,
+    val awaitingReview: Boolean = false,
+    val reviewCandidate: PendingTagReviewCandidate? = null
 )
 
 private class IdentifyResultAdapter(

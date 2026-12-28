@@ -10,4 +10,5 @@
     <string name="identify_pending_retry_candidate">%1$s — %2$s · %3$d puntos · %4$s</string>
     <string name="identify_pending_attempts">intento %1$d</string>
     <string name="identify_pending_open_editor">Abrir editor</string>
+    <string name="identify_pending_review_ready">Candidato listo para revisar: %1$s</string>
 </resources>
