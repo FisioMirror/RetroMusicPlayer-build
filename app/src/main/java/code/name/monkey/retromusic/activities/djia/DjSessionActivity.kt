@@ -328,8 +328,26 @@ class DjSessionActivity : AppCompatActivity() {
                     }
                 }
             }
+            .setNeutralButton(R.string.dj_session_share_mix) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                shareMix(name, mix)
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /** DJ-B1/B2: comparte el mix actual como texto (nombre + lista de canciones). */
+    private fun shareMix(name: String, mix: DjIaEngine.MixResult) {
+        val songList = mix.songs.joinToString("\n") { song ->
+            "• ${song.title} — ${song.artistName}"
+        }
+        val shareText = "$name\n\n$songList\n\n${mix.totalMinutes} min · ${mix.songs.size} canciones"
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+            putExtra(android.content.Intent.EXTRA_SUBJECT, name)
+        }
+        startActivity(android.content.Intent.createChooser(intent, getString(R.string.dj_session_share_mix)))
     }
 
     /** N8/DJ-D1: ajusta el peso aprendido de un artista (delta en -1..1). Influye en futuros mixes. */
