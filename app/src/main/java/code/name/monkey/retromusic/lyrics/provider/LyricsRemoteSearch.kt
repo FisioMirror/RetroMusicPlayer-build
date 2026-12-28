@@ -20,6 +20,7 @@ import retrofit2.http.Header
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 private const val LRCLIB_BASE = "https://lrclib.net/"
 /** LRCLIB pide nombre, versión y enlace del cliente (docs, dic-2026). */
@@ -76,7 +77,7 @@ interface LrclibV2Service {
             val ua = Interceptor { chain ->
                 chain.proceed(chain.request().newBuilder().header("User-Agent", LYRICS_USER_AGENT).build())
             }
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
                 .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
@@ -139,7 +140,7 @@ interface NetEaseExtService {
 
     companion object {
         private val instance: NetEaseExtService by lazy {
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
                 .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)

@@ -70,7 +70,7 @@ interface MusicBrainzSearchService {
     companion object {
         operator fun invoke(): MusicBrainzSearchService {
             // Cliente propio: el de Last.fm/RetrofitClient tiene timeouts de 1 s (no sirve acá).
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
                 .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)

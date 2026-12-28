@@ -47,7 +47,7 @@ fun headerInterceptor(context: Context): Interceptor {
 }
 
 fun provideOkHttp(context: Context, cache: Cache): OkHttpClient {
-    return OkHttpClient.Builder()
+    return HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .addNetworkInterceptor(logInterceptor())
         .addInterceptor(headerInterceptor(context))

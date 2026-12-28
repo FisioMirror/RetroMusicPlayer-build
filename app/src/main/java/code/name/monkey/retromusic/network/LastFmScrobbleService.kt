@@ -193,7 +193,7 @@ interface LastFmScrobbleService {
         operator fun invoke(): LastFmScrobbleService {
             // Cliente propio: el global de la app (provideOkHttp) tiene timeouts de 1 s y
             // logging de BODY en debug — vetado acá porque el body lleva credenciales.
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
                 .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)

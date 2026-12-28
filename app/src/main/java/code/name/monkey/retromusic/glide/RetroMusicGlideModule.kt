@@ -33,10 +33,11 @@ import com.bumptech.glide.load.model.GlideUrl
 import com.bumptech.glide.module.AppGlideModule
 import okhttp3.OkHttpClient
 import java.io.InputStream
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 @GlideModule
 class RetroMusicGlideModule : AppGlideModule() {
-    private val networkClient = OkHttpClient.Builder()
+    private val networkClient = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .build()
 

@@ -8,6 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 /**
  * B5 — Servicio HTTP de NetEase Music para letras (fallback opt-in).
@@ -54,7 +55,7 @@ interface NetEaseLyricsService {
 
         /** Cliente compartido: se crea la primera vez que se invoca el servicio y se reusa. */
         private val instance: NetEaseLyricsService by lazy {
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
                 .withNetworkPolicy()
                 .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)

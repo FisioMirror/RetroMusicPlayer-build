@@ -36,6 +36,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 /**
  * Gestor del Pack DJ-LLM: descarga el GGUF a `filesDir/models/`, valida tamaño
@@ -49,7 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class LlmPackManager(private val context: Context) {
 
-    private val client = OkHttpClient.Builder()
+    private val client = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .build()
     private val downloadGuard = AtomicBoolean(false)

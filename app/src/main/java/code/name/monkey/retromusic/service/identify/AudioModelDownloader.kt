@@ -33,6 +33,7 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 /**
  * C2 — Descarga y valida el modelo de clasificación de audio (YAMNet) que consume
@@ -60,7 +61,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class AudioModelDownloader(private val context: Context) {
 
-    private val client = OkHttpClient.Builder()
+    private val client = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

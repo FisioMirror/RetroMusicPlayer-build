@@ -20,6 +20,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 data class AiMetadataSuggestion(
     val title: String?,
@@ -38,7 +39,7 @@ class NvidiaAiException(message: String, cause: Throwable? = null) : Exception(m
 class NvidiaAiMetadataAssistant(
     private val keyProvider: NvidiaAiKeyProvider
 ) {
-    private val client = OkHttpClient.Builder()
+    private val client = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(65, TimeUnit.SECONDS)

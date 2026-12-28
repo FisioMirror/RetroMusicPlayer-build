@@ -78,7 +78,7 @@ class CoverArtService private constructor(
 ) {
 
     constructor() : this(
-        OkHttpClient.Builder()
+        HttpClientProvider.default.newBuilder()
             .withNetworkPolicy()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
@@ -412,7 +412,7 @@ class CoverArtService private constructor(
         }
 
         operator fun invoke(cache: CoverDiskCache? = null): CoverArtService = CoverArtService(
-            OkHttpClient.Builder()
+            HttpClientProvider.default.newBuilder()
                 .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)

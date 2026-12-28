@@ -30,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 class ArtistImageLoader(
     val context: Context,
@@ -68,7 +69,7 @@ class Factory(
             .build()
     )
 
-    private val okHttp = OkHttpClient.Builder()
+    private val okHttp = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .connectTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
         .readTimeout(TIMEOUT, TimeUnit.MILLISECONDS)
