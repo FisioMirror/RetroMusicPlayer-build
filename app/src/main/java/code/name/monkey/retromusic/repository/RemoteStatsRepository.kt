@@ -53,9 +53,12 @@ class RemoteStatsRepository(
 
     private companion object {
         const val CACHE_KEY = "remote_stats_cache"
+        const val CACHE_LISTENS_KEY = "remote_stats_listens"
+        const val CACHE_USERNAME_KEY = "remote_stats_username"
         const val SYNCED_AT_KEY = "remote_stats_synced_at"
         const val PAGE_COUNT = 100
         const val MAX_PAGES = 2
+        const val MAX_CACHED_LISTENS = 5_000
         const val SPACING_MS = 1_100L
     }
 
@@ -122,13 +125,18 @@ class RemoteStatsRepository(
             delay(SPACING_MS)
         }
 
-        val stats = RemoteStatsAggregator.aggregate(allListens)
+        val mergedListens = RemoteStatsAggregator.deduplicate(cachedListens(username) + allListens)
+            .sortedBy { it.listenedAtEpochSec }
+            .takeLast(MAX_CACHED_LISTENS)
+        val stats = RemoteStatsAggregator.aggregate(mergedListens)
 
         // Cachear resultado (JSON) + timestamp.
         try {
             val json = gson.toJson(stats)
             prefs.edit()
                 .putString(CACHE_KEY, json)
+                .putString(CACHE_LISTENS_KEY, gson.toJson(mergedListens))
+                .putString(CACHE_USERNAME_KEY, username)
                 .putLong(SYNCED_AT_KEY, System.currentTimeMillis() / 1000)
                 .apply()
         } catch (_: Exception) {
@@ -136,6 +144,16 @@ class RemoteStatsRepository(
         }
 
         return stats
+    }
+
+    private fun cachedListens(username: String): List<RemoteListen> {
+        if (prefs.getString(CACHE_USERNAME_KEY, null) != username) return emptyList()
+        val json = prefs.getString(CACHE_LISTENS_KEY, null) ?: return emptyList()
+        return try {
+            gson.fromJson(json, Array<RemoteListen>::class.java)?.toList().orEmpty()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /** Lee el cache local (null si no hay o está corrupto). */
