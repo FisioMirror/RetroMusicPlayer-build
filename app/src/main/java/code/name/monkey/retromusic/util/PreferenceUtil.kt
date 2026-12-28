@@ -93,6 +93,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.RECENTLY_PLAYED_CUTOFF
 import code.name.monkey.retromusic.REMEMBER_LAST_TAB
 import code.name.monkey.retromusic.RENAME_LAST_PATTERN
+import code.name.monkey.retromusic.RENAME_FAVORITE_PATTERNS
 import code.name.monkey.retromusic.SAF_SDCARD_URI
 import code.name.monkey.retromusic.SAVE_LAST_DIRECTORY
 import code.name.monkey.retromusic.SCREEN_ON_LYRICS
@@ -258,6 +259,30 @@ object PreferenceUtil {
         set(value) = sharedPreferences.edit {
             if (value.isNullOrBlank()) remove(RENAME_LAST_PATTERN)
             else putString(RENAME_LAST_PATTERN, value.trim())
+        }
+
+    /** H3 — patrones favoritos, persistidos como JSON y limitados a 20 entradas. */
+    var renameFavoritePatterns: List<String>
+        get() {
+            val json = sharedPreferences.getString(RENAME_FAVORITE_PATTERNS, null) ?: return emptyList()
+            return try {
+                val parsed: List<String?>? = Gson().fromJson(
+                    json,
+                    object : TypeToken<List<String?>>() {}.type
+                )
+                parsed.orEmpty()
+                    .mapNotNull { it?.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(20)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        set(value) = sharedPreferences.edit {
+            val safe = value.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20)
+            if (safe.isEmpty()) remove(RENAME_FAVORITE_PATTERNS)
+            else putString(RENAME_FAVORITE_PATTERNS, Gson().toJson(safe))
         }
 
     val defaultCategories = listOf(

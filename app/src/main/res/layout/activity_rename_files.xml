@@ -31,6 +31,32 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <LinearLayout
+        android:id="@+id/patternActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:orientation="horizontal"
+        app:layout_constraintTop_toBottomOf="@id/patternLayout">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/savePatternButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/rename_save_pattern" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/choosePatternButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="@string/rename_choose_pattern" />
+    </LinearLayout>
+
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/folderLayout"
         android:layout_width="match_parent"
@@ -38,7 +64,7 @@
         android:layout_marginStart="16dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="16dp"
-        app:layout_constraintTop_toBottomOf="@id/patternLayout"
+        app:layout_constraintTop_toBottomOf="@id/patternActions"
         app:startIconDrawable="@drawable/ic_folder">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -59,13 +85,27 @@
         android:layout_marginTop="8dp"
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="16dp"
-        app:layout_constraintBottom_toTopOf="@id/applyButton"
+        app:layout_constraintBottom_toTopOf="@id/undoButton"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/folderLayout"
         tools:listitem="@layout/item_rename_preview" />
 
     <include layout="@layout/empty_rename" android:id="@+id/emptyGroup" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/undoButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:enabled="false"
+        app:layout_constraintBottom_toTopOf="@id/applyButton"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/previewList"
+        android:text="@string/rename_undo" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/applyButton"
@@ -79,7 +119,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/previewList"
+        app:layout_constraintTop_toBottomOf="@id/undoButton"
         android:text="@string/rename_apply" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -87,6 +87,12 @@ interface RenameService {
      * referencia en MediaStore para no dejar rutas colgadas.
      */
     suspend fun apply(previews: List<RenamePreview>): RenameResult
+
+    /**
+     * Deshace los renombras aplicados anteriormente, restaurando también las letras laterales.
+     * No sobrescribe un destino que haya aparecido desde el renombrado.
+     */
+    suspend fun undo(previews: List<RenamePreview>): RenameResult
 }
 
 class RealRenameService(private val context: Context) : RenameService {
@@ -134,6 +140,40 @@ class RealRenameService(private val context: Context) : RenameService {
                 }
             }
             RenameResult(applied, skipped, errors)
+        }
+
+    override suspend fun undo(previews: List<RenamePreview>): RenameResult =
+        withContext(Dispatchers.IO) {
+            val applied = mutableListOf<RenamePreview>()
+            val errors = mutableListOf<RenamePreview>()
+            for (preview in previews) {
+                if (!isActive) break
+                if (isVaultPath(preview.currentPath) || isVaultPath(preview.proposedPath)) {
+                    errors += preview.copy(status = RenameStatus.SkipVault())
+                    continue
+                }
+                val source = File(preview.proposedPath)
+                val target = File(preview.currentPath)
+                if (!source.isFile) {
+                    errors += preview.copy(status = RenameStatus.Error("El archivo renombrado ya no existe"))
+                    continue
+                }
+                if (target.exists()) {
+                    errors += preview.copy(status = RenameStatus.Error("El nombre original ya está ocupado"))
+                    continue
+                }
+                when (val result = renameFile(preview.proposedPath, preview.currentPath)) {
+                    is RenameFileResult.Ok -> {
+                        updateMediaStore(preview.proposedPath, preview.currentPath)
+                        scanFile(preview.currentPath)
+                        applied += preview
+                    }
+                    is RenameFileResult.Failed -> {
+                        errors += preview.copy(status = RenameStatus.Error(result.reason))
+                    }
+                }
+            }
+            RenameResult(applied = applied, errors = errors)
         }
 
     /**

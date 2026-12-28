@@ -63,6 +63,31 @@ class RenameServiceSidecarTest {
     }
 
     @Test
+    fun deshaceElRenombradoYRestituyeLaLetraLrc() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val dir = File(context.cacheDir, "rename_undo_${System.nanoTime()}").apply { mkdirs() }
+        val original = File(dir, "viejo.mp3").apply { writeText("audio") }
+        val lyric = File(dir, "viejo.lrc").apply { writeText("[00:01.00]hola") }
+        val service = RealRenameService(context)
+        val preview = RenamePreview(
+            song = song(original.path),
+            currentPath = original.path,
+            proposedPath = File(dir, "nuevo.mp3").path,
+            status = RenameStatus.Ok,
+            newFileName = "nuevo.mp3"
+        )
+
+        val applied = service.apply(listOf(preview)).applied
+        val undone = service.undo(applied)
+
+        assertEquals(1, undone.applied.size)
+        assertTrue(original.exists())
+        assertFalse(File(dir, "nuevo.mp3").exists())
+        assertTrue(lyric.exists())
+        assertFalse(File(dir, "nuevo.lrc").exists())
+    }
+
+    @Test
     fun noPisaUnaLetraLrcYaExistenteEnElDestino() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val dir = File(context.cacheDir, "rename_sidecar_${System.nanoTime()}").apply { mkdirs() }

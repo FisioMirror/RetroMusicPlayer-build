@@ -182,6 +182,7 @@ const val KEY_DISMISSED_SONG_IDS = "dismissed_song_ids"
 
 // DJ-D4 — Modo Cápsula (opción C: JSON mínimo local, sin nube, sin ZIP).
 const val RENAME_LAST_PATTERN = "rename_last_pattern"
+const val RENAME_FAVORITE_PATTERNS = "rename_favorite_patterns"
 const val DJ_CAPSULA_EXPORT = "dj_capsula_export"
 const val DJ_CAPSULA_IMPORT = "dj_capsula_import"
 const val CLEAR_METADATA_CACHE = "clear_metadata_cache"

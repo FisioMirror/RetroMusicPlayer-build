@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rename_save_pattern">Guardar favorito</string>
+    <string name="rename_choose_pattern">Elegir patrón</string>
+    <string name="rename_pattern_saved">Patrón guardado en favoritos.</string>
+    <string name="rename_pattern_invalid">Escribe un patrón simple y válido antes de guardarlo.</string>
+    <string name="rename_undo">Deshacer último renombrado</string>
+    <string name="rename_undo_title">¿Deshacer renombrado?</string>
+    <string name="rename_undo_message">Se restaurarán %d archivo(s) y sus letras laterales, si no hay colisiones.</string>
+    <string name="rename_result_undone">%d renombrado(s) deshecho(s)</string>
+</resources>
