@@ -58,7 +58,10 @@ class DuplicateScanActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDuplicateScanBinding
     private val duplicateScanRepository by inject<DuplicateScanRepository>()
-    private val adapter = DuplicateGroupAdapter { group -> showReferencePicker(group) }
+    private val adapter = DuplicateGroupAdapter(
+        onChooseReference = { group -> showReferencePicker(group) },
+        onGroupAction = { group -> showGroupActions(group) }
+    )
     /** Adaptador de la sección de agrupamiento por sonido (C2). */
     private val clusterAdapter = DuplicateClusterAdapter()
     /** Adaptador de la sección de agrupamiento por obra canónica (TrackIdentity). */
@@ -229,6 +232,73 @@ class DuplicateScanActivity : AppCompatActivity() {
             .show()
     }
 
+    /** C4: acciones de grupo — fusionar metadatos o eliminar del índice. */
+    private fun showGroupActions(group: DuplicateGroup) {
+        val actions = arrayOf(
+            getString(R.string.duplicate_merge_metadata),
+            getString(R.string.duplicate_remove_from_index)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(group.representative.song.title)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> scope.launch { mergeGroupMetadata(group) }
+                    1 -> scope.launch { removeGroupFromIndex(group) }
+                }
+            }
+            .show()
+    }
+
+    private fun mergeGroupMetadata(group: DuplicateGroup) {
+        binding.tvStatus.text = getString(R.string.duplicate_merging)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                duplicateScanRepository.mergeGroupMetadata(group.id)
+            }
+            binding.tvStatus.text = if (result != null) {
+                getString(R.string.duplicate_merge_success)
+            } else {
+                getString(R.string.duplicate_merge_error)
+            }
+        }
+    }
+
+    private fun removeGroupFromIndex(group: DuplicateGroup) {
+        val nonRepresentative = group.members.map { it.song }
+        if (nonRepresentative.isEmpty()) {
+            showToast(R.string.duplicate_no_duplicates_to_remove, Toast.LENGTH_SHORT)
+            return
+        }
+        val labels = nonRepresentative.map { "• ${it.title} — ${it.artistName}" }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.duplicate_remove_confirm_title)
+            .setMessage(
+                getString(
+                    R.string.duplicate_remove_confirm_message,
+                    nonRepresentative.size,
+                    group.representative.song.title
+                )
+            )
+            .setPositiveButton(R.string.duplicate_remove_confirm) { _, _ ->
+                scope.launch {
+                    binding.tvStatus.text = getString(R.string.duplicate_removing)
+                    val removed = withContext(Dispatchers.IO) {
+                        duplicateScanRepository.removeFromIndex(group.id, nonRepresentative.map { it.id })
+                    }
+                    binding.tvStatus.text = if (removed) {
+                        getString(R.string.duplicate_remove_success, nonRepresentative.size)
+                    } else {
+                        getString(R.string.duplicate_remove_error)
+                    }
+                    // Re-cargar grupos
+                    val groups = duplicateScanRepository.groups()
+                    adapter.submit(groups)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         scope.cancel()
@@ -242,7 +312,8 @@ class DuplicateScanActivity : AppCompatActivity() {
 
 /** Adaptador de grupos de duplicados: una fila por grupo con el representante y los miembros. */
 private class DuplicateGroupAdapter(
-    private val onChooseReference: (DuplicateGroup) -> Unit
+    private val onChooseReference: (DuplicateGroup) -> Unit,
+    private val onGroupAction: (DuplicateGroup) -> Unit
 ) : RecyclerView.Adapter<DuplicateGroupAdapter.ViewHolder>() {
 
     private val items = mutableListOf<DuplicateGroup>()
@@ -282,6 +353,10 @@ private class DuplicateGroupAdapter(
         } ?: holder.itemView.context.getString(R.string.duplicate_bitrate_unknown)
         holder.text2.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""} · $quality"
         holder.itemView.setOnClickListener { onChooseReference(group) }
+        holder.itemView.setOnLongClickListener {
+            onGroupAction(group)
+            true
+        }
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {

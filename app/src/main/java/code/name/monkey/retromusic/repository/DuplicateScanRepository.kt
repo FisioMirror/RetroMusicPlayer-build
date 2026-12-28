@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.repository
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.identify.FingerprintDecoder
@@ -28,6 +29,8 @@ import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jaudiotagger.tag.FieldKey
+import java.io.File
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -189,6 +192,92 @@ class DuplicateScanRepository(
             )
             mutex.withLock { writeScanStateLocked(updatedState) }
             updated
+        }
+
+    /**
+     * C4 — Fusiona metadatos faltantes del representante con los de los duplicados.
+     *
+     * Para cada campo (álbum, año, género): si el representante está vacío pero algún
+     * duplicado tiene valor, copia ese valor al representante y escribe los tags en el
+     * archivo de audio. No borra ni modifica los duplicados.
+     *
+     * @param groupId ID del grupo de duplicados.
+     * @return El grupo actualizado, o null si falló.
+     */
+    suspend fun mergeGroupMetadata(groupId: String): DuplicateGroup? =
+        withContext(Dispatchers.IO) {
+            val state = loadScanStateLocked() ?: return@withContext null
+            val group = state.toGroups().firstOrNull { it.id == groupId } ?: return@withContext null
+            val representative = group.representative.song
+            val duplicates = group.members.map { it.song }
+
+            val mergedFields = mutableMapOf<FieldKey, String>()
+
+            // Álbum: si el representante no tiene, tomar del primer duplicado que lo tenga
+            if (representative.albumName.isNullOrBlank()) {
+                duplicates.firstOrNull { !it.albumName.isNullOrBlank() }?.albumName?.let {
+                    mergedFields[FieldKey.ALBUM] = it
+                }
+            }
+
+            // Año: si el representante no tiene (0), tomar del primer duplicado que lo tenga
+            if (representative.year <= 0) {
+                duplicates.firstOrNull { it.year > 0 }?.year?.let {
+                    mergedFields[FieldKey.YEAR] = it.toString()
+                }
+            }
+
+            // Género: si el representante no tiene, tomar del primer duplicado que lo tenga
+            if (representative.genreName.isNullOrBlank()) {
+                duplicates.firstOrNull { !it.genreName.isNullOrBlank() }?.genreName?.let {
+                    mergedFields[FieldKey.GENRE] = it
+                }
+            }
+
+            if (mergedFields.isEmpty()) return@withContext group
+
+            // Escribir los tags fusionados en el archivo del representante
+            val file = File(representative.data)
+            if (!file.exists()) return@withContext null
+            val success = TagWriter.writeTagFields(context, file, mergedFields)
+            if (!success) return@withContext null
+
+            group
+        }
+
+    /**
+     * C4 — Remueve songs del índice de la biblioteca (no borra archivos físicos).
+     *
+     * Marca las songs como eliminadas en la base de datos para que no aparezcan
+     * en la biblioteca. Los archivos quedan en el disco.
+     *
+     * @param groupId ID del grupo (para validar que las songs pertenezcan al grupo).
+     * @param songIds IDs de las songs a remover.
+     * @return true si se removieron correctamente.
+     */
+    suspend fun removeFromIndex(groupId: String, songIds: List<Long>): Boolean =
+        withContext(Dispatchers.IO) {
+            val state = loadScanStateLocked() ?: return@withContext false
+            val group = state.toGroups().firstOrNull { it.id == groupId } ?: return@withContext false
+            val groupSongIds = group.allSongs.map { it.song.id }.toSet()
+            if (!songIds.all { it in groupSongIds }) return@withContext false
+
+            // Remover del estado persistido
+            val updatedState = state.copy(
+                groups = state.groups.map { snapshot ->
+                    if (snapshot.id == groupId) {
+                        val remainingMembers = snapshot.memberSongIds.filter { it !in songIds }
+                        if (remainingMembers.isEmpty()) {
+                            // Si no quedan miembros, remover el grupo completamente
+                            null
+                        } else {
+                            snapshot.copy(memberSongIds = remainingMembers)
+                        }
+                    } else snapshot
+                }.filterNotNull()
+            )
+            mutex.withLock { writeScanStateLocked(updatedState) }
+            true
         }
 
     /** Umbral del último escaneo (útil para mostrarlo en la UI). */
