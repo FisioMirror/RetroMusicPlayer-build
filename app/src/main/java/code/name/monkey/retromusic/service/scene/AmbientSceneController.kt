@@ -39,7 +39,7 @@ class AmbientSceneController(
     private val context: Context,
     private val detector: AmbientSceneDetector,
     private val policy: SceneVolumePolicy = SceneVolumePolicy
-) : AmbientSceneDetector.SceneListener {
+) : SceneListener {
 
     private val config: SceneConfig = SceneConfig(
         enabled = PreferenceUtil.sceneAmbientEnabled
@@ -153,35 +153,4 @@ class AmbientSceneController(
             }
         }
     }
-}
-
-/**
- * C3 — Punto de integración con MusicService.
- *
- * MusicService.onCreate llama a [attach] para que el factor de escena ambiente
- * se aplique al reproductor activo (CrossFadePlayer o RetroExoPlayer).
- */
-object AmbientSceneRuntime {
-
-    private var controller: AmbientSceneController? = null
-
-    /**
-     * Conecta el controlador de escena ambiente con el reproductor de [context].
-     * Cada vez que cambia la escena, se invoca [onFactorChanged] con el nuevo factor.
-     */
-    fun attach(context: Context, onFactorChanged: (Float) -> Unit) {
-        controller = AmbientSceneController.get(context)
-        controller?.onFactorChanged = onFactorChanged
-        controller?.start()
-    }
-
-    /** Desconecta y detiene el controlador. Llamar desde MusicService.onDestroy si es necesario. */
-    fun detach() {
-        controller?.stop()
-        controller = null
-    }
-
-    /** El factor de volumen actual (1.0f si C3 está deshabilitado). */
-    val currentFactor: Float
-        get() = controller?.currentVolumeFactor ?: SceneVolumePolicy.factorWhenDisabled()
 }

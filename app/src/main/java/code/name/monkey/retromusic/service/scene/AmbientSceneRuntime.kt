@@ -94,23 +94,21 @@ object AmbientSceneRuntime {
     }
 
     private fun startListening(ctx: Context) {
-        if (detector?.isListening == true) return
+        if (controller?.isActive == true) return
         val config = SceneConfig(enabled = true)
-        val ctrl = AmbientSceneController(ctx).also { controller = it }
-        detector = MediaPipeAmbientSceneDetector(config).also { d ->
-            d.start(ctx, object : SceneListener {
-                override fun onSceneChanged(analysis: SceneAnalysis) {
-                    val factor = runCatching { ctrl.applyAnalysis(analysis, config).first }.getOrDefault(1f)
-                    main.post { setTarget(factor) }
-                }
-            })
+        val detector = MediaPipeAmbientSceneDetector(config)
+        val ctrl = AmbientSceneController(ctx, detector).also { controller = it }
+        ctrl.onFactorChanged = { factor ->
+            main.post { setTarget(factor) }
         }
+        ctrl.start()
+        this.detector = detector
     }
 
     private fun stopListening() {
-        detector?.stop()
-        detector = null
+        controller?.stop()
         controller = null
+        detector = null
         setTarget(1f)
     }
 

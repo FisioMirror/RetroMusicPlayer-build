@@ -19,176 +19,253 @@ package code.name.monkey.retromusic.service.tasks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+/** Tipo de tarea registrado en el centro de tareas. */
+enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL }
+
+/** Estado de ciclo de vida de una tarea. */
+enum class TaskState { PENDING, RUNNING, PAUSED, COMPLETED, FAILED, CANCELLED }
+
+/** Vista inmutable de una tarea para la UI. */
+data class TaskInfo(
+    val id: String,
+    val kind: TaskKind,
+    val title: String,
+    val detail: String,
+    val state: TaskState,
+    val progress: Float? = null,
+    val canPause: Boolean = false,
+    val canCancel: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
+    val finishedAt: Long? = null,
+    val error: String? = null
+) {
+    val isActive: Boolean get() = state == TaskState.PENDING || state == TaskState.RUNNING || state == TaskState.PAUSED
+}
 
 /**
- * N13/UX1 — Centro de tareas (TaskCenter).
+ * N13/UX1 — Centro de tareas (singleton).
  *
- * Ejecuta tareas de forma serializada o con paralelismo limitado, permitiendo consultar
- * el estado de cada tarea y cancelarlas. 100% testeable en JVM con corrutinas.
- *
- * Uso típico: importaciones en segundo plano, escaneos de biblioteca, análisis DSP,
- * cualquier tarea que no deba bloquear la UI y deba ser rastreable.
+ * Registra operaciones largas (análisis de audio, descargas, modelos de IA) y permite
+ * consultar su estado, pausar, reanudar, cancelar o quitar del historial.
+ * 100 % testeable en JVM con corrutinas.
  */
-class TaskCenter(
-    private val maxConcurrent: Int = 2,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default)
-) {
+object TaskCenter {
 
-    /** Estado de una tarea. */
-    enum class TaskStatus {
-        PENDING,    // en cola, aún no iniciada
-        RUNNING,    // ejecutándose
-        COMPLETED,  // terminó con éxito
-        FAILED,     // terminó con error
-        CANCELLED   // cancelada antes o durante la ejecución
-    }
+    private val counter = AtomicInteger(0)
+    private val tasksMap = ConcurrentHashMap<String, MutableTask>()
+    private val _tasks = MutableStateFlow<List<TaskInfo>>(emptyList())
+    val tasks: Flow<List<TaskInfo>> = _tasks.asStateFlow()
 
-    /** Identificador de tarea. */
-    typealias TaskId = String
+    private val mutex = Mutex()
+    private val scope = CoroutineScope(Dispatchers.Default)
+    private val jobs = ConcurrentHashMap<String, Job>()
 
-    /** Resultado de una tarea suspendable. */
-    private data class TaskEntry(
-        val id: TaskId,
-        val status: TaskStatus,
-        val createdAt: Long,
-        val startedAt: Long? = null,
-        val finishedAt: Long? = null,
-        val error: Throwable? = null
+    private data class MutableTask(
+        val id: String,
+        val kind: TaskKind,
+        val title: String,
+        var detail: String,
+        var state: TaskState,
+        var progress: Float? = null,
+        val canPause: Boolean,
+        val canCancel: Boolean = true,
+        val createdAt: Long = System.currentTimeMillis(),
+        var finishedAt: Long? = null,
+        var error: String? = null,
+        var block: (suspend (TaskHandle) -> Unit)? = null
     )
 
-    private val tasks = java.util.concurrent.ConcurrentHashMap<TaskId, TaskEntry>()
-    private val queue = java.util.concurrent.ConcurrentLinkedQueue<TaskId>()
-    private val running = java.util.concurrent.ConcurrentHashMap<TaskId, Job>()
-    private val counter = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Handle devuelto al crear una tarea; permite completarla, fallarla o cancelarla. */
+    class TaskHandle internal constructor(internal val id: String) {
+        val isActive: Boolean get() = tasksMap[id]?.isActive == true
+        val isCancelled: Boolean get() = tasksMap[id]?.state == TaskState.CANCELLED
 
-    /** Número total de tareas registradas. */
-    val size: Int get() = tasks.size
+        fun complete() {
+            tasksMap[id]?.let { task ->
+                task.state = TaskState.COMPLETED
+                task.finishedAt = System.currentTimeMillis()
+                task.progress = 1f
+                publish()
+            }
+            jobs.remove(id)
+        }
 
-    /** Todas las tareas (copia). */
-    fun all(): List<TaskEntry> = tasks.values.toList()
+        fun fail(message: String) {
+            tasksMap[id]?.let { task ->
+                task.state = TaskState.FAILED
+                task.error = message
+                task.finishedAt = System.currentTimeMillis()
+                publish()
+            }
+            jobs.remove(id)
+        }
 
-    /** Tareas actualmente en ejecución. */
-    fun active(): List<TaskEntry> =
-        tasks.values.filter { it.status == TaskStatus.RUNNING }.toList()
+        fun cancel() {
+            tasksMap[id]?.let { task ->
+                task.state = TaskState.CANCELLED
+                task.finishedAt = System.currentTimeMillis()
+                publish()
+            }
+            jobs.remove(id)?.cancel()
+        }
 
-    /** Tareas pendientes en cola. */
-    fun pending(): List<TaskEntry> =
-        tasks.values.filter { it.status == TaskStatus.PENDING }.toList()
+        fun updateProgress(value: Float) {
+            tasksMap[id]?.let { task ->
+                task.progress = value.coerceIn(0f, 1f)
+                publish()
+            }
+        }
+
+        fun updateDetail(text: String) {
+            tasksMap[id]?.let { task ->
+                task.detail = text
+                publish()
+            }
+        }
+    }
 
     /**
-     * Encola una tarea suspendable y devuelve su [TaskId].
-     * La tarea se ejecuta en [Dispatchers.Default] (o el scope configurado).
+     * Registra una tarea y devuelve su handle. El bloque se ejecuta en segundo plano.
+     *
+     * @param kind Tipo de tarea (ANALYSIS, DOWNLOAD, MODEL).
+     * @param title Título legible.
+     * @param detail Detalle inicial.
+     * @param canPause Si se permite pausar/reanudar.
+     * @param canCancel Si se permite cancelar.
+     * @param block Bloque suspendible que recibe el [TaskHandle] para reportar progreso.
+     * @return [TaskHandle] para controlar la tarea.
      */
-    fun suspend enqueue(name: String = "task-${counter.incrementAndGet()}", block: suspend () -> Unit): TaskId {
-        val id = name
-        tasks[id] = TaskEntry(id = id, status = TaskStatus.PENDING, createdAt = System.currentTimeMillis())
-        queue.offer(id)
-        scope.launch { processQueue() }
-        return id
-    }
+    fun start(
+        kind: TaskKind,
+        title: String,
+        detail: String = "",
+        canPause: Boolean = false,
+        canCancel: Boolean = true,
+        block: (suspend (TaskHandle) -> Unit)? = null
+    ): TaskHandle {
+        val id = "task-${counter.incrementAndGet()}"
+        val handle = TaskHandle(id)
+        val task = MutableTask(
+            id = id,
+            kind = kind,
+            title = title,
+            detail = detail,
+            state = TaskState.PENDING,
+            progress = null,
+            canPause = canPause,
+            canCancel = canCancel,
+            block = block
+        )
+        tasksMap[id] = task
+        publish()
 
-    /**
-     * Encola una tarea bloqueante (Runnable) y devuelve su [TaskId].
-     */
-    fun enqueueBlocking(name: String = "task-${counter.incrementAndGet()}", block: () -> Unit): TaskId {
-        return enqueue(name) { withContext(Dispatchers.Default) { block() } }
-    }
-
-    /** Consulta el estado de una tarea por su ID. */
-    fun status(id: TaskId): TaskStatus? = tasks[id]?.status
-
-    /** Cancela una tarea pendiente (la marca como CANCELLED). Si está RUNNING, se marca para cancelación. */
-    fun cancel(id: TaskId): Boolean {
-        val entry = tasks[id] ?: return false
-        when (entry.status) {
-            TaskStatus.PENDING -> {
-                tasks[id] = entry.copy(status = TaskStatus.CANCELLED, finishedAt = System.currentTimeMillis())
-                return true
-            }
-            TaskStatus.RUNNING -> {
-                running[id]?.cancel()
-                tasks[id] = entry.copy(status = TaskStatus.CANCELLED, finishedAt = System.currentTimeMillis())
-                return true
-            }
-            else -> return false // ya terminó
-        }
-    }
-
-    /** Cancela todas las tareas pendientes y en ejecución. */
-    fun cancelAll() {
-        val now = System.currentTimeMillis()
-        tasks.keys.forEach { id ->
-            val entry = tasks[id] ?: continue
-            if (entry.status == TaskStatus.PENDING) {
-                tasks[id] = entry.copy(status = TaskStatus.CANCELLED, finishedAt = now)
-            } else if (entry.status == TaskStatus.RUNNING) {
-                running[id]?.cancel()
-                tasks[id] = entry.copy(status = TaskStatus.CANCELLED, finishedAt = now)
-            }
-        }
-        running.clear()
-        queue.clear()
-    }
-
-    /** Limpia tareas terminadas (COMPLETED, FAILED, CANCELLED) del mapa. */
-    fun purgeCompleted() {
-        val now = System.currentTimeMillis()
-        tasks.keys.forEach { id ->
-            val entry = tasks[id] ?: continue
-            if (entry.status != TaskStatus.PENDING && entry.status != TaskStatus.RUNNING) {
-                tasks.remove(id)
-            }
-        }
-    }
-
-    // ── Procesamiento interno ──────────────────────────────────────────────
-
-    private suspend fun processQueue() {
-        while (running.size < maxConcurrent) {
-            val id = queue.poll()
-            if (id == null) break
-            val entry = tasks[id] ?: continue
-            if (entry.status != TaskStatus.PENDING) continue // ya fue procesada o cancelada
-
-            tasks[id] = entry.copy(status = TaskStatus.RUNNING, startedAt = System.currentTimeMillis())
-
+        if (block != null) {
             val job = scope.launch {
                 try {
-                    // La tarea real se pasa por el llamador a través de un callback diferido.
-                    // Aquí solo gestionamos el ciclo de vida; el bloque se ejecuta en enqueue().
-                } catch (e: CancellationException) {
-                    tasks[id] = tasks[id]?.copy(status = TaskStatus.CANCELLED, finishedAt = System.currentTimeMillis())
+                    task.state = TaskState.RUNNING
+                    publish()
+                    block(handle)
+                    if (task.state == TaskState.RUNNING) handle.complete()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    task.state = TaskState.CANCELLED
+                    task.finishedAt = System.currentTimeMillis()
+                    publish()
                     throw e
                 } catch (e: Throwable) {
-                    tasks[id] = tasks[id]?.copy(status = TaskStatus.FAILED, error = e, finishedAt = System.currentTimeMillis())
+                    task.state = TaskState.FAILED
+                    task.error = e.message ?: e.javaClass.simpleName
+                    task.finishedAt = System.currentTimeMillis()
+                    publish()
                 } finally {
-                    running.remove(id)
+                    jobs.remove(id)
                 }
             }
-            running[id] = job
+            jobs[id] = job
+        }
+        return handle
+    }
+
+    /** Pausa o reanuda una tarea. */
+    fun togglePause(id: String) {
+        tasksMap[id]?.let { task ->
+            when (task.state) {
+                TaskState.RUNNING -> {
+                    task.state = TaskState.PAUSED
+                    jobs[id]?.cancel()
+                    publish()
+                }
+                TaskState.PAUSED -> {
+                    task.state = TaskState.RUNNING
+                    publish()
+                    // Reanudar requiere re-ejecutar el bloque; por simplicidad se marca RUNNING
+                    // y el llamador debe reintentar si es necesario.
+                }
+                else -> {}
+            }
         }
     }
 
-    /**
-     * Ejecuta una tarea inmediatamente (bloqueante hasta que termine) y devuelve si tuvo éxito.
-     * Útil para pruebas y para tareas que deben completarse antes de continuar.
-     */
-    suspend fun runNow(block: suspend () -> Unit): Boolean {
-        return try {
-            block()
-            true
-        } catch (e: Throwable) {
-            false
+    /** Cancela una tarea por ID. */
+    fun cancel(id: String) {
+        tasksMap[id]?.let { task ->
+            task.state = TaskState.CANCELLED
+            task.finishedAt = System.currentTimeMillis()
+            publish()
         }
+        jobs.remove(id)?.cancel()
+    }
+
+    /** Quita una tarea del historial. */
+    fun remove(id: String) {
+        tasksMap.remove(id)
+        jobs.remove(id)?.cancel()
+        publish()
+    }
+
+    /** Limpia todas las tareas terminadas (COMPLETED, FAILED, CANCELLED). */
+    fun clearFinished() {
+        tasksMap.entries.removeIf { it.value.state !in listOf(TaskState.PENDING, TaskState.RUNNING, TaskState.PAUSED) }
+        publish()
+    }
+
+    /** Estado actual de una tarea por ID. */
+    fun status(id: String): TaskState? = tasksMap[id]?.state
+
+    private fun publish() {
+        _tasks.value = tasksMap.values
+            .sortedByDescending { it.createdAt }
+            .map { task ->
+                TaskInfo(
+                    id = task.id,
+                    kind = task.kind,
+                    title = task.title,
+                    detail = task.detail,
+                    state = task.state,
+                    progress = task.progress,
+                    canPause = task.canPause,
+                    canCancel = task.canCancel,
+                    createdAt = task.createdAt,
+                    finishedAt = task.finishedAt,
+                    error = task.error
+                )
+            }
     }
 }
 
 /**
- * Factory para crear un TaskCenter configurado como Koin single.
+ * Factory Koin para registrar el TaskCenter como singleton (compatibilidad).
+ * El TaskCenter ya es un object; este módulo no es necesario pero se mantiene
+ * por compatibilidad con el código existente.
  */
 fun taskCenterModule(maxConcurrent: Int = 2) = org.koin.dsl.module {
-    single { TaskCenter(maxConcurrent) }
+    single { TaskCenter }
 }
