@@ -163,6 +163,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
 
     override fun onUpdateProgressViews(progress: Int, total: Int) {
         binding.lyricsView.updateTime(progress.toLong())
+        binding.wordLyricsView.updateTime(progress.toLong())
     }
 
     private fun setupViews() {
@@ -481,18 +482,30 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private fun loadLRCLyrics(): Boolean {
         if (isVaultSong(song)) return false
         val lrcFile = LyricUtil.getSyncedLyricsFile(song)
-        if (lrcFile != null) {
-            binding.lyricsView.loadLrc(lrcFile)
-            warnIfLyricsSuspicious(LyricUtil.getStringFromLrc(lrcFile))
+        val lrcContent = lrcFile?.let { LyricUtil.getStringFromLrc(it) }
+            ?: LyricUtil.getEmbeddedSyncedLyrics(song)
+        if (lrcContent.isNullOrBlank()) {
+            binding.lyricsView.setLabel(getString(R.string.empty))
+            return false
+        }
+        // B2: parsear a TimedLine y verificar si hay word sync
+        val lines = LyricsFormats.parseAny(lrcContent)
+        val hasWords = LyricsFormats.hasWordSync(lines)
+        if (hasWords && lines.isNotEmpty()) {
+            // Mostrar WordLyricsView en lugar de LrcView
+            binding.lyricsView.isVisible = false
+            binding.wordLyricsView.isVisible = true
+            binding.wordLyricsView.setLines(lines)
+            warnIfLyricsSuspicious(lrcContent)
         } else {
-            val embeddedLyrics = LyricUtil.getEmbeddedSyncedLyrics(song)
-            if (embeddedLyrics != null) {
-                binding.lyricsView.loadLrc(embeddedLyrics)
-                warnIfLyricsSuspicious(embeddedLyrics)
+            binding.wordLyricsView.isVisible = false
+            binding.lyricsView.isVisible = true
+            if (lrcFile != null) {
+                binding.lyricsView.loadLrc(lrcFile)
             } else {
-                binding.lyricsView.setLabel(getString(R.string.empty))
-                return false
+                binding.lyricsView.loadLrc(lrcContent)
             }
+            warnIfLyricsSuspicious(lrcContent)
         }
         return true
     }
@@ -500,6 +513,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private fun loadLyrics() {
         if (isVaultSong(song)) {
             binding.lyricsView.isVisible = false
+            binding.wordLyricsView.isVisible = false
             binding.normalLyrics.isVisible = false
             binding.noLyricsFound.isVisible = true
             binding.noLyricsFound.setText(R.string.lyrics_vault_blocked)
@@ -510,6 +524,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         binding.noLyricsFound.setText(R.string.no_lyrics_found)
         lyricsType = if (!loadLRCLyrics()) {
             binding.lyricsView.isVisible = false
+            binding.wordLyricsView.isVisible = false
             loadNormalLyrics()
             // Si no hay letra local y las letras remotas están habilitadas, buscar en LRCLIB/NetEase.
             if (binding.normalLyrics.text.toString().isBlank() && PreferenceUtil.lyricsRemoteEnabled) {
@@ -519,7 +534,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         } else {
             binding.normalLyrics.isVisible = false
             binding.noLyricsFound.isVisible = false
-            binding.lyricsView.isVisible = true
+            // loadLRCLyrics() ya configuró la visibilidad correcta (LrcView o WordLyricsView)
             LyricsType.SYNCED_LYRICS
         }
     }
@@ -794,6 +809,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                     binding.normalLyrics.text = text
                     // Marcar que ahora hay letra (aunque no sea sincronizada).
                     binding.lyricsView.isVisible = false
+                    binding.wordLyricsView.isVisible = false
                     lyricsType = LyricsType.NORMAL_LYRICS
                     if (force) showLyricsMessage(R.string.lyrics_force_refreshed)
                 } else if (force) {
