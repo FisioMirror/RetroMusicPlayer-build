@@ -12,4 +12,5 @@
     <string name="vault_crypto_erase_confirm">Se destruirá la clave de cifrado y se borrarán todas las canciones del baúl. Lo que hayas movido al baúl no se podrá recuperar desde la app. Esta acción no se puede deshacer. ¿Vaciar el baúl?</string>
     <string name="vault_crypto_erase_done">Baúl borrado: %1$d canciones eliminadas y clave destruida.</string>
     <string name="vault_crypto_erase_failed">No se pudo completar el borrado del baúl.</string>
+    <string name="vault_backup_uninstall_warning">Guardá el respaldo cifrado antes de desinstalar: al borrar los datos de la app se eliminan también las canciones del baúl guardadas en filesDir.</string>
 </resources>
