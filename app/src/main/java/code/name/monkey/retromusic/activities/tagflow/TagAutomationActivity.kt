@@ -729,6 +729,20 @@ class TagAutomationActivity : AppCompatActivity() {
 
     private fun showPendingQueue() {
         lifecycleScope.launch {
+            // C5: procesar items vencidos antes de mostrar la cola.
+            // El bloque de reintento por ahora solo registra el intento;
+            // la re-identificación real se integra cuando esté disponible.
+            val processed = withContext(Dispatchers.IO) {
+                pendingTags.processDueItems { item ->
+                    // Placeholder: el reintento real requiere integración con
+                    // IdentifyRepository. Por ahora se marca como fallido para
+                    // aplicar backoff y reprogramar.
+                    false
+                }
+            }
+            if (processed > 0) {
+                android.util.Log.i("TagAutomation", "C5: $processed item(s) vencido(s) procesado(s)")
+            }
             val items = withContext(Dispatchers.IO) { pendingTags.snapshot() }
             if (items.isEmpty()) {
                 showToast(R.string.tag_automation_pending_empty, Toast.LENGTH_SHORT)

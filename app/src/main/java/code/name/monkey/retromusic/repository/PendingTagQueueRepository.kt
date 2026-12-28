@@ -135,6 +135,40 @@ class PendingTagQueueRepository(context: Context) {
             }
         }
 
+    /**
+     * C5 — Procesa items vencidos de la cola de etiquetas pendientes.
+     *
+     * Para cada item vencido,invoca [retryBlock] para intentar re-identificar la canción.
+     * Si el bloque retorna true (éxito), el item se remueve de la cola.
+     * Si retorna false (falló), se incrementa attemptCount y se reprograma nextAttemptAt
+     * con backoff exponencial.
+     *
+     * @param retryBlock Bloque que recibe el [PendingTagItem] y retorna true si el reintento
+     *                   fue exitoso. Se ejecuta en Dispatchers.IO.
+     * @return Número de items procesados.
+     */
+    suspend fun processDueItems(
+        retryBlock: suspend (PendingTagItem) -> Boolean
+    ): Int = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val dueItems = dueSnapshot(now)
+        var processed = 0
+        for (item in dueItems) {
+            val success = try {
+                retryBlock(item)
+            } catch (e: Exception) {
+                false
+            }
+            if (success) {
+                remove(item.songId)
+            } else {
+                recordFailure(item.songId, "Reintento automático fallido")
+            }
+            processed++
+        }
+        processed
+    }
+
     suspend fun snapshot(): List<PendingTagItem> = withContext(Dispatchers.IO) {
         mutex.withLock { loadLocked().sortedBy { it.queuedAt } }
     }
