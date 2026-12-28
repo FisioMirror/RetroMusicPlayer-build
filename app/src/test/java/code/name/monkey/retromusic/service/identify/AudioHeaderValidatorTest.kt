@@ -47,7 +47,7 @@ class AudioHeaderValidatorTest {
 
     @Test
     fun detectaMp3PorSincronizacionMpeg() {
-        val file = writeTempFile("test.mp3", byteArrayOf(-1.toByte(), -1.toByte(), 0x00, 0x00))
+        val file = writeTempFile("test.mp3", byteArrayOf(-1, -1, 0x00, 0x00))
         val format = AudioHeaderValidator.detectFormat(file)
         assertNotNull(format)
         assertEquals(AudioHeaderValidator.AudioFormat.MP3, format)
@@ -104,7 +104,7 @@ class AudioHeaderValidatorTest {
 
     @Test
     fun detectaAacAdts() {
-        val file = writeTempFile("test.aac", byteArrayOf(-1.toByte(), 0xF1.toByte(), 0x00, 0x00))
+        val file = writeTempFile("test.aac", byteArrayOf(-1, 0xF1.toByte(), 0x00, 0x00))
         val format = AudioHeaderValidator.detectFormat(file)
         assertNotNull(format)
         assertEquals(AudioHeaderValidator.AudioFormat.AAC, format)

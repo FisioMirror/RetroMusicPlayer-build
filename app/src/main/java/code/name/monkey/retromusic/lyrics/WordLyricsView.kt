@@ -11,8 +11,6 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
-import code.name.monkey.retromusic.lyrics.LyricsFormats.TimedLine
-import code.name.monkey.retromusic.lyrics.LyricsFormats.TimedWord
 
 /**
  * B2 — Vista de letras con sincronización palabra a palabra.

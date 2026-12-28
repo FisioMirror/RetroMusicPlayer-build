@@ -161,9 +161,3 @@ class PiperTtsManager(
         audioTrack.release()
     }
 }
-
-/** Módulo de Koin para registrar PiperTtsManager como single. */
-fun piperTtsModule = org.koin.dsl.module {
-    single { AndroidTtsEngine(androidContext()) } bind TtsEngine::class
-    single { PiperTtsManager(androidContext(), get()) }
-}

@@ -96,6 +96,7 @@ class TaskCenterActivity : AppCompatActivity() {
 
                 val status = context.getString(
                     when (task.state) {
+                        TaskState.PENDING -> R.string.task_state_pending
                         TaskState.RUNNING -> R.string.task_state_running
                         TaskState.PAUSED -> R.string.task_state_paused
                         TaskState.COMPLETED -> R.string.task_state_completed

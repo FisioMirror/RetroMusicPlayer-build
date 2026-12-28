@@ -42,9 +42,9 @@ object AudioHeaderValidator {
             fun fromFile(file: File): Header? {
                 if (!file.exists() || !file.isFile) return null
                 return try {
-                    FileInputStream(file).use { is ->
+                    FileInputStream(file).use { input ->
                         val buffer = ByteArray(32)
-                        val read = is.read(buffer)
+                        val read = input.read(buffer)
                         if (read <= 0) null else Header(buffer.copyOf(read), read)
                     }
                 } catch (_: IOException) {
@@ -89,8 +89,7 @@ object AudioHeaderValidator {
         }
     }
 
-    private companion object {
-        private val MP3_ID3 = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte())
+    private val MP3_ID3 = byteArrayOf('I'.code.toByte(), 'D'.code.toByte(), '3'.code.toByte())
         private val FLAC = byteArrayOf('f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte())
         private val OGG = byteArrayOf('O'.code.toByte(), 'g'.code.toByte(), 'g'.code.toByte(), 'S'.code.toByte())
         private val RIFF = byteArrayOf('R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte())
@@ -113,7 +112,7 @@ object AudioHeaderValidator {
         }
 
         /** Detecta el formato a partir de los primeros bytes del archivo. */
-        fun detectHeader(header: Header): AudioFormat {
+        private fun detectHeader(header: Header): AudioFormat {
             if (header.length < 4) return AudioFormat.UNKNOWN
 
             val b = header.bytes
@@ -125,12 +124,14 @@ object AudioHeaderValidator {
 
             // AAC ADTS: 0xFF followed by 0xF0/0xF1/0xF8/0xF9 (syncword 0xFFF, layer=00).
             // Debe chequearse ANTES que MP3 porque 0xF1 también matchea el patrón MP3 0xFx.
-            if (header.length >= 2 && b[0] == -1.toByte() && (b[1] and 0xF6.toByte()) == 0xF0.toByte()) {
+            val first = b[0].toInt() and 0xFF
+            val second = b[1].toInt() and 0xFF
+            if (first == 0xFF && (second == 0xF0 || second == 0xF1 || second == 0xF8 || second == 0xF9)) {
                 return AudioFormat.AAC
             }
 
             // MPEG audio frame sync: 0xFF 0xFx (x = E..F for MPEG-1 Layer III / Layer II / Layer I)
-            if (header.length >= 2 && b[0] == -1.toByte() && (b[1] and 0xF0.toByte()) == 0xF0.toByte()) {
+            if (first == 0xFF && (second and 0xF0) == 0xF0) {
                 return AudioFormat.MP3
             }
 
@@ -143,8 +144,8 @@ object AudioHeaderValidator {
             // RIFF + WAVE
             if (startsWith(header, RIFF)) {
                 if (header.length >= 12 &&
-                    b[8] == 'R'.code.toByte() && b[9] == 'I'.code.toByte() &&
-                    b[10] == 'F'.code.toByte() && b[11] == 'F'.code.toByte()) {
+                    b[8] == 'W'.code.toByte() && b[9] == 'A'.code.toByte() &&
+                    b[10] == 'V'.code.toByte() && b[11] == 'E'.code.toByte()) {
                     return AudioFormat.WAV
                 }
             }
@@ -162,10 +163,9 @@ object AudioHeaderValidator {
         }
 
         /** Lee la cabecera de un archivo y detecta su formato. */
-        fun detectFile(file: File): AudioFormat {
+        private fun detectFile(file: File): AudioFormat {
             return Header.fromFile(file)?.let { detectHeader(it) } ?: AudioFormat.UNKNOWN
         }
-    }
 
     /**
      * Detecta el formato de audio de [file] leyendo sus magic bytes.

@@ -92,7 +92,7 @@ class SceneVolumePolicyTest {
     }
 
     @Test
-    escenaDesconocidaMantieneVolumenNormal() {
+    fun escenaDesconocidaMantieneVolumenNormal() {
         val config = SceneConfig(enabled = true)
         val (factor, _) = SceneVolumePolicy.volumeFactorFor(
             AudioScene.UNKNOWN, AudioScene.SILENCE, 1.0f, config

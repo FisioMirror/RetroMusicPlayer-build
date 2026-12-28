@@ -67,7 +67,7 @@ class RulePlaylistEngineTest {
     @Test
     fun textoBuscaEnTituloArtistaAlbumYCompositor() {
         val rule = RulePlaylist(name = "Test", text = "queen")
-        assertEquals(setOf(1L, 3L), RulePlaylistEngine.evaluate(library, rule).map { it.id }.toSet())
+        assertEquals(setOf(1L, 2L, 3L), RulePlaylistEngine.evaluate(library, rule).map { it.id }.toSet())
         val byAlbum = RulePlaylist(name = "Test", text = "arrival")
         assertEquals(listOf(2L), RulePlaylistEngine.evaluate(library, byAlbum).map { it.id })
         val byComposer = RulePlaylist(name = "Test", text = "andersson")

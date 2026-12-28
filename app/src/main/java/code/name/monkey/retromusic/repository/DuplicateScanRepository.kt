@@ -29,10 +29,10 @@ import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
@@ -228,10 +228,11 @@ class DuplicateScanRepository(
             }
 
             // Género: si el representante no tiene, tomar del primer duplicado que lo tenga
-            if (representative.genreName.isNullOrBlank()) {
-                duplicates.firstOrNull { !it.genreName.isNullOrBlank() }?.genreName?.let {
-                    mergedFields[FieldKey.GENRE] = it
-                }
+            if (readGenre(representative.data).isNullOrBlank()) {
+                duplicates.mapNotNull { readGenre(it.data) }
+                    .firstOrNull { it.isNotBlank() }?.let {
+                        mergedFields[FieldKey.GENRE] = it
+                    }
             }
 
             if (mergedFields.isEmpty()) return@withContext group
@@ -568,6 +569,13 @@ class DuplicateScanRepository(
                 threshold = gs.threshold
             )
         }
+    }
+
+    private fun readGenre(path: String?): String? {
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.isFile || !file.canRead()) return null
+        return runCatching { AudioFileIO.read(file).tag?.getFirst(FieldKey.GENRE) }.getOrNull()
     }
 
     private fun readBitrateKbps(song: Song): Int {

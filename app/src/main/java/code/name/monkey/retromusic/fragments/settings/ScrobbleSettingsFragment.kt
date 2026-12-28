@@ -192,10 +192,10 @@ class ScrobbleSettingsFragment : AbsSettingsFragment() {
         val switch = findPreference<ATESwitchPreference>(KEY_OTHER_APPS_ENABLED)
         if (switch != null) {
             switch.isChecked = keys.otherAppsScrobbleEnabled
-            switch.setOnPreferenceChangeListener { preference, newValue ->
+            switch.setOnPreferenceChangeListener { _, newValue ->
                 val enabled = newValue as Boolean
                 keys.otherAppsScrobbleEnabled = enabled
-                preference.isChecked = enabled
+                switch.isChecked = enabled
                 if (enabled && !OtherAppScrobblePolicy.isNotificationListenerEnabled(requireContext())) {
                     promptNotificationAccess()
                 }

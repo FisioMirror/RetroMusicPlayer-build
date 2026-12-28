@@ -32,10 +32,10 @@ object RulePlaylistEngine {
         val filtered = songs.filter { matches(it, rule) }
         val sorted = when (rule.sort) {
             RuleSort.TITLE_ASC -> filtered.sortedWith(
-                compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                compareBy<Song, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
             )
             RuleSort.TITLE_DESC -> filtered.sortedWith(
-                compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }.reversed()
+                compareBy<Song, String>(String.CASE_INSENSITIVE_ORDER) { it.title }.reversed()
             )
             RuleSort.ARTIST_ASC -> filtered.sortedWith(
                 compareBy<Song> { it.artistName.lowercase(Locale.ROOT) }

@@ -1225,10 +1225,9 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 File(path).nameWithoutExtension
             ),
             detail = getString(R.string.audio_ai_analyzing),
-            canPause = true
-        ) {
-            audioAnalysisJob?.cancel()
-        }
+            canPause = true,
+            onCancel = { audioAnalysisJob?.cancel() }
+        )
         audioAnalysisJob = lifecycleScope.launch {
             var released = false
             try {

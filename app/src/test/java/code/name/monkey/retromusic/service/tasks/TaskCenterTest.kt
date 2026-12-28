@@ -6,56 +6,51 @@
  * This is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
- *
- * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
- * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License along with this program.
- * If not, see <https://www.gnu.org/licenses/>.
  */
 package code.name.monkey.retromusic.service.tasks
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.concurrent.thread
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/** N13/UX1 — Pruebas de TaskCenter (puro, sin Android). */
 class TaskCenterTest {
 
     @Test
     fun encolarYEjecutarTareaCambiaEstado() = runBlocking {
         val center = TaskCenter(maxConcurrent = 1)
-        var completed = false
-        val id = center.enqueue("test-task") {
-            completed = true
-        }
-        assertNotNull(id)
-        assertEquals(TaskStatus.PENDING, center.status(id))
+        val completed = CountDownLatch(1)
+        val id = center.enqueue("test-task") { completed.countDown() }
 
-        // Dar tiempo a que se ejecute
-        thread { Thread.sleep(500) }.join()
-        assertEquals(TaskStatus.COMPLETED, center.status(id))
-        assertTrue(completed)
+        assertNotNull(id)
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+        awaitStatus(center, id, TaskStatus.COMPLETED)
     }
 
     @Test
     fun cancelarTareaPendienteFunciona() = runBlocking {
         val center = TaskCenter(maxConcurrent = 1)
-        var started = false
-        val id = center.enqueue("cancellable") {
-            started = true
-            thread { Thread.sleep(5000) }.join() // simular tarea larga
+        val blockerStarted = CountDownLatch(1)
+        val releaseBlocker = CountDownLatch(1)
+        center.enqueue("blocker") {
+            blockerStarted.countDown()
+            releaseBlocker.await()
         }
+        assertTrue(blockerStarted.await(2, TimeUnit.SECONDS))
 
-        // Cancelar antes de que empiece
-        thread { Thread.sleep(100) }.join()
+        var started = false
+        val id = center.enqueue("cancellable") { started = true }
+        assertEquals(TaskStatus.PENDING, center.status(id))
         assertTrue(center.cancel(id))
+        releaseBlocker.countDown()
+
         assertEquals(TaskStatus.CANCELLED, center.status(id))
         assertFalse(started)
     }
@@ -63,8 +58,18 @@ class TaskCenterTest {
     @Test
     fun estadoInicialEsPending() = runBlocking {
         val center = TaskCenter(maxConcurrent = 1)
+        val blockerStarted = CountDownLatch(1)
+        val releaseBlocker = CountDownLatch(1)
+        center.enqueue("blocker") {
+            blockerStarted.countDown()
+            releaseBlocker.await()
+        }
+        assertTrue(blockerStarted.await(2, TimeUnit.SECONDS))
+
         val id = center.enqueue("initial") { }
         assertEquals(TaskStatus.PENDING, center.status(id))
+        center.cancel(id)
+        releaseBlocker.countDown()
     }
 
     @Test
@@ -76,31 +81,43 @@ class TaskCenterTest {
     @Test
     fun activeDevuelveSoloTareasEnEjecucion() = runBlocking {
         val center = TaskCenter(maxConcurrent = 2)
-        var latch = java.util.concurrent.CountDownLatch(2)
+        val started = CountDownLatch(2)
+        val release = CountDownLatch(1)
 
-        val id1 = center.enqueue("task-1") { latch.countDown(); latch.await() }
-        val id2 = center.enqueue("task-2") { latch.countDown(); latch.await() }
+        val id1 = center.enqueue("task-1") {
+            started.countDown()
+            release.await()
+        }
+        val id2 = center.enqueue("task-2") {
+            started.countDown()
+            release.await()
+        }
 
-        thread { Thread.sleep(200) }.join()
-
+        assertTrue(started.await(2, TimeUnit.SECONDS))
         val active = center.active()
         assertEquals(2, active.size)
         assertTrue(active.any { it.id == id1 })
         assertTrue(active.any { it.id == id2 })
-
-        latch.countDown()
-        latch.countDown()
-        thread { Thread.sleep(300) }.join()
+        release.countDown()
     }
 
     @Test
     fun cancelAllCancelaTodas() = runBlocking {
         val center = TaskCenter(maxConcurrent = 2)
-        center.enqueue("task-1") { thread { Thread.sleep(5000) }.join() }
-        center.enqueue("task-2") { thread { Thread.sleep(5000) }.join() }
+        val started = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        center.enqueue("task-1") {
+            started.countDown()
+            release.await()
+        }
+        center.enqueue("task-2") {
+            started.countDown()
+            release.await()
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
 
-        thread { Thread.sleep(100) }.join()
         center.cancelAll()
+        release.countDown()
 
         assertEquals(TaskStatus.CANCELLED, center.status("task-1"))
         assertEquals(TaskStatus.CANCELLED, center.status("task-2"))
@@ -109,11 +126,44 @@ class TaskCenterTest {
     @Test
     fun purgeCompletedEliminaTerminadas() = runBlocking {
         val center = TaskCenter(maxConcurrent = 1)
-        val id = center.enqueue("purge-test") { }
-        thread { Thread.sleep(300) }.join()
+        val completed = CountDownLatch(1)
+        center.enqueue("purge-test") { completed.countDown() }
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+        awaitStatus(center, "purge-test", TaskStatus.COMPLETED)
 
         assertEquals(1, center.size)
         center.purgeCompleted()
         assertEquals(0, center.size)
+    }
+
+    @Test
+    fun startEjecutaBloqueYCompletaHandle() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        val completed = CountDownLatch(1)
+        val handle = center.start(TaskKind.ANALYSIS, "start-task") {
+            completed.countDown()
+        }
+
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+        awaitStatus(center, handle.id, TaskStatus.COMPLETED)
+    }
+
+    @Test
+    fun startSinBloquePermiteCompletarManualmente() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        val handle = center.start(TaskKind.DOWNLOAD, "manual-task")
+
+        awaitStatus(center, handle.id, TaskStatus.RUNNING)
+        handle.updateProgress(0.5f, "mitad")
+        handle.complete("listo")
+
+        assertEquals(TaskStatus.COMPLETED, center.status(handle.id))
+        assertFalse(handle.isActive)
+    }
+
+    private suspend fun awaitStatus(center: TaskCenter, id: String, expected: TaskStatus) {
+        withTimeout(2_000) {
+            while (center.status(id) != expected) delay(10)
+        }
     }
 }

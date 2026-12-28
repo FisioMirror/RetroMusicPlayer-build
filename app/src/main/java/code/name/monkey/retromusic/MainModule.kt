@@ -105,8 +105,8 @@ val networkModule = module {
     single { NvidiaAiMetadataAssistant(get()) }
 
     // C3 — escena de sonido ambiente (opt-in, default OFF).
-    single { AmbientSceneController(androidContext()) }
-    single { TaskCenter() }
+    single { AmbientSceneController.get(androidContext()) }
+    single { TaskCenter.shared() }
 
     // E2/E3 — scrobbling. Clientes con timeouts propios y SIN logging de body:
     // las requests llevan el token de ListenBrainz y la session key de Last.fm.
@@ -402,8 +402,8 @@ private val viewModules = module {
 }
 
 private val ttsModule = module {
-    single { AndroidTtsEngine(androidContext()) } bind TtsEngine::class
-    single { PiperTtsManager(androidContext(), get()) }
+    single { AndroidTtsEngine(androidContext()) }
+    single { PiperTtsManager(androidContext(), get<AndroidTtsEngine>()) } bind TtsEngine::class
 }
 
 val appModules = listOf(mainModule, dataModule, autoModule, viewModules, networkModule, roomModule, ttsModule)
