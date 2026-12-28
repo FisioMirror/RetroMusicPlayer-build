@@ -192,3 +192,34 @@ val MIGRATION_30_31 = object : Migration(30, 31) {
         )
     }
 }
+
+/** C1 — caché persistente de huellas, MBID y resultados de identificación. */
+val MIGRATION_31_32 = object : Migration(31, 32) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `identify_cache` (
+                `cache_key` TEXT NOT NULL,
+                `file_path` TEXT NOT NULL,
+                `file_modified` INTEGER NOT NULL,
+                `fingerprint` TEXT NOT NULL DEFAULT '',
+                `duration_seconds` INTEGER NOT NULL DEFAULT 0,
+                `mbid` TEXT NOT NULL DEFAULT '',
+                `result_json` TEXT NOT NULL DEFAULT '',
+                `candidates_json` TEXT NOT NULL DEFAULT '',
+                `updated_at` INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(`cache_key`)
+            )
+            """.trimIndent()
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_identify_cache_fingerprint` ON `identify_cache` (`fingerprint`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_identify_cache_mbid` ON `identify_cache` (`mbid`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_identify_cache_updated_at` ON `identify_cache` (`updated_at`)"
+        )
+    }
+}

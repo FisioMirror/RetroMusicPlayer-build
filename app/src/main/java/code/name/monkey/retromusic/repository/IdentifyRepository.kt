@@ -128,7 +128,8 @@ class IdentifyRepository(
     private val musicBrainz: MusicBrainzService,
     private val keys: IdentifyKeyProvider,
     private val covers: CoverArtService = CoverArtService(),
-    private val context: Context? = null
+    private val context: Context? = null,
+    private val persistentCache: IdentifyCacheRepository? = null
 ) {
     private val cache = LruCache<String, IdentifyResult>(32)
     private val candidateCache = LruCache<String, IdentifyCandidatesResult>(32)
@@ -170,6 +171,12 @@ class IdentifyRepository(
         }
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        persistentCache?.resultFor(file)
+            ?.takeIf { it.ok && it.track?.source?.equals("AudD", ignoreCase = true) == true }
+            ?.let { cached ->
+                cache.put(cacheKey, cached)
+                return@withContext cached
+            }
         val response = try {
             HttpRateLimiter.acquire(HttpRateLimiter.AUDD, HttpRateLimiter.AUDD_INTERVAL_MS)
             audd.recognizeFile(keys.auddToken, file)
@@ -193,12 +200,19 @@ class IdentifyRepository(
         )
         val result = IdentifyResult(ok = true, track = track)
         cache.put(cacheKey, result)
+        persistentCache?.saveResult(file, null, result)
         result
     }
 
     private suspend fun identifyAcoustid(file: File): IdentifyResult = withContext(Dispatchers.IO) {
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        persistentCache?.resultFor(file)
+            ?.takeIf { it.ok && it.track?.source?.equals("AcoustID", ignoreCase = true) == true }
+            ?.let { cached ->
+                cache.put(cacheKey, cached)
+                return@withContext cached
+            }
 
         if (!keys.hasAppKey()) {
             val r = IdentifyResult(
@@ -209,12 +223,14 @@ class IdentifyRepository(
             return@withContext r
         }
 
-        val fingerprint = FingerprintService.generateFingerprint(file)
+        val fingerprint = persistentCache?.fingerprintFor(file)
+            ?: FingerprintService.generateFingerprint(file)
             ?: return@withContext IdentifyResult(
                 ok = false,
                 error = FingerprintService.lastError()
                     ?: "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
             )
+        persistentCache?.saveFingerprint(file, fingerprint)
         val (duration, fp) = fingerprint
 
         val response = try {
@@ -295,6 +311,7 @@ class IdentifyRepository(
         )
         val result = IdentifyResult(ok = true, track = track)
         cache.put(cacheKey, result)
+        persistentCache?.saveResult(file, fingerprint, result)
         result
     }
 
@@ -338,16 +355,25 @@ class IdentifyRepository(
     private suspend fun identifyAcoustidCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         candidateCache.get(cacheKey)?.let { return@withContext it }
+        persistentCache?.candidatesFor(file)
+            ?.takeIf { result -> result.candidates.isNotEmpty() &&
+                result.candidates.all { it.source.equals("AcoustID", ignoreCase = true) } }
+            ?.let { cached ->
+                candidateCache.put(cacheKey, cached)
+                return@withContext cached
+            }
         if (!keys.hasAppKey()) {
             return@withContext IdentifyCandidatesResult(
                 error = "Falta la key de AcoustID. Configurala en Preferencias → DJ IA."
             )
         }
-        val fingerprint = FingerprintService.generateFingerprint(file)
+        val fingerprint = persistentCache?.fingerprintFor(file)
+            ?: FingerprintService.generateFingerprint(file)
             ?: return@withContext IdentifyCandidatesResult(
                 error = FingerprintService.lastError()
                     ?: "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
             )
+        persistentCache?.saveFingerprint(file, fingerprint)
         val (duration, fp) = fingerprint
         val response = try {
             HttpRateLimiter.withRetryOnRateLimit {
@@ -405,6 +431,7 @@ class IdentifyRepository(
             IdentifyCandidatesResult(candidates = candidates)
         }
         candidateCache.put(cacheKey, result)
+        persistentCache?.saveCandidates(file, fingerprint, result)
         result
     }
 
@@ -514,6 +541,7 @@ class IdentifyRepository(
 
     suspend fun enrichCandidate(track: IdentifiedTrack): IdentifiedTrack = withContext(Dispatchers.IO) {
         val mbid = track.mbid?.takeIf(String::isNotBlank) ?: return@withContext track
+        persistentCache?.trackForMbid(mbid)?.let { cached -> return@withContext cached }
         val enriched = try {
             HttpRateLimiter.withRetryOnRateLimit {
                 HttpRateLimiter.acquire(
@@ -568,8 +596,9 @@ class IdentifyRepository(
         )
     }
 
-    fun clearCache() {
+    suspend fun clearCache() {
         cache.evictAll()
         candidateCache.evictAll()
+        persistentCache?.clear()
     }
 }

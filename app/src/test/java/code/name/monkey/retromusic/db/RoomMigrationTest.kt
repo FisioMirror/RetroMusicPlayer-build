@@ -31,7 +31,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * I3 — cadena de migraciones Room 23 → 31.
+ * I3 — cadena de migraciones Room 23 → 32.
  *
  * Crea una base v23 mínima con datos, abre una v29 con el helper framework y verifica que
  * las migraciones crean las tablas nuevas, conservan las ajenas y eliminan las obsoletas.
@@ -55,7 +55,7 @@ class RoomMigrationTest {
     }
 
     @Test
-    fun versionDeRoomYCadenaDeMigracionesCubrenDe23A31() {
+    fun versionDeRoomYCadenaDeMigracionesCubrenDe23A32() {
         assertEquals(23 to 24, MIGRATION_23_24.startVersion to MIGRATION_23_24.endVersion)
         assertEquals(24 to 25, MIGRATION_24_25.startVersion to MIGRATION_24_25.endVersion)
         assertEquals(25 to 26, MIGRATION_25_26.startVersion to MIGRATION_25_26.endVersion)
@@ -64,24 +64,49 @@ class RoomMigrationTest {
         assertEquals(28 to 29, MIGRATION_28_29.startVersion to MIGRATION_28_29.endVersion)
         assertEquals(29 to 30, MIGRATION_29_30.startVersion to MIGRATION_29_30.endVersion)
         assertEquals(30 to 31, MIGRATION_30_31.startVersion to MIGRATION_30_31.endVersion)
+        assertEquals(31 to 32, MIGRATION_31_32.startVersion to MIGRATION_31_32.endVersion)
 
-        // La base real que genera Room (RetroDatabase_Impl) declara versión 31.
+        // La base real que genera Room (RetroDatabase_Impl) declara versión 32.
         val db = Room.databaseBuilder(context, RetroDatabase::class.java, dbName)
             .addMigrations(
                 MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
-                MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31
+                MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31,
+                MIGRATION_31_32
             )
             .allowMainThreadQueries()
             .build()
         try {
-            assertEquals(31, db.openHelper.readableDatabase.version)
+            assertEquals(32, db.openHelper.readableDatabase.version)
         } finally {
             db.close()
         }
     }
 
     @Test
-    fun migracion23a31_creaTablasNuevasConservaDatosYEliminaObsoletas() {
+    fun migracion31a32_pasaValidacionDeEsquemaReal() {
+        val initial = Room.databaseBuilder(context, RetroDatabase::class.java, dbName).build()
+        initial.openHelper.writableDatabase
+        initial.close()
+        val raw = context.openOrCreateDatabase(dbName, 0, null)
+        try {
+            raw.execSQL("DROP TABLE `identify_cache`")
+            raw.version = 31
+        } finally {
+            raw.close()
+        }
+
+        val migrated = Room.databaseBuilder(context, RetroDatabase::class.java, dbName)
+            .addMigrations(MIGRATION_31_32)
+            .build()
+        try {
+            assertEquals(32, migrated.openHelper.readableDatabase.version)
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun migracion23a32_creaTablasNuevasConservaDatosYEliminaObsoletas() {
         val factory = FrameworkSQLiteOpenHelperFactory()
 
         // 1) Base v23 con tablas obsoletas y una tabla de usuario que debe sobrevivir intacta.
@@ -103,11 +128,11 @@ class RoomMigrationTest {
         oldHelper.writableDatabase.close()
         oldHelper.close()
 
-        // 2) Abrir la misma base como v31 aplicando toda la cadena real.
+        // 2) Abrir la misma base como v32 aplicando toda la cadena real.
         val newHelper = factory.create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(dbName)
-                .callback(object : SupportSQLiteOpenHelper.Callback(31) {
+                .callback(object : SupportSQLiteOpenHelper.Callback(32) {
                     override fun onCreate(db: SupportSQLiteDatabase) = Unit
                     override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
                         var version = oldVersion
@@ -121,6 +146,7 @@ class RoomMigrationTest {
                                 28 -> { MIGRATION_28_29.migrate(db); version = 29 }
                                 29 -> { MIGRATION_29_30.migrate(db); version = 30 }
                                 30 -> { MIGRATION_30_31.migrate(db); version = 31 }
+                                31 -> { MIGRATION_31_32.migrate(db); version = 32 }
                             }
                         }
                     }
@@ -140,6 +166,7 @@ class RoomMigrationTest {
             assertTrue(tables.contains("vault_items"))
             assertTrue(tables.contains("dj_audio_features"))
             assertTrue(tables.contains("dj_intro_outro_markers"))
+            assertTrue(tables.contains("identify_cache"))
 
             // Los datos ajenos a las migraciones se conservan.
             db.query("SELECT playlist_name FROM PlaylistEntity").use { cursor ->
@@ -199,6 +226,16 @@ class RoomMigrationTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals("", cursor.getString(0))
                 assertEquals(0f, cursor.getFloat(1), 0.001f)
+            }
+            db.execSQL(
+                "INSERT INTO identify_cache (cache_key, file_path, file_modified, fingerprint, " +
+                    "duration_seconds, mbid, updated_at) VALUES ('key', '/music/a.mp3', 1, 'fp', 120, 'mbid', 2)"
+            )
+            db.query("SELECT fingerprint, duration_seconds, mbid FROM identify_cache WHERE cache_key = 'key'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("fp", cursor.getString(0))
+                assertEquals(120, cursor.getInt(1))
+                assertEquals("mbid", cursor.getString(2))
             }
             db.query("SELECT analyzer_version FROM dj_audio_features").use { cursor ->
                 // Tabla vacía: solo se verifica que la columna exista y sea consultable.

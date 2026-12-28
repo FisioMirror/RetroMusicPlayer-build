@@ -11,7 +11,9 @@ import code.name.monkey.retromusic.db.MIGRATION_27_28
 import code.name.monkey.retromusic.db.MIGRATION_28_29
 import code.name.monkey.retromusic.db.MIGRATION_29_30
 import code.name.monkey.retromusic.db.MIGRATION_30_31
+import code.name.monkey.retromusic.db.MIGRATION_31_32
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
+import code.name.monkey.retromusic.db.IdentifyCacheDao
 import code.name.monkey.retromusic.db.DjIntroOutroMarkerDao
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.VaultItemDao
@@ -141,7 +143,7 @@ private val roomModule = module {
 
     single {
         Room.databaseBuilder(androidContext(), RetroDatabase::class.java, "playlist.db")
-            .addMigrations(MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31)
+            .addMigrations(MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32)
             .build()
     }
 
@@ -172,6 +174,14 @@ private val roomModule = module {
     factory {
         get<RetroDatabase>().djIntroOutroMarkerDao()
     } bind DjIntroOutroMarkerDao::class
+
+    factory {
+        get<RetroDatabase>().identifyCacheDao()
+    } bind IdentifyCacheDao::class
+
+    single {
+        IdentifyCacheRepository(get<IdentifyCacheDao>())
+    }
 
     single {
         // El 3er parámetro es el push del scrobbler (E2/E3/E4): al completarse una
@@ -302,7 +312,11 @@ private val dataModule = module {
     } bind RemoteStatsRepository::class
 
     single {
-        IdentifyRepository(get(), get(), get(), get(), context = androidContext())
+        IdentifyRepository(
+            get(), get(), get(), get(),
+            context = androidContext(),
+            persistentCache = get()
+        )
     }
 
     // A2 — revisión en lote de discrepancias de artista con el proveedor configurado.

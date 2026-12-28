@@ -63,12 +63,14 @@ data class PlayEventEntity(
      * [ORIGIN_PLAYLIST], [ORIGIN_DJ]) o de dónde vino el archivo ([ORIGIN_POC]).
      * Las filas anteriores a Room v30 quedan como [ORIGIN_UNKNOWN].
      */
+    @ColumnInfo(defaultValue = "'unknown'")
     val origin: String = ORIGIN_MANUAL,
     /** D1/J2 — cantidad de pausas dentro de este evento (la pausa ya no corta el evento). */
-    @ColumnInfo(name = "pause_count")
+    @ColumnInfo(name = "pause_count", defaultValue = "0")
     val pauseCount: Int = 0,
+    @ColumnInfo(defaultValue = "''")
     val mood: String = "",
-    @ColumnInfo(name = "mood_confidence")
+    @ColumnInfo(name = "mood_confidence", defaultValue = "0.0")
     val moodConfidence: Float = 0f
 ) {
     companion object {
