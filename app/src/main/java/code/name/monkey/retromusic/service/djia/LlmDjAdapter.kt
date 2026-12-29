@@ -2,32 +2,18 @@
  * Copyright (c) 2026 RetroMusicPlayer contributors.
  *
  * Licensed under the GNU General Public License v3
- *
- * This is free software: you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This software is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
- * See the GNU General Public License for more details.
- *
  */
 package code.name.monkey.retromusic.service.djia
 
-import android.app.ActivityManager
 import android.content.Context
 import code.name.monkey.retromusic.util.PreferenceUtil
-import dev.ffmpegkit.llama.Llama
-import dev.ffmpegkit.llama.LlamaConfig
-import dev.ffmpegkit.llama.LlamaModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 
 /** Resultado normalizado del análisis: `source` es "llm" o "determinista". */
 data class LlmInsight(
@@ -37,212 +23,94 @@ data class LlmInsight(
     val source: String
 )
 
-/**
- * Adaptador del DJ IA con LLM local (Planes A y B).
- *
- * Plan A: GGUF de 1.5B cargado LAZY con llama.cpp/JNI (AAR precompilado).
- * Plan B: GGUF de 0.5B con prompts ultracortos si escasea RAM o falla el Plan A.
- * Plan C: [DjIaEngine], determinista, si no hay pack o todo lo anterior falla.
- *
- * [init] NO carga nada: solo guarda el contexto de aplicación. El modelo se
- * carga en [analyze] y se libera en [release]/[onBackground]. Nunca se lanza
- * una excepción hacia la UI: cualquier fallo degrada al Plan C.
- */
+/** Adaptador DJ que delega el modelo en [LlmEngine] y degrada al motor determinista. */
 class LlmDjAdapter {
-
     @Volatile
     private var appContext: Context? = null
     @Volatile
-    private var model: LlamaModel? = null
-    @Volatile
-    private var loadedPath: String? = null
+    private var llmEngine: LlmEngine? = null
+    private val releaseScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    /** Mutex de carga/liberación: evita dos llama_init concurrentes. */
-    private val modelMutex = Mutex()
-
-    /** Solo guarda el contexto: la carga es perezosa y bajo demanda. */
     fun init(context: Context) {
         appContext = context.applicationContext
     }
 
-    /**
-     * Analiza letra + título. Se puede llamar desde cualquier coroutine.
-     * Devuelve siempre un [LlmInsight]; `source` indica qué plan responds.
-     */
     suspend fun analyze(letras: String, titulo: String): LlmInsight = withContext(Dispatchers.Default) {
         try {
-            val ctx = appContext
-                ?: return@withContext deterministic(letras, titulo) // init() no llamado
-
-            // Opt-in: forzar modo determinista aunque haya RAM suficiente.
-            // No se carga ni se mantiene el modelo LLM; se usa el mismo camino
-            // que el fallback sin RAM (Plan C).
+            val ctx = appContext ?: return@withContext deterministic(letras, titulo)
             if (runCatching { PreferenceUtil.djIaLowRam }.getOrDefault(false)) {
                 return@withContext deterministic(letras, titulo)
             }
-
-            val manager = LlmPackManager(ctx)
-            val ram = freeRamBytes(ctx)
-            val pack = when {
-                ram >= MIN_RAM_PRIMARY_BYTES -> manager.installedPack()
-                // Plan B solo si el usuario descargó el 0.5B: con 8 GB físicos,
-                // por debajo de 1,2 GB libres no arriesgamos el sistema.
-                ram >= MIN_RAM_PLAN_B_BYTES -> manager.installedFallbackPack()
-                else -> null
-            } ?: return@withContext deterministic(letras, titulo)
-
-            var loaded = loadOrReuse(pack)
-            if (loaded == null && pack.name != LlmPackConfig.FALLBACK_FILE &&
-                ram >= MIN_RAM_PLAN_B_BYTES
-            ) {
-                // Fallo de inicialización nativa del Plan A/Vulkan-less: Plan B.
-                manager.installedFallbackPack()?.let { small -> loaded = loadOrReuse(small) }
-            }
-            val active = loaded
-                ?: return@withContext deterministic(letras, titulo)
-
-            val result = Llama.complete(
-                model = active,
+            val engine = engine(ctx)
+            if (!engine.initialize()) return@withContext deterministic(letras, titulo)
+            val result = engine.generate(
                 prompt = buildPrompt(letras, titulo),
-                systemPrompt = SYSTEM_PROMPT,
-                maxTokens = MAX_TOKENS
+                config = LlmEngine.GenerationConfig(
+                    maxTokens = MAX_TOKENS,
+                    systemPrompt = SYSTEM_PROMPT
+                )
             )
+            if (result.finishReason != LlmEngine.FinishReason.COMPLETED) {
+                return@withContext deterministic(letras, titulo)
+            }
             parseInsight(result.text) ?: deterministic(letras, titulo)
-        } catch (native: UnsatisfiedLinkError) {
-            // Dispositivo sin arm64 o AAR sin .so: bajar memoria y Plan C.
-            release()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: OutOfMemoryError) {
             deterministic(letras, titulo)
-        } catch (oom: OutOfMemoryError) {
-            release()
+        } catch (e: UnsatisfiedLinkError) {
             deterministic(letras, titulo)
         } catch (e: Exception) {
-            // JSON inválido, modelo corrupto, etc.: nunca propagar al caller.
             deterministic(letras, titulo)
         }
     }
 
-    /**
-     * Completa [prompt] con el modelo LLM local (Plan A o B) y devuelve el texto crudo.
-     *
-     * Se usa para la narrativa opcional de bloques (DJ-B1 v2): si no hay contexto,
-     * está activo [PreferenceUtil.djIaLowRam], no hay pack instalado, no se puede cargar
-     * el modelo o falla la completada, devuelve `null` y el caller cae en plantilla v1.
-     * Nunca lanza hacia el caller.
-     */
     suspend fun completeRaw(prompt: String): String? = withContext(Dispatchers.Default) {
         try {
-            val ctx = appContext
-                ?: return@withContext null
-            if (runCatching { PreferenceUtil.djIaLowRam }.getOrDefault(false)) {
-                return@withContext null
-            }
-            val manager = LlmPackManager(ctx)
-            val ram = freeRamBytes(ctx)
-            val pack = when {
-                ram >= MIN_RAM_PRIMARY_BYTES -> manager.installedPack()
-                ram >= MIN_RAM_PLAN_B_BYTES -> manager.installedFallbackPack()
-                else -> null
-            } ?: return@withContext null
-            val active = loadOrReuse(pack) ?: return@withContext null
-            val result = Llama.complete(
-                model = active,
+            val ctx = appContext ?: return@withContext null
+            if (runCatching { PreferenceUtil.djIaLowRam }.getOrDefault(false)) return@withContext null
+            val engine = engine(ctx)
+            if (!engine.initialize()) return@withContext null
+            val result = engine.generate(
                 prompt = prompt,
-                systemPrompt = BLOCK_NARRATE_SYSTEM_PROMPT,
-                maxTokens = BLOCK_MAX_TOKENS
+                config = LlmEngine.GenerationConfig(
+                    maxTokens = BLOCK_MAX_TOKENS,
+                    systemPrompt = BLOCK_NARRATE_SYSTEM_PROMPT
+                )
             )
-            result.text
+            result.text.takeIf { result.finishReason == LlmEngine.FinishReason.COMPLETED }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
     }
 
-    /** Libera la memoria nativa del modelo. Idempotente y no bloqueante. */
     fun release() {
-        if (!modelMutex.tryLock()) return // hay una carga en curso; se liberará luego
-        try {
-            model?.let { loaded ->
-                try {
-                    Llama.releaseModel(loaded)
-                } catch (native: UnsatisfiedLinkError) {
-                    // Si el JNI ya no está, al menos soltamos la referencia Java.
-                } catch (e: Exception) {
-                    // Liberar nunca debe tirar la app.
-                }
-            }
-        } finally {
-            model = null
-            loadedPath = null
-            modelMutex.unlock()
-        }
+        val current = llmEngine
+        llmEngine = null
+        if (current != null) releaseScope.launch { current.close() }
     }
 
-    /** Al pasar a segundo plano, descargamos el modelo de memoria. */
     fun onBackground() = release()
 
-    /** Para diagnóstico de la UI (no dispara carga). */
-    fun isModelLoaded(): Boolean = model != null
+    fun isModelLoaded(): Boolean = (llmEngine as? NativeLlmEngine)?.isModelLoaded() == true
 
-    /** Qué pack está instalado, para mostrarlo en Preferencias sin cargar el modelo. */
     fun installedName(context: Context): String? =
         LlmPackManager(context).installedPack()?.name
 
-    /** Carga bajo demanda; reutiliza el modelo si es el mismo archivo. */
-    private suspend fun loadOrReuse(pack: File): LlamaModel? = modelMutex.withLock {
-        val current = model
-        // El criterio de reutilización es la propia referencia + ruta: no depende de
-        // ningún getter del AAR que no esté documentado en la API pública.
-        if (current != null && loadedPath == pack.path) {
-            return@withLock current
-        }
-        current?.let { old ->
-            try {
-                Llama.releaseModel(old)
-            } catch (e: Throwable) {
-                // Error al liberar: seguimos cargando el nuevo pack.
-            }
-        }
-        model = null
-        loadedPath = null
-        try {
-            // API verificada contra el README oficial (llama.cpp b9878):
-            // LlamaConfig(contextSize, threads) con named args y defaults del resto.
-            // El build gratuito es CPU/NEON (sin Vulkan), determinista en arm64.
-            // contextSize acotado a 1024: clasificar mood no necesita KV cache grande,
-            // y cada token de contexto es RAM que este equipo no tiene de sobra.
-            val config = LlamaConfig(contextSize = 1024, threads = 4)
-            val fresh = Llama.loadModel(modelPath = pack.path, config = config)
-            model = fresh
-            loadedPath = pack.path
-            fresh
-        } catch (native: UnsatisfiedLinkError) {
-            null
-        } catch (e: Exception) {
-            null
-        }
+    private fun engine(context: Context): LlmEngine {
+        val current = llmEngine
+        if (current != null && current.state != LlmEngine.State.CLOSED) return current
+        return NativeLlmEngine(context).also { llmEngine = it }
     }
 
-    /** RAM disponible real: `availMem` excluye swap (el swap no es RAM de cómputo). */
-    private fun freeRamBytes(context: Context): Long = try {
-        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        if (manager == null) {
-            0L
-        } else {
-            val info = ActivityManager.MemoryInfo()
-            manager.getMemoryInfo(info)
-            if (info.lowMemory) 0L else info.availMem
-        }
-    } catch (e: Exception) {
-        0L
-    }
-
-    /** Prompt ultracorto con salida JSON estricta; se recorta para no saturar el KV cache. */
     private fun buildPrompt(letras: String, titulo: String): String {
         val cleanLyrics = letras.replace(Regex("""\[\d{1,3}:\d{2}(?:\.\d+)?\]"""), " ")
             .take(MAX_LYRICS_CHARS)
         return "Título: ${titulo.take(MAX_TITLE_CHARS)}\nLetra: $cleanLyrics\nJSON:"
     }
 
-    /** Extrae el primer objeto JSON, aunque el modelo añada texto o code fences. */
     private fun parseInsight(raw: String): LlmInsight? {
         val start = raw.indexOf('{')
         val end = raw.lastIndexOf('}')
@@ -260,7 +128,6 @@ class LlmDjAdapter {
         }
     }
 
-    /** Plan C: delega en el motor determinista existente (no modificado). */
     private fun deterministic(letras: String, titulo: String): LlmInsight {
         val base = DjIaEngine.analyzeLyrics(letras)
         val mood = base.mood.name.lowercase()
@@ -279,16 +146,8 @@ class LlmDjAdapter {
         const val MAX_TOKENS = 96
         const val MAX_LYRICS_CHARS = 1200
         const val MAX_TITLE_CHARS = 120
-
-        /** System prompt ultra-corto para nombrar un bloque de mezcla (DJ-B1 v2). */
         const val BLOCK_NARRATE_SYSTEM_PROMPT =
             "Eres un DJ. Respondé SOLO una línea: TÍTULO | JUSTIFICACIÓN. Sin explicaciones."
-        /** Tokens máximos para la narración de un bloque: basta con una línea corta. */
         const val BLOCK_MAX_TOKENS = 48
-
-        // 8 GB físicos: el swap NO cuenta. Umbrales conservadores para no
-        // dejar al sistema sin memoria durante llama_init + KV cache.
-        const val MIN_RAM_PRIMARY_BYTES = 2500L * 1024L * 1024L
-        const val MIN_RAM_PLAN_B_BYTES = 1200L * 1024L * 1024L
     }
 }

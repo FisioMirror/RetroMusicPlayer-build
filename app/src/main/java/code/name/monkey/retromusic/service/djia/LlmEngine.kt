@@ -41,7 +41,8 @@ interface LlmEngine {
         val maxTokens: Int = 256,
         val topP: Float = 0.9f,
         val topK: Int = 40,
-        val stopSequences: List<String> = emptyList()
+        val stopSequences: List<String> = emptyList(),
+        val systemPrompt: String? = null
     )
 
     /** Estado actual del motor. */
