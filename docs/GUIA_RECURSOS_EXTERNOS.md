@@ -269,7 +269,7 @@ La app ya usa el TTS del sistema Android como fallback. Es:
 ## 8. CI / Toolchain / Dispositivo
 
 **Para qué:** Build, tests y validación en dispositivo real.
-**Estado actual:** Sin toolchain local. CI configurado pero no despachado.
+**Estado actual:** Hay toolchain local y las suites `fdroid`/`normal` pasan; CI de GitHub sigue sin ejecutarse para esta rama porque el dispatch fue rechazado con HTTP 403.
 
 ### Toolchain local (opcional)
 
@@ -288,7 +288,7 @@ El workflow `.github/workflows/build-apk.yml` está configurado para:
 
 ### Despachar CI manualmente
 
-> **28-dic-2026:** dispatch ya verificado vía API sobre `ci-test-apk` (funciona con el `GITHUB_TOKEN` de `.infra/secrets.env`; el 403 de sesiones viejas era del token/permisos anteriores).
+> **Actualización de la sesión actual:** no trabajar en `ci-test-apk`; la rama de trabajo es `vibe/dj-features-0cc467`. El dispatch manual para esta rama fue rechazado con `HTTP 403: Resource not accessible by integration`. El resultado histórico de `ci-test-apk` no valida los commits actuales de esta rama.
 
 ```bash
 # Desde un terminal con gh CLI autenticado:

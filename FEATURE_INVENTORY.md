@@ -6,12 +6,14 @@
 **APK de referencia localizado:** `/public/projects/TagFlow/AutomaTag.apk (2)` — ver `docs/APK_NOTES.md` (package `com.fillobotto.mp3tagger`, v2.2.4.16).
 **Leyenda de estado:** 💡 idea · 📐 diseño · 🚧 en curso · ✅ hecho · ⛔ bloqueado · 🅿️ parking (excluido por ahora)
 
+> **Actualización de reauditoría:** las notas históricas de esta tabla no reflejan el estado actual de `vibe/dj-features-0cc467`. Para el estado verificado actual, las filas resueltas, los pendientes locales y los bloqueos externos, manda `docs/PENDIENTES_100.md`. La rama compila y la suite local `fdroid` pasa; las validaciones de dispositivo y CI siguen separadas.
+
 **Referencia visual/funcional de AutomaTag:** `docs/research/10-automatag-capturas.md` (10 capturas, campos, filtros, coincidencias y ayuda MediaStore). Compras, anuncios y borrado físico quedan excluidos.
 **Online, identificación y transferencia:** `docs/research/11-online-y-transferencia.md`.
 **Texto a playlist:** `docs/research/12-texto-a-playlist.md`.
 **Privacidad en superficies externas:** `docs/research/13-privacidad-superficies.md`.
 
-**Iteración de editor e IA:** se agregaron sugerencias cloud revisables, enriquecimiento de candidatas, portadas múltiples con snapshots binarios, ReplayGain/copyright por lotes y undo individual persistente. **Iteración online/identificación:** candidatos Deezer/iTunes con previews, recomendaciones online y fallback textual; AudD quedó como ruta principal opt-in con token y consentimiento de subida, y AcoustID solo como proveedor legado explícito. **N18:** se agregó la UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado confirmado de playlists locales. **N17/privacidad:** se agregó contexto DJ en memoria con política de permisos, se endurecieron letras, Glide, menús y fichas técnicas contra fugas del baúl, y se excluyeron eventos/historial de reproducciones privadas. Todo este conjunto sigue pendiente de compilación, tests y validación en CI/dispositivo; no se marcan como verificadas. El dispatch manual de Actions fue rechazado con HTTP 403.
+**Iteración de editor e IA:** se agregaron sugerencias cloud revisables, enriquecimiento de candidatas, portadas múltiples con snapshots binarios, ReplayGain/copyright por lotes y undo individual persistente. **Iteración online/identificación:** candidatos Deezer/iTunes con previews, recomendaciones online y fallback textual; AudD quedó como ruta principal opt-in con token y consentimiento de subida, y AcoustID solo como proveedor legado explícito. **N18:** se agregó la UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado confirmado de playlists locales. **N17/privacidad:** se agregó contexto DJ en memoria con política de permisos, se endurecieron letras, Glide, menús y fichas técnicas contra fugas del baúl, y se excluyeron eventos/historial de reproducciones privadas. El estado actual de compilación, tests y validaciones está centralizado en `docs/PENDIENTES_100.md`; no se heredan como verificados los claims históricos de esta tabla. El dispatch manual de Actions fue rechazado con HTTP 403.
 
 ---
 
