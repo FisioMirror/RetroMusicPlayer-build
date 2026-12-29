@@ -286,6 +286,16 @@
         android:text="@string/dj_session_save_playlist" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnAdjustLearnedWeights"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/dj_session_adjust_weights" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnResetLearnedWeights"
         style="?attr/materialButtonOutlinedStyle"
         android:layout_width="match_parent"

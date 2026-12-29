@@ -12,4 +12,12 @@
     <string name="dj_session_reset_weights">Reiniciar pesos aprendidos</string>
     <string name="dj_session_reset_weights_confirm">Se eliminarán los ajustes de gusto guardados y se recalculará la mezcla.</string>
     <string name="dj_session_reset_weights_done">Pesos aprendidos reiniciados</string>
+    <string name="dj_session_adjust_weights">Ajustar pesos aprendidos</string>
+    <string name="dj_session_adjust_weights_title">Ajustar gusto por artista</string>
+    <string name="dj_session_weight_current">Peso actual: %1$d%%</string>
+    <string name="dj_session_weight_more">Más como este artista</string>
+    <string name="dj_session_weight_less">Menos como este artista</string>
+    <string name="dj_session_weight_remove">Quitar ajuste</string>
+    <string name="dj_session_weight_updated">Ajuste guardado</string>
+    <string name="dj_session_weight_empty">No hay artistas en la mezcla</string>
 </resources>

@@ -286,6 +286,7 @@ class DjSessionActivity : AppCompatActivity() {
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
         binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
+        binding.btnAdjustLearnedWeights.setOnClickListener { showLearnedWeightEditor() }
         binding.btnResetLearnedWeights.setOnClickListener { confirmResetLearnedWeights() }
         learnedWeights = loadLearnedWeights()
         rebuild()
@@ -363,6 +364,55 @@ class DjSessionActivity : AppCompatActivity() {
             displayName = artist,
             delta = delta.coerceIn(-1f, 1f)
         )
+        saveLearnedWeights()
+        rebuild()
+    }
+
+    private fun showLearnedWeightEditor() {
+        val artists = (currentMixResult?.songs ?: adapter.itemsSnapshot())
+            .map { it.artistName }
+            .filter { it.isNotBlank() }
+            .distinctBy { LearnedTasteWeights.normalizeKey(it) }
+            .sorted()
+        if (artists.isEmpty()) {
+            showToast(R.string.dj_session_weight_empty)
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_adjust_weights_title)
+            .setItems(artists.toTypedArray()) { _, index ->
+                showLearnedWeightActions(artists[index])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun showLearnedWeightActions(artist: String) {
+        val current = learnedWeights[LearnedTasteWeights.normalizeKey(artist)]?.weight ?: 0f
+        MaterialAlertDialogBuilder(this)
+            .setTitle(artist)
+            .setMessage(getString(R.string.dj_session_weight_current, (current * 100).roundToInt()))
+            .setItems(
+                arrayOf(
+                    getString(R.string.dj_session_weight_more),
+                    getString(R.string.dj_session_weight_less),
+                    getString(R.string.dj_session_weight_remove)
+                )
+            ) { _, which ->
+                when (which) {
+                    0 -> adjustLearnedWeight(artist, 0.2f)
+                    1 -> adjustLearnedWeight(artist, -0.2f)
+                    else -> removeLearnedWeight(artist)
+                }
+                showToast(R.string.dj_session_weight_updated)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun removeLearnedWeight(artist: String) {
+        learnedWeights = LearnedTasteWeights.remove(learnedWeights, artist)
         saveLearnedWeights()
         rebuild()
     }
