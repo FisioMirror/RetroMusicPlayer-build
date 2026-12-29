@@ -108,11 +108,22 @@ object TrackSimilarity {
     fun <T> rankSimilar(
         seed: Profile,
         candidates: List<Pair<Profile, T>>,
-        limit: Int
+        limit: Int,
+        embeddingWeight: Float = 0f
     ): List<T> {
         if (limit <= 0 || candidates.isEmpty()) return emptyList()
+        val seedEmbedding = if (embeddingWeight > 0f) TrackEmbedding.from(seed) else null
         return candidates
-            .mapIndexed { index, (profile, item) -> Triple(similarity(seed, profile), index, item) }
+            .mapIndexed { index, (profile, item) ->
+                val base = similarity(seed, profile)
+                val score = if (seedEmbedding == null) base else {
+                    (base + embeddingWeight * TrackEmbedding.cosine(
+                        seedEmbedding,
+                        TrackEmbedding.from(profile)
+                    )).coerceIn(0f, 1f)
+                }
+                Triple(score, index, item)
+            }
             .sortedWith(compareByDescending<Triple<Float, Int, T>>({ it.first }).thenBy({ it.second }))
             .take(limit)
             .map { it.third }

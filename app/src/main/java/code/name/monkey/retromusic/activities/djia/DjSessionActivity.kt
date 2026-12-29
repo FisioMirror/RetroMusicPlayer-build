@@ -77,6 +77,7 @@ import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LearnedTasteWeights
 import code.name.monkey.retromusic.service.djia.LearnedWeight
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
+import code.name.monkey.retromusic.service.djia.DjBlockCurator
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjNoteGenerator
 import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
@@ -86,6 +87,7 @@ import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.djia.TrackSimilarity
+import code.name.monkey.retromusic.service.djia.EnergyBpmAntiFatigue
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
@@ -525,20 +527,6 @@ class DjSessionActivity : AppCompatActivity() {
             // de la mezcla)): con ~1500 temas en Main bloqueaba >8 s y disparaba ANR
             // (Poco X4 Pro, 25-dic). Se calcula completo en IO.
             val computed = withContext(Dispatchers.IO) {
-                val result = DjIaEngine.buildMix(
-                    inputs.candidates,
-                    currentRules,
-                    playCountByName = inputs.artistPlayCounts,
-                    featuresBySongId = inputs.features,
-                    artistFatigue = inputs.fatigue,
-                    playCountBySongId = inputs.songPlayCounts,
-                    learnedWeights = learnedWeights
-                )
-                // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
-                // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;
-                // el narrador la trata como neutra y nunca rompe la narrativa.
-                // DJ-B1 v2: se intenta el LLM local (si está instalado y no hay modo bajo RAM)
-                // con timeout corto en Dispatchers.IO; ante cualquier fallo cae en plantilla v1.
                 val currentYear = Calendar.getInstance().get(Calendar.YEAR)
                 val cuts = inputs.candidates
                     .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
@@ -548,7 +536,19 @@ class DjSessionActivity : AppCompatActivity() {
                     .filter { it.year > 0 && it.year <= currentYear - 10 }
                     .map { it.id }
                     .toSet()
-                Triple(result, cuts, throwbacks)
+                val curated = DjBlockCurator.curate(
+                    candidates = inputs.candidates,
+                    rules = currentRules,
+                    featuresBySongId = inputs.features,
+                    artistFatigue = inputs.fatigue,
+                    playCountBySongId = inputs.songPlayCounts,
+                    deepCutIds = if (currentRules.deepCuts) cuts else emptySet(),
+                    throwbackIds = if (currentRules.throwbacks) throwbacks else emptySet(),
+                    playCountByName = inputs.artistPlayCounts,
+                    learnedWeights = learnedWeights,
+                    applyDayPart = false
+                )
+                Triple(curated.mixResult, cuts, throwbacks)
             }
             val result = computed.first
             deepCutIds = computed.second
@@ -1031,7 +1031,12 @@ class DjSessionActivity : AppCompatActivity() {
             val candidates = songs
                 .filter { it.id != current.id }
                 .map { profileOf(it) to it }
-            val similar = TrackSimilarity.rankSimilar(seed, candidates, SIMILAR_QUEUE_LIMIT)
+            val similar = TrackSimilarity.rankSimilar(
+                seed,
+                candidates,
+                SIMILAR_QUEUE_LIMIT,
+                embeddingWeight = 0.10f
+            )
             if (similar.isEmpty()) {
                 Toast.makeText(
                     this@DjSessionActivity,
@@ -1040,9 +1045,24 @@ class DjSessionActivity : AppCompatActivity() {
                 ).show()
                 return@launch
             }
-            MusicPlayerRemote.openQueue(similar, 0, true)
+            val currentFeatures = features[current.id]?.let {
+                EnergyBpmAntiFatigue.TrackFeatures(current.id, it.bpm, it.energy)
+            }
+            val candidateFeatures = similar.map { song ->
+                val feature = features[song.id]
+                EnergyBpmAntiFatigue.TrackFeatures(
+                    songId = song.id,
+                    bpm = feature?.bpm ?: -1,
+                    energy = feature?.energy ?: -1f
+                )
+            }
+            val pick = EnergyBpmAntiFatigue.pick(candidateFeatures, currentFeatures)
+            val ordered = similar.firstOrNull { it.id == pick.songId }?.let { first ->
+                listOf(first) + similar.filterNot { it.id == first.id }
+            } ?: similar
+            MusicPlayerRemote.openQueue(ordered, 0, true)
             binding.tvAnalysisStatus.text =
-                getString(R.string.dj_session_similar_done, similar.size)
+                getString(R.string.dj_session_similar_done, ordered.size)
         }
     }
 
