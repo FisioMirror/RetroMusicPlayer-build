@@ -205,6 +205,24 @@
         android:title="@string/scene_ambient_title"
         app:icon="@drawable/ic_mic" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scene_actions_category" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="scene_search_library"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/scene_search_library_summary"
+        android:title="@string/scene_search_library_title"
+        app:icon="@drawable/ic_search" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="scene_favorites"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/scene_favorites_summary"
+        android:title="@string/scene_favorites_title"
+        app:icon="@drawable/ic_favorite" />
+
     <!-- DJ-A1 — Crossfade adaptivo (opt-in, default OFF). Reusa SilenceDetector para ajustar la rampa según inicio/final de pista. -->
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
         android:defaultValue="false"

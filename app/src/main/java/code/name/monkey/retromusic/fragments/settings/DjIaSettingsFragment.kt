@@ -28,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.os.bundleOf
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -35,8 +36,11 @@ import code.name.monkey.retromusic.DJ_A4_MIN_SILENCE_MS
 import code.name.monkey.retromusic.DJ_A4_THRESHOLD_DB
 import code.name.monkey.retromusic.DJ_CAPSULA_EXPORT
 import code.name.monkey.retromusic.DJ_CAPSULA_IMPORT
+import code.name.monkey.retromusic.EXTRA_PLAYLIST_TYPE
+import code.name.monkey.retromusic.FAVOURITES
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.findActivityNavController
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
@@ -185,6 +189,19 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             Handler(Looper.getMainLooper()).post {
                 code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
             }
+            true
+        }
+
+        findPreference<Preference>(KEY_SCENE_SEARCH_LIBRARY)?.setOnPreferenceClickListener {
+            findActivityNavController(R.id.fragment_container).navigate(R.id.action_search)
+            true
+        }
+
+        findPreference<Preference>(KEY_SCENE_FAVORITES)?.setOnPreferenceClickListener {
+            findActivityNavController(R.id.fragment_container).navigate(
+                R.id.detailListFragment,
+                bundleOf(EXTRA_PLAYLIST_TYPE to FAVOURITES)
+            )
             true
         }
 
@@ -934,6 +951,8 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
         const val KEY_LIBRARY_HEALTH_OPEN = "library_health_open"
         const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
+        const val KEY_SCENE_SEARCH_LIBRARY = "scene_search_library"
+        const val KEY_SCENE_FAVORITES = "scene_favorites"
 
         // DJ-V-C — ElevenLabs (opt-in, API de nube).
         const val KEY_ELEVENLABS_ENABLED = "dj_voice_elevenlabs_enabled"
