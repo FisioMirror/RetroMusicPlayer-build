@@ -123,21 +123,27 @@ class DuplicateScanRepository(
             if (!file.exists() || !file.canRead()) continue
 
             val cachedEntry = cached[data]
-            val fingerprint = if (cachedEntry != null && cachedEntry.lastModified == file.lastModified()) {
-                cachedEntry
+            val cachedRaw = cachedEntry?.rawFingerprint?.let(FingerprintDecoder::parseRawFingerprint)
+            val fingerprint = if (cachedEntry != null &&
+                cachedEntry.lastModified == file.lastModified() && cachedRaw != null
+            ) {
+                cachedEntry to cachedRaw
             } else {
-                val generated = fingerprintService.generateFingerprint(file, lengthSeconds = 120)
+                val generated = fingerprintService.generateRawFingerprint(file, lengthSeconds = 120)
                     ?: continue
+                val raw = generated.second
                 CachedFingerprint(
                     path = data,
                     lastModified = file.lastModified(),
                     durationSeconds = generated.first,
-                    fingerprintBase64 = generated.second
-                )
+                    fingerprintBase64 = "",
+                    rawFingerprint = raw.joinToString(",")
+                ) to raw
             }
 
-            val bits = FingerprintDecoder.decode(fingerprint.fingerprintBase64) ?: continue
-            fingerprinted.add(FingerprintedSong(song, fingerprint, bits, readBitrateKbps(song)))
+            fingerprinted.add(
+                FingerprintedSong(song, fingerprint.first, fingerprint.second, readBitrateKbps(song))
+            )
         }
 
         ensureNotCancelled(job)
@@ -373,7 +379,7 @@ class DuplicateScanRepository(
     private data class FingerprintedSong(
         val song: Song,
         val cached: CachedFingerprint,
-        val bits: BooleanArray,
+        val rawFingerprint: IntArray,
         val bitrateKbps: Int
     )
 
@@ -395,7 +401,7 @@ class DuplicateScanRepository(
         for (fs in songs) {
             var placed = false
             for (builder in groups) {
-                val dist = FingerprintDecoder.hammingDistance(fs.bits, builder.representativeBits)
+                val dist = FingerprintDecoder.hammingDistance(fs.rawFingerprint, builder.representativeRaw)
                 if (dist != null && dist <= threshold) {
                     val sim = 1.0f - dist
                     builder.members.add(DuplicateSongInfo(
@@ -419,7 +425,7 @@ class DuplicateScanRepository(
                         bitrateKbps = fs.bitrateKbps
                     ),
                     members = mutableListOf(),
-                    representativeBits = fs.bits
+                    representativeRaw = fs.rawFingerprint
                 ))
             }
         }
@@ -440,7 +446,7 @@ class DuplicateScanRepository(
     private class DuplicateGroupBuilder(
         val representative: DuplicateSongInfo,
         val members: MutableList<DuplicateSongInfo>,
-        val representativeBits: BooleanArray
+        val representativeRaw: IntArray
     )
 
     // ========================================================================

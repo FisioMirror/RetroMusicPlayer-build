@@ -24,15 +24,11 @@ import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.MbRelease
 import code.name.monkey.retromusic.network.MusicBrainzService
-import code.name.monkey.retromusic.service.djia.MusicTextSimilarity
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.service.metadata.ReleaseGroupSelector
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
-import code.name.monkey.retromusic.util.TitleCleaner
-import org.jaudiotagger.audio.AudioFileIO
-import org.jaudiotagger.tag.FieldKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -119,8 +115,8 @@ internal fun isVaultIdentificationFile(context: Context?, file: File): Boolean {
 
 /**
  * C1 — Identifica audio con AudD cuando el usuario habilitó el envío, conserva AcoustID
- * como proveedor legado explícito y siempre ofrece búsqueda textual como fallback.
- * Los archivos del baúl se bloquean antes de cualquier llamada de red.
+ * como proveedor legado explícito y nunca sustituye el reconocimiento por audio con
+ * búsqueda textual de etiquetas. Los archivos del baúl se bloquean antes de cualquier llamada de red.
  */
 class IdentifyRepository(
     private val acoustid: AcoustidService,
@@ -147,10 +143,7 @@ class IdentifyRepository(
                     ?: "La red de metadatos está desactivada."
             )
         }
-        val primary = identifyPrimary(file)
-        if (primary.ok) return@withContext primary
-        val fallback = identifyText(file)
-        if (fallback.ok) fallback else primary
+        return@withContext identifyPrimary(file)
     }
 
     private suspend fun identifyPrimary(file: File): IdentifyResult = when {
@@ -327,13 +320,7 @@ class IdentifyRepository(
                     ?: "La red de metadatos está desactivada."
             )
         }
-        val primary = identifyPrimaryCandidates(file)
-        if (primary.candidates.isNotEmpty()) return@withContext primary
-        val fallback = textCandidates(file)
-        if (fallback.isEmpty()) return@withContext primary
-        val result = IdentifyCandidatesResult(candidates = fallback)
-        candidateCache.put("${file.absolutePath}:${file.lastModified()}", result)
-        result
+        return@withContext identifyPrimaryCandidates(file)
     }
 
     private suspend fun identifyPrimaryCandidates(file: File): IdentifyCandidatesResult = when {
@@ -481,63 +468,6 @@ class IdentifyRepository(
     }
 
     private fun isVault(file: File): Boolean = isVaultIdentificationFile(context, file)
-
-    private suspend fun identifyText(file: File): IdentifyResult {
-        val track = textCandidates(file).firstOrNull() ?: return IdentifyResult(ok = false)
-        val result = IdentifyResult(ok = true, track = track)
-        cache.put("${file.absolutePath}:${file.lastModified()}", result)
-        return result
-    }
-
-    private suspend fun textCandidates(file: File): List<IdentifiedTrack> {
-        val (localTitle, localArtist) = readLocalIdentity(file)
-        if (localTitle.isBlank()) return emptyList()
-        val candidates = try {
-            covers.searchTrackCandidates(localTitle, localArtist)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-        return candidates.map { candidate ->
-            val artistScore = MusicTextSimilarity.artistScore(localArtist, candidate.artist)
-            val titleScore = MusicTextSimilarity.titleScore(localTitle, candidate.title)
-            val durationScore = MusicTextSimilarity.durationScore(null, candidate.durationSeconds)
-            val score = ((artistScore * 0.50f + titleScore * 0.35f + durationScore * 0.15f) * 100f)
-                .coerceIn(0f, 100f)
-            IdentifiedTrack(
-                acoustId = null,
-                mbid = null,
-                title = candidate.title,
-                artist = candidate.artist,
-                album = candidate.album,
-                genre = candidate.genre,
-                year = candidate.year,
-                score = score,
-                durationSeconds = candidate.durationSeconds ?: 0,
-                coverUrl = candidate.coverUrl,
-                source = candidate.source
-            )
-        }.sortedWith(
-            compareByDescending<IdentifiedTrack> { it.score }
-                .thenBy { it.title.orEmpty() }
-                .thenBy { it.artist.orEmpty() }
-        ).distinctBy {
-            listOf(it.title, it.artist, it.album)
-        }.take(5)
-    }
-
-    private fun readLocalIdentity(file: File): Pair<String, String> {
-        val fallbackTitle = TitleCleaner.clean(file.nameWithoutExtension)
-        return try {
-            val tag = AudioFileIO.read(file).tag
-            val title = tag.getFirst(FieldKey.TITLE)?.trim().orEmpty()
-            val artist = tag.getFirst(FieldKey.ARTIST)?.trim().orEmpty()
-            (title.ifBlank { fallbackTitle }) to artist
-        } catch (_: Exception) {
-            fallbackTitle to ""
-        }
-    }
 
     suspend fun enrichCandidate(track: IdentifiedTrack): IdentifiedTrack = withContext(Dispatchers.IO) {
         val mbid = track.mbid?.takeIf(String::isNotBlank) ?: return@withContext track

@@ -91,7 +91,8 @@ data class CachedFingerprint(
     val path: String,
     val lastModified: Long,
     val durationSeconds: Int,
-    val fingerprintBase64: String
+    val fingerprintBase64: String,
+    val rawFingerprint: String? = null
 )
 
 /**
