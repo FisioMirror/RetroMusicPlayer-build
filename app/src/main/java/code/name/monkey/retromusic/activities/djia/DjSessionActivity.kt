@@ -286,6 +286,7 @@ class DjSessionActivity : AppCompatActivity() {
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
         binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
+        binding.btnResetLearnedWeights.setOnClickListener { confirmResetLearnedWeights() }
         learnedWeights = loadLearnedWeights()
         rebuild()
         refreshAudioFeaturesIfNeeded()
@@ -364,6 +365,24 @@ class DjSessionActivity : AppCompatActivity() {
         )
         saveLearnedWeights()
         rebuild()
+    }
+
+    private fun confirmResetLearnedWeights() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_reset_weights)
+            .setMessage(R.string.dj_session_reset_weights_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.dj_session_reset_weights) { _, _ ->
+                learnedWeights = LearnedTasteWeights.reset()
+                getSharedPreferences("dj_learned_weights", MODE_PRIVATE)
+                    .edit()
+                    .remove("weights")
+                    .apply()
+                rebuild()
+                showToast(R.string.dj_session_reset_weights_done)
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun loadLearnedWeights(): Map<String, LearnedWeight> {

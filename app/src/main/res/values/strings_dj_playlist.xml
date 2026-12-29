@@ -9,4 +9,7 @@
     <string name="dj_session_save_playlist_error">No se pudo guardar la playlist</string>
     <string name="dj_session_save_playlist_empty">No hay mezcla válida para guardar</string>
     <string name="dj_session_share_mix">Compartir</string>
+    <string name="dj_session_reset_weights">Reiniciar pesos aprendidos</string>
+    <string name="dj_session_reset_weights_confirm">Se eliminarán los ajustes de gusto guardados y se recalculará la mezcla.</string>
+    <string name="dj_session_reset_weights_done">Pesos aprendidos reiniciados</string>
 </resources>
