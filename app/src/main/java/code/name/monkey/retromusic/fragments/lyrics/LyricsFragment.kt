@@ -34,6 +34,7 @@ import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.tageditor.ConfidenceUi
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.FragmentLyricsBinding
 import code.name.monkey.retromusic.extensions.accentColor
@@ -49,6 +50,7 @@ import code.name.monkey.retromusic.lyrics.LrcValidator
 import code.name.monkey.retromusic.lyrics.LrcView
 import code.name.monkey.retromusic.lyrics.LyricsFormats
 import code.name.monkey.retromusic.lyrics.LyricsQuality
+import code.name.monkey.retromusic.lyrics.provider.LyricsCandidateConfidence
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LyricsRemoteSearch
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
@@ -795,12 +797,24 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                             append(" · ").append(getString(R.string.lyrics_candidate_duration, it))
                         }
                     }
+                    val report = LyricsCandidateConfidence.report(
+                        candidate = candidate,
+                        localTitle = song.title,
+                        localArtist = song.artistName,
+                        localAlbum = song.albumName.takeIf { it.isNotBlank() },
+                        localDurationSeconds = songSec
+                    )
+                    val confidence = getString(
+                        R.string.lyrics_candidate_confidence,
+                        report.score,
+                        ConfidenceUi.levelLabel(requireContext(), report.level)
+                    )
                     getString(
                         R.string.lyrics_candidate_item,
                         candidate.trackName,
                         candidate.artistName,
                         details,
-                        rankedCandidate.score.toInt()
+                        confidence
                     )
                 }.toTypedArray()
                 MaterialAlertDialogBuilder(requireContext())

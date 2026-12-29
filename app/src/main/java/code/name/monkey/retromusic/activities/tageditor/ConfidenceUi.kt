@@ -22,13 +22,7 @@ import kotlin.math.roundToInt
 object ConfidenceUi {
 
     fun describe(context: Context, report: ConfidenceReport, threshold: Int): String {
-        val level = context.getString(
-            when (report.level) {
-                ConfidenceLevel.HIGH -> R.string.tag_confidence_high
-                ConfidenceLevel.MEDIUM -> R.string.tag_confidence_medium
-                ConfidenceLevel.LOW -> R.string.tag_confidence_low
-            }
-        )
+        val level = levelLabel(context, report.level)
         val parts = report.contributions.joinToString(" · ") { c ->
             context.getString(labelFor(c.kind)) + " " + (c.value * 100).roundToInt()
         }
@@ -46,6 +40,14 @@ object ConfidenceUi {
             }
         }
     }
+
+    fun levelLabel(context: Context, level: ConfidenceLevel): String = context.getString(
+        when (level) {
+            ConfidenceLevel.HIGH -> R.string.tag_confidence_high
+            ConfidenceLevel.MEDIUM -> R.string.tag_confidence_medium
+            ConfidenceLevel.LOW -> R.string.tag_confidence_low
+        }
+    )
 
     fun showThresholdDialog(activity: Activity, onChanged: (Int) -> Unit = {}) {
         val current = MatchConfidencePrefs.threshold(activity)

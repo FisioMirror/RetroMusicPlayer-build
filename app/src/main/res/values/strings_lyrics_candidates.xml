@@ -6,7 +6,8 @@
     <string name="lyrics_candidates_error">No se pudieron cargar o resolver las candidatas.</string>
     <string name="lyrics_remote_disabled">Activa «Letras remotas» en Ajustes para buscar candidatas.</string>
     <string name="lyrics_candidate_duration">%1$.1f s</string>
-    <string name="lyrics_candidate_item">%1$s — %2$s\n%3$s · %4$d%%</string>
+    <string name="lyrics_candidate_item">%1$s — %2$s\n%3$s · %4$s</string>
+    <string name="lyrics_candidate_confidence">Confianza %1$d%% · %2$s</string>
     <string name="lyrics_candidates_filter_duration">Solo duración ±10 s</string>
     <string name="lyrics_candidates_show_all">Ver todas</string>
     <string name="lyrics_candidates_none_in_range">Ninguna candidata coincide con la duración ±10 s.</string>
