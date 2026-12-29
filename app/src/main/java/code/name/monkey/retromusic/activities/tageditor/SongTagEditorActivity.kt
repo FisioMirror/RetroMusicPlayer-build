@@ -74,7 +74,6 @@ import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RetroColorUtil
 import code.name.monkey.retromusic.util.ReplayGainFormatter
-import code.name.monkey.retromusic.util.logD
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.target.ImageViewTarget
@@ -242,7 +241,6 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         binding.customTag5Text?.setText(customTag5)
         binding.replayGainTrackGainText?.setText(replayGainTrackGain)
         binding.replayGainTrackPeakText?.setText(replayGainTrackPeak)
-        logD(songTitle + songYear)
     }
 
     /**
