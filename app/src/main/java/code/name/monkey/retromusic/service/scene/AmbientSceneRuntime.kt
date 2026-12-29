@@ -73,6 +73,7 @@ object AmbientSceneRuntime {
             projection.stop()
         }
         app?.unregisterActivityLifecycleCallbacks(lifecycle)
+        app?.let(PlaybackCaptureService::stop)
         app = null
         sink = null
     }
@@ -109,6 +110,7 @@ object AmbientSceneRuntime {
                 playbackProjectionCallback = null
                 PreferenceUtil.scenePlaybackCaptureEnabled = false
                 stopListening()
+                app?.let(PlaybackCaptureService::stop)
                 reevaluate()
             }
         }

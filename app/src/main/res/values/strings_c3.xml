@@ -12,6 +12,7 @@
     <string name="scene_playback_capture_enabled">Captura de reproducción activada</string>
     <string name="scene_playback_capture_denied">No se concedió el consentimiento de captura</string>
     <string name="scene_playback_capture_unsupported">La captura de reproducción requiere Android 10 o superior</string>
+    <string name="scene_playback_capture_error">No se pudo iniciar la captura de audio de reproducción</string>
     <string name="scene_estado_desconocido">Desconocido</string>
     <string name="scene_estado_silencio">Silencio</string>
     <string name="scene_estado_voz">Voz / conversación</string>

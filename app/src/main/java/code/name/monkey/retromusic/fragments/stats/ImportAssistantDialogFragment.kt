@@ -52,6 +52,9 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
     private val binding get() = _binding!!
     private var drafts = listOf<StagingAssetDraft>()
     private val selectedIndices = mutableSetOf<Int>()
+    private var vaultDuplicateHashes = emptySet<String>()
+    private var libraryDuplicateHashes = emptySet<String>()
+    private var firstDraftIndexByHash = emptyMap<String, Int>()
     private var busy = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -68,10 +71,14 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         super.onStart()
         val b = _binding ?: return
         b.rbDestVault.isChecked = true
+        b.radioDestination.setOnCheckedChangeListener { _, _ ->
+            selectedIndices.retainAll(selectedIndices.filter { isSelectable(it) })
+            renderDrafts()
+        }
         b.btnSelectAll.setOnClickListener {
             selectedIndices.clear()
-            drafts.forEachIndexed { index, draft ->
-                if (draft.state == StagingDraftState.PENDING && !draft.validationFailed) {
+            drafts.forEachIndexed { index, _ ->
+                if (isSelectable(index)) {
                     selectedIndices.add(index)
                 }
             }
@@ -103,17 +110,32 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         setBusyMessage(getString(R.string.import_loading))
         lifecycleScope.launch {
             try {
-                drafts = withContext(Dispatchers.IO) {
-                    assistant.prepareUris(uris).map { draft ->
-                        if (draft.validationFailed || draft.state == StagingDraftState.DUPLICATE) {
-                            draft
-                        } else {
-                            libraryImportRepository.findDuplicate(draft)
-                                ?.let { duplicateId -> draft.asDuplicateOf(duplicateId) }
-                                ?: draft
+                val prepared = withContext(Dispatchers.IO) { assistant.prepareUris(uris) }
+                val duplicates = withContext(Dispatchers.IO) {
+                    val vault = mutableSetOf<String>()
+                    val library = mutableSetOf<String>()
+                    prepared.forEach { draft ->
+                        if (!draft.validationFailed && draft.sha256.isNotBlank()) {
+                            if (vaultRepository.findBySha256(draft.sha256) != null) {
+                                vault += draft.sha256
+                            }
+                            if (libraryImportRepository.findDuplicate(draft) != null) {
+                                library += draft.sha256
+                            }
                         }
                     }
+                    vault to library
                 }
+                drafts = prepared
+                vaultDuplicateHashes = duplicates.first
+                libraryDuplicateHashes = duplicates.second
+                val firstIndices = linkedMapOf<String, Int>()
+                prepared.forEachIndexed { index, draft ->
+                    if (isValidDraft(draft) && !firstIndices.containsKey(draft.sha256)) {
+                        firstIndices[draft.sha256] = index
+                    }
+                }
+                firstDraftIndexByHash = firstIndices
                 selectedIndices.clear()
                 busy = false
                 renderDrafts()
@@ -127,6 +149,31 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         }
     }
 
+    private fun isLibraryDestination(): Boolean =
+        _binding?.radioDestination?.checkedRadioButtonId == R.id.rb_dest_library
+
+    private fun isDuplicateForDestination(index: Int): Boolean {
+        val draft = drafts[index]
+        if (draft.sha256.isBlank()) return false
+        if (firstDraftIndexByHash[draft.sha256]?.let { it != index } == true) return true
+        return if (isLibraryDestination()) {
+            draft.sha256 in libraryDuplicateHashes
+        } else {
+            draft.sha256 in vaultDuplicateHashes
+        }
+    }
+
+    private fun isValidDraft(draft: StagingAssetDraft): Boolean {
+        val validState = draft.state == StagingDraftState.PENDING ||
+            draft.state == StagingDraftState.DUPLICATE
+        return validState && !draft.validationFailed && draft.sha256.isNotBlank()
+    }
+
+    private fun isSelectable(index: Int): Boolean {
+        val draft = drafts[index]
+        return isValidDraft(draft) && !isDuplicateForDestination(index)
+    }
+
     private fun renderDrafts() {
         val b = _binding ?: return
         b.draftsContainer.removeAllViews()
@@ -135,11 +182,11 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             val checkBox = row.findViewById<CheckBox>(R.id.item_checkbox)
             val title = row.findViewById<TextView>(R.id.item_title)
             val subtitle = row.findViewById<TextView>(R.id.item_subtitle)
-            val selectable = draft.state == StagingDraftState.PENDING && !draft.validationFailed
+            val selectable = isSelectable(index)
             title.text = draft.cleanedTitle ?: draft.rawTitle
             subtitle.text = when {
                 draft.validationFailed -> getString(R.string.import_read_error)
-                draft.state == StagingDraftState.DUPLICATE -> getString(R.string.import_duplicate)
+                isDuplicateForDestination(index) -> getString(R.string.import_duplicate)
                 else -> Formatter.formatShortFileSize(requireContext(), draft.sizeBytes)
             }
             checkBox.isEnabled = selectable
@@ -148,20 +195,21 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                 if (checked) selectedIndices.add(index) else selectedIndices.remove(index)
                 updatePositiveButton()
             }
+            row.setOnClickListener {
+                if (selectable) checkBox.isChecked = !checkBox.isChecked
+            }
             b.draftsContainer.addView(row)
         }
         updatePositiveButton()
     }
 
     private fun importSelected() {
-        val chosen = selectedIndices.map { drafts[it] }
-            .filter { it.state == StagingDraftState.PENDING && !it.validationFailed }
+        val libraryDestination = isLibraryDestination()
+        val chosen = selectedIndices.filter { isSelectable(it) }.map { drafts[it] }
         if (chosen.isEmpty()) {
             showToast(getString(R.string.import_nothing_selected))
             return
         }
-        val libraryDestination = binding.radioDestination.checkedRadioButtonId ==
-            R.id.rb_dest_library
         busy = true
         setBusyMessage(getString(R.string.import_importing))
         updatePositiveButton()
