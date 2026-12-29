@@ -33,6 +33,7 @@ import code.name.monkey.retromusic.glide.RetroGlideExtension.artistImageOptions
 import code.name.monkey.retromusic.glide.artistimage.ArtistImageResolver
 import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.SingleColorTarget
+import code.name.monkey.retromusic.activities.tageditor.ConfidenceUi
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.SortOrder
 import code.name.monkey.retromusic.interfaces.IAlbumClickListener
@@ -235,16 +236,23 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
      */
     private fun loadArtistBackground(artist: Artist) {
         binding.artistBackground.isVisible = false
+        binding.artistBackground.contentDescription = null
         val ctx = context ?: return
         if (!PreferenceUtil.isAllowedToDownloadMetadata(ctx)) return
         viewLifecycleOwner.lifecycleScope.launch {
-            val background = withContext(Dispatchers.IO) {
+            val attribution = withContext(Dispatchers.IO) {
                 if (artist.songs.any { it.isVaultContent(ctx) }) return@withContext null
-                runCatching { logoResolver.resolve(artist) }.getOrNull()
+                runCatching { logoResolver.resolveAttribution(artist) }.getOrNull()
             }
-            if (background.isNullOrBlank() || _binding == null) return@launch
+            if (attribution == null || _binding == null) return@launch
             binding.artistBackground.isVisible = true
-            Glide.with(ctx).load(background).into(binding.artistBackground)
+            binding.artistBackground.contentDescription = getString(
+                R.string.artist_image_attribution,
+                attribution.source,
+                attribution.confidence.score,
+                ConfidenceUi.levelLabel(requireContext(), attribution.confidence.level)
+            )
+            Glide.with(ctx).load(attribution.url).into(binding.artistBackground)
         }
     }
 
@@ -255,18 +263,24 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
      */
     private fun loadArtistLogo(artist: Artist) {
         binding.artistLogo.isVisible = false
+        binding.artistLogo.contentDescription = null
         val ctx = context ?: return
         if (!PreferenceUtil.isAllowedToDownloadMetadata(ctx)) return
         val resolver = logoResolver
         viewLifecycleOwner.lifecycleScope.launch {
-            val logo = withContext(Dispatchers.IO) {
-                // La comprobación del baúl y la consulta de red van fuera del hilo principal.
+            val attribution = withContext(Dispatchers.IO) {
                 if (artist.songs.any { it.isVaultContent(ctx) }) return@withContext null
-                runCatching { resolver.resolveLogo(artist) }.getOrNull()
+                runCatching { resolver.resolveLogoAttribution(artist) }.getOrNull()
             }
-            if (logo.isNullOrBlank() || _binding == null) return@launch
+            if (attribution == null || _binding == null) return@launch
             binding.artistLogo.isVisible = true
-            Glide.with(ctx).load(logo).into(binding.artistLogo)
+            binding.artistLogo.contentDescription = getString(
+                R.string.artist_image_attribution,
+                attribution.source,
+                attribution.confidence.score,
+                ConfidenceUi.levelLabel(requireContext(), attribution.confidence.level)
+            )
+            Glide.with(ctx).load(attribution.url).into(binding.artistLogo)
         }
     }
 

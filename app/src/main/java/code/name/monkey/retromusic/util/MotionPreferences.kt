@@ -1,7 +1,9 @@
 package code.name.monkey.retromusic.util
 
+import android.animation.Animator
 import android.content.Context
 import android.provider.Settings
+import android.view.ViewPropertyAnimator
 
 object MotionPreferences {
     fun animatorDurationScale(context: Context): Float = try {
@@ -22,4 +24,14 @@ object MotionPreferences {
         } else {
             (baseDurationMs.toFloat() / animatorScale).toLong().coerceAtLeast(0L)
         }
+}
+
+fun <T : Animator> T.respectReducedMotion(context: Context): T {
+    if (MotionPreferences.shouldReduceMotion(context)) duration = 0L
+    return this
+}
+
+fun ViewPropertyAnimator.respectReducedMotion(context: Context): ViewPropertyAnimator {
+    if (MotionPreferences.shouldReduceMotion(context)) setDuration(0L)
+    return this
 }

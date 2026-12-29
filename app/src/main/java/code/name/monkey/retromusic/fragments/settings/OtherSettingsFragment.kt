@@ -48,6 +48,7 @@ import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
 import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.network.spotify.SpotifyOAuthService
 import code.name.monkey.retromusic.util.PreferenceUtil
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import code.name.monkey.retromusic.service.tagflow.RestoreReport
@@ -126,6 +127,12 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             return@setOnPreferenceChangeListener true
         }
         actualizarEstadoUndo()
+        actualizarEstadoSpotify()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        actualizarEstadoSpotify()
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -183,6 +190,11 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             true
         }
 
+        findPreference<Preference>("spotify_oauth")?.setOnPreferenceClickListener {
+            mostrarSpotify()
+            true
+        }
+
         // N14: pantalla «Qué sale del teléfono» (hosts contactados + corte de conexiones).
         findPreference<Preference>("open_network_outgoing")?.setOnPreferenceClickListener {
             startActivity(Intent(requireContext(), NetworkOutgoingActivity::class.java))
@@ -214,6 +226,43 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             true
         }
         actualizarEstadoUndo()
+    }
+
+    private fun mostrarSpotify() {
+        val service = SpotifyOAuthService(requireContext().applicationContext)
+        if (!service.isConfigured) {
+            showToast(getString(R.string.spotify_oauth_not_configured))
+            return
+        }
+        if (service.isConnected) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.spotify_oauth_pref_title)
+                .setNegativeButton(R.string.spotify_oauth_cancel, null)
+                .setPositiveButton(R.string.spotify_oauth_disconnect) { _, _ ->
+                    service.logout()
+                    actualizarEstadoSpotify()
+                    showToast(getString(R.string.spotify_oauth_disconnected))
+                }
+                .show()
+            return
+        }
+        try {
+            val url = service.createAuthorizationUrl()
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            showToast(getString(R.string.spotify_oauth_error, e.message ?: getString(R.string.spotify_oauth_unknown_error)))
+        }
+    }
+
+    private fun actualizarEstadoSpotify() {
+        val preference = findPreference<Preference>("spotify_oauth") ?: return
+        val connected = runCatching {
+            SpotifyOAuthService(requireContext().applicationContext).isConnected
+        }.getOrDefault(false)
+        preference.setSummary(
+            if (connected) getString(R.string.spotify_oauth_connected_summary, "Spotify")
+            else getString(R.string.spotify_oauth_disconnected_summary)
+        )
     }
 
     /* ============================ TagFlow: exportar ============================ */

@@ -58,8 +58,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:minWidth="0dp"
-                android:text="@string/task_action_pause" />
+                android:minWidth="48dp"
+                android:text="@string/task_action_pause" android:minHeight="48dp" />
 
             <Button
                 android:id="@+id/btn_task_cancel"
@@ -67,16 +67,16 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:minWidth="0dp"
-                android:text="@string/task_action_cancel" />
+                android:minWidth="48dp"
+                android:text="@string/task_action_cancel" android:minHeight="48dp" />
 
             <Button
                 android:id="@+id/btn_task_remove"
                 style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:text="@string/task_action_remove" />
+                android:minWidth="48dp"
+                android:text="@string/task_action_remove" android:minHeight="48dp" />
         </LinearLayout>
     </LinearLayout>
 

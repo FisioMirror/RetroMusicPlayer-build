@@ -29,7 +29,7 @@
         android:padding="14dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_favorite_border"
-        android:contentDescription="@string/action_toggle_favorite" />
+        android:contentDescription="@string/action_toggle_favorite" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/button_toggle_play_pause"
@@ -44,5 +44,5 @@
         android:padding="18dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_play_arrow"
-        android:contentDescription="@string/action_play_pause" />
+        android:contentDescription="@string/action_play_pause" android:minWidth="48dp" android:minHeight="48dp" />
 </RelativeLayout>

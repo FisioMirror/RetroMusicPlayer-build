@@ -32,7 +32,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/toolbar">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -68,6 +68,7 @@
                 android:orientation="horizontal">
 
                 <code.name.monkey.retromusic.views.RetroShapeableImageView
+                    android:contentDescription="@string/accessibility_artist_image"
                     android:id="@+id/artistImage"
                     android:layout_width="52dp"
                     android:layout_height="52dp"

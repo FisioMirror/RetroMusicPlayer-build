@@ -16,6 +16,7 @@ jobs:
       RETRO_ACOUSTID_USER_KEY: ${{ secrets.RETRO_ACOUSTID_USER_KEY }}
       RETRO_FANART_TV_API_KEY: ${{ secrets.RETRO_FANART_TV_API_KEY }}
       RETRO_NVIDIA_API_KEY: ${{ secrets.RETRO_NVIDIA_API_KEY }}
+      RETRO_SPOTIFY_CLIENT_ID: ${{ vars.RETRO_SPOTIFY_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
 

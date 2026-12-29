@@ -1,8 +1,6 @@
 package code.name.monkey.retromusic.youtube
 
 import android.content.Context
-import code.name.monkey.retromusic.network.HttpClientProvider
-import code.name.monkey.retromusic.network.withNetworkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
@@ -13,7 +11,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.util.concurrent.TimeUnit
 
 /**
  * Ejecutor de descargas con yt-dlp (Opción C).
@@ -29,12 +26,6 @@ import java.util.concurrent.TimeUnit
  * - Ejecución con timeout y destrucción del proceso ante cancelación.
  */
 class YtDlpExecutor(private val context: Context) {
-
-    private val client = HttpClientProvider.default.newBuilder()
-        .withNetworkPolicy()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
 
     /** Directorio donde se desempaquetarían los binarios (cache privado de la app). */
     private val binDir: File = File(context.cacheDir, "yt-dlp-bin")
@@ -57,13 +48,7 @@ class YtDlpExecutor(private val context: Context) {
     /**
      * Valida que [url] sea una dirección de YouTube (watch?v=, youtu.be, shorts, embed).
      */
-    fun isYouTubeUrl(url: String): Boolean {
-        if (url.isNullOrBlank()) return false
-        return url.contains("youtube.com/watch") ||
-                url.contains("youtu.be/") ||
-                url.contains("youtube.com/shorts/") ||
-                url.contains("youtube.com/embed/")
-    }
+    fun isYouTubeUrl(url: String): Boolean = YouTubeInputParser.extractVideoId(url) != null
 
     /**
      * Descarga audio de un video de YouTube con yt-dlp.

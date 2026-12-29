@@ -128,7 +128,7 @@
         tools:backgroundTint="?colorPrimaryDark"
         tools:ignore="MissingPrefix"
         tools:tint="@color/md_black_1000"
-        android:contentDescription="@string/action_previous" />
+        android:contentDescription="@string/action_previous" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/playPauseCard"
@@ -151,7 +151,7 @@
             android:padding="28dp"
             app:srcCompat="@drawable/ic_pause_outline_small"
             tools:tint="@color/md_black_1000"
-            android:contentDescription="@string/action_play_pause" />
+            android:contentDescription="@string/action_play_pause" android:minWidth="48dp" android:minHeight="48dp" />
     </com.google.android.material.card.MaterialCardView>
 
     <androidx.appcompat.widget.AppCompatImageButton
@@ -169,7 +169,7 @@
         tools:backgroundTint="?colorPrimaryDark"
         tools:ignore="MissingPrefix"
         tools:tint="@color/md_black_1000"
-        android:contentDescription="@string/action_next" />
+        android:contentDescription="@string/action_next" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/shuffleButton"
@@ -186,7 +186,7 @@
         app:layout_constraintTop_toTopOf="@+id/nextButton"
         tools:ignore="MissingPrefix"
         tools:tint="@color/md_black_1000"
-        android:contentDescription="@string/action_shuffle_all" />
+        android:contentDescription="@string/action_shuffle_all" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/repeatButton"
@@ -205,7 +205,7 @@
         app:layout_constraintTop_toTopOf="@+id/previousButton"
         tools:ignore="MissingPrefix"
         tools:tint="@color/md_black_1000"
-        android:contentDescription="@string/action_cycle_repeat" />
+        android:contentDescription="@string/action_cycle_repeat" android:minWidth="48dp" android:minHeight="48dp" />
 
     <FrameLayout
         android:id="@+id/volumeFragmentContainer"

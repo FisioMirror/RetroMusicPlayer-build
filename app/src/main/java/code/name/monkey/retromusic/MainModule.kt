@@ -420,7 +420,7 @@ private val viewModules = module {
 
 private val ttsModule = module {
     single { AndroidTtsEngine(androidContext()) }
-    single { PiperTtsManager(androidContext(), get<AndroidTtsEngine>()) } bind TtsEngine::class
+    single<TtsEngine> { PiperTtsManager(androidContext(), get<AndroidTtsEngine>()) }
 }
 
 val appModules = listOf(mainModule, dataModule, autoModule, viewModules, networkModule, roomModule, ttsModule)

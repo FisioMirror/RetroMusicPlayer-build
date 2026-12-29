@@ -139,7 +139,7 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_next"
         tools:tint="@color/md_white_1000"
-        android:contentDescription="@string/action_next" />
+        android:contentDescription="@string/action_next" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/previousButton"
@@ -154,7 +154,7 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_previous"
         tools:tint="@color/md_white_1000"
-        android:contentDescription="@string/action_previous" />
+        android:contentDescription="@string/action_previous" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/materialTextView3"

@@ -205,6 +205,14 @@
         android:title="@string/scene_ambient_title"
         app:icon="@drawable/ic_mic" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
+        android:key="scene_playback_capture_enabled"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/scene_playback_capture_summary"
+        android:title="@string/scene_playback_capture_title"
+        app:icon="@drawable/ic_mic" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
         android:title="@string/scene_actions_category" />

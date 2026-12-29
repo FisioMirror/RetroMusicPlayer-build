@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.fragments.settings
 import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -104,6 +105,26 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
         }
 
+    private val scenePlaybackCaptureLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val manager = requireContext().getSystemService(
+                android.content.Context.MEDIA_PROJECTION_SERVICE
+            ) as? MediaProjectionManager
+            val resultData = result.data
+            val projection = if (result.resultCode == Activity.RESULT_OK && resultData != null) {
+                manager?.getMediaProjection(result.resultCode, resultData)
+            } else null
+            if (projection != null) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_ambient_enabled")?.isChecked = false
+                findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = true
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.setPlaybackProjection(projection)
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_enabled, Toast.LENGTH_LONG).show()
+            } else {
+                findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_denied, Toast.LENGTH_LONG).show()
+            }
+        }
+
     private val exportCapsuleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.let { uri ->
@@ -172,6 +193,12 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     }
 
     override fun invalidateSettings() {
+        if (PreferenceUtil.scenePlaybackCaptureEnabled &&
+            !code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.hasPlaybackProjection()
+        ) {
+            PreferenceUtil.scenePlaybackCaptureEnabled = false
+            findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+        }
         updatePackStatus()
         updateFallbackStatus()
 
@@ -180,6 +207,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         findPreference<Preference>(KEY_FALLBACK_STATUS)?.isSelectable = false
 
         findPreference<Preference>("scene_ambient_enabled")?.setOnPreferenceChangeListener { _, value ->
+            if (value == true) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.clearPlaybackProjection()
+            }
             if (value == true && androidx.core.content.ContextCompat.checkSelfPermission(
                     requireContext(), android.Manifest.permission.RECORD_AUDIO
                 ) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -190,6 +221,28 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
                 code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
             }
             true
+        }
+
+        findPreference<Preference>("scene_playback_capture_enabled")?.setOnPreferenceChangeListener { _, value ->
+            if (value != true) {
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.clearPlaybackProjection()
+                return@setOnPreferenceChangeListener true
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_unsupported, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceChangeListener false
+            }
+            val manager = requireContext().getSystemService(
+                android.content.Context.MEDIA_PROJECTION_SERVICE
+            ) as? MediaProjectionManager
+            if (manager == null) {
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_denied, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceChangeListener false
+            }
+            findPreference<androidx.preference.TwoStatePreference>("scene_ambient_enabled")?.isChecked = false
+            code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.clearPlaybackProjection()
+            scenePlaybackCaptureLauncher.launch(manager.createScreenCaptureIntent())
+            false
         }
 
         findPreference<Preference>(KEY_SCENE_SEARCH_LIBRARY)?.setOnPreferenceClickListener {

@@ -39,6 +39,7 @@ android {
         buildConfigField("String", "ACOUSTID_USER_KEY_DEFAULT", "\"${envSecret("RETRO_ACOUSTID_USER_KEY")}\"")
         buildConfigField("String", "FANART_TV_API_KEY_DEFAULT", "\"${envSecret("RETRO_FANART_TV_API_KEY")}\"")
         buildConfigField("String", "NVIDIA_API_KEY_DEFAULT", "\"${envSecret("RETRO_NVIDIA_API_KEY")}\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_SPOTIFY_CLIENT_ID")}\"")
     }
     val signingProperties = getProperties("retro.properties")
     val theSigningConfig = if (signingProperties != null) {
@@ -226,6 +227,7 @@ dependencies {
     // Verificado: https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/llama-android/0.1.1/
     // El AAR ya trae jni/arm64-v8a/, no hace falta sourceSets ni NDK local.
     implementation("dev.ffmpegkit-maintained:llama-android:0.1.1")
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     implementation(libs.slidableactivity)
     implementation(libs.material.intro)
     implementation(libs.fastscroll.library)

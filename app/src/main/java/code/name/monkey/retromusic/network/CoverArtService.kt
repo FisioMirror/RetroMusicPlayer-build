@@ -41,7 +41,12 @@ data class DownloadedImage(
 /** A5 — portada candidata validada, con la fuente que la propuso. */
 data class CoverCandidate(
     val url: String,
-    val source: String
+    val source: String,
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val durationSeconds: Int? = null,
+    val mbid: String? = null
 )
 
 data class OnlineTrackCandidate(
@@ -122,13 +127,36 @@ class CoverArtService private constructor(
     ): List<CoverCandidate> = withContext(Dispatchers.IO) {
         if (!PreferenceUtil.networkMetadataEnabled) return@withContext emptyList()
         try {
+            val deezer = deezerCoverCandidate(title, artist)
+            val itunes = iTunesCoverCandidate(title, artist)
             val plan = coverCandidatePlan(
                 mbid = mbid,
-                deezerUrl = deezerCoverUrl(title, artist),
-                itunesUrl = iTunesArtworkUrl(title, artist),
+                deezerUrl = deezer?.coverUrl,
+                itunesUrl = itunes?.coverUrl,
                 caaResolution = PreferenceUtil.coverArtMinResolution
             )
-            plan.filter { isImageUrl(it.url) }
+            plan.map { candidate ->
+                when (candidate.source) {
+                    "CAA" -> candidate.copy(mbid = mbid)
+                    "Deezer" -> deezer?.let { CoverCandidate(
+                        url = candidate.url,
+                        source = candidate.source,
+                        title = it.title,
+                        artist = it.artist,
+                        album = it.album,
+                        durationSeconds = it.durationSeconds
+                    ) } ?: candidate
+                    "iTunes" -> itunes?.let { CoverCandidate(
+                        url = candidate.url,
+                        source = candidate.source,
+                        title = it.title,
+                        artist = it.artist,
+                        album = it.album,
+                        durationSeconds = it.durationSeconds
+                    ) } ?: candidate
+                    else -> candidate
+                }
+            }.filter { isImageUrl(it.url) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -197,21 +225,31 @@ class CoverArtService private constructor(
     private fun iTunesTrackUrl(term: String): String =
         "https://itunes.apple.com/search?term=${Uri.encode(term)}&entity=song&limit=5"
 
-    private suspend fun deezerCoverUrl(title: String, artist: String?): String? {
-        // Búsqueda simple por palabras (la sintaxis avanzada `artist:"" track:""` devuelve
-        // demasiados vacíos en la práctica). El scoring ya lo hizo MusicBrainz antes de acá.
+    private suspend fun deezerCoverCandidate(title: String, artist: String?): OnlineTrackCandidate? {
         val term = listOf(title, artist).filter { !it.isNullOrBlank() }.joinToString(" ")
         val url = "https://api.deezer.com/search?q=${Uri.encode(term)}&limit=1"
         val json = getJson(url, HttpRateLimiter.DEEZER, HttpRateLimiter.DEEZER_INTERVAL_MS) ?: return null
-        val album = JsonParser.parseString(json).asJsonObject
-            .getAsJsonArray("data")?.firstOrNull()?.asJsonObject
-            ?.getAsJsonObject("album") ?: return null
-        return listOf("cover_xl", "cover_big", "cover_medium")
-            .mapNotNull { key -> album.get(key)?.asString?.takeIf { it.isNotBlank() } }
-            .firstOrNull()
+        val track = JsonParser.parseString(json).asJsonObject
+            .getAsJsonArray("data")?.firstOrNull()?.asJsonObject ?: return null
+        val artistName = track.get("artist")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.stringOrNull("name")
+        val album = track.get("album")?.takeIf { it.isJsonObject }?.asJsonObject
+        val cover = listOf("cover_xl", "cover_big", "cover_medium")
+            .mapNotNull { key -> album?.get(key)?.asString?.takeIf { it.isNotBlank() } }
+            .firstOrNull() ?: return null
+        return OnlineTrackCandidate(
+            title = track.stringOrNull("title"),
+            artist = artistName,
+            album = album?.stringOrNull("title"),
+            year = null,
+            genre = null,
+            durationSeconds = track.numberOrNull("duration")?.toInt(),
+            coverUrl = cover,
+            source = "Deezer"
+        )
     }
 
-    private suspend fun iTunesArtworkUrl(title: String, artist: String?): String? {
+    private suspend fun iTunesCoverCandidate(title: String, artist: String?): OnlineTrackCandidate? {
         val term = listOf(title, artist).filter { !it.isNullOrBlank() }.joinToString(" ")
         if (term.isBlank()) return null
         val json = getJson(
@@ -219,11 +257,20 @@ class CoverArtService private constructor(
             HttpRateLimiter.ITUNES,
             HttpRateLimiter.ITUNES_INTERVAL_MS
         ) ?: return null
-        val artwork = JsonParser.parseString(json).asJsonObject
-            .getAsJsonArray("results")?.firstOrNull()?.asJsonObject
-            ?.get("artworkUrl100")?.asString?.takeIf { it.isNotBlank() } ?: return null
-        // iTunes devuelve 100 px; el mismo patrón de URL con 1000x1000bb sirve el tamaño grande.
-        return artwork.replace("100x100bb", "1000x1000bb")
+        val result = JsonParser.parseString(json).asJsonObject
+            .getAsJsonArray("results")?.firstOrNull()?.asJsonObject ?: return null
+        val artwork = result.get("artworkUrl100")?.asString?.takeIf { it.isNotBlank() } ?: return null
+        val album = result.stringOrNull("collectionName")
+        return OnlineTrackCandidate(
+            title = result.stringOrNull("trackName") ?: album,
+            artist = result.stringOrNull("artistName"),
+            album = album,
+            year = null,
+            genre = null,
+            durationSeconds = result.numberOrNull("trackTimeMillis")?.let { it / 1000L }?.toInt(),
+            coverUrl = artwork.replace("100x100bb", "1000x1000bb"),
+            source = "iTunes"
+        )
     }
 
     private suspend fun searchITunesTracks(term: String): List<OnlineTrackCandidate> {

@@ -157,7 +157,8 @@ class MusicService : MediaBrowserServiceCompat(),
             onFinished = {
                 SleepTimerController.markFinished(this@MusicService)
                 quit()
-            }
+            },
+            context = this@MusicService
         )
     }
 

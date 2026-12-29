@@ -37,6 +37,7 @@ import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.appthemehelper.util.TintHelper
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RetroUtil
+import code.name.monkey.retromusic.util.respectReducedMotion
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.card.MaterialCardView
@@ -119,6 +120,7 @@ fun NavigationBarView.show() {
             parent.overlay.remove(drawable)
             isVisible = true
         }
+        respectReducedMotion(context)
         start()
     }
 }
@@ -159,6 +161,7 @@ fun NavigationBarView.hide() {
         doOnEnd {
             parent.overlay.remove(drawable)
         }
+        respectReducedMotion(context)
         start()
     }
 }
@@ -167,6 +170,7 @@ fun View.translateYAnimate(value: Float): Animator {
     return ObjectAnimator.ofFloat(this, "translationY", value)
         .apply {
             duration = 300
+            respectReducedMotion(context)
             doOnStart {
                 show()
                 bringToFront()

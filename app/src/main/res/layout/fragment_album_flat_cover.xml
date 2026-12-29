@@ -6,7 +6,7 @@
     android:layout_height="wrap_content"
     android:padding="@dimen/padding_album_cover">
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
         android:id="@+id/player_image"
         android:layout_width="0dp"
         android:layout_height="0dp"

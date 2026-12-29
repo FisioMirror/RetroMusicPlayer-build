@@ -20,126 +20,134 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import android.os.Handler
+import android.os.Looper
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
+import java.util.concurrent.Executors
 
-/**
- * DJ-V-B / DJ-V-STT — Motor de síntesis de voz offline con Piper + sherpa-onnx.
- *
- * Integración 100% offline para el Poco X4 Pro y dispositivos ARM64.
- *
- * Requisitos (ya incluidos en /public/projects/TagFlow/Síntesis de Voz/):
- *  1. Librería nativa: sherpa-onnx-vX.X.X.aar (descargar de GitHub releases)
- *  2. Modelo de voz: .onnx (ej: es_ES-lider-mejor_mos-medium.onnx)
- *  3. Vocabulario: tokens.txt
- *  4. Datos de espeak-ng: carpeta espeak-ng-data/
- *
- * Archivos ya copiados a app/src/main/assets/piper/:
- *  - es_ES-lider-mejor_mos-medium.onnx
- *  - es_ES-homero-mejor_mos-medium.onnx
- *  - es_ES-lider-mejor_mos-medium.onnx.json
- *  - es_ES-homero-mejor_mos-medium.onnx.json
- *
- * Cuando se agregue el .aar de sherpa-onnx a app/libs/, descomentar la sección
- * "IMPLEMENTACIÓN SHERPA-ONNX" y este motor funcionará 100% offline.
- *
- * Mientras tanto, se usa AndroidTtsEngine como motor funcional inmediato.
- */
 class PiperTtsManager(
     private val context: Context,
     private val fallback: TtsEngine
 ) : TtsEngine {
-
     private val modelDir = File(context.filesDir, "piper")
-    private val engine: TtsEngine
+    private val executor = Executors.newSingleThreadExecutor()
+    private val lock = Any()
+    private var nativeTts: OfflineTts? = null
+    private var nativeFailed = false
+    private var assetsCopied = false
+    private var closed = false
+    private var generation = 0L
+    private var audioTrack: AudioTrack? = null
 
     init {
         modelDir.mkdirs()
-        copyAssetsToFilesDir()
-
-        // IMPLEMENTACIÓN SHERPA-ONNX (descomentar al agregar .aar):
-        /*
-        try {
-            val baseDir = "${modelDir.absolutePath}"
-            val vitsConfig = OfflineTtsVitsModelConfig(
-                model = "$baseDir/es_ES-lider-mejor_mos-medium.onnx",
-                tokens = "$baseDir/tokens.txt",
-                dataDir = "$baseDir/espeak-ng-data",
-            )
-            val config = OfflineTtsConfig(
-                model = OfflineTtsModelConfig(
-                    vits = vitsConfig,
-                    numThreads = 2,
-                    debug = false
-                )
-            )
-            val sherpaTts = OfflineTts(config = config)
-            engine = object : TtsEngine {
-                override val isReady: Boolean = true
-                override val language: String? = "es-ES"
-                override fun speak(text: String) {
-                    withContext(Dispatchers.Default) {
-                        val audio = sherpaTts.generate(text = text, sid = 0, speed = 1.0f)
-                        playPcmAudio(audio.samples, audio.sampleRate)
-                    }
-                }
-                override fun stop() = Unit
-                override fun shutdown() = sherpaTts.release()
+        executor.execute {
+            try {
+                copyRequiredAssets()
+            } catch (_: Exception) {
+            } finally {
+                synchronized(lock) { assetsCopied = true }
             }
-        } catch (e: Throwable) {
-            engine = fallback
+            getNativeEngine()
         }
-        */
-        engine = fallback
     }
 
     override val isReady: Boolean
-        get() = engine.isReady
+        get() = synchronized(lock) { !closed && (nativeTts != null || fallback.isReady) }
 
     override val language: String?
-        get() = engine.language
+        get() = synchronized(lock) { nativeTts?.lang() } ?: fallback.language
 
     override fun speak(text: String) {
-        engine.speak(text)
-    }
-
-    override fun stop() {
-        engine.stop()
-    }
-
-    override fun shutdown() {
-        engine.shutdown()
-    }
-
-    /** Copia los modelos desde assets/ al almacenamiento interno (solo primera vez). */
-    private fun copyAssetsToFilesDir() {
-        val assets = context.assets
-        val files = assets.list("piper") ?: emptyArray()
-        for (fileName in files) {
-            val dest = File(modelDir, fileName)
-            if (dest.exists()) continue
-            try {
-                assets.open("piper/$fileName").use { input ->
-                    FileOutputStream(dest).use { output ->
-                        input.copyTo(output)
-                    }
+        if (text.isBlank()) return
+        val request = synchronized(lock) {
+            if (closed) return
+            ++generation
+        }
+        executor.execute {
+            val native = getNativeEngine()
+            if (native != null) {
+                try {
+                    val audio = native.generate(text = text, sid = 0, speed = 1.0f)
+                    if (isCurrent(request)) playPcmAudio(audio.samples, audio.sampleRate, request)
+                } catch (_: Throwable) {
+                    if (isCurrent(request)) fallback.speak(text)
                 }
-            } catch (_: Exception) {
-                // Si falla la copia, el motor de fallback seguirá funcionando.
+            } else if (isCurrent(request)) {
+                fallback.speak(text)
             }
         }
     }
 
-    private fun playPcmAudio(samples: FloatArray, sampleRate: Int) {
-        val minBufferSize = AudioTrack.getMinBufferSize(
+    override fun stop() {
+        val track = synchronized(lock) {
+            ++generation
+            audioTrack.also { audioTrack = null }
+        }
+        releaseTrack(track)
+        fallback.stop()
+    }
+
+    override fun shutdown() {
+        val track = synchronized(lock) {
+            if (closed) return
+            closed = true
+            ++generation
+            nativeTts?.release()
+            nativeTts = null
+            audioTrack.also { audioTrack = null }
+        }
+        releaseTrack(track)
+        executor.shutdownNow()
+        fallback.stop()
+    }
+
+    private fun getNativeEngine(): OfflineTts? = synchronized(lock) {
+        if (closed || nativeFailed || !assetsCopied) return@synchronized null
+        nativeTts?.let { return@synchronized it }
+        try {
+            val model = File(modelDir, "es_ES-davefx-medium.onnx")
+            val tokens = File(modelDir, "tokens.txt")
+            val dataDir = File(modelDir, "espeak-ng-data")
+            if (!model.isFile || !tokens.isFile || !dataDir.isDirectory) {
+                nativeFailed = true
+                return@synchronized null
+            }
+            val vits = OfflineTtsVitsModelConfig(
+                model = model.absolutePath,
+                tokens = tokens.absolutePath,
+                dataDir = dataDir.absolutePath
+            )
+            val modelConfig = OfflineTtsModelConfig(
+                vits = vits,
+                numThreads = 2,
+                debug = false
+            )
+            val config = OfflineTtsConfig(model = modelConfig)
+            OfflineTts(context.assets, config).also { nativeTts = it }
+        } catch (_: Throwable) {
+            nativeFailed = true
+            null
+        }
+    }
+
+    private fun isCurrent(request: Long): Boolean = synchronized(lock) {
+        !closed && generation == request
+    }
+
+    private fun playPcmAudio(samples: FloatArray, sampleRate: Int, request: Long) {
+        if (samples.isEmpty() || sampleRate <= 0 || !isCurrent(request)) return
+        val minBuffer = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_FLOAT
         )
-        val audioTrack = AudioTrack.Builder()
+        val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
@@ -153,11 +161,88 @@ class PiperTtsManager(
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minBufferSize, samples.size * 4))
-            .setTransferMode(AudioTrack.MODE_STATIC)
+            .setBufferSizeInBytes(maxOf(minBuffer, samples.size * 4))
+            .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
-        audioTrack.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-        audioTrack.play()
-        audioTrack.release()
+        synchronized(lock) {
+            if (closed || generation != request) {
+                track.release()
+                return
+            }
+            audioTrack = track
+        }
+        try {
+            var offset = 0
+            while (offset < samples.size && isCurrent(request)) {
+                val written = track.write(samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) break
+                offset += written
+            }
+            if (!isCurrent(request)) {
+                releaseTrack(track)
+                return
+            }
+            track.setNotificationMarkerPosition(samples.size)
+            track.setPlaybackPositionUpdateListener(
+                object : AudioTrack.OnPlaybackPositionUpdateListener {
+                    override fun onMarkerReached(track: AudioTrack) = releaseTrack(track)
+                    override fun onPeriodicNotification(track: AudioTrack) = Unit
+                },
+                Handler(Looper.getMainLooper())
+            )
+            track.play()
+        } catch (_: Throwable) {
+            releaseTrack(track)
+        }
+    }
+
+    private fun releaseTrack(track: AudioTrack?) {
+        if (track == null) return
+        synchronized(lock) {
+            if (audioTrack === track) audioTrack = null
+        }
+        try {
+            track.stop()
+        } catch (_: Throwable) {
+        }
+        track.release()
+    }
+
+    private fun copyRequiredAssets() {
+        copyAssetFile("piper/es_ES-davefx-medium.onnx", File(modelDir, "es_ES-davefx-medium.onnx"))
+        copyAssetFile(
+            "piper/es_ES-davefx-medium.onnx.json",
+            File(modelDir, "es_ES-davefx-medium.onnx.json")
+        )
+        copyAssetFile("piper/tokens.txt", File(modelDir, "tokens.txt"))
+        copyAssetDirectory("piper/espeak-ng-data", File(modelDir, "espeak-ng-data"))
+    }
+
+    private fun copyAssetDirectory(assetPath: String, destination: File) {
+        destination.mkdirs()
+        val children = context.assets.list(assetPath) ?: return
+        for (name in children) {
+            val childAsset = "$assetPath/$name"
+            val childDestination = File(destination, name)
+            val grandchildren = context.assets.list(childAsset)
+            if (grandchildren != null && grandchildren.isNotEmpty()) {
+                copyAssetDirectory(childAsset, childDestination)
+            } else if (!childDestination.exists()) {
+                copyAssetFile(childAsset, childDestination)
+            }
+        }
+    }
+
+    private fun copyAssetFile(assetPath: String, destination: File) {
+        val temporary = File(destination.path + ".part")
+        try {
+            destination.parentFile?.mkdirs()
+            context.assets.open(assetPath).use { input ->
+                FileOutputStream(temporary).use { output -> input.copyTo(output) }
+            }
+            if (!temporary.renameTo(destination)) temporary.delete()
+        } catch (_: Exception) {
+            temporary.delete()
+        }
     }
 }

@@ -46,6 +46,7 @@ import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.hasHighConfidenceArtistMismatch
 import code.name.monkey.retromusic.repository.MetadataRepository
 import code.name.monkey.retromusic.network.CoverArtService
+import code.name.monkey.retromusic.network.CoverCandidateConfidence
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjSurface
@@ -1033,13 +1034,27 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 showToast(R.string.cover_candidates_empty, Toast.LENGTH_LONG)
                 return@launch
             }
+            val localAlbum = binding.albumText.text?.toString().orEmpty()
             val labels = candidates.map { candidate ->
-                when (candidate.source) {
+                val source = when (candidate.source) {
                     "CAA" -> getString(R.string.cover_candidates_source_caa)
                     "Deezer" -> getString(R.string.cover_candidates_source_deezer)
                     "iTunes" -> getString(R.string.cover_candidates_source_itunes)
                     else -> candidate.source
                 }
+                val confidence = CoverCandidateConfidence.report(
+                    candidate = candidate,
+                    localTitle = title,
+                    localArtist = artist,
+                    localAlbum = localAlbum,
+                    localDurationSeconds = currentDurationSeconds()
+                )
+                getString(
+                    R.string.cover_candidates_source_with_confidence,
+                    source,
+                    confidence.score,
+                    ConfidenceUi.levelLabel(this@SongTagEditorActivity, confidence.level)
+                )
             }.toTypedArray()
             MaterialAlertDialogBuilder(this@SongTagEditorActivity)
                 .setTitle(R.string.cover_candidates_title)

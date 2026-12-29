@@ -16,4 +16,6 @@
     <string name="artist_img_audiodb_dialog_title">Configurar clave de TheAudioDB</string>
     <string name="artist_img_audiodb_dialog_hint">api_key de TheAudioDB</string>
     <string name="artist_img_audiodb_saved">Clave de TheAudioDB guardada</string>
+    <string name="artist_image_attribution">%1$s · confianza %2$d/100 (%3$s)</string>
+    <string name="accessibility_artist_image">Imagen del artista</string>
 </resources>

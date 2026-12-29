@@ -158,4 +158,11 @@ class YouTubeInputParserTest {
         assertTrue(input is YouTubeInput.Video)
         assertEquals(ID, (input as YouTubeInput.Video).videoId)
     }
+
+    @Test
+    fun extractVideoIdRechazaDominiosQueSoloContienenYoutube() {
+        assertNull(YouTubeInputParser.extractVideoId("https://youtube.com.evil.example/watch?v=$ID"))
+        assertNull(YouTubeInputParser.extractVideoId("https://evil.example/?next=youtube.com/watch?v=$ID"))
+        assertNull(YouTubeInputParser.extractVideoId("https://youtu.be.evil.example/$ID"))
+    }
 }

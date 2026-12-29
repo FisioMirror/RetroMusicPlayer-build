@@ -19,7 +19,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <androidx.appcompat.widget.AppCompatImageView
+            <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_artist_image"
                 android:id="@+id/bannerImage"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -34,7 +34,7 @@
                 android:background="@drawable/shadow_up"
                 app:layout_constraintBottom_toBottomOf="parent" />
 
-            <code.name.monkey.retromusic.views.RetroShapeableImageView
+            <code.name.monkey.retromusic.views.RetroShapeableImageView android:contentDescription="@string/accessibility_artist_image"
                 android:id="@+id/userImage"
                 android:layout_width="42dp"
                 android:layout_height="42dp"

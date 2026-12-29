@@ -53,14 +53,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/import_select_all" />
+            android:text="@string/import_select_all" android:minWidth="48dp" android:minHeight="48dp" />
 
         <Button
             android:id="@+id/btn_deselect_all"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/import_deselect_all" />
+            android:text="@string/import_deselect_all" android:minWidth="48dp" android:minHeight="48dp" />
     </LinearLayout>
 
     <ProgressBar

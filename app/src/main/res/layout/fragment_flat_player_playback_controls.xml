@@ -147,6 +147,7 @@
         tools:showIn="@layout/fragment_player_playback_controls">
 
         <androidx.appcompat.widget.AppCompatImageButton
+            android:contentDescription="@string/accessibility_play_pause_button"
             android:id="@+id/playPauseButton"
             android:layout_width="52dp"
             android:layout_height="52dp"
@@ -155,7 +156,7 @@
             android:padding="12dp"
             android:scaleType="fitCenter"
             tools:ignore="MissingPrefix"
-            tools:src="@drawable/ic_pause" />
+            tools:src="@drawable/ic_pause" android:minWidth="48dp" android:minHeight="48dp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -165,6 +166,7 @@
             android:layout_marginEnd="8dp">
 
             <androidx.appcompat.widget.AppCompatImageButton
+                android:contentDescription="@string/accessibility_repeat_button"
                 android:id="@+id/repeatButton"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
@@ -172,9 +174,10 @@
                 android:padding="22dp"
                 android:scaleType="fitCenter"
                 app:srcCompat="@drawable/ic_repeat"
-                tools:ignore="MissingPrefix" />
+                tools:ignore="MissingPrefix" android:minWidth="48dp" android:minHeight="48dp" />
 
             <androidx.appcompat.widget.AppCompatImageButton
+                android:contentDescription="@string/accessibility_shuffle_button"
                 android:id="@+id/shuffleButton"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
@@ -182,7 +185,7 @@
                 android:padding="22dp"
                 android:scaleType="fitCenter"
                 app:srcCompat="@drawable/ic_shuffle"
-                tools:ignore="MissingPrefix" />
+                tools:ignore="MissingPrefix" android:minWidth="48dp" android:minHeight="48dp" />
         </LinearLayout>
 
     </RelativeLayout>

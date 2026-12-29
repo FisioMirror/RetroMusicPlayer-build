@@ -64,14 +64,14 @@
         app:layout_constraintStart_toStartOf="@id/volumeSeekBar"
         app:layout_constraintTop_toTopOf="@id/volumeSeekBar">
 
-        <code.name.monkey.retromusic.views.RetroShapeableImageView
+        <code.name.monkey.retromusic.views.RetroShapeableImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/album_cover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
             tools:srcCompat="@tools:sample/backgrounds/scenic[6]" />
 
-        <code.name.monkey.retromusic.views.RetroShapeableImageView
+        <code.name.monkey.retromusic.views.RetroShapeableImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/album_cover_overlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -120,7 +120,7 @@
         app:layout_constraintStart_toEndOf="@+id/playPauseButton"
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_next"
-        app:tint="@color/md_green_500" />
+        app:tint="@color/md_green_500" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/previousButton"
@@ -135,7 +135,7 @@
         app:layout_constraintEnd_toStartOf="@+id/playPauseButton"
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_previous"
-        app:tint="@color/md_green_500" />
+        app:tint="@color/md_green_500" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.textview.MaterialTextView
         android:layout_width="wrap_content"

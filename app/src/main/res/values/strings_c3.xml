@@ -7,6 +7,11 @@
     <string name="scene_ambient_title">Escena de sonido ambiente</string>
     <string name="scene_ambient_summary">Detecta la escena sonora con el micrófono y atenúa la música con desvanecimiento. Off por defecto.</string>
     <string name="scene_ambient_note">Requiere permiso de micrófono. Solo se activa si vos lo habilitás. No se envía audio a servidores.</string>
+    <string name="scene_playback_capture_title">Capturar audio de reproducción</string>
+    <string name="scene_playback_capture_summary">Analiza el audio que se reproduce en el dispositivo después de tu consentimiento. Android 10 o superior; no usa el micrófono.</string>
+    <string name="scene_playback_capture_enabled">Captura de reproducción activada</string>
+    <string name="scene_playback_capture_denied">No se concedió el consentimiento de captura</string>
+    <string name="scene_playback_capture_unsupported">La captura de reproducción requiere Android 10 o superior</string>
     <string name="scene_estado_desconocido">Desconocido</string>
     <string name="scene_estado_silencio">Silencio</string>
     <string name="scene_estado_voz">Voz / conversación</string>

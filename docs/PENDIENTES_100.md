@@ -2,8 +2,8 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local:** `compileNormalDebugKotlin` y `compileFdroidDebugKotlin` compilan; `testFdroidDebugUnitTest` pasa con **1.025 pruebas, 0 fallos** y `testNormalDebugUnitTest` con **1.078 pruebas, 0 fallos**.
-- **Límites:** no se afirma validación en dispositivo, APK de producción ni CI de GitHub. El dispatch manual de Actions sigue rechazado con HTTP 403.
+- **Verificación local actual:** `compileNormalDebugKotlin` y `compileFdroidDebugKotlin` compilan; `testFdroidDebugUnitTest` pasa con **1.037 pruebas, 0 fallos** y `testNormalDebugUnitTest` con **1.091 pruebas, 0 fallos**. `assembleNormalDebug` genera el APK debug y verifica que incluye las librerías nativas de sherpa-onnx y los assets Piper.
+- **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub. El dispatch manual de Actions sigue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
 
@@ -30,6 +30,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 - **A4 editor:** batch, ReplayGain, copyright, campos adicionales, SAF y snapshots están implementados. **Decisión adoptada:** se mantiene `jaudiotagger` y el flujo copy-back actual; no se migra a un fork novo en este lote. La decisión y sus condiciones de reevaluación están en `docs/PLAN_BC_FUNCIONES_DIFICILES.md`.
 - **A5:** resolución mínima de CAA configurable.
 - **A6:** logos y fondos de artista se muestran en la ficha, incluidos layouts landscape.
+- **Confianza unificada:** portadas y atribución de artistas usan metadatos comparables, identidad exacta, vetoes y niveles HIGH/MEDIUM/LOW; el selector manual muestra fuente y confianza.
 - **A7/A8:** export/import, preview, restore, undo y SAF están cableados.
 - **H3:** patrones favoritos múltiples, sidecars `.lrc`/`.LRC` y undo de renombrado están implementados.
 
@@ -49,13 +50,14 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 - **C4:** acciones de grupo de duplicados para fusionar metadatos y eliminar del índice, con revisión.
 - **C5:** WorkManager cada 15 min prepara candidatos sin escribir tags; el usuario revisa en el editor. Se eliminó la ruta antigua que reescribía tags al abrir la cola.
 - **C6:** detección y revisión de artista erróneo están cableadas.
-- **C3:** la escena ambiente usa micrófono opt-in y attenuation con fade; se agregaron accesos explícitos a **buscar en biblioteca** y **lista de deseos/favoritos**. `SearchFragment` acepta una consulta inicial.
+- **C3:** la escena ambiente usa micrófono opt-in y attenuation con fade; se agregaron accesos explícitos a **buscar en biblioteca** y **lista de deseos/favoritos**. `SearchFragment` acepta una consulta inicial. La opción A de **AudioPlaybackCapture** también está implementada con consentimiento `MediaProjection`, captura de `USAGE_MEDIA`, callback de revocación y modos mutuamente excluyentes; requiere validación en dispositivo.
 
 ### DJ IA
 
 - **DJ-A1/A2:** marcadores de silencio y reanálisis por `analyzer_version` están cableados.
 - **DJ-PACK:** Range/206/416, `.part`, rollback atómico y Wi-Fi-only por defecto.
-- **DJ-LLM:** `LlmDjAdapter` delega en `LlmEngine`; el motor nativo tiene serialización, cancelación cooperativa y gates de batería/temperatura/modo ahorro.
+- **DJ-V-B:** sherpa-onnx 2.0.4 y el modelo Piper `es_ES-davefx-medium` están empaquetados; `PiperTtsManager` copia solo los assets necesarios, inicializa `OfflineTts` en segundo plano, reproduce PCM y mantiene `AndroidTtsEngine` como fallback. La síntesis real requiere validación en dispositivo.
+- **DJ-LLM:** `LlmDjAdapter` delega en `LlmEngine`; el motor nativo tiene serialización, cancelación cooperativa y gates de batería/temperatura/modo ahorro. El pack predeterminado sigue siendo Qwen 2.5 1.5B; el 0.5B queda como alternativa más ligera validada por tamaño/SHA-256.
 - **DJ-B1/B2:** guardar mix como playlist y compartirlo como texto están implementados.
 - **DJ-B3/B4:** embeddings deterministas de metadatos, similaridad coseno, anti-fatiga y curaduría de bloques están cableados. Son embeddings ligeros de metadatos, no embeddings neuronales.
 - **DJ-B5/B6:** day-part, comandos de voz y pedidos libres están implementados.
@@ -79,25 +81,28 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 - **G5:** ecualizador interno permanece descartado por decisión del usuario.
 - **N6/N7:** normalización, sleep timer, velocidad y tono están cableados; validación de oído/dispositivo sigue pendiente.
 - **Accesibilidad:** se agregaron descripciones en notification v31 y controles sueltos, targets de 48 dp en notificaciones y `MotionPreferences` central para reducir movimiento. `AudioFader` ya no divide por una escala cero y completa el fundido inmediatamente cuando el sistema lo requiere.
-- **Room:** versión 32, migraciones reales 23→32 y exportación del esquema v32 mediante KSP (`app/schemas/.../32.json`). Las pruebas de migración y validación de esquema real pasan.
+- **Room:** versión 32, migraciones reales 23→32 y exportación del esquema v32 mediante KSP (`app/schemas/.../32.json`). Se añadieron los JSON históricos reales 27–31 y `RoomSchemaHistoryTest` compara cada migración con el esquema siguiente; las pruebas pasan. Los esquemas 23–26 no existen en el historial del repo y no se fabricaron.
+
+### Online y YouTube
+
+- **N16 Spotify:** Authorization Code + PKCE está implementado con estado aleatorio, redirect `retromusic://oauth/callback`, tokens cifrados en Android Keystore, renewal y perfil `/v1/me`. No hay client secret en la app. Falta que el usuario registre la app y configure `RETRO_SPOTIFY_CLIENT_ID`; Deezer/Tidal/YouTube Music siguen pendientes.
+- **YouTube POC:** se corrigió el cierre de respuestas de NewPipe y se endureció la validación de URLs de yt-dlp; no se implementaron bypass de PoToken/anti-bot ni cookies no autorizadas. La extracción real sigue requiriendo validación externa.
 
 ---
 
 ## 2. Pendientes locales que todavía no se pueden dar por terminados
 
-- **C3 — AudioPlaybackCapture:** no está implementado. La función actual captura micrófono, no el playback de otras apps. Incorporarlo requiere un flujo separado con consentimiento `MediaProjection`, configuración de captura y validación en dispositivo; no se sustituye silenciosamente por el micrófono. Las acciones de biblioteca/favoritos sí están resueltas.
-- **Accesibilidad integral:** la corrección focalizada está hecha, pero falta una auditoría visual completa de todos los layouts, targets de 48 dp en el resto de controles y revisión de movimiento en cada animación. No se afirma que el 100 % de accesibilidad esté verificado.
-- **Graduación unificada de confianza:** tags, letras y mood ya comparten el score multi-señal; las portadas y la atribución todavía no tienen metadatos comparables para aplicar la misma graduación. Las fuentes de portada muestran calidad de fuente, no una confianza de coincidencia equivalente.
-- **Room histórico:** el esquema actual v32 se exporta y las migraciones reales pasan; falta una suite automática con todos los JSON históricos para validar cada versión individualmente.
-- **DJ-LLM / modelos:** el código del motor nativo existe, pero falta validar con un GGUF real y en dispositivo.
-- **T10:** validación en dispositivo de todo lo marcado ✅/📱, incluidos SAF, MP4/WAV, Auto/Asistente, widgets, TTS y reproducción real.
+- **C3 — AudioPlaybackCapture:** el código y el consentimiento están implementados; falta probar en dispositivo la captura real de `USAGE_MEDIA`, la revocación de `MediaProjection` y la interacción con micrófono. No se sustituye el playback por micrófono.
+- **Accesibilidad integral:** la auditoría estática actual encuentra 260 imágenes sin `contentDescription` faltantes, 109 `ImageButton` completos, 11 decorativas excluidas y 0 targets clickeables pequeños positivos. Falta auditoría visual y de movimiento en dispositivo; no se afirma accesibilidad integral verificada.
+- **DJ-LLM / modelos:** el pack 1.5B predeterminado y el alternativo 0.5B tienen tamaño/SHA-256 verificados; falta ejecutar inferencia nativa con un GGUF real en dispositivo.
+- **T10:** validación en dispositivo de todo lo marcado ✅/📱, incluidos SAF, MP4/WAV, Auto/Asistente, widgets, TTS neuronal y reproducción real.
 
 ---
 
 ## 3. Bloqueados externamente
 
-- **N16:** OAuth de Spotify/Deezer/Tidal/YouTube Music requiere registrar la app y un flujo de autorización del usuario.
-- **DJ-V-A/DJ-V-B/N9 neuronal:** faltan binarios/Android AAR de Piper, Kokoro, Chromaprint y sherpa-onnx con datos. Los assets Piper presentes no equivalen al motor.
+- **N16:** el flujo Spotify ya está implementado, pero requiere que el usuario registre la app en Spotify Developer Dashboard y configure `RETRO_SPOTIFY_CLIENT_ID` con el redirect `retromusic://oauth/callback`. Deezer/Tidal/YouTube Music aún requieren sus propios registros y flujos.
+- **DJ-V-A/N9 neuronal:** stingers, Kokoro y Chromaprint siguen bloqueados por binarios/modelos externos. Piper + sherpa-onnx ya están empaquetados; su única validación restante es en dispositivo.
 - **YouTube N2/N4/Y1:** faltan binarios/entorno JS/PoToken y pruebas reales; el POC compila, pero no se afirma descarga funcional.
 - **D6 Last.fm:** la lectura Pro está bloqueada externamente; ListenBrainz deduplicación ya está resuelta.
 - **CI:** `.github/workflows/build-apk.yml` sólo se dispara manualmente o en `dev`; el dispatch para esta rama fue rechazado con `HTTP 403: Resource not accessible by integration`. No se eludió esa restricción.
@@ -106,7 +111,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 ## 4. Próxima verificación recomendada
 
-1. Ejecutar CI cuando el usuario habilite el workflow y revisar los logs de `normal` y `fdroid`.
-2. Validar en dispositivo C3 con consentimiento real, SAF, formatos MP4/WAV, Auto/widgets y TTS.
-3. Completar la auditoría visual de accesibilidad y la graduación común de confianza.
-4. Si se decide avanzar con `AudioPlaybackCapture`, implementar primero el consentimiento `MediaProjection` y una prueba en dispositivo; mantener el micrófono como opción independiente.
+1. Ejecutar CI cuando el usuario habilite el workflow desde la interfaz de GitHub y revisar los logs de `normal` y `fdroid`; no se eludió el 403 del dispatch.
+2. Con un dispositivo conectado, validar C3 con consentimiento real, SAF, formatos MP4/WAV, Auto/widgets, TTS neuronal y reproducción.
+3. Completar la auditoría visual de accesibilidad y de movimiento; la auditoría XML estática ya está hecha.
+4. Registrar la app Spotify, configurar `RETRO_SPOTIFY_CLIENT_ID` como variable de Actions o variable de entorno local y probar el OAuth con PKCE.

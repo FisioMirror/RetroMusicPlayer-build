@@ -109,6 +109,13 @@
             android:title="@string/yt_pref_enabled_title"
             app:icon="@drawable/ic_queue_music" />
 
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="spotify_oauth"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/spotify_oauth_disconnected_summary"
+            android:title="@string/spotify_oauth_pref_title"
+            app:icon="@drawable/ic_website" />
+
         <!-- N14: detalle de hosts contactados y corte total de conexiones. -->
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="open_network_outgoing"

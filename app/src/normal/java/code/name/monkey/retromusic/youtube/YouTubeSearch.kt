@@ -98,19 +98,20 @@ private object NewPipeDownloader : Downloader() {
         } else {
             builder.method(method, null)
         }
-        val okResp = newPipeHttp.newCall(builder.build()).execute()
-        val headers = LinkedHashMap<String, MutableList<String>>()
-        for (name in okResp.headers.names()) {
-            headers[name] = okResp.headers.values(name).toMutableList()
+        newPipeHttp.newCall(builder.build()).execute().use { okResp ->
+            val headers = LinkedHashMap<String, MutableList<String>>()
+            for (name in okResp.headers.names()) {
+                headers[name] = okResp.headers.values(name).toMutableList()
+            }
+            val bodyText = okResp.body?.string() ?: ""
+            return NewPipeResponse(
+                okResp.code,
+                okResp.message,
+                headers,
+                bodyText,
+                okResp.request.url.toString()
+            )
         }
-        val bodyText = okResp.body?.string() ?: ""
-        return NewPipeResponse(
-            okResp.code,
-            okResp.message,
-            headers,
-            bodyText,
-            okResp.request.url.toString()
-        )
     }
 }
 

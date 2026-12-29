@@ -107,6 +107,7 @@
                 tools:text="@tools:sample/lorem/random" />
 
             <com.google.android.material.imageview.ShapeableImageView
+                android:contentDescription="@string/accessibility_artist_image"
                 android:id="@+id/artistImage"
                 android:layout_width="36dp"
                 android:layout_height="36dp"

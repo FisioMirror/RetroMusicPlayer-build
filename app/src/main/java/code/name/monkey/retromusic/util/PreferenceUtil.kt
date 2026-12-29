@@ -173,6 +173,10 @@ object PreferenceUtil {
     /** C3 — Escena de sonido ambiente: opt-in, default OFF. Se lee de prefs (nunca se hardcodea). */
     val sceneAmbientEnabled get() = sharedPreferences.getBoolean("scene_ambient_enabled", false)
 
+    var scenePlaybackCaptureEnabled
+        get() = sharedPreferences.getBoolean("scene_playback_capture_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("scene_playback_capture_enabled", value) }
+
     /**
      * DJ-A1 — Crossfade adaptativo: ajusta la duración del fade-in/fade-out según los
      * marcadores de silencio de [code.name.monkey.retromusic.service.djia.SilenceDetector].

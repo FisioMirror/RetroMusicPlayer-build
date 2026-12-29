@@ -34,7 +34,7 @@
                 tools:ignore="MissingPrefix"
                 tools:text="$9" />
 
-            <androidx.appcompat.widget.AppCompatImageView
+            <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
                 android:id="@+id/itemImage"
                 android:layout_width="42dp"
                 android:layout_height="42dp"

@@ -20,7 +20,7 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:text="@tools:sample/full_names" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_image"
         android:id="@+id/image"
         android:layout_width="0dp"
         android:layout_height="0dp"

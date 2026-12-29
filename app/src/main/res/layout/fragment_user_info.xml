@@ -30,7 +30,7 @@
         android:orientation="vertical"
         app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
 
-        <com.google.android.material.imageview.ShapeableImageView
+        <com.google.android.material.imageview.ShapeableImageView android:contentDescription="@string/accessibility_artist_image"
             android:id="@+id/bannerImage"
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -44,7 +44,7 @@
             app:shapeAppearanceOverlay="@style/circleImageView"
             app:srcCompat="@drawable/material_design_default" />
 
-        <code.name.monkey.retromusic.views.RetroShapeableImageView
+        <code.name.monkey.retromusic.views.RetroShapeableImageView android:contentDescription="@string/accessibility_artist_image"
             android:id="@+id/userImage"
             android:layout_width="72dp"
             android:layout_height="72dp"

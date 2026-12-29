@@ -71,7 +71,7 @@
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_previous"
                 android:contentDescription="@string/action_previous"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
 
             <ImageButton
                 android:id="@+id/action_play_pause"
@@ -81,7 +81,7 @@
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_pause_white_48dp"
                 android:contentDescription="@string/action_play_pause"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
 
             <ImageButton
                 android:id="@+id/action_next"
@@ -91,7 +91,7 @@
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_next"
                 android:contentDescription="@string/action_next"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
 
             <ImageButton
                 android:id="@+id/action_quit"
@@ -101,7 +101,7 @@
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_close"
                 android:contentDescription="@string/accessibility_close_notification"
-                tools:tint="?colorOnPrimary" />
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
         </LinearLayout>
     </LinearLayout>
 </RelativeLayout>

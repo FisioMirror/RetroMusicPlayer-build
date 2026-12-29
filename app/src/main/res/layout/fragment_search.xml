@@ -48,6 +48,7 @@
                     android:layout_weight="0">
 
                     <androidx.appcompat.widget.AppCompatImageView
+                        android:contentDescription="@string/accessibility_voice_search"
                         android:id="@+id/voiceSearch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -55,9 +56,10 @@
                         android:padding="12dp"
                         app:srcCompat="@drawable/ic_mic"
                         app:tint="?attr/colorControlNormal"
-                        tools:visibility="visible" />
+                        tools:visibility="visible" android:minWidth="48dp" android:minHeight="48dp" />
 
                     <androidx.appcompat.widget.AppCompatImageView
+                        android:contentDescription="@string/accessibility_clear_text"
                         android:id="@+id/clearText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -66,7 +68,7 @@
                         android:visibility="gone"
                         app:srcCompat="@drawable/ic_close"
                         app:tint="?attr/colorControlNormal"
-                        tools:visibility="visible" />
+                        tools:visibility="visible" android:minWidth="48dp" android:minHeight="48dp" />
                 </FrameLayout>
             </LinearLayout>
         </com.google.android.material.appbar.MaterialToolbar>

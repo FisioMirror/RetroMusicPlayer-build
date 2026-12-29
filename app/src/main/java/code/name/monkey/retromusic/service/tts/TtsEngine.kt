@@ -21,7 +21,7 @@ package code.name.monkey.retromusic.service.tts
  *
  * Permite cambiar entre implementaciones sin tocar el resto del código:
  *  - [AndroidTtsEngine]: usa TextToSpeech del sistema (siempre disponible).
- *  - [PiperTtsEngine]: usa sherpa-onnx + modelos Piper 100% offline (requiere .aar y modelos).
+ *  - [PiperTtsManager]: usa sherpa-onnx + modelos Piper 100% offline (requiere .aar y modelos).
  */
 interface TtsEngine {
 

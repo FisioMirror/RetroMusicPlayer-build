@@ -285,7 +285,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/batch_tag_clear_extra_fields" />
+        android:text="@string/batch_tag_clear_extra_fields" android:minWidth="48dp" android:minHeight="48dp" />
 
     <Button
         android:id="@+id/btn_batch_clear_fields"
@@ -293,7 +293,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="@string/batch_tag_clear_fields" />
+        android:text="@string/batch_tag_clear_fields" android:minWidth="48dp" android:minHeight="48dp" />
 
     </LinearLayout>
 </ScrollView>

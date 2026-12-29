@@ -27,4 +27,13 @@
     <string name="accessibility_progress_bar">Barra de progreso de reproducción</string>
     <string name="accessibility_lyrics_button">Letra de la canción</string>
     <string name="accessibility_playlist_button">Lista de reproducción</string>
+    <string name="accessibility_play_pause_button">Reproducir o pausar</string>
+    <string name="accessibility_clear_text">Borrar texto</string>
+    <string name="accessibility_voice_search">Búsqueda por voz</string>
+    <string name="accessibility_volume_down">Bajar volumen</string>
+    <string name="accessibility_volume_up">Subir volumen</string>
+    <string name="accessibility_drag_handle">Control de reordenamiento</string>
+    <string name="accessibility_image">Imagen</string>
+    <string name="accessibility_app_icon">Icono de la aplicación</string>
+    <string name="accessibility_permission_status">Estado del permiso</string>
 </resources>

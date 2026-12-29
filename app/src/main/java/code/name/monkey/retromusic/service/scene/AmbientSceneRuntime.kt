@@ -5,24 +5,14 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjection
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.util.PreferenceUtil
 
-/**
- * C3 — Cableado real de la escena ambiente al volumen de reproducción.
- *
- * Antes [AmbientSceneController] existía pero nadie lo instanciaba y el factor de volumen
- * nunca llegaba al reproductor. Este runtime:
- *  - Escucha solo si el usuario activó C3, hay permiso de micrófono, **la música suena y la
- *    app está en primer plano** (Android restringe el micrófono en segundo plano y así nunca
- *    se escucha a escondidas).
- *  - Pasa cada análisis por [AmbientSceneController] (histéresis + debounce + piso 0.30).
- *  - Aplica el factor con una rampa suave al reproductor activo vía [sink].
- *  - Al pausar, salir de primer plano o desactivar C3, vuelve a 1.0 (sin atenuación).
- */
 object AmbientSceneRuntime {
 
     private val main = Handler(Looper.getMainLooper())
@@ -34,6 +24,9 @@ object AmbientSceneRuntime {
     private var playing = false
     private var applied = 1f
     private var target = 1f
+    private var playbackProjection: MediaProjection? = null
+    private var playbackProjectionCallback: MediaProjection.Callback? = null
+    private var detectorUsesPlayback = false
     private const val RAMP_STEP = 0.05f
     private const val RAMP_TICK_MS = 60L
 
@@ -59,19 +52,26 @@ object AmbientSceneRuntime {
         override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
-    /** Llamar una vez desde el servicio. [volumeSink] recibe el factor 0.30–1.0. */
     fun attach(context: Context, volumeSink: (Float) -> Unit) {
         sink = volumeSink
         if (app == null) {
             app = context.applicationContext as? Application
             app?.registerActivityLifecycleCallbacks(lifecycle)
-            // El servicio puede arrancar con una actividad ya visible.
             startedActivities = 1
         }
+        reevaluate()
     }
 
     fun detach() {
         stopListening()
+        val projection = playbackProjection
+        val callback = playbackProjectionCallback
+        playbackProjection = null
+        playbackProjectionCallback = null
+        if (projection != null) {
+            callback?.let(projection::unregisterCallback)
+            projection.stop()
+        }
         app?.unregisterActivityLifecycleCallbacks(lifecycle)
         app = null
         sink = null
@@ -82,33 +82,92 @@ object AmbientSceneRuntime {
         reevaluate()
     }
 
-    /** Re-evaluar tras cambiar la preferencia o conceder el permiso. */
+    fun setPlaybackProjection(projection: MediaProjection?) {
+        val previous = playbackProjection
+        if (previous === projection) {
+            reevaluate()
+            return
+        }
+        val previousCallback = playbackProjectionCallback
+        playbackProjection = null
+        playbackProjectionCallback = null
+        stopListening()
+        if (previous != null) {
+            previousCallback?.let(previous::unregisterCallback)
+            previous.stop()
+        }
+        playbackProjection = projection
+        if (projection != null) registerProjectionCallback(projection)
+        reevaluate()
+    }
+
+    private fun registerProjectionCallback(projection: MediaProjection) {
+        val callback = object : MediaProjection.Callback() {
+            override fun onStop() {
+                if (playbackProjection !== projection) return
+                playbackProjection = null
+                playbackProjectionCallback = null
+                PreferenceUtil.scenePlaybackCaptureEnabled = false
+                stopListening()
+                reevaluate()
+            }
+        }
+        playbackProjectionCallback = callback
+        projection.registerCallback(callback, main)
+    }
+
+    fun clearPlaybackProjection() = setPlaybackProjection(null)
+
+    fun hasPlaybackProjection(): Boolean = playbackProjection != null
+
     fun reevaluate() {
         main.post {
             val ctx = app ?: return@post
-            val allowed = PreferenceUtil.sceneAmbientEnabled && playing && startedActivities > 0 &&
+            val foreground = playing && startedActivities > 0
+            val playbackAllowed = PreferenceUtil.scenePlaybackCaptureEnabled && foreground &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && playbackProjection != null
+            val microphoneAllowed = PreferenceUtil.sceneAmbientEnabled && foreground &&
                 ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
-            if (allowed) startListening(ctx) else stopListening()
+            when {
+                playbackAllowed -> startPlaybackListening(ctx)
+                microphoneAllowed -> startMicrophoneListening(ctx)
+                else -> stopListening()
+            }
         }
     }
 
-    private fun startListening(ctx: Context) {
-        if (controller?.isActive == true) return
+    private fun startMicrophoneListening(ctx: Context) {
+        if (controller?.isActive == true && !detectorUsesPlayback) return
+        if (controller?.isActive == true) stopListening()
         val config = SceneConfig(enabled = true)
         val detector = MediaPipeAmbientSceneDetector(config)
         val ctrl = AmbientSceneController(ctx, detector).also { controller = it }
-        ctrl.onFactorChanged = { factor ->
-            main.post { setTarget(factor) }
-        }
+        ctrl.onFactorChanged = { factor -> main.post { setTarget(factor) } }
         ctrl.start()
         this.detector = detector
+        detectorUsesPlayback = false
+    }
+
+    private fun startPlaybackListening(ctx: Context) {
+        val projection = playbackProjection ?: return
+        if (controller?.isActive == true && detectorUsesPlayback) return
+        if (controller?.isActive == true) stopListening()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val config = SceneConfig(enabled = true)
+        val detector = MediaPipeAmbientSceneDetector(config, projection)
+        val ctrl = AmbientSceneController(ctx, detector).also { controller = it }
+        ctrl.onFactorChanged = { factor -> main.post { setTarget(factor) } }
+        ctrl.start()
+        this.detector = detector
+        detectorUsesPlayback = true
     }
 
     private fun stopListening() {
         controller?.stop()
         controller = null
         detector = null
+        detectorUsesPlayback = false
         setTarget(1f)
     }
 

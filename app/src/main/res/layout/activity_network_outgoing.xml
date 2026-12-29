@@ -25,7 +25,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
-        android:text="@string/network_outgoing_clear" />
+        android:text="@string/network_outgoing_clear" android:minWidth="48dp" android:minHeight="48dp" />
 
     <TextView
         android:id="@+id/tv_network_outgoing_empty"

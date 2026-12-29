@@ -9,6 +9,7 @@
     android:paddingEnd="16dp">
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_volume_down"
         android:id="@+id/volumeDown"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -21,7 +22,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:srcCompat="@drawable/ic_volume_down"
-        app:tint="?attr/colorControlNormal" />
+        app:tint="?attr/colorControlNormal" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.slider.Slider
         android:id="@+id/volumeSeekBar"
@@ -38,6 +39,7 @@
         app:layout_constraintTop_toTopOf="@+id/volumeDown" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_volume_up"
         android:id="@+id/volumeUp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -50,5 +52,5 @@
         app:layout_constraintStart_toEndOf="@+id/volumeSeekBar"
         app:layout_constraintTop_toTopOf="@+id/volumeSeekBar"
         app:srcCompat="@drawable/ic_volume_up"
-        app:tint="?attr/colorControlNormal" />
+        app:tint="?attr/colorControlNormal" android:minWidth="48dp" android:minHeight="48dp" />
 </androidx.constraintlayout.widget.ConstraintLayout>
