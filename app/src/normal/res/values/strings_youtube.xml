@@ -37,7 +37,7 @@
     <string name="yt_notif_starting">Iniciando…</string>
     <string name="yt_notif_queued">%1$d en cola</string>
     <string name="yt_notif_processing">Procesando metadatos…</string>
-    <string name="yt_notif_saved">Guardada en la biblioteca</string>
+    <string name="yt_notif_saved">Guardada en Música/RetroMusic</string>
     <string name="yt_notif_complete">Descarga completa</string>
     <string name="yt_notif_downloading">Descargando… %1$d %%</string>
     <string name="yt_notif_error">Error: %1$s</string>
@@ -57,6 +57,7 @@
     <string name="yt_error_no_stream">El video no tiene un stream de audio descargable.</string>
     <string name="yt_error_disabled">La descarga de YouTube está desactivada. Activala en Ajustes › Avanzado.</string>
     <string name="yt_error_network_disabled">Las conexiones en línea están bloqueadas en Ajustes › Avanzado.</string>
+    <string name="yt_error_storage">No se pudo guardar en la biblioteca. El audio se conservó temporalmente; elegí una carpeta de descargas y reintentá.</string>
     <string name="yt_error_http">Error HTTP %1$d al descargar.</string>
 
     <!-- Calidades de audio -->

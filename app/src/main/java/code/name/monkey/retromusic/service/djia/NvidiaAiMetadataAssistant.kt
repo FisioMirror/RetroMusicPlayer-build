@@ -137,6 +137,10 @@ class NvidiaAiMetadataAssistant(
             .put("messages", messages)
             .put("temperature", 0.1)
             .put("max_tokens", 256)
+            .put(
+                "chat_template_kwargs",
+                JSONObject().put("enable_thinking", false)
+            )
             .toString()
     }
 
@@ -175,8 +179,8 @@ class NvidiaAiMetadataAssistant(
 
     private companion object {
         const val ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
-        // Vigente verificado 28-dic-2026: meta/llama-3.1-8b-instruct quedó EOL (HTTP 410).
-        const val MODEL = "qwen/qwen4-35b-a3b"
+        // Modelo compacto con endpoint gratuito verificado en el catálogo oficial de NVIDIA.
+        const val MODEL = "nvidia/nemotron-3.5-bolt-e4b"
         const val MAX_FIELD_LENGTH = 200
         const val MIN_YEAR = 1880
         const val MAX_YEAR = 2100

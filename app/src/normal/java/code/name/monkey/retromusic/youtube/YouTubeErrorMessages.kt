@@ -22,6 +22,7 @@ object YouTubeErrorMessages {
         YouTubeFailureKind.NO_STREAM -> R.string.yt_error_no_stream
         YouTubeFailureKind.INVALID_URL -> R.string.yt_error_invalid_url
         YouTubeFailureKind.DISABLED -> R.string.yt_error_network_disabled
+        YouTubeFailureKind.STORAGE -> R.string.yt_error_storage
         YouTubeFailureKind.UNKNOWN ->
             if (httpCode != null) R.string.yt_error_http else R.string.yt_error_download_failed
     }

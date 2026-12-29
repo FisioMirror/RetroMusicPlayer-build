@@ -117,6 +117,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        mainActivity.setSupportActionBar(binding.toolbar)
         binding.collapsingToolbar.title = getString(R.string.stats_title)
 
         binding.rvTopSongs.layoutManager = LinearLayoutManager(requireContext())

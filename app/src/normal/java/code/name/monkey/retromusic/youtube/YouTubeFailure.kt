@@ -17,6 +17,7 @@ enum class YouTubeFailureKind {
     NO_STREAM,
     INVALID_URL,
     DISABLED,
+    STORAGE,
     UNKNOWN;
 
     /** Sólo los fallos transitorios se reintentan; 403/PoToken, extracción o falta de stream no. */

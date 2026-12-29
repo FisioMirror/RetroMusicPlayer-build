@@ -148,6 +148,7 @@ class YouTubeRetryPolicyTest {
         assertFalse(YouTubeFailureKind.NO_STREAM.isRetryable)
         assertFalse(YouTubeFailureKind.INVALID_URL.isRetryable)
         assertFalse(YouTubeFailureKind.DISABLED.isRetryable)
+        assertFalse(YouTubeFailureKind.STORAGE.isRetryable)
         assertFalse(YouTubeFailureKind.UNKNOWN.isRetryable)
     }
 }

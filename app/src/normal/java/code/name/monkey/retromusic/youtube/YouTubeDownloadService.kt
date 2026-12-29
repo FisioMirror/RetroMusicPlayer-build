@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.network.HttpClientProvider
 import code.name.monkey.retromusic.network.withNetworkPolicy
@@ -116,7 +117,7 @@ class YouTubeDownloadService : Service() {
             startForegroundWithType(
                 buildNotification(getString(R.string.yt_error_disabled), 0f).build()
             )
-            stopForegroundCompat()
+            stopForegroundCompat(removeNotification = true)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -126,7 +127,7 @@ class YouTubeDownloadService : Service() {
             startForegroundWithType(
                 buildNotification(getString(R.string.yt_error_invalid_url), 0f).build()
             )
-            stopForegroundCompat()
+            stopForegroundCompat(removeNotification = true)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -212,12 +213,30 @@ class YouTubeDownloadService : Service() {
                     task.updateProgress(null, getString(R.string.yt_status_processing))
                     updateNotification(getString(R.string.yt_notif_processing), 1f)
                     processMetadataBestEffort(file, outcome)
-                    val scanned = scanBestEffort(file, outcome.mimeType)
-                    val doneText = getString(
-                        if (scanned) R.string.yt_notif_saved else R.string.yt_notif_complete
+                    val hasCustomFolder = !YouTubeDownloadPrefs.youtubeDownloadFolder.isNullOrBlank()
+                    val keepOriginal = YouTubePublicationPolicy.keepOriginal(
+                        Build.VERSION.SDK_INT,
+                        hasCustomFolder
                     )
-                    task.complete(doneText)
-                    updateNotification(doneText, 1f)
+                    val indexed = scanBestEffort(file, outcome.mimeType, keepOriginal)
+                    val publication = YouTubePublicationPolicy.evaluate(
+                        Build.VERSION.SDK_INT,
+                        hasCustomFolder,
+                        indexed
+                    )
+                    if (!publication.completed) {
+                        failTaskAndNotify(
+                            task,
+                            YouTubeFailure(YouTubeFailureKind.STORAGE)
+                        )
+                    } else {
+                        val doneText = getString(
+                            if (publication.savedToLibrary) R.string.yt_notif_saved
+                            else R.string.yt_notif_complete
+                        )
+                        task.complete(doneText)
+                        updateNotification(doneText, 1f, ongoing = false)
+                    }
                 }
                 is Outcome.Failure -> failTaskAndNotify(task, outcome.failure)
             }
@@ -248,12 +267,14 @@ class YouTubeDownloadService : Service() {
         }
     }
 
-    private suspend fun scanBestEffort(file: File, mimeType: String): Boolean {
+    private suspend fun scanBestEffort(
+        file: File,
+        mimeType: String,
+        keepOriginal: Boolean
+    ): Boolean {
         return try {
             // Si el usuario eligió una carpeta propia, el archivo se conserva y se escanea.
             // En Android 10+ con carpeta por defecto, se publica en MediaStore y se borra el temporal.
-            val keepOriginal = !YouTubeDownloadPrefs.youtubeDownloadFolder.isNullOrBlank() ||
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
             YouTubeLibraryScanner.publish(this, file, mimeType, keepOriginal)
         } catch (e: CancellationException) {
             throw e
@@ -265,14 +286,14 @@ class YouTubeDownloadService : Service() {
     private fun failTaskAndNotify(task: TaskHandle, failure: YouTubeFailure) {
         val message = YouTubeErrorMessages.message(this, failure)
         task.fail(message)
-        updateNotification(getString(R.string.yt_notif_error, message), 0f)
+        updateNotification(getString(R.string.yt_notif_error, message), 0f, ongoing = false)
     }
 
     private fun cancelActiveAndQueue() {
         synchronized(queueLock) { queue.clear() }
         activeTask?.takeIf { it.isActive }?.let { TaskCenter.cancel(it.id) }
         currentDownloadJob?.cancel()
-        stopForegroundCompat()
+        stopForegroundCompat(removeNotification = true)
         stopSelf()
     }
 
@@ -502,7 +523,11 @@ class YouTubeDownloadService : Service() {
         }
     }
 
-    private fun buildNotification(text: String, progress: Float): NotificationCompat.Builder {
+    private fun buildNotification(
+        text: String,
+        progress: Float,
+        ongoing: Boolean = true
+    ): NotificationCompat.Builder {
         val cancelIntent = Intent(this, YouTubeDownloadService::class.java).apply {
             action = ACTION_CANCEL
         }
@@ -518,21 +543,27 @@ class YouTubeDownloadService : Service() {
             YouTubeDownloadActivity.intent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return NotificationCompat.Builder(this, channelId)
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.yt_notif_title))
             .setContentText(text)
             .setContentIntent(contentPendingIntent)
             .setProgress(100, (progress * 100).toInt().coerceIn(0, 100), false)
-            .setOngoing(true)
+            .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
-            .addAction(0, getString(R.string.yt_notif_cancel), cancelPendingIntent)
+        if (ongoing) {
+            builder.addAction(0, getString(R.string.yt_notif_cancel), cancelPendingIntent)
+        }
+        return builder
     }
 
-    private fun updateNotification(text: String, progress: Float) {
+    private fun updateNotification(text: String, progress: Float, ongoing: Boolean = true) {
         if (!notificationManager.areNotificationsEnabled()) return
         try {
-            notificationManager.notify(NOTIFICATION_ID, buildNotification(text, progress).build())
+            notificationManager.notify(
+                NOTIFICATION_ID,
+                buildNotification(text, progress, ongoing).build()
+            )
         } catch (_: SecurityException) {
         }
     }
@@ -549,9 +580,12 @@ class YouTubeDownloadService : Service() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun stopForegroundCompat() {
-        stopForeground(true)
+    private fun stopForegroundCompat(removeNotification: Boolean = false) {
+        ServiceCompat.stopForeground(
+            this,
+            if (removeNotification) ServiceCompat.STOP_FOREGROUND_REMOVE
+            else ServiceCompat.STOP_FOREGROUND_DETACH
+        )
     }
 
     companion object {
