@@ -94,6 +94,8 @@ class OtherAppScrobbleTest {
         assertEquals(60_000L, previous.playedMs)
         assertTrue(tracker.hasTrack)
         assertEquals("Dos", tracker.current(60_000L)!!.title)
+        assertEquals(0L, tracker.current(60_000L)!!.playedMs)
+        assertEquals(10_000L, tracker.current(70_000L)!!.playedMs)
         // Metadato incompleto no pisa la pista actual.
         assertNull(tracker.updateMetadata(70_000L, null, "B", null, 0L))
         assertEquals("Dos", tracker.current(70_000L)!!.title)

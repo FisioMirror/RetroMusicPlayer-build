@@ -118,7 +118,7 @@ class OtherAppTrackState(val packageName: String) {
     private var durationMs: Long = 0L
     private var startedAt: Long = 0L
     private var playedMs: Long = 0L
-    private var playingSince: Long = 0L
+    private var playingSince: Long? = null
     private var enqueued: Boolean = false
 
     val hasTrack: Boolean
@@ -126,10 +126,12 @@ class OtherAppTrackState(val packageName: String) {
 
     fun updatePlayback(now: Long, isPlaying: Boolean) {
         if (isPlaying) {
-            if (playingSince <= 0L) playingSince = now
-        } else if (playingSince > 0L) {
-            playedMs += (now - playingSince).coerceAtLeast(0L)
-            playingSince = 0L
+            if (playingSince == null) playingSince = now
+        } else {
+            playingSince?.let { started ->
+                playedMs += (now - started).coerceAtLeast(0L)
+            }
+            playingSince = null
         }
     }
 
@@ -146,8 +148,14 @@ class OtherAppTrackState(val packageName: String) {
     ): OtherAppPlayback? {
         val t = newTitle?.trim().orEmpty()
         val a = newArtist?.trim().orEmpty()
-        val previous = if (hasTrack && (t != title || a != artist)) finish(now) else null
-        if (t.isEmpty() || a.isEmpty()) return previous
+        val wasPlaying = playingSince != null
+        val completeMetadata = t.isNotEmpty() && a.isNotEmpty()
+        val previous = if (completeMetadata && hasTrack && (t != title || a != artist)) {
+            finish(now)
+        } else {
+            null
+        }
+        if (!completeMetadata) return previous
         if (t != title || a != artist) {
             title = t
             artist = a
@@ -155,7 +163,7 @@ class OtherAppTrackState(val packageName: String) {
             durationMs = newDurationMs.coerceAtLeast(0L)
             startedAt = now
             playedMs = 0L
-            playingSince = 0L
+            playingSince = if (wasPlaying) now else null
             enqueued = false
         } else {
             if (durationMs <= 0L && newDurationMs > 0L) durationMs = newDurationMs
@@ -179,7 +187,7 @@ class OtherAppTrackState(val packageName: String) {
 
     fun current(now: Long): OtherAppPlayback? {
         if (!hasTrack) return null
-        val total = playedMs + if (playingSince > 0L) (now - playingSince).coerceAtLeast(0L) else 0L
+        val total = playedMs + (playingSince?.let { (now - it).coerceAtLeast(0L) } ?: 0L)
         return OtherAppPlayback(
             packageName = packageName,
             title = title,
@@ -214,7 +222,7 @@ class OtherAppTrackState(val packageName: String) {
         durationMs = 0L
         startedAt = 0L
         playedMs = 0L
-        playingSince = 0L
+        playingSince = null
         enqueued = false
     }
 }
