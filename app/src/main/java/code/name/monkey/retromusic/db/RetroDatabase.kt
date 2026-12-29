@@ -30,7 +30,7 @@ import androidx.room.RoomDatabase
         IdentifyCacheEntity::class
     ],
     version = 32,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class RetroDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
