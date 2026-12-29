@@ -4,9 +4,9 @@ import android.animation.Animator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.media.MediaPlayer
-import android.provider.Settings
 import androidx.core.animation.doOnEnd
 import code.name.monkey.retromusic.service.playback.Playback
+import code.name.monkey.retromusic.util.MotionPreferences
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 class AudioFader {
@@ -20,17 +20,15 @@ class AudioFader {
             fadeInGain: Float = 1f, // N6: volumen final de la pista entrante (normalización/ambiente)
             fadeOutGain: Float = 1f, // N6: volumen inicial de la pista saliente
         ): Animator? {
-            // Get Global animator scale
-            val animScale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-
-            // Set duration according to the global animation scale, so cross-fade actually lasts for the duration set by the user
+            val animScale = MotionPreferences.animatorDurationScale(context)
             val baseDurationMs = fadeDurationMs ?: (PreferenceUtil.crossFadeDuration * 1000L)
-            val duration = (baseDurationMs.toFloat() / animScale)
-            if (duration == 0F) {
-                return null
-            }
+            val duration = MotionPreferences.durationForAnimatorScale(baseDurationMs, animScale)
             return ValueAnimator.ofFloat(0f, 1f).apply {
-                this.duration = duration.toLong()
+                this.duration = duration
+                if (duration == 0L) {
+                    fadeInMp.setVolume(fadeInGain, fadeInGain)
+                    fadeOutMp.setVolume(0f, 0f)
+                }
                 addUpdateListener { animation: ValueAnimator ->
                     val t = animation.animatedValue as Float
                     val inVol = t * fadeInGain
@@ -47,10 +45,12 @@ class AudioFader {
         fun startFadeAnimator(
             playback: Playback,
             fadeIn: Boolean, /* fadeIn -> true  fadeOut -> false*/
+            context: Context? = null,
             callback: Runnable? = null, /* Code to run when Animator Ends*/
         ) {
             val duration = PreferenceUtil.audioFadeDuration.toLong()
-            if (duration == 0L) {
+            if (duration == 0L || (context != null && MotionPreferences.shouldReduceMotion(context))) {
+                playback.setVolume(if (fadeIn) 1f else 0f)
                 callback?.run()
                 return
             }

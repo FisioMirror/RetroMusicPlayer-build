@@ -95,5 +95,6 @@
         android:layout_margin="16dp"
         android:clickable="true"
         android:focusable="true"
+        android:contentDescription="@string/accessibility_edit_button"
         app:srcCompat="@drawable/ic_edit" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

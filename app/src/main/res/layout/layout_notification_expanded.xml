@@ -96,8 +96,8 @@
 
             <ImageButton
                 android:id="@+id/action_prev"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_previous"
@@ -106,8 +106,8 @@
 
             <ImageButton
                 android:id="@+id/action_play_pause"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_pause_white_48dp"
@@ -116,8 +116,8 @@
 
             <ImageButton
                 android:id="@+id/action_next"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_next"
@@ -126,8 +126,8 @@
 
             <ImageButton
                 android:id="@+id/action_quit"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_close"

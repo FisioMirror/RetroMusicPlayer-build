@@ -104,8 +104,8 @@
 
         <ImageButton
             android:id="@+id/action_prev"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/notification_selector"
             android:scaleType="centerInside"
             android:src="@drawable/ic_skip_previous"
@@ -114,8 +114,8 @@
 
         <ImageButton
             android:id="@+id/action_play_pause"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/notification_selector"
             android:scaleType="centerInside"
             android:src="@drawable/ic_pause"
@@ -124,8 +124,8 @@
 
         <ImageButton
             android:id="@+id/action_next"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/notification_selector"
             android:scaleType="centerInside"
             android:src="@drawable/ic_skip_next"
@@ -134,16 +134,16 @@
 
         <ImageButton
             android:id="@+id/action_quit"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/notification_selector"
             android:scaleType="centerInside"
             android:visibility="gone"
             android:contentDescription="@string/accessibility_close_notification" />
 
         <ImageButton
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/notification_selector"
             android:scaleType="centerInside"
             android:contentDescription="@null" />

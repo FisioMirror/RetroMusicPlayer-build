@@ -62,10 +62,10 @@ class PlaybackManager(val context: Context) {
                 if (playbackLocation == PlaybackLocation.LOCAL) {
                     if (playback is CrossFadePlayer) {
                         if (!(playback as CrossFadePlayer).isCrossFading) {
-                            AudioFader.startFadeAnimator(playback!!, true)
+                            AudioFader.startFadeAnimator(playback!!, true, context = context)
                         }
                     } else {
-                        AudioFader.startFadeAnimator(playback!!, true)
+                        AudioFader.startFadeAnimator(playback!!, true, context = context)
                     }
                 }
                 playback?.start()
@@ -80,7 +80,7 @@ class PlaybackManager(val context: Context) {
                 closeAudioEffectSession()
                 onPause()
             } else {
-                AudioFader.startFadeAnimator(playback!!, false) {
+                AudioFader.startFadeAnimator(playback!!, false, context = context) {
                     //Code to run when Animator Ends
                     playback?.pause()
                     closeAudioEffectSession()

@@ -16,7 +16,6 @@ package code.name.monkey.retromusic.fragments.stats
 
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -40,6 +39,7 @@ import code.name.monkey.retromusic.service.djia.TasteWeight
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.util.LibraryHealthPriority
 import code.name.monkey.retromusic.util.LibraryHealthReport
+import code.name.monkey.retromusic.util.MotionPreferences
 import code.name.monkey.retromusic.util.scanLibraryHealth
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
@@ -263,7 +263,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
      * de accesibilidad del usuario. No hay librerías nuevas.
      */
     private fun animateContentChange() {
-        val reduceMotion = shouldReduceMotion()
+        val reduceMotion = MotionPreferences.shouldReduceMotion(requireContext())
         val duration = if (reduceMotion) 0 else 300L
         val target = binding.root
         target.animate().cancel()
@@ -274,22 +274,6 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         }
         target.alpha = 0f
         target.animate().alpha(1f).setDuration(duration).start()
-    }
-
-    /**
-     * Devuelve true si el usuario pidió reducir/quitar animaciones del sistema.
-     * Lee la escala global de animación sin requerir permisos especiales.
-     */
-    private fun shouldReduceMotion(): Boolean {
-        return try {
-            Settings.Global.getFloat(
-                requireContext().contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        } catch (_: Exception) {
-            false
-        }
     }
 
     /**
