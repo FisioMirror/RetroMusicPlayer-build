@@ -193,6 +193,13 @@ object PreferenceUtil {
      */
     val lyricsRemoteEnabled get() = sharedPreferences.getBoolean("lyrics_remote_enabled", false)
 
+    /** B6 — consentimiento explícito para enviar letras a un motor cloud. Default OFF. */
+    var lyricsCloudTranslationEnabled: Boolean
+        get() = sharedPreferences.getBoolean("lyrics_cloud_translation_enabled", false)
+        set(value) = sharedPreferences.edit {
+            putBoolean("lyrics_cloud_translation_enabled", value)
+        }
+
     /** N14: corta las conexiones HTTP de metadatos, identificación, letras, scrobbling, IA y modelos. */
     val networkMetadataEnabled get() = sharedPreferences.getBoolean("network_metadata_enabled", true)
 

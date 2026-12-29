@@ -55,11 +55,13 @@ import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslator
 import code.name.monkey.retromusic.lyrics.provider.ResolvedLyrics
 import code.name.monkey.retromusic.lyrics.provider.RomanizationHelper
+import code.name.monkey.retromusic.lyrics.provider.RemoteLyricsTranslationEngine
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.FileUtils
 import code.name.monkey.retromusic.util.LyricUtil
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.UriUtil
 import com.afollestad.materialdialogs.input.input
@@ -83,6 +85,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private val binding get() = _binding!!
     private lateinit var song: Song
     private val translationStore by inject<LyricsTranslationStore>()
+    private val remoteTranslator by inject<RemoteLyricsTranslationEngine>()
+    private val nvidiaKeys by inject<NvidiaAiKeyProvider>()
 
     private lateinit var normalLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
     private lateinit var editSyncedLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
@@ -592,16 +596,63 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 inputType = InputType.TYPE_CLASS_TEXT
             ) { _, text -> lang = text.toString() }
             positiveButton(res = R.string.lyrics_action_translate) {
-                // G7: reutiliza la traducción persistida si la letra y el idioma no cambiaron.
-                val cached = translationStore.get(song.id, lang, currentLrc)
-                val translated = cached ?: LyricsTranslator.translateLrc(currentLrc, lang)
-                if (cached == null && translated != currentLrc) {
-                    translationStore.put(song.id, lang, currentLrc, translated)
-                }
-                editSyncedLyrics(lyrics = translated)
+                requestCloudTranslation(currentLrc, lang)
             }
             negativeButton(res = android.R.string.cancel)
         }
+    }
+
+    private fun requestCloudTranslation(currentLrc: String, lang: String) {
+        val cached = translationStore.get(song.id, lang, currentLrc)
+        if (cached != null) {
+            editSyncedLyrics(lyrics = cached)
+            return
+        }
+        val hasKey = runCatching { nvidiaKeys.hasApiKey() }.getOrDefault(false)
+        if (!hasKey) {
+            showLyricsMessage(R.string.lyrics_cloud_key_missing)
+            return
+        }
+        if (!PreferenceUtil.lyricsCloudTranslationEnabled) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.lyrics_cloud_consent_title)
+                .setMessage(R.string.lyrics_cloud_consent_message)
+                .setPositiveButton(R.string.lyrics_cloud_allow) { _, _ ->
+                    PreferenceUtil.lyricsCloudTranslationEnabled = true
+                    translateWithCloud(currentLrc, lang)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        } else {
+            translateWithCloud(currentLrc, lang)
+        }
+    }
+
+    private fun translateWithCloud(currentLrc: String, lang: String) {
+        showLyricsMessage(R.string.lyrics_cloud_translating)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val translated = withContext(Dispatchers.IO) {
+                    LyricsTranslator.translateLrc(currentLrc, lang, remoteTranslator)
+                }
+                val error = remoteTranslator.lastError
+                if (error != null) {
+                    showLyricsError(error)
+                    return@launch
+                }
+                translationStore.put(song.id, lang, currentLrc, translated)
+                editSyncedLyrics(lyrics = translated)
+                showLyricsMessage(R.string.lyrics_action_translate_saved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showLyricsMessage(R.string.lyrics_action_translate_error)
+            }
+        }
+    }
+
+    private fun showLyricsError(message: String) {
+        context?.let { Toast.makeText(it, message, Toast.LENGTH_LONG).show() }
     }
 
     /** B4: aplicar desfase global a la letra sincronizada (LrcOffsetAdjuster). */

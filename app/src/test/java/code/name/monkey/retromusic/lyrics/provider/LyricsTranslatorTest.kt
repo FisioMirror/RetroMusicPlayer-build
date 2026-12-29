@@ -149,6 +149,24 @@ class LyricsTranslatorTest {
     }
 
     @Test
+    fun `engine errors are not cached`() {
+        var callCount = 0
+        val engine = object : LyricsTranslator.TranslatorEngine {
+            override fun translate(text: String, targetLang: String): String {
+                callCount++
+                return text
+            }
+            override val id: String = "test-error-no-cache"
+            override val lastError: String? = "error"
+        }
+        val lrc = "[00:01.00]Hello"
+
+        assertEquals(lrc, LyricsTranslator.translateLrc(lrc, "es", engine))
+        assertEquals(lrc, LyricsTranslator.translateLrc(lrc, "es", engine))
+        assertEquals(2, callCount)
+    }
+
+    @Test
     fun `LRC with metadata tags is preserved`() {
         val lrc = "[ti:Song Title]\n[ar:Artist]\n[00:01.00]Hello world"
         val result = LyricsTranslator.translateLrc(lrc, "es")

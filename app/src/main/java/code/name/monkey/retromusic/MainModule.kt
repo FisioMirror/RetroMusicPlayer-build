@@ -48,6 +48,7 @@ import code.name.monkey.retromusic.network.provideLastFmRest
 import code.name.monkey.retromusic.network.provideLastFmRetrofit
 import code.name.monkey.retromusic.network.provideOkHttp
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
+import code.name.monkey.retromusic.lyrics.provider.RemoteLyricsTranslationEngine
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
@@ -101,6 +102,7 @@ val networkModule = module {
     single { CoverDiskCache(androidContext()) }
     single { RulePlaylistStore(androidContext()) }
     single { LyricsTranslationStore(androidContext()) }
+    single { RemoteLyricsTranslationEngine(get()) }
     single { CoverArtService(get()) }
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }

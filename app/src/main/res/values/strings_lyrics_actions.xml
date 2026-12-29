@@ -6,6 +6,11 @@
     <string name="lyrics_action_translate_lang">Idioma destino (ej: es, en, fr)</string>
     <string name="lyrics_action_translate_saved">Letra traducida guardada</string>
     <string name="lyrics_action_translate_error">No se pudo traducir la letra</string>
+    <string name="lyrics_cloud_consent_title">Enviar letra a NVIDIA AI</string>
+    <string name="lyrics_cloud_consent_message">La letra se enviará a NVIDIA AI para traducirla. No se enviará audio, ruta ni contenido del baúl. Configura tu API key en Preferencias → DJ IA antes de continuar.</string>
+    <string name="lyrics_cloud_allow">Entendido, traducir</string>
+    <string name="lyrics_cloud_key_missing">Configura la API key de NVIDIA en Preferencias → DJ IA.</string>
+    <string name="lyrics_cloud_translating">Traduciendo con NVIDIA AI…</string>
 
     <!-- B4 — Desfase global de letras LRC (LrcOffsetAdjuster). -->
     <string name="lyrics_action_adjust_offset">Ajustar desfase</string>

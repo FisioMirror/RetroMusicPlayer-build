@@ -29,6 +29,7 @@ object LyricsTranslator {
          */
         fun translate(text: String, targetLang: String): String
         val id: String get() = "default"
+        val lastError: String? get() = null
     }
 
     /** Motor passthrough: devuelve el texto original sin modificar. */
@@ -70,13 +71,17 @@ object LyricsTranslator {
             return cached.translated
         }
 
+        var failed = false
         val result = try {
             translateLrcInternal(lrc, targetLang, engine)
         } catch (_: Throwable) {
+            failed = true
             lrc // fallback: devolver original
         }
 
-        cache[cacheKey] = CacheEntry(result, System.currentTimeMillis())
+        if (!failed && engine.lastError == null) {
+            cache[cacheKey] = CacheEntry(result, System.currentTimeMillis())
+        }
         return result
     }
 
@@ -97,13 +102,17 @@ object LyricsTranslator {
             return cached.translated
         }
 
+        var failed = false
         val result = try {
             translatePlainInternal(plain, targetLang, engine)
         } catch (_: Throwable) {
+            failed = true
             plain
         }
 
-        cache[cacheKey] = CacheEntry(result, System.currentTimeMillis())
+        if (!failed && engine.lastError == null) {
+            cache[cacheKey] = CacheEntry(result, System.currentTimeMillis())
+        }
         return result
     }
 
