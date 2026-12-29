@@ -727,43 +727,9 @@ class TagAutomationActivity : AppCompatActivity() {
         withContext(Dispatchers.Main) { updateUndoButton() }
     }
 
-    /**
-     * C5: reintenta la identificación de un item pendiente vencido.
-     * Re-identifica la canción, escribe los tags identificados en el archivo
-     * y retorna true si tuvo éxito.
-     */
-    private suspend fun retryItem(item: code.name.monkey.retromusic.repository.PendingTagItem): Boolean {
-        return try {
-            val file = File(item.path)
-            if (!file.exists()) return false
-            val result = identifyRepository.identifyCandidates(file)
-            val best = result.candidates.maxByOrNull { it.score } ?: return false
-            if (best.score < 0.5f) return false // score demasiado bajo
-            val fields = mutableMapOf<FieldKey, String>()
-            best.title?.takeIf { it.isNotBlank() }?.let { fields[FieldKey.TITLE] = it }
-            best.artist?.takeIf { it.isNotBlank() }?.let { fields[FieldKey.ARTIST] = it }
-            best.album?.takeIf { it.isNotBlank() }?.let { fields[FieldKey.ALBUM] = it }
-            best.genre?.takeIf { it.isNotBlank() }?.let { fields[FieldKey.GENRE] = it }
-            best.year?.takeIf { it > 0 }?.let { fields[FieldKey.YEAR] = it.toString() }
-            if (fields.isEmpty()) return false
-            TagWriter.writeTagFields(this, file, fields)
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     private fun showPendingQueue() {
         lifecycleScope.launch {
-            // C5: procesar items vencidos antes de mostrar la cola.
-            // Para cada item vencido: re-identifica la canción y escribe los
-            // tags identificados en el archivo. Si tiene éxito, se remueve de
-            // la cola; si falla, se aplica backoff y se reprograma.
-            val processed = withContext(Dispatchers.IO) {
-                pendingTags.processDueItems { item -> retryItem(item) }
-            }
-            if (processed > 0) {
-                android.util.Log.i("TagAutomation", "C5: $processed item(s) vencido(s) procesado(s)")
-            }
+            // C5: la cola sólo muestra candidatos; la escritura siempre requiere revisión manual.
             val items = withContext(Dispatchers.IO) { pendingTags.snapshot() }
             if (items.isEmpty()) {
                 showToast(R.string.tag_automation_pending_empty, Toast.LENGTH_SHORT)
