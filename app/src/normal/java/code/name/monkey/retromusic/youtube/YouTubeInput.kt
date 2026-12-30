@@ -15,6 +15,9 @@ sealed class YouTubeInput {
     /** Enlace directo a un video de YouTube (watch, youtu.be, shorts, embed, live). */
     data class Video(val videoId: String) : YouTubeInput()
 
+    /** Enlace a una playlist completa de YouTube. */
+    data class Playlist(val playlistId: String) : YouTubeInput()
+
     /** Parece una URL pero no es un enlace de YouTube con video. */
     data class InvalidUrl(val raw: String) : YouTubeInput()
 }
@@ -29,6 +32,7 @@ sealed class YouTubeInput {
 object YouTubeInputParser {
 
     private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{6,64}$")
+    private val PLAYLIST_ID = Regex("^[A-Za-z0-9_-]{2,128}$")
 
     private val YOUTUBE_HOSTS = setOf(
         "youtube.com",
@@ -58,11 +62,15 @@ object YouTubeInputParser {
         if (text.isEmpty()) return YouTubeInput.InvalidUrl(text)
         val videoId = extractVideoId(text)
         if (videoId != null) return YouTubeInput.Video(videoId)
+        val playlistId = extractPlaylistId(text)
+        if (playlistId != null) return YouTubeInput.Playlist(playlistId)
         val embedded = URL_IN_TEXT.find(text)?.value?.trimEnd('.', ',', ')', ']', '}', '"', '\'')
         if (embedded != null) {
-            val embeddedId = extractVideoId(embedded)
-            return if (embeddedId != null) {
-                YouTubeInput.Video(embeddedId)
+            val embeddedVideoId = extractVideoId(embedded)
+            if (embeddedVideoId != null) return YouTubeInput.Video(embeddedVideoId)
+            val embeddedPlaylistId = extractPlaylistId(embedded)
+            return if (embeddedPlaylistId != null) {
+                YouTubeInput.Playlist(embeddedPlaylistId)
             } else {
                 YouTubeInput.InvalidUrl(embedded)
             }
@@ -107,12 +115,35 @@ object YouTubeInputParser {
         }
     }
 
+    /** Extrae el identificador de una playlist de YouTube, o null si no corresponde. */
+    fun extractPlaylistId(raw: String): String? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        val normalized = if (text.contains("://")) text else "https://$text"
+        val uri = try {
+            URI(normalized)
+        } catch (_: Exception) {
+            return null
+        }
+        val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
+        if (host !in YOUTUBE_HOSTS) return null
+        return validPlaylistId(parseQuery(uri.query)["list"])
+    }
+
+    /** URL canónica para resolver una playlist completa. */
+    fun playlistUrl(playlistId: String): String = "https://www.youtube.com/playlist?list=$playlistId"
+
     /** URL canónica para pedir la info/descarga de un video. */
     fun watchUrl(videoId: String): String = "https://www.youtube.com/watch?v=$videoId"
 
     private fun validId(candidate: String?): String? {
         val id = candidate?.trim().orEmpty()
         return id.takeIf { VIDEO_ID.matches(it) }
+    }
+
+    private fun validPlaylistId(candidate: String?): String? {
+        val id = candidate?.trim().orEmpty()
+        return id.takeIf { PLAYLIST_ID.matches(it) }
     }
 
     private fun parseQuery(query: String?): Map<String, String> {

@@ -14,6 +14,22 @@
     <string name="yt_results_header">Resultados</string>
     <string name="yt_quality_header">Calidad de audio</string>
     <string name="yt_download_button">Descargar</string>
+    <string name="yt_select_all">Seleccionar todo</string>
+    <string name="yt_clear_selection">Limpiar selección</string>
+    <string name="yt_import_batch">Importar lote de videos</string>
+    <string name="yt_batch_dialog_title">Pegar URLs, IDs o canciones</string>
+    <string name="yt_batch_hint">Una por línea: Artista - Canción, ID de YouTube o URL.</string>
+    <string name="yt_batch_resolving">Resolviendo %1$d canción(es)…</string>
+    <string name="yt_batch_partial">%1$d lista(s); %2$d sin coincidencias. Revisá antes de descargar.</string>
+    <string name="yt_batch_too_many">El lote supera el límite de %1$d canciones. Dividilo en lotes más chicos.</string>
+    <string name="yt_status_batch_enqueued">%1$d videos en cola</string>
+    <string name="yt_status_playlist_resolved">%1$s: %2$d videos detectados</string>
+    <string name="yt_status_playlist_large">%1$s: %2$d videos detectados. Revisá la selección antes de descargar.</string>
+    <string name="yt_error_playlist_failed">No se pudo resolver la playlist</string>
+    <string name="yt_batch_no_videos">No se encontraron videos válidos en el lote</string>
+    <string name="yt_batch_errors">%1$d línea(s) no se pudieron interpretar. Revisá el manifiesto.</string>
+    <string name="yt_thumbnail_description">Miniatura del video</string>
+    <string name="yt_result_views">%1$d vistas</string>
 
     <!-- Estados -->
     <string name="yt_status_ready">Listo</string>

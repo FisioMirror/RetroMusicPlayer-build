@@ -13,6 +13,7 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Response as NewPipeResponse
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.services.youtube.YoutubeService
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeSearchExtractor
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
@@ -36,6 +37,11 @@ data class YouTubeSearchResult(
     val viewCount: Long?       // número de vistas (opcional)
 )
 
+data class YouTubePlaylistResult(
+    val title: String,
+    val items: List<YouTubeSearchResult>
+)
+
 /** Error de búsqueda/extracción con mensaje para la UI (N4: errores claros). */
 class YouTubeSearchException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -57,6 +63,8 @@ interface YouTubeSearchProvider {
      * Devuelve null si no se pudo resolver; la UI puede continuar con datos mínimos.
      */
     suspend fun resolveVideo(videoId: String): YouTubeSearchResult? = null
+
+    suspend fun resolvePlaylist(url: String): YouTubePlaylistResult? = null
 }
 
 /** Resultado de una descarga de YouTube. */
@@ -131,6 +139,8 @@ internal fun ensureNewPipeInitialized() {
 
 /** Tiempo máximo de espera para una búsqueda o resolución de video de YouTube. */
 private const val SEARCH_TIMEOUT_MS = 20_000L
+private const val PLAYLIST_TIMEOUT_MS = 60_000L
+private const val MAX_PLAYLIST_ITEMS = 5_000
 
 /** Tipos de contenido que consideramos al buscar. */
 private val SEARCH_CONTENT_TYPES = listOf("videos")
@@ -213,6 +223,56 @@ class NewPipeSearchProvider : YouTubeSearchProvider {
             } catch (e: Exception) {
                 Log.w("YouTubeSearch", "Resolución falló: $videoId", e)
                 null
+            }
+        }
+    }
+
+    override suspend fun resolvePlaylist(url: String): YouTubePlaylistResult? {
+        return withContext(Dispatchers.Default) {
+            try {
+                withTimeout(PLAYLIST_TIMEOUT_MS) {
+                    ensureNewPipeInitialized()
+                    val info = PlaylistInfo.getInfo(ServiceList.YouTube, url)
+                    val items = mutableListOf<YouTubeSearchResult>()
+                    val seenVideoIds = mutableSetOf<String>()
+                    fun append(itemsToAdd: List<StreamInfoItem>) {
+                        for (item in itemsToAdd) {
+                            val videoId = YouTubeInputParser.extractVideoId(item.url.orEmpty()) ?: continue
+                            val title = item.name?.takeIf { it.isNotBlank() } ?: continue
+                            if (!seenVideoIds.add(videoId)) continue
+                            if (items.size >= MAX_PLAYLIST_ITEMS) {
+                                throw YouTubeSearchException("La playlist supera el límite de $MAX_PLAYLIST_ITEMS videos")
+                            }
+                            items += YouTubeSearchResult(
+                                videoId = videoId,
+                                title = title,
+                                artist = item.uploaderName.orEmpty(),
+                                durationMs = item.duration,
+                                thumbnailUrl = item.thumbnails.firstOrNull()?.url,
+                                viewCount = item.viewCount
+                            )
+                        }
+                    }
+                    append(info.relatedItems)
+                    var nextPage = if (info.hasNextPage()) info.nextPage else null
+                    while (nextPage != null) {
+                        val page = PlaylistInfo.getMoreItems(ServiceList.YouTube, url, nextPage)
+                        append(page.items)
+                        nextPage = if (page.hasNextPage()) page.nextPage else null
+                    }
+                    YouTubePlaylistResult(
+                        title = info.name?.takeIf { it.isNotBlank() } ?: "Playlist",
+                        items = items
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                throw YouTubeSearchException("Tiempo de espera agotado al resolver la playlist", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: YouTubeSearchException) {
+                throw e
+            } catch (e: Exception) {
+                throw YouTubeSearchException(e.message ?: "No se pudo resolver la playlist", e)
             }
         }
     }

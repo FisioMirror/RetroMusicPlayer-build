@@ -11,17 +11,25 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.ListView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.bumptech.glide.Glide
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -51,12 +59,16 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     private lateinit var qualitySpinner: Spinner
     private lateinit var downloadButton: Button
     private lateinit var statusText: TextView
+    private lateinit var selectAllButton: Button
+    private lateinit var clearSelectionButton: Button
+    private lateinit var batchButton: Button
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val searchProvider: YouTubeSearchProvider = NewPipeSearchProvider()
 
     private var searchJob: Job? = null
     private var lastResults: List<YouTubeSearchResult> = emptyList()
+    private val selectedVideoIds = mutableSetOf<String>()
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -74,6 +86,17 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         qualitySpinner = findViewById(R.id.yt_quality_spinner)
         downloadButton = findViewById(R.id.yt_download_button)
         statusText = findViewById(R.id.yt_status_text)
+        selectAllButton = findViewById(R.id.yt_select_all_button)
+        clearSelectionButton = findViewById(R.id.yt_clear_selection_button)
+        batchButton = findViewById(R.id.yt_batch_button)
+        resultsList.choiceMode = ListView.CHOICE_MODE_NONE
+        resultsList.setOnItemClickListener { _, _, position, _ ->
+            lastResults.getOrNull(position)?.let { toggleSelection(it.videoId) }
+        }
+
+        selectAllButton.setOnClickListener { setAllSelected(true) }
+        clearSelectionButton.setOnClickListener { setAllSelected(false) }
+        batchButton.setOnClickListener { showBatchDialog() }
 
         setupQualitySpinner()
 
@@ -139,6 +162,9 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         downloadButton.isEnabled = false
         qualitySpinner.isEnabled = false
         resultsList.isEnabled = false
+        selectAllButton.isEnabled = false
+        clearSelectionButton.isEnabled = false
+        batchButton.isEnabled = false
     }
 
     private fun setStatus(message: String, announce: Boolean = false) {
@@ -150,26 +176,38 @@ class YouTubeDownloadActivity : AppCompatActivity() {
 
     private fun showError(message: String) {
         lastResults = emptyList()
+        selectedVideoIds.clear()
         resultsList.adapter = null
         setStatus(message, announce = true)
     }
 
-    private fun showResults(results: List<YouTubeSearchResult>, checkedIndex: Int) {
+    private fun showResults(
+        results: List<YouTubeSearchResult>,
+        checkedIndex: Int,
+        selectAll: Boolean = false
+    ) {
         lastResults = results
-        val titles = results.map { result ->
-            val durationSec = (result.durationMs / 1000).coerceAtLeast(0)
-            val artist = result.artist.ifBlank { "YouTube" }
-            "${result.title} — $artist (${durationSec}s)"
-        }
-        resultsList.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_list_item_single_choice,
-            titles
-        )
+        selectedVideoIds.clear()
         if (checkedIndex in results.indices) {
-            resultsList.setItemChecked(checkedIndex, true)
+            selectedVideoIds += results[checkedIndex].videoId
         }
+        if (selectAll) selectedVideoIds += results.map { it.videoId }
+        resultsList.adapter = YouTubeResultAdapter(results)
     }
+
+    private fun setAllSelected(selected: Boolean) {
+        selectedVideoIds.clear()
+        if (selected) selectedVideoIds += lastResults.map { it.videoId }
+        (resultsList.adapter as? YouTubeResultAdapter)?.notifyDataSetChanged()
+    }
+
+    private fun toggleSelection(videoId: String) {
+        if (!selectedVideoIds.add(videoId)) selectedVideoIds.remove(videoId)
+        (resultsList.adapter as? YouTubeResultAdapter)?.notifyDataSetChanged()
+    }
+
+    private fun selectedResults(): List<YouTubeSearchResult> =
+        lastResults.filter { it.videoId in selectedVideoIds }
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
@@ -179,6 +217,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         searchInput.setText(shared)
         when (val input = YouTubeInputParser.parse(shared)) {
             is YouTubeInput.Video -> enqueueVideo(input.videoId, null, null)
+            is YouTubeInput.Playlist -> submitInput(shared)
             is YouTubeInput.InvalidUrl -> setStatus(getString(R.string.yt_error_invalid_url), true)
             is YouTubeInput.Query -> submitInput(shared)
         }
@@ -201,6 +240,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
                 when (val input = YouTubeInputParser.parse(raw)) {
                     is YouTubeInput.InvalidUrl -> showError(getString(R.string.yt_error_invalid_url))
                     is YouTubeInput.Video -> resolveAndShow(input.videoId)
+                    is YouTubeInput.Playlist -> resolvePlaylist(input.playlistId)
                     is YouTubeInput.Query -> runSearch(input.query)
                 }
             } catch (e: CancellationException) {
@@ -236,19 +276,40 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         )
     }
 
+    private suspend fun resolvePlaylist(playlistId: String) {
+        setStatus(getString(R.string.yt_status_resolving), announce = true)
+        val result = searchProvider.resolvePlaylist(YouTubeInputParser.playlistUrl(playlistId))
+        if (result == null || result.items.isEmpty()) {
+            showError(getString(R.string.yt_error_playlist_failed))
+            return
+        }
+        val selectAll = result.items.size <= MAX_BATCH_RESOLUTIONS
+        showResults(result.items, checkedIndex = -1, selectAll = selectAll)
+        setStatus(
+            getString(
+                if (selectAll) R.string.yt_status_playlist_resolved
+                else R.string.yt_status_playlist_large,
+                result.title,
+                result.items.size
+            ),
+            announce = true
+        )
+    }
+
     private fun onDownloadClicked() {
         if (!YouTubeDownloadPrefs.isEnabled(this)) {
             applyDisabledState()
             return
         }
-        val selected = lastResults.getOrNull(resultsList.checkedItemPosition)
-        if (selected != null) {
-            enqueueVideo(selected.videoId, selected.title, selected.artist)
+        val selected = selectedResults()
+        if (selected.isNotEmpty()) {
+            enqueueVideos(selected)
             return
         }
         val raw = searchInput.text?.toString().orEmpty()
         when (val input = YouTubeInputParser.parse(raw)) {
             is YouTubeInput.Video -> enqueueVideo(input.videoId, null, null)
+            is YouTubeInput.Playlist -> submitInput(raw)
             is YouTubeInput.InvalidUrl -> {
                 if (raw.isBlank()) {
                     setStatus(getString(R.string.yt_status_select), announce = true)
@@ -287,6 +348,120 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         setStatus(getString(R.string.yt_status_enqueued, label), announce = true)
     }
 
+    private fun enqueueVideos(videos: List<YouTubeSearchResult>) {
+        if (videos.isEmpty()) {
+            setStatus(getString(R.string.yt_batch_no_videos), announce = true)
+            return
+        }
+        if (!YouTubeDownloadPrefs.isEnabled(this)) {
+            applyDisabledState()
+            return
+        }
+        requestNotificationPermissionIfNeeded()
+        val qualities = AudioQuality.values()
+        val quality = qualities.getOrElse(qualitySpinner.selectedItemPosition) {
+            YouTubeDownloadPrefs.youtubeDownloadQuality
+        }
+        val intent = Intent(this, YouTubeDownloadService::class.java).apply {
+            action = YouTubeDownloadService.ACTION_ENQUEUE
+            putExtra(
+                YouTubeDownloadService.EXTRA_URLS,
+                videos.map { YouTubeInputParser.watchUrl(it.videoId) }.toTypedArray()
+            )
+            putExtra(YouTubeDownloadService.EXTRA_TITLES, videos.map { it.title }.toTypedArray())
+            putExtra(YouTubeDownloadService.EXTRA_ARTISTS, videos.map { it.artist }.toTypedArray())
+            putExtra(
+                YouTubeDownloadService.EXTRA_THUMBNAILS,
+                videos.map { it.thumbnailUrl.orEmpty() }.toTypedArray()
+            )
+            putExtra(YouTubeDownloadService.EXTRA_QUALITY, quality.name)
+        }
+        ContextCompat.startForegroundService(this, intent)
+        setStatus(getString(R.string.yt_status_batch_enqueued, videos.size), announce = true)
+    }
+
+    private fun showBatchDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.yt_batch_hint)
+            minLines = 5
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.yt_batch_dialog_title)
+            .setView(input)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.yt_import_batch) { _, _ ->
+                importBatch(input.text?.toString().orEmpty())
+            }
+            .show()
+    }
+
+    private fun importBatch(raw: String) {
+        val result = YouTubeBatchParser.parse(raw)
+        if (result.items.isEmpty()) {
+            setStatus(getString(R.string.yt_batch_no_videos), announce = true)
+            return
+        }
+        if (result.errors.isNotEmpty()) {
+            setStatus(getString(R.string.yt_batch_errors, result.errors.size), announce = true)
+            return
+        }
+        val queryCount = result.items.count { it.videoId == null }
+        if (queryCount > MAX_BATCH_RESOLUTIONS) {
+            setStatus(
+                getString(R.string.yt_batch_too_many, MAX_BATCH_RESOLUTIONS),
+                announce = true
+            )
+            return
+        }
+        searchJob?.cancel()
+        searchJob = scope.launch {
+            setStatus(getString(R.string.yt_batch_resolving, result.items.size), announce = true)
+            val videos = mutableListOf<YouTubeSearchResult>()
+            var unresolved = 0
+            for (item in result.items) {
+                val directId = item.videoId
+                if (directId != null) {
+                    videos += YouTubeSearchResult(
+                        videoId = directId,
+                        title = item.title ?: directId,
+                        artist = item.artist.orEmpty(),
+                        durationMs = 0,
+                        thumbnailUrl = null,
+                        viewCount = null
+                    )
+                    continue
+                }
+                try {
+                    val match = searchProvider.search(item.query.orEmpty(), 1).firstOrNull()
+                    if (match == null) unresolved++ else videos += match
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    unresolved++
+                }
+            }
+            val uniqueVideos = videos.distinctBy { it.videoId }
+            if (uniqueVideos.isEmpty()) {
+                showError(getString(R.string.yt_batch_no_videos))
+                return@launch
+            }
+            val selectAll = uniqueVideos.size <= MAX_BATCH_RESOLUTIONS
+            showResults(uniqueVideos, checkedIndex = -1, selectAll = selectAll)
+            if (unresolved > 0) {
+                setStatus(
+                    getString(R.string.yt_batch_partial, uniqueVideos.size, unresolved),
+                    announce = true
+                )
+            } else {
+                setStatus(
+                    getString(R.string.yt_status_results, uniqueVideos.size),
+                    announce = true
+                )
+            }
+        }
+    }
+
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val granted = ContextCompat.checkSelfPermission(
@@ -301,7 +476,47 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         }
     }
 
+    private inner class YouTubeResultAdapter(
+        results: List<YouTubeSearchResult>
+    ) : ArrayAdapter<YouTubeSearchResult>(
+        this@YouTubeDownloadActivity,
+        R.layout.item_youtube_result,
+        results
+    ) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val view = convertView
+                ?: LayoutInflater.from(context).inflate(R.layout.item_youtube_result, parent, false)
+            val result = getItem(position) ?: return view
+            val thumbnail = view.findViewById<ImageView>(R.id.yt_thumbnail)
+            val title = view.findViewById<TextView>(R.id.yt_title)
+            val subtitle = view.findViewById<TextView>(R.id.yt_subtitle)
+            val selected = view.findViewById<CheckBox>(R.id.yt_selected)
+            Glide.with(this@YouTubeDownloadActivity)
+                .load(result.thumbnailUrl)
+                .placeholder(R.drawable.default_album_art)
+                .error(R.drawable.default_album_art)
+                .into(thumbnail)
+            title.text = result.title
+            val durationSeconds = (result.durationMs / 1000).coerceAtLeast(0)
+            val artist = result.artist.ifBlank { "YouTube" }
+            subtitle.text = buildString {
+                append(artist)
+                append(" · ")
+                append(durationSeconds)
+                append(" s")
+                result.viewCount?.let { views ->
+                    append(" · ")
+                    append(this@YouTubeDownloadActivity.getString(R.string.yt_result_views, views))
+                }
+            }
+            selected.isChecked = result.videoId in selectedVideoIds
+            return view
+        }
+    }
+
     companion object {
+        private const val MAX_BATCH_RESOLUTIONS = 50
+
         fun start(context: Context) {
             context.startActivity(intent(context))
         }

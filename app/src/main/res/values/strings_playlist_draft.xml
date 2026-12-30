@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="playlist_draft_title">Importar playlist desde texto</string>
+    <string name="playlist_draft_title">Transferir o importar playlist</string>
+    <string name="transfer_plan_a_title">Plan A · APIs y revisión local</string>
+    <string name="transfer_plan_a_summary">Pegá texto, CSV o JSON, analizá, revisá coincidencias y guardá la playlist local. Los conectores remotos requieren configuración y confirmación.</string>
+    <string name="transfer_plan_b_title">Plan B · Herramientas externas</string>
+    <string name="transfer_plan_b_summary">Abrí una herramienta, transferí la playlist allí y pegá después el enlace de YouTube creado en el POC.</string>
+    <string name="transfer_tune_my_music">Tune My Music</string>
+    <string name="transfer_soundiiz">Soundiiz</string>
+    <string name="transfer_open_youtube_poc">Abrir POC de YouTube</string>
+    <string name="transfer_external_error">No se pudo abrir la herramienta externa</string>
+    <string name="transfer_youtube_unavailable">El POC de YouTube no está disponible en esta variante</string>
     <string name="playlist_draft_name_hint">Nombre de la playlist</string>
     <string name="playlist_draft_input_hint">Pegá líneas como «Artista - Canción», CSV con encabezado o JSON</string>
     <string name="playlist_draft_parse">Analizar</string>

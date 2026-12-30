@@ -60,7 +60,8 @@ class YouTubeDownloadService : Service() {
         val url: String,
         val quality: AudioQuality,
         val title: String?,
-        val artist: String?
+        val artist: String?,
+        val thumbnailUrl: String?
     )
 
     private sealed class Outcome {
@@ -70,7 +71,8 @@ class YouTubeDownloadService : Service() {
             val artist: String,
             val album: String?,
             val durationMs: Long,
-            val mimeType: String
+            val mimeType: String,
+            val thumbnailUrl: String?
         ) : Outcome()
 
         data class Failure(val failure: YouTubeFailure) : Outcome()
@@ -122,8 +124,8 @@ class YouTubeDownloadService : Service() {
             return START_NOT_STICKY
         }
 
-        val request = parseRequest(intent)
-        if (request == null) {
+        val requests = parseRequests(intent)
+        if (requests.isEmpty()) {
             startForegroundWithType(
                 buildNotification(getString(R.string.yt_error_invalid_url), 0f).build()
             )
@@ -132,7 +134,7 @@ class YouTubeDownloadService : Service() {
             return START_NOT_STICKY
         }
 
-        synchronized(queueLock) { queue.addLast(request) }
+        synchronized(queueLock) { queue.addAll(requests) }
         // Cada llamada a startForegroundService exige startForeground en pocos segundos.
         val waiting = synchronized(queueLock) { queue.size }
         val text = if (activeRequest != null) {
@@ -259,7 +261,8 @@ class YouTubeDownloadService : Service() {
                 outcome.artist,
                 outcome.album,
                 null,
-                null
+                null,
+                thumbnailUrl = outcome.thumbnailUrl
             )
         } catch (e: CancellationException) {
             throw e
@@ -344,6 +347,8 @@ class YouTubeDownloadService : Service() {
             ?: request.title?.takeIf { it.isNotBlank() }
             ?: getString(R.string.yt_unknown_title)
         val artist = info.uploaderName?.takeIf { it.isNotBlank() } ?: request.artist.orEmpty()
+        val thumbnailUrl = info.thumbnails.firstOrNull()?.url
+            ?.takeIf { it.isNotBlank() } ?: request.thumbnailUrl
         val durationMs = info.duration
 
         // Preferimos streams progresivos (descarga directa de archivo).
@@ -436,7 +441,8 @@ class YouTubeDownloadService : Service() {
                 artist = artist,
                 album = null,
                 durationMs = durationMs,
-                mimeType = YouTubeFileNames.mimeTypeForSuffix(suffix)
+                mimeType = YouTubeFileNames.mimeTypeForSuffix(suffix),
+                thumbnailUrl = thumbnailUrl
             )
         } catch (e: CancellationException) {
             part.delete()
@@ -475,17 +481,36 @@ class YouTubeDownloadService : Service() {
         }
     }
 
-    private fun parseRequest(intent: Intent?): DownloadRequest? {
-        val url = intent?.getStringExtra(EXTRA_URL)?.trim().orEmpty()
-        if (url.isBlank() || YouTubeInputParser.extractVideoId(url) == null) return null
+    private fun parseRequests(intent: Intent?): List<DownloadRequest> {
         val qualityName = intent?.getStringExtra(EXTRA_QUALITY) ?: AudioQuality.MEDIUM.name
         val quality = AudioQuality.values().firstOrNull { it.name == qualityName }
             ?: AudioQuality.MEDIUM
-        return DownloadRequest(
-            url = url,
-            quality = quality,
-            title = intent?.getStringExtra(EXTRA_TITLE),
-            artist = intent?.getStringExtra(EXTRA_ARTIST)
+        val urls = intent?.getStringArrayExtra(EXTRA_URLS).orEmpty()
+        if (urls.isNotEmpty()) {
+            val titles = intent?.getStringArrayExtra(EXTRA_TITLES).orEmpty()
+            val artists = intent?.getStringArrayExtra(EXTRA_ARTISTS).orEmpty()
+            val thumbnails = intent?.getStringArrayExtra(EXTRA_THUMBNAILS).orEmpty()
+            return urls.mapIndexedNotNull { index, rawUrl ->
+                val videoId = YouTubeInputParser.extractVideoId(rawUrl) ?: return@mapIndexedNotNull null
+                DownloadRequest(
+                    url = YouTubeInputParser.watchUrl(videoId),
+                    quality = quality,
+                    title = titles.getOrNull(index),
+                    artist = artists.getOrNull(index),
+                    thumbnailUrl = thumbnails.getOrNull(index)?.takeIf { it.isNotBlank() }
+                )
+            }
+        }
+        val url = intent?.getStringExtra(EXTRA_URL)?.trim().orEmpty()
+        val videoId = YouTubeInputParser.extractVideoId(url) ?: return emptyList()
+        return listOf(
+            DownloadRequest(
+                url = YouTubeInputParser.watchUrl(videoId),
+                quality = quality,
+                title = intent?.getStringExtra(EXTRA_TITLE),
+                artist = intent?.getStringExtra(EXTRA_ARTIST),
+                thumbnailUrl = intent?.getStringExtra(EXTRA_THUMBNAIL)
+            )
         )
     }
 
@@ -592,8 +617,13 @@ class YouTubeDownloadService : Service() {
         const val ACTION_ENQUEUE = "code.name.monkey.retromusic.youtube.action.ENQUEUE"
         const val ACTION_CANCEL = "code.name.monkey.retromusic.youtube.action.CANCEL"
         const val EXTRA_URL = "url"
+        const val EXTRA_URLS = "urls"
         const val EXTRA_QUALITY = "quality"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_TITLES = "titles"
         const val EXTRA_ARTIST = "artist"
+        const val EXTRA_ARTISTS = "artists"
+        const val EXTRA_THUMBNAIL = "thumbnail"
+        const val EXTRA_THUMBNAILS = "thumbnails"
     }
 }

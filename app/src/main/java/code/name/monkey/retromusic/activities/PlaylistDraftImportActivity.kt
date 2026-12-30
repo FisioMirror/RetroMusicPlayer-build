@@ -1,7 +1,11 @@
 package code.name.monkey.retromusic.activities
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
@@ -13,6 +17,7 @@ import code.name.monkey.retromusic.adapter.playlist.PlaylistDraftTrackAdapter
 import code.name.monkey.retromusic.databinding.ActivityPlaylistDraftImportBinding
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
+import code.name.monkey.retromusic.extensions.launchYouTubeDownload
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.Repository
@@ -65,6 +70,17 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
         binding.btnMatch.setOnClickListener { matchDraft() }
         binding.btnAddTrack.setOnClickListener { showAddTrackDialog() }
         binding.btnConfirm.setOnClickListener { confirmImport() }
+        findViewById<Button>(R.id.btnTransferTuneMyMusic).setOnClickListener {
+            openExternal(TUNE_MY_MUSIC_URL)
+        }
+        findViewById<Button>(R.id.btnTransferSoundiiz).setOnClickListener {
+            openExternal(SOUNDIIZ_URL)
+        }
+        findViewById<Button>(R.id.btnTransferYouTubePoc).setOnClickListener {
+            if (!launchYouTubeDownload()) {
+                showToast(R.string.transfer_youtube_unavailable)
+            }
+        }
         updateView()
     }
 
@@ -289,6 +305,14 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun openExternal(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            showToast(R.string.transfer_external_error)
+        }
+    }
+
     private fun savePlaylist(name: String, selected: List<PlaylistDraftTrack>) {
         lifecycleScope.launch {
             try {
@@ -323,5 +347,10 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                 showToast(R.string.playlist_draft_write_error)
             }
         }
+    }
+
+    private companion object {
+        const val TUNE_MY_MUSIC_URL = "https://www.tunemymusic.com/"
+        const val SOUNDIIZ_URL = "https://soundiiz.com/"
     }
 }
