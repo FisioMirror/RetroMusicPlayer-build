@@ -77,7 +77,8 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
             openExternal(SOUNDIIZ_URL)
         }
         findViewById<Button>(R.id.btnTransferYouTubePoc).setOnClickListener {
-            if (!launchYouTubeDownload()) {
+            val source = binding.playlistInput.text?.toString().orEmpty().trim()
+            if (!launchYouTubeDownload(source)) {
                 showToast(R.string.transfer_youtube_unavailable)
             }
         }

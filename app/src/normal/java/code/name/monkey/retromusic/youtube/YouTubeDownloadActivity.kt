@@ -216,16 +216,28 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         lastResults.filter { it.videoId in selectedVideoIds }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        if (intent?.action != Intent.ACTION_SEND) return
-        if (intent.type?.startsWith("text/") != true) return
-        val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        val isShare = intent?.action == Intent.ACTION_SEND
+        val shared = when {
+            isShare && intent.type?.startsWith("text/") == true ->
+                intent.getStringExtra(Intent.EXTRA_TEXT)
+            !isShare -> intent?.getStringExtra(EXTRA_SOURCE_TEXT)
+            else -> null
+        }?.trim().orEmpty()
         if (shared.isEmpty()) return
         searchInput.setText(shared)
         when (val input = YouTubeInputParser.parse(shared)) {
-            is YouTubeInput.Video -> enqueueVideo(input.videoId, null, null)
+            is YouTubeInput.Video -> if (isShare) {
+                enqueueVideo(input.videoId, null, null)
+            } else {
+                setStatus(getString(R.string.yt_status_input_loaded), true)
+            }
             is YouTubeInput.Playlist -> submitInput(shared)
             is YouTubeInput.InvalidUrl -> setStatus(getString(R.string.yt_error_invalid_url), true)
-            is YouTubeInput.Query -> submitInput(shared)
+            is YouTubeInput.Query -> if (isShare) {
+                submitInput(shared)
+            } else {
+                setStatus(getString(R.string.yt_status_input_loaded), true)
+            }
         }
     }
 
@@ -521,6 +533,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_SOURCE_TEXT = "code.name.monkey.retromusic.youtube.extra.SOURCE_TEXT"
         private const val MAX_BATCH_RESOLUTIONS = 50
 
         fun start(context: Context) {

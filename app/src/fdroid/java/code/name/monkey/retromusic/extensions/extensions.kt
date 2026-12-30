@@ -18,4 +18,4 @@ fun Context.installSplitCompat() {}
 fun Context.isYouTubeDownloadAvailable(): Boolean = false
 
 /** No-op: la descarga de YouTube no existe en `fdroid`. */
-fun Context.launchYouTubeDownload(): Boolean = false
+fun Context.launchYouTubeDownload(source: String? = null): Boolean = false

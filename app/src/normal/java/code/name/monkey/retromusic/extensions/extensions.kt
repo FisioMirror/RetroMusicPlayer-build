@@ -60,7 +60,11 @@ fun Context.installSplitCompat() {
 fun Context.isYouTubeDownloadAvailable(): Boolean = true
 
 /** Abre la pantalla de descarga de YouTube (sólo existe en `normal`). */
-fun Context.launchYouTubeDownload(): Boolean {
-    startActivity(Intent(this, YouTubeDownloadActivity::class.java))
+fun Context.launchYouTubeDownload(source: String? = null): Boolean {
+    val intent = Intent(this, YouTubeDownloadActivity::class.java)
+    if (!source.isNullOrBlank()) {
+        intent.putExtra(YouTubeDownloadActivity.EXTRA_SOURCE_TEXT, source)
+    }
+    startActivity(intent)
     return true
 }

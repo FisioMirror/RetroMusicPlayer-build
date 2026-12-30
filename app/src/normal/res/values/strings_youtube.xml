@@ -44,6 +44,7 @@
     <string name="yt_status_processing">Procesando metadatos…</string>
     <string name="yt_status_retrying">Reintentando (%1$d de %2$d)…</string>
     <string name="yt_status_select">Seleccioná una canción de la lista</string>
+    <string name="yt_status_input_loaded">Entrada cargada. Revisala y tocá Buscar para continuar.</string>
     <string name="yt_unknown_title">Video de YouTube</string>
 
     <!-- Notificación del servicio de primer plano -->
