@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026, HEAD `e0f0ad5`):** `testNormalDebugUnitTest` pasa con **1.153 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.081 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` y `lintFdroidDebug` también terminan con `BUILD SUCCESSFUL`: **0 errores** en ambas; conservan **2.614 y 2.509 warnings**, respectivamente.
+- **Verificación local actual (30-dic-2026, código `e0f0ad5`):** `testNormalDebugUnitTest` pasa con **1.153 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.081 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` y `lintFdroidDebug` también terminan con `BUILD SUCCESSFUL`: **0 errores** en ambas; conservan **2.614 y 2.509 warnings**, respectivamente.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -93,7 +93,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | `58bdc1a` | Restauración de `VaultSong` desde `Parcel` conservando tipo y campos heredados. | `VaultSongPresentationTest` y compilación fdroid. |
 | `e0f0ad5` | Eliminación de dominios de backup inválidos y corrección del formato `%3$d` de la cápsula. | Lint de ambas variantes y suites/APK completos. |
 
-La verificación completa en HEAD `e0f0ad5` quedó en **1.153 pruebas normal / 1.081 fdroid**, ambas sin fallos, `assembleNormalDebug` + `assembleFdroidDebug` con `BUILD SUCCESSFUL` y lint con **0 errores** en ambas variantes.
+La verificación completa sobre el código `e0f0ad5` quedó en **1.153 pruebas normal / 1.081 fdroid**, ambas sin fallos, `assembleNormalDebug` + `assembleFdroidDebug` con `BUILD SUCCESSFUL` y lint con **0 errores** en ambas variantes.
 
 ### B. P0 — validaciones obligatorias en dispositivo
 
