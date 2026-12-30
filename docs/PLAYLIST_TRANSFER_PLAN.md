@@ -89,8 +89,8 @@ Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas
 
 ## Verificación local de esta tanda
 
-- `testNormalDebugUnitTest` (código `e0f0ad5`): 1.153 pruebas, 0 fallos, 0 errores, 0 skipped.
-- `testFdroidDebugUnitTest` (código `e0f0ad5`): 1.081 pruebas, 0 fallos, 0 errores, 0 skipped.
+- `testNormalDebugUnitTest` (código `b539504`): 1.160 pruebas, 0 fallos, 0 errores, 0 skipped.
+- `testFdroidDebugUnitTest` (código `b539504`): 1.088 pruebas, 0 fallos, 0 errores, 0 skipped.
 - `assembleNormalDebug` y `assembleFdroidDebug`: `BUILD SUCCESSFUL`.
 - `lintNormalDebug` y `lintFdroidDebug`: `BUILD SUCCESSFUL`, 0 errores; conservan 2.614 y 2.509 warnings, respectivamente.
 - Falta validación en dispositivo y CI; no hay ADB conectado ni un dispatch de Actions disponible en esta sesión.
