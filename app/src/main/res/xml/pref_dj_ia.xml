@@ -91,6 +91,14 @@
         app:icon="@drawable/ic_save" />
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:id="@+id/audio_ai_validate"
+        android:key="audio_ai_validate"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/audio_ai_validate_summary"
+        android:title="@string/audio_ai_validate"
+        app:icon="@drawable/ic_check_circle" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
         android:id="@+id/audio_ai_remove"
         android:key="audio_ai_remove"
         android:layout="@layout/list_item_view"

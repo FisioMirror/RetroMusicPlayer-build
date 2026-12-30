@@ -240,6 +240,12 @@ class AudioModelDownloader(private val context: Context) {
             file.exists() && file.length() > 0L && hasValidHeader(file)
         }
 
+    suspend fun validateInstalled(): AudioModelValidationResult = withContext(Dispatchers.IO) {
+        val file = File(context.filesDir, MODEL_FILE_NAME)
+        if (!file.isFile) return@withContext AudioModelValidationResult(AudioModelValidationIssue.MISSING)
+        AudioModelArtifactValidator.validate(file, EXPECTED_SIZE, EXPECTED_SHA256)
+    }
+
     /** true si hay un modelo válido instalado (AudioTagService podrá clasificar). */
     fun isAvailable(): Boolean = installed() != null
 
@@ -331,7 +337,7 @@ class AudioModelDownloader(private val context: Context) {
          * la fuente que usa Google para verificar este mismo archivo. Re-verificado localmente
          * contra el archivo descargado del bucket de Google el 21-12-2026: coincide.
          */
-        private const val EXPECTED_SHA256 =
+        internal const val EXPECTED_SHA256 =
             "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf"
 
         private const val BUFFER_BYTES = 64 * 1024

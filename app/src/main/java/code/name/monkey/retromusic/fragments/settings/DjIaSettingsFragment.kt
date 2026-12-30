@@ -60,6 +60,7 @@ import code.name.monkey.retromusic.service.djia.exportCapsuleToUri
 import code.name.monkey.retromusic.service.djia.importCapsuleFromUri
 import code.name.monkey.retromusic.service.djia.mergeLastPattern
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.service.identify.AudioModelValidationIssue
 import code.name.monkey.retromusic.service.scene.PlaybackCaptureService
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tasks.TaskHandle
@@ -465,7 +466,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private fun setupAudioAi() {
         val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         findPreference<PreferenceCategory>(KEY_CATEGORY_AUDIO_AI)?.isVisible = supported
-        for (key in listOf(KEY_AUDIO_STATUS, KEY_AUDIO_DOWNLOAD, KEY_AUDIO_REMOVE)) {
+        for (key in listOf(KEY_AUDIO_STATUS, KEY_AUDIO_DOWNLOAD, KEY_AUDIO_VALIDATE, KEY_AUDIO_REMOVE)) {
             findPreference<Preference>(key)?.isVisible = supported
         }
 
@@ -474,6 +475,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         updateAudioAiStatus()
         findPreference<Preference>(KEY_AUDIO_DOWNLOAD)?.setOnPreferenceClickListener {
             if (!audioModelDownloader.isDownloading) startAudioAiDownload()
+            true
+        }
+        findPreference<Preference>(KEY_AUDIO_VALIDATE)?.setOnPreferenceClickListener {
+            validateAudioModel()
             true
         }
         findPreference<Preference>(KEY_AUDIO_REMOVE)?.setOnPreferenceClickListener {
@@ -725,6 +730,29 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             getString(R.string.audio_ai_installed, installed.length() / MB)
         } else {
             getString(R.string.audio_ai_not_installed)
+        }
+    }
+
+    private fun validateAudioModel() {
+        if (!isAdded) return
+        showToast(R.string.audio_ai_validating, Toast.LENGTH_SHORT)
+        workScope.launch {
+            try {
+                val result = audioModelDownloader.validateInstalled()
+                if (!isAdded) return@launch
+                val message = when (result.issue) {
+                    AudioModelValidationIssue.NONE -> R.string.audio_ai_valid
+                    AudioModelValidationIssue.MISSING -> R.string.audio_ai_invalid_missing
+                    AudioModelValidationIssue.SIZE_MISMATCH -> R.string.audio_ai_invalid_size
+                    AudioModelValidationIssue.INVALID_HEADER -> R.string.audio_ai_invalid_header
+                    AudioModelValidationIssue.CHECKSUM_MISMATCH -> R.string.audio_ai_invalid_checksum
+                }
+                showToast(message, Toast.LENGTH_LONG)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isAdded) showToast(R.string.audio_ai_validation_error, Toast.LENGTH_LONG)
+            }
         }
     }
 
@@ -1126,6 +1154,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_CATEGORY_AUDIO_AI = "audio_ai_category"
         const val KEY_AUDIO_STATUS = "audio_ai_status"
         const val KEY_AUDIO_DOWNLOAD = "audio_ai_download"
+        const val KEY_AUDIO_VALIDATE = "audio_ai_validate"
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
         const val KEY_LIBRARY_HEALTH_OPEN = "library_health_open"
         const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
