@@ -312,8 +312,7 @@ class DuplicateScanActivity : AppCompatActivity() {
             .setMessage(
                 getString(
                     R.string.duplicate_remove_confirm_message,
-                    nonRepresentative.size,
-                    group.representative.song.title
+                    nonRepresentative.size
                 )
             )
             .setPositiveButton(R.string.duplicate_remove_confirm) { _, _ ->
