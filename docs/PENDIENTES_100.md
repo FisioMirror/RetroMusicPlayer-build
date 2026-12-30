@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.125 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.056 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
+- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.133 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.064 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -53,6 +53,18 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | DJ-META-AI | Se verificó en el catálogo oficial de NVIDIA que `nvidia/nemotron-3.5-bolt-e4b` y `qwen/qwen4-35b-a3b` existen y usan `https://integrate.api.nvidia.com/v1/chat/completions`. No se cambió el modelo configurado. | Probar latencia y respuestas con una API key válida; los `SocketTimeoutException` siguen siendo un bloqueo de red/configuración, no una razón para cambiar modelos a ciegas. |
 | N2/N4 | Se revisó el camino de publicación de YouTube: la política existente exige indexación en Android 10+ sin carpeta propia y conserva el original en carpetas personalizadas/legacy. Sus pruebas de política están incluidas en la suite normal. | Descargar audio real y simular una publicación fallida en dispositivo para confirmar archivo final, biblioteca y notificación. |
 
+### A4. Asistente DJ, tareas transversales, Replay y transiciones — 30-dic-2026
+
+| ID | Cambio implementado | Verificación que todavía falta |
+|----|---------------------|--------------------------------|
+| DJ-ASSISTANT | Nueva pantalla accesible desde Sesiones DJ: chat texto/voz con contexto local, historial persistente acotado, comentarios entre tracks con borrado individual/total, estadísticas locales sin baúl, estado/actividad y cambios de género/artista con confirmación. `DjConversationStore` rechaza IDs del baúl y no guarda rutas. | Probar voz, comentarios, edición de tags reales, historial y guards del baúl en dispositivo. |
+| DJ-PROMPT | Playlists desde prompts usando `DjFreeTextParser`, biblioteca/Room, features y `DjIaEngine`; generación en `TaskCenter`, cancelación, notificación y confirmación antes de insertar en Room. | Generar una playlist real, cancelar durante la generación y comprobar el resultado persistido. |
+| TASK-DJ-REC | `TaskKind.DJ` y `TaskKind.RECOMMENDATION`, notificaciones genéricas y resultados `TASK_COMPLETED/FAILED/CANCELLED` en el historial de actividad. Las recomendaciones online usan el mismo patrón; YouTube conserva sus notificaciones propias. | Validar permisos de notificación, cancelación y reapertura del TaskCenter en dispositivo. |
+| UI-ASSISTANT | Tarjetas Material para mensajes, recomendaciones y resultados YouTube, con portadas/miniaturas y fallback. | Revisión visual y TalkBack en dispositivo. |
+| UI-REPLAY | `WrappedReplayActivity` con tarjetas secuenciales de resumen, artistas, canciones, géneros/emociones y comparación, usando el mismo `StatsViewModel` y `includeVault`. | Navegación, compartir y privacidad pública/privada en dispositivo. |
+| DJ-TRANSITIONS | `AlbumTransitionDetector` distingue álbum continuo, opening, ending (cuando se conoce la cantidad de tracks) y mixes especiales; se conectó a la protección del crossfade. Las pruebas de silencio, marcas y crossfade existentes siguen vigentes. | Validar transiciones reales entre álbumes y tracks con/sin tags de track number. |
+| N19/N20-GUIDE | Guía dentro del POC para Plan A/Plan B, con enlaces manuales a Tune My Music y Soundiiz y reingreso al descargador. No automatiza los sitios externos. | Probar los intents externos y el flujo manual completo. |
+
 ### B. P0 — validaciones obligatorias en dispositivo
 
 1. **Identificación y duplicados:** canción real sin metadatos, proveedor AudD o AcoustID, resultado por huella y escaneo de duplicados con huellas crudas.
@@ -65,24 +77,24 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 ### C. P1 — pendientes de código o decisiones confirmadas
 
-- **Escaneos en segundo plano y notificaciones:** los escaneos de duplicados y salud ya tienen tarea central, cancelación y avisos; faltan validación en dispositivo y extender el patrón a otros procesos largos. YouTube ya tiene su propio aviso final.
+- **Escaneos en segundo plano y notificaciones:** duplicados, salud, playlists DJ y recomendaciones online ya usan `TaskCenter` con cancelación, avisos y resultado en el historial de actividad. YouTube conserva sus notificaciones propias. Falta validación en dispositivo de permisos, cancelación y reapertura.
 - **Privacidad del baúl:** la importación al baúl usa movimiento verificado con SHA-256 y informa si el original no pudo borrarse. La sesión desbloqueada nunca exporta archivos; la interfaz “modo espejo” fue descartada por el usuario.
 - **Traducción offline de letras:** ya existe el motor GGUF local y la elección entre offline/cloud; falta validar inferencia real, pack instalado y conservación de timestamps en dispositivo.
 - **DJ: orden y shuffle:** el cambio de orden ya está implementado; falta prueba en dispositivo de la pista inicial y el orden aleatorio.
-- **Transiciones de audio:** ya existen el detector de silencio, los marcadores intro/outro, el crossfade adaptativo y `CrossFadePlayer`; falta validar en dispositivo la detección de ending/opening entre álbumes y las transiciones especiales, sin reimplementar el motor existente.
+- **Transiciones de audio:** el detector de silencio, marcadores intro/outro, crossfade adaptativo y `AlbumTransitionDetector` están implementados y tienen pruebas puras. Falta validar en dispositivo ending/opening entre álbumes y transiciones especiales; no se reimplementó el motor base.
 - **Accesibilidad integral:** falta auditoría visual/TalkBack completa, alternativas para gestos ocultos y revisión de targets; el arreglo del toolbar no cierra ese punto.
 - **Scrobbling C12:** el switch y el permiso de Notification Listener deben verificarse en el dispositivo; no se asume un cambio de código sin reproducirlo.
 
 ### D. Features grandes que requieren plan y aprobación
 
-- **DJ integrado tipo Spotify:** chat por voz/texto, comentarios entre tracks, cambio de género/estado/artista/actividad, consulta de historial, playlists prompt y control de comentarios. La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). La implementación offline debe usar la biblioteca, las estadísticas locales y `LlmEngine`, no enviar el baúl a la nube.
-- **Notificaciones y procesos transversales:** escaneos, descargas, recomendaciones y tareas DJ con progreso y resultado persistente.
+- **DJ integrado tipo Spotify:** la base offline ya está cableada en `DjAssistantActivity` (chat texto/voz, comentarios e historial, cambios revisables, playlists prompt y estadísticas locales). La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). Falta validación en dispositivo y de inferencia GGUF real; el baúl no se envía a la nube.
+- **Notificaciones y procesos transversales:** escaneos, recomendaciones online y tareas DJ ya comparten `TaskCenter`, progreso/cancelación, notificaciones y resultado persistente en actividad. YouTube ya tiene las suyas; falta validación en dispositivo.
 - **Baúl modo espejo:** ⛔ descartado por decisión del usuario; se mantiene el baúl original con desbloqueo por sesiones y controles de presentación.
-- **Investigación de audio:** modelos locales de reconocimiento musical y detección de transiciones, sin prometer resultados antes de una prueba técnica.
+- **Investigación de audio:** la detección de transiciones ya tiene implementación y tests puros. Nuevos modelos locales de reconocimiento y la inferencia GGUF real siguen requiriendo validación técnica en dispositivo; no se afirman resultados no medidos.
 
 ### E. Bloqueos externos y configuración
 
-- **Spotify:** registrar exactamente `retromusic://oauth/callback` en la aplicación de Spotify Developer y configurando `RETRO_SPOTIFY_CLIENT_ID` como variable de Actions. El error `redirect_uri: Not matching configuration` es de configuración, no justifica exponer credenciales en el código.
+- **Spotify:** registrar exactamente `retromusic://oauth/callback` en la aplicación de Spotify Developer y configurando `RETRO_SPOTIFY_CLIENT_ID` como variable de Actions. La documentación oficial de [scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) muestra scopes de playlists para el Web API y reserva el requisito Premium para `streaming` del Web Playback SDK; el error `redirect_uri: Not matching configuration` es de configuración, no justifica exponer credenciales ni afirmar que falta Premium.
 - **NVIDIA:** los identificadores actuales están confirmados en el catálogo oficial, pero hacen falta una API key válida y vigente y una prueba de latencia; cambiar de modelo no reemplaza esa validación.
 - **YouTube:** NewPipe no necesita API key. La extracción real, PoToken/anti-bot y la disponibilidad de streams siguen siendo externos; no se hacen bypass ni se usan cookies no autorizadas.
 - **Piper:** el AAR y los assets ya están incluidos; lo que falta es validación en dispositivo, no descargar otro binario.
