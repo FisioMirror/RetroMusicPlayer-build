@@ -22,13 +22,12 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import java.util.concurrent.Executors
 
 class PiperTtsManager(
@@ -36,6 +35,13 @@ class PiperTtsManager(
     private val fallback: TtsEngine
 ) : TtsEngine {
     private val modelDir = File(context.filesDir, "piper")
+    private val assetCopier = PiperAssetCopier(
+        object : PiperAssetProvider {
+            override fun list(path: String): Array<String>? = context.assets.list(path)
+            override fun open(path: String) = context.assets.open(path)
+        },
+        modelDir
+    )
     private val executor = Executors.newSingleThreadExecutor()
     private val lock = Any()
     private var nativeTts: OfflineTts? = null
@@ -63,18 +69,23 @@ class PiperTtsManager(
             if (closed) return
             ++generation
         }
-        executor.execute {
-            val native = ensureNativeEngine()
-            if (native != null) {
-                try {
-                    val audio = native.generate(text = text, sid = 0, speed = 1.0f)
-                    if (isCurrent(request)) playPcmAudio(audio.samples, audio.sampleRate, request)
-                } catch (_: Throwable) {
-                    if (isCurrent(request)) fallback.speak(text)
+        try {
+            executor.execute {
+                val native = ensureNativeEngine()
+                if (native != null) {
+                    try {
+                        val audio = native.generate(text = text, sid = 0, speed = 1.0f)
+                        if (isCurrent(request)) playPcmAudio(audio.samples, audio.sampleRate, request)
+                    } catch (_: Throwable) {
+                        invalidateNativeEngine(native)
+                        if (isCurrent(request)) fallback.speak(text)
+                    }
+                } else if (isCurrent(request)) {
+                    fallback.speak(text)
                 }
-            } else if (isCurrent(request)) {
-                fallback.speak(text)
             }
+        } catch (e: Exception) {
+            if (isCurrent(request)) fallback.speak(text)
         }
     }
 
@@ -84,34 +95,51 @@ class PiperTtsManager(
             audioTrack.also { audioTrack = null }
         }
         releaseTrack(track)
-        fallback.stop()
+        runCatching { fallback.stop() }
     }
 
     override fun shutdown() {
-        val track = synchronized(lock) {
+        val (track, engine) = synchronized(lock) {
             if (closed) return
             closed = true
             ++generation
-            nativeTts?.release()
+            val currentEngine = nativeTts
             nativeTts = null
-            audioTrack.also { audioTrack = null }
+            val currentTrack = audioTrack.also { audioTrack = null }
+            currentTrack to currentEngine
         }
+        runCatching { engine?.release() }
         releaseTrack(track)
         executor.shutdownNow()
-        fallback.stop()
+        runCatching { fallback.stop() }
     }
 
     private fun ensureNativeEngine(): OfflineTts? {
         if (closed) return null
+        synchronized(lock) { nativeTts?.let { return it } }
         if (!assetsCopied) {
             try {
-                copyRequiredAssets()
+                assetCopier.copyRequiredAssets()
                 assetsCopied = true
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                assetsCopied = false
+                Log.w(TAG, "Piper: no se pudieron copiar los assets (${e.javaClass.simpleName})")
                 return null
             }
         }
         return getNativeEngine()
+    }
+
+    private fun invalidateNativeEngine(engine: OfflineTts) {
+        val released = synchronized(lock) {
+            if (nativeTts === engine) {
+                nativeTts = null
+                true
+            } else {
+                false
+            }
+        }
+        if (released) runCatching { engine.release() }
     }
 
     private fun getNativeEngine(): OfflineTts? = synchronized(lock) {
@@ -122,6 +150,7 @@ class PiperTtsManager(
             val tokens = File(modelDir, "tokens.txt")
             val dataDir = File(modelDir, "espeak-ng-data")
             if (!model.isFile || !tokens.isFile || !dataDir.isDirectory) {
+                assetsCopied = false
                 return@synchronized null
             }
             val vits = OfflineTtsVitsModelConfig(
@@ -136,7 +165,8 @@ class PiperTtsManager(
             )
             val config = OfflineTtsConfig(model = modelConfig)
             OfflineTts(null, config).also { nativeTts = it }
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w(TAG, "Piper: no se pudo inicializar el motor nativo (${e.javaClass.simpleName})")
             null
         }
     }
@@ -206,61 +236,11 @@ class PiperTtsManager(
         synchronized(lock) {
             if (audioTrack === track) audioTrack = null
         }
-        try {
-            track.stop()
-        } catch (_: Throwable) {
-        }
-        track.release()
+        runCatching { track.stop() }
+        runCatching { track.release() }
     }
 
-    private fun copyRequiredAssets() {
-        copyAssetFile("piper/es_ES-davefx-medium.onnx", File(modelDir, "es_ES-davefx-medium.onnx"))
-        copyAssetFile(
-            "piper/es_ES-davefx-medium.onnx.json",
-            File(modelDir, "es_ES-davefx-medium.onnx.json")
-        )
-        copyAssetFile("piper/tokens.txt", File(modelDir, "tokens.txt"))
-        copyAssetDirectory("piper/espeak-ng-data", File(modelDir, "espeak-ng-data"))
-    }
-
-    private fun copyAssetDirectory(assetPath: String, destination: File) {
-        if (!destination.isDirectory && !destination.mkdirs()) {
-            throw IOException("No se pudo crear el directorio de Piper")
-        }
-        val children = context.assets.list(assetPath)
-            ?: throw IOException("No se pudo leer el asset de Piper: $assetPath")
-        if (children.isEmpty()) {
-            throw IOException("El asset de Piper está vacío: $assetPath")
-        }
-        for (name in children) {
-            val childAsset = "$assetPath/$name"
-            val childDestination = File(destination, name)
-            val grandchildren = context.assets.list(childAsset)
-            if (!grandchildren.isNullOrEmpty()) {
-                copyAssetDirectory(childAsset, childDestination)
-            } else {
-                copyAssetFile(childAsset, childDestination)
-            }
-        }
-    }
-
-    private fun copyAssetFile(assetPath: String, destination: File) {
-        if (destination.isFile && destination.length() > 0L) return
-        val temporary = File(destination.path + ".part")
-        try {
-            destination.parentFile?.mkdirs()
-            context.assets.open(assetPath).use { input ->
-                FileOutputStream(temporary).use { output -> input.copyTo(output) }
-            }
-            if (destination.exists() && !destination.delete()) {
-                throw IOException("No se pudo reemplazar el archivo de Piper")
-            }
-            if (!temporary.renameTo(destination)) {
-                throw IOException("No se pudo instalar el archivo de Piper")
-            }
-        } catch (e: Exception) {
-            temporary.delete()
-            throw e
-        }
+    private companion object {
+        const val TAG = "PiperTtsManager"
     }
 }
