@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026, HEAD `ecc4f5f`):** `testNormalDebugUnitTest` pasa con **1.152 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.080 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores y 2.613 warnings** y `lintFdroidDebug` **22 errores y 2.508 warnings** históricos; el primero sigue en `AmbientSceneDetector.kt:195` (`MissingPermission`) y no se marcó como resuelto.
+- **Verificación local actual (30-dic-2026, HEAD `e0f0ad5`):** `testNormalDebugUnitTest` pasa con **1.153 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.081 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` y `lintFdroidDebug` también terminan con `BUILD SUCCESSFUL`: **0 errores** en ambas; conservan **2.614 y 2.509 warnings**, respectivamente.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -85,8 +85,15 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | `d9108cd` | Restauración de las etiquetas persistidas del DJ al iniciar la aplicación, sin repetir la lectura en la activity. | Compilación de ambas variantes. |
 | `044082a` | Validación de existencia, tamaño, cabecera y SHA-256 del YAMNet instalado. | `AudioModelArtifactValidatorTest` y compilación fdroid. |
 | `ecc4f5f` | Campo Plan B para pegar el enlace convertido y transferirlo al POC para revisión. | `PlaylistTransferGuideActivityTest`, `YouTubeDownloadActivityIntentTest` y suites completas. |
+| `0ddcaa0` | Documentación de checkpoints, Plan B y validación de modelos. | Sin cambios de código. |
+| `be93e05` | Exigencia de `RECORD_AUDIO` para captura de escena y playback capture. | `SceneVolumePolicyTest` y compilación fdroid. |
+| `280d948` | Navegación por `OnBackPressedDispatcher` en la revisión de artistas. | Compilación de ambas variantes. |
+| `876364a` | Compatibilidad de `AudioRecord` y `MediaFormat` con Android antiguo. | `AudioTagFeatureParserTest`, `SceneVolumePolicyTest` y compilación de ambas variantes. |
+| `1eae92d` | Compatibilidad de SAF legacy, codificación UTF-8 y destrucción de procesos. | `TagBackupTest` y compilación de ambas variantes. |
+| `58bdc1a` | Restauración de `VaultSong` desde `Parcel` conservando tipo y campos heredados. | `VaultSongPresentationTest` y compilación fdroid. |
+| `e0f0ad5` | Eliminación de dominios de backup inválidos y corrección del formato `%3$d` de la cápsula. | Lint de ambas variantes y suites/APK completos. |
 
-La verificación completa posterior a estos checkpoints quedó en **1.152 pruebas normal / 1.080 fdroid**, ambas sin fallos, y `assembleNormalDebug` + `assembleFdroidDebug` con `BUILD SUCCESSFUL`.
+La verificación completa en HEAD `e0f0ad5` quedó en **1.153 pruebas normal / 1.081 fdroid**, ambas sin fallos, `assembleNormalDebug` + `assembleFdroidDebug` con `BUILD SUCCESSFUL` y lint con **0 errores** en ambas variantes.
 
 ### B. P0 — validaciones obligatorias en dispositivo
 
@@ -117,7 +124,7 @@ La verificación completa posterior a estos checkpoints quedó en **1.152 prueba
 
 ### E. Bloqueos externos y configuración
 
-- **Spotify:** registrar exactamente `retromusic://oauth/callback` en la aplicación de Spotify Developer y configurando `RETRO_SPOTIFY_CLIENT_ID` como variable de Actions. La documentación oficial de [scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) muestra scopes de playlists para el Web API y reserva el requisito Premium para `streaming` del Web Playback SDK; el error `redirect_uri: Not matching configuration` es de configuración, no justifica exponer credenciales ni afirmar que falta Premium.
+- **Spotify:** el OAuth básico con PKCE quedó validado por el usuario con el redirect `retromusic://oauth/callback` y `RETRO_SPOTIFY_CLIENT_ID` configurado como variable de Actions. La documentación oficial de [scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) muestra scopes de playlists para el Web API y reserva el requisito Premium para `streaming` del Web Playback SDK; los scopes y operaciones de playlists deben probarse por separado.
 - **NVIDIA:** los identificadores actuales están confirmados en el catálogo oficial, pero hacen falta una API key válida y vigente y una prueba de latencia; cambiar de modelo no reemplaza esa validación.
 - **YouTube:** NewPipe no necesita API key. La extracción real, PoToken/anti-bot y la disponibilidad de streams siguen siendo externos; no se hacen bypass ni se usan cookies no autorizadas.
 - **Piper:** el AAR y los assets ya están incluidos; lo que falta es validación en dispositivo, no descargar otro binario.
@@ -231,4 +238,4 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 1. Ejecutar CI cuando el usuario habilite el workflow desde la interfaz de GitHub y revisar los logs de `normal` y `fdroid`; no se eludió el 403 del dispatch.
 2. Con un dispositivo conectado, validar C3 con consentimiento real, SAF, formatos MP4/WAV, Auto/widgets, TTS neuronal y reproducción.
 3. Completar la auditoría visual de accesibilidad y de movimiento; la auditoría XML estática ya está hecha.
-4. Registrar la app Spotify, configurar `RETRO_SPOTIFY_CLIENT_ID` como variable de Actions o variable de entorno local y probar el OAuth con PKCE.
+4. Probar los scopes y operaciones de playlists de Spotify; el OAuth básico con PKCE ya fue validado por el usuario.

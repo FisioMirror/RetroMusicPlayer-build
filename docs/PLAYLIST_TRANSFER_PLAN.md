@@ -36,7 +36,7 @@ La primera operación puede apoyarse en APIs oficiales con OAuth. La segunda es 
 - Plan B: botones explícitos hacia Tune My Music y Soundiiz, campo de enlace convertido y transferencia segura al POC de YouTube; no automatizan las webs externas.
 - POC de YouTube: resolución de playlists con paginación, selección múltiple y cola por lotes. El manifiesto acepta URLs, IDs y líneas `Artista - Canción`; las búsquedas de texto se revisan antes de encolar y están limitadas a 50 por lote.
 - Post-procesado: metadatos, letras y portada se aplican best-effort; la portada se incrusta y la miniatura de YouTube sirve como fallback.
-- Spotify OAuth PKCE y tokens cifrados: base existente; faltan scopes y operaciones de playlists.
+- Spotify OAuth PKCE básico y tokens cifrados: OAuth validado por el usuario; faltan scopes y operaciones de playlists por probar.
 - YouTube Data API y OAuth de Google: requiere configuración de cliente y no está implementado en esta tanda.
 - Deezer/TIDAL: conectores condicionados a verificación oficial y credenciales.
 - Descarga de audio desde otros servicios: no se implementa; sólo se transfieren referencias cuando el proveedor lo permita.
@@ -89,10 +89,10 @@ Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas
 
 ## Verificación local de esta tanda
 
-- `testNormalDebugUnitTest` (HEAD `ecc4f5f`): 1.152 pruebas, 0 fallos, 0 errores, 0 skipped.
-- `testFdroidDebugUnitTest` (HEAD `ecc4f5f`): 1.080 pruebas, 0 fallos, 0 errores, 0 skipped.
+- `testNormalDebugUnitTest` (HEAD `e0f0ad5`): 1.153 pruebas, 0 fallos, 0 errores, 0 skipped.
+- `testFdroidDebugUnitTest` (HEAD `e0f0ad5`): 1.081 pruebas, 0 fallos, 0 errores, 0 skipped.
 - `assembleNormalDebug` y `assembleFdroidDebug`: `BUILD SUCCESSFUL`.
-- `lintNormalDebug`: 24 errores y 2.613 warnings históricos; `lintFdroidDebug`: 22 errores y 2.508 warnings históricos. No se afirmaron como resueltos.
+- `lintNormalDebug` y `lintFdroidDebug`: `BUILD SUCCESSFUL`, 0 errores; conservan 2.614 y 2.509 warnings, respectivamente.
 - Falta validación en dispositivo y CI; no hay ADB conectado ni un dispatch de Actions disponible en esta sesión.
 
 ## Referencias
