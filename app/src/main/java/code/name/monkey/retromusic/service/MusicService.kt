@@ -336,14 +336,6 @@ class MusicService : MediaBrowserServiceCompat(),
     private var isForeground = false
     override fun onCreate() {
         super.onCreate()
-        // C3: el factor de escena ambiente llega al reproductor activo (CrossFade o ExoPlayer).
-        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.attach(this) { factor ->
-            when (val p = playbackManager.playback) {
-                is CrossFadePlayer -> p.ambientVolumeFactor = factor
-                is RetroExoPlayer -> p.ambientVolumeFactor = factor
-                else -> Unit
-            }
-        }
         val powerManager = getSystemService<PowerManager>()
         if (powerManager != null) {
             wakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, javaClass.name)
@@ -355,6 +347,9 @@ class MusicService : MediaBrowserServiceCompat(),
 
         playbackManager = PlaybackManager(this)
         playbackManager.setCallbacks(this)
+        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.attach(this) { factor ->
+            playbackManager.setAmbientVolumeFactor(factor)
+        }
         setupMediaSession()
 
         uiThreadHandler = Handler(Looper.getMainLooper())
