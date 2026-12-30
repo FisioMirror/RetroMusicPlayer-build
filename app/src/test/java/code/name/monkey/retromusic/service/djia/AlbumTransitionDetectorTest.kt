@@ -53,6 +53,24 @@ class AlbumTransitionDetectorTest {
     }
 
     @Test
+    fun endingRequiresKnownAlbumLength() {
+        assertEquals(
+            AlbumTransition.ALBUM_TRANSITION,
+            AlbumTransitionDetector.classify(
+                current = song(albumId = 1, track = 10),
+                next = song(albumId = 2, track = 4)
+            )
+        )
+        assertTrue(
+            AlbumTransitionDetector.shouldCrossfade(
+                current = song(albumId = 1, track = 10),
+                next = song(albumId = 2, track = 4),
+                currentAlbumTrackCount = 10
+            )
+        )
+    }
+
+    @Test
     fun protectsContinuousAndSpecialMixesButAllowsAlbumChanges() {
         assertFalse(AlbumTransitionDetector.shouldCrossfade(song(track = 2), song(track = 3)))
         assertFalse(

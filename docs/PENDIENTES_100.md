@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.138 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.069 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
+- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.144 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.075 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -66,6 +66,14 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | UI-REPLAY | `WrappedReplayActivity` con tarjetas secuenciales de resumen, artistas, canciones, géneros/emociones y comparación, usando el mismo `StatsViewModel` y `includeVault`. | Navegación, compartir y privacidad pública/privada en dispositivo. |
 | DJ-TRANSITIONS | `AlbumTransitionDetector` distingue álbum continuo, opening, ending (cuando se conoce la cantidad de tracks) y mixes especiales; se conectó a la protección del crossfade. Las pruebas de silencio, marcas y crossfade existentes siguen vigentes. | Validar transiciones reales entre álbumes y tracks con/sin tags de track number. |
 | N19/N20-GUIDE | Guía dentro del POC para Plan A/Plan B, con enlaces manuales a Tune My Music y Soundiiz y reingreso al descargador. No automatiza los sitios externos. | Probar los intents externos y el flujo manual completo. |
+
+### A5. Validación de modelos y accesibilidad — 30-dic-2026
+
+| ID | Cambio implementado | Verificación que todavía falta |
+|----|---------------------|--------------------------------|
+| DJ-PACK-VALIDATE | Ajustes → DJ IA incluye «Verificar integridad del pack». `GgufArtifactValidator` comprueba existencia, tamaño exacto, cabecera GGUF y SHA-256 completo en `Dispatchers.IO`, sin cargar el modelo ni modificar el archivo. | Ejecutar la acción con un pack real y comprobar el resultado; la inferencia GGUF sigue sin validarse en dispositivo. |
+| DJ-TRANSITIONS-QUEUE | `CrossFadePlayer` pasa el conteo de tracks del álbum desde `MusicPlayerRemote.playingQueue` al detector; un ending requiere ese dato conocido. | Validar opening/ending y crossfade con álbumes reales en dispositivo. |
+| UI-A11Y | El borrado de mensajes DJ tiene target de 48 dp y Replay anuncia el cambio de página con una live region polite. | Revisar TalkBack, targets y anuncios en dispositivo. |
 
 ### B. P0 — validaciones obligatorias en dispositivo
 

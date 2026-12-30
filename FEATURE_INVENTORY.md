@@ -15,7 +15,7 @@
 
 **Iteración de editor e IA:** se agregaron sugerencias cloud revisables, enriquecimiento de candidatas, portadas múltiples con snapshots binarios, ReplayGain/copyright por lotes y undo individual persistente. **Iteración online/identificación:** candidatos Deezer/iTunes con previews, recomendaciones online y fallback textual; AudD quedó como ruta principal opt-in con token y consentimiento de subida, y AcoustID solo como proveedor legado explícito. **N18:** se agregó la UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado confirmado de playlists locales. **N17/privacidad:** se agregó contexto DJ en memoria con política de permisos, se endurecieron letras, Glide, menús y fichas técnicas contra fugas del baúl, y se excluyeron eventos/historial de reproducciones privadas. El estado actual de compilación, tests y validaciones está centralizado en `docs/PENDIENTES_100.md`; no se heredan como verificados los claims históricos de esta tabla. El dispatch manual de Actions fue rechazado con HTTP 403.
 
-**Iteración 30-dic-2026:** se agregó el análisis de salud de biblioteca como tarea central con progreso, cancelación y notificaciones, y se cablearon las tarjetas para compartir versos y la comparación inline de traducciones sin sobrescribir el LRC original. Las suites locales actuales son 1.138 pruebas en `normalDebug` y 1.069 en `fdroidDebug`, todas sin fallos; la validación en dispositivo y CI sigue pendiente. El catálogo oficial de NVIDIA confirma los modelos actuales, pero la latencia con clave válida permanece como bloqueo externo.
+**Iteración 30-dic-2026:** se agregó el análisis de salud de biblioteca como tarea central con progreso, cancelación y notificaciones, y se cablearon las tarjetas para compartir versos y la comparación inline de traducciones sin sobrescribir el LRC original. Las suites locales actuales son 1.144 pruebas en `normalDebug` y 1.075 en `fdroidDebug`, todas sin fallos; la validación en dispositivo y CI sigue pendiente. El catálogo oficial de NVIDIA confirma los modelos actuales, pero la latencia con clave válida permanece como bloqueo externo.
 
 ---
 
@@ -346,4 +346,13 @@ Estados reales tras el último lote en árbol de trabajo (verificado estáticame
 - **DJ-VOICE-OUTPUT:** el asistente añade un botón opt-in para leer sus respuestas con el `TtsEngine` existente; al cerrar la pantalla se detiene la voz sin liberar el motor compartido. Esto no afirma validación de voz neuronal offline.
 - **DJ-SESSION-PERSIST:** `DjSessionStateStore` conserva únicamente etiquetas acotadas de `mood`, `status` y `activity`; no persiste pista actual, superficie, IDs del baúl ni metadatos privados.
 - **Pendientes que no se marcan resueltos:** validación en dispositivo de voz/TTS, inferencia GGUF real, descargas YouTube reales, OAuth externo, TalkBack integral y los bloqueos de CI/ADB documentados en `docs/PENDIENTES_100.md`.
+
+---
+
+## Actualización 30-dic-2026 — validación GGUF y accesibilidad
+
+- **DJ-PACK-VALIDATE:** la pantalla de packs incluye una acción para verificar existencia, tamaño exacto, cabecera GGUF y SHA-256 completo en segundo plano. `GgufArtifactValidatorTest` cubre archivos válidos y corruptos; no se afirma inferencia real ni se modifica el pack durante la verificación.
+- **DJ-TRANSITIONS-QUEUE:** `CrossFadePlayer` proporciona el conteo de tracks del álbum desde la cola al detector, y las pruebas cubren que un ending no se infiere sin ese dato.
+- **UI-A11Y:** el borrado de mensajes DJ usa un target de 48 dp y Replay anuncia los cambios de página con `accessibilityLiveRegion="polite"`. TalkBack integral sigue pendiente de validación en dispositivo.
+- **Verificación:** `normalDebug` tiene 1.144 tests y `fdroidDebug` 1.075, todos sin fallos; ambos APK debug compilan. Lint conserva 24 errores en normal y 22 en fdroid, todos históricos; CI y dispositivo siguen pendientes.
 

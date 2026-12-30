@@ -266,6 +266,27 @@ class LlmPackManager(private val context: Context) {
         return if (isPlausibleGguf(backup) && backup.renameTo(file)) file else null
     }
 
+    suspend fun validateInstalledPack(): GgufValidationResult = withContext(Dispatchers.IO) {
+        val dir = File(context.filesDir, LlmPackConfig.MODEL_DIR)
+        for (name in LlmPackConfig.PACK_FILES) {
+            val target = File(dir, name)
+            val backup = File(dir, "$name.bak")
+            val file = when {
+                target.isFile -> target
+                backup.isFile -> backup
+                else -> continue
+            }
+            val (expectedSize, expectedSha256) = when (name) {
+                LlmPackConfig.PRIMARY_FILE -> LlmPackConfig.PRIMARY_SIZE to LlmPackConfig.PRIMARY_SHA256
+                LlmPackConfig.GEMMA_FILE -> LlmPackConfig.GEMMA_SIZE to LlmPackConfig.GEMMA_SHA256
+                LlmPackConfig.FALLBACK_FILE -> LlmPackConfig.FALLBACK_SIZE to LlmPackConfig.FALLBACK_SHA256
+                else -> continue
+            }
+            return@withContext GgufArtifactValidator.validate(file, expectedSize, expectedSha256)
+        }
+        GgufValidationResult(GgufValidationIssue.MISSING)
+    }
+
     /**
      * DJ-PACK — true si hay una red activa sobre Wi-Fi o Ethernet.
      * Se usa para el modo sólo-Wi-Fi de las descargas de packs.

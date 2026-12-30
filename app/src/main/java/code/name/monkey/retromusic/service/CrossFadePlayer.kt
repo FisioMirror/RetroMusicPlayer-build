@@ -423,8 +423,15 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
                 // And MusicPlayerRemote don't have access to MusicService
                 if (nextSong != null && nextSong != Song.emptySong) {
                     val currentSong = MusicPlayerRemote.currentSong
+                    val currentAlbumTrackCount = MusicPlayerRemote.playingQueue
+                        .count { it.albumId > 0L && it.albumId == currentSong.albumId }
+                        .takeIf { currentSong.albumId > 0L }
                     if (PreferenceUtil.protectContinuousAlbums &&
-                        !AlbumTransitionDetector.shouldCrossfade(currentSong, nextSong)
+                        !AlbumTransitionDetector.shouldCrossfade(
+                            currentSong,
+                            nextSong,
+                            currentAlbumTrackCount
+                        )
                     ) {
                         return
                     }

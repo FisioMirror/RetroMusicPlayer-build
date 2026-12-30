@@ -38,6 +38,13 @@
         app:icon="@drawable/ic_save" />
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="dj_ia_pack_validate"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/dj_ia_pack_validate_summary"
+        android:title="@string/dj_ia_pack_validate"
+        app:icon="@drawable/ic_check_circle" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
         android:key="dj_ia_pack_delete"
         android:layout="@layout/list_item_view"
         android:title="@string/dj_ia_pack_delete"

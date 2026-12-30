@@ -34,7 +34,14 @@ object AlbumTransitionDetector {
         return AlbumTransition.ALBUM_TRANSITION
     }
 
-    fun shouldCrossfade(current: Song, next: Song): Boolean = when (classify(current, next)) {
+    fun shouldCrossfade(current: Song, next: Song): Boolean =
+        shouldCrossfade(current, next, currentAlbumTrackCount = null)
+
+    fun shouldCrossfade(
+        current: Song,
+        next: Song,
+        currentAlbumTrackCount: Int?
+    ): Boolean = when (classify(current, next, currentAlbumTrackCount)) {
         AlbumTransition.CONTINUOUS_ALBUM,
         AlbumTransition.SPECIAL_MIX -> false
         AlbumTransition.SINGLE,

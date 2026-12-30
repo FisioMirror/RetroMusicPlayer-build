@@ -25,6 +25,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:padding="8dp"
+        android:accessibilityLiveRegion="polite"
         android:textAppearance="?attr/textAppearanceLabelLarge" />
 
     <com.google.android.material.card.MaterialCardView

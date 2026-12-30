@@ -53,6 +53,7 @@ import code.name.monkey.retromusic.service.djia.CapsuleExport
 import code.name.monkey.retromusic.service.djia.CapsuleInvalidReason
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackConfig
+import code.name.monkey.retromusic.service.djia.GgufValidationIssue
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.djia.CAPSULE_FILE_NAME
 import code.name.monkey.retromusic.service.djia.exportCapsuleToUri
@@ -290,6 +291,11 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
         findPreference<Preference>(KEY_DOWNLOAD)?.setOnPreferenceClickListener {
             if (!packManager.isDownloading) startDownload()
+            true
+        }
+
+        findPreference<Preference>(KEY_VALIDATE)?.setOnPreferenceClickListener {
+            validateInstalledPack()
             true
         }
 
@@ -787,6 +793,29 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .colorButtons()
     }
 
+    private fun validateInstalledPack() {
+        if (!isAdded) return
+        showToast(R.string.dj_ia_pack_validating, Toast.LENGTH_SHORT)
+        workScope.launch {
+            try {
+                val result = packManager.validateInstalledPack()
+                if (!isAdded) return@launch
+                val message = when (result.issue) {
+                    GgufValidationIssue.NONE -> R.string.dj_ia_pack_valid
+                    GgufValidationIssue.MISSING -> R.string.dj_ia_pack_invalid_missing
+                    GgufValidationIssue.SIZE_MISMATCH -> R.string.dj_ia_pack_invalid_size
+                    GgufValidationIssue.INVALID_HEADER -> R.string.dj_ia_pack_invalid_header
+                    GgufValidationIssue.CHECKSUM_MISMATCH -> R.string.dj_ia_pack_invalid_checksum
+                }
+                showToast(message, Toast.LENGTH_LONG)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isAdded) showToast(R.string.dj_ia_pack_validation_error, Toast.LENGTH_LONG)
+            }
+        }
+    }
+
     /** Muestra qué pack hay instalado y cuánto ocupa, sin cargar el modelo. */
     private fun updatePackStatus() {
         val status = findPreference<Preference>(KEY_STATUS) ?: return
@@ -1022,6 +1051,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val TAG = "DjIaSettingsFragment"
         const val KEY_STATUS = "dj_ia_pack_status"
         const val KEY_DOWNLOAD = "dj_ia_pack_download"
+        const val KEY_VALIDATE = "dj_ia_pack_validate"
         const val KEY_DELETE = "dj_ia_pack_delete"
         const val KEY_FALLBACK_STATUS = "dj_ia_pack_fallback_status"
         const val KEY_FALLBACK_DOWNLOAD = "dj_ia_pack_fallback_download"
