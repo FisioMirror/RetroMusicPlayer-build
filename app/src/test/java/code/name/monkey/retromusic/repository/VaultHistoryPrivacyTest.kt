@@ -10,6 +10,7 @@
 package code.name.monkey.retromusic.repository
 
 import android.app.Application
+import android.content.Context
 import androidx.room.Room
 import code.name.monkey.retromusic.db.HistoryEntity
 import code.name.monkey.retromusic.db.PlayCountEntity
@@ -28,18 +29,20 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.File
 
 /** N12/F4 — las pistas del baúl no entran al historial ni a los contadores de reproducción. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = Application::class)
 class VaultHistoryPrivacyTest {
 
+    private lateinit var context: Context
     private lateinit var database: RetroDatabase
     private lateinit var repository: RealRoomRepository
 
     @Before
     fun setUp() {
-        val context = RuntimeEnvironment.getApplication()
+        context = RuntimeEnvironment.getApplication()
         database = Room.inMemoryDatabaseBuilder(context, RetroDatabase::class.java)
             .allowMainThreadQueries()
             .build()
@@ -47,7 +50,8 @@ class VaultHistoryPrivacyTest {
             database.playlistDao(),
             database.playCountDao(),
             database.historyDao(),
-            database.djAudioFeaturesDao()
+            database.djAudioFeaturesDao(),
+            context
         )
     }
 
@@ -67,13 +71,13 @@ class VaultHistoryPrivacyTest {
         artistName = "Artista"
     )
 
-    private fun publicSong(id: Long = 42L) = code.name.monkey.retromusic.model.Song(
+    private fun publicSong(id: Long = 42L, data: String = "/music/$id.mp3") = code.name.monkey.retromusic.model.Song(
         id = id,
         title = "Pública",
         trackNumber = 1,
         year = 2026,
         duration = 2_000L,
-        data = "/music/$id.mp3",
+        data = data,
         dateModified = 0L,
         albumId = 1L,
         albumName = "Álbum",
@@ -123,6 +127,18 @@ class VaultHistoryPrivacyTest {
         val vault = vaultSong()
         repository.upsertSongInHistory(vault)
         repository.upsertSongInPlayCount(vault.toPlayCount())
+
+        assertTrue(database.historyDao().historySongs().isEmpty())
+        assertTrue(database.playCountDao().playCountSongs().isEmpty())
+    }
+
+    @Test
+    fun pathBasedVaultTrackIsNeverWrittenToHistoryOrPlayCount() = runBlocking {
+        val path = File(context.filesDir, "vault/private.mp3").absolutePath
+        val vaultPathSong = publicSong(data = path)
+
+        repository.upsertSongInHistory(vaultPathSong)
+        repository.upsertSongInPlayCount(vaultPathSong.toPlayCount())
 
         assertTrue(database.historyDao().historySongs().isEmpty())
         assertTrue(database.playCountDao().playCountSongs().isEmpty())

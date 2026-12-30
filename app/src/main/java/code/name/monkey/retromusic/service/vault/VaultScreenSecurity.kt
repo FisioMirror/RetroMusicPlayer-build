@@ -14,6 +14,7 @@
 package code.name.monkey.retromusic.service.vault
 
 import android.app.Activity
+import android.content.Context
 import android.view.WindowManager
 import code.name.monkey.retromusic.model.Song
 
@@ -27,7 +28,8 @@ import code.name.monkey.retromusic.model.Song
 object VaultScreenSecurity {
 
     /** true si la ventana debe quedar protegida mientras suena [song]. */
-    fun shouldSecure(song: Song?): Boolean = song != null && song.isVaultContent()
+    fun shouldSecure(song: Song?, context: Context): Boolean =
+        song != null && song.isVaultContent(context)
 
     /** Aplica o quita `FLAG_SECURE` en [activity] según [secure]. */
     fun apply(activity: Activity?, secure: Boolean) {

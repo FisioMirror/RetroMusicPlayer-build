@@ -133,7 +133,7 @@ abstract class AbsMusicServiceActivity : AbsBaseActivity(), IMusicServiceEventLi
         }
         val currentSong = MusicPlayerRemote.currentSong
         // N12/F4: el baúl nunca alimenta el historial ni los contadores de reproducción.
-        if (currentSong.isVaultContent()) return
+        if (currentSong.isVaultContent(this)) return
         lifecycleScope.launch(Dispatchers.IO) {
             if (!PreferenceUtil.pauseHistory) {
                 repository.upsertSongInHistory(currentSong)
@@ -148,7 +148,10 @@ abstract class AbsMusicServiceActivity : AbsBaseActivity(), IMusicServiceEventLi
 
     /** F4/N12: FLAG_SECURE mientras la pista actual pertenece al baúl. */
     private fun updateVaultScreenSecurity() {
-        VaultScreenSecurity.apply(this, VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong))
+        VaultScreenSecurity.apply(
+            this,
+            VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong, this)
+        )
     }
 
     override fun onQueueChanged() {

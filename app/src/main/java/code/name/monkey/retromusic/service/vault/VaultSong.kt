@@ -132,7 +132,7 @@ fun Song.isVaultContent(context: Context): Boolean {
 
 fun Song.forExternalPresentation(context: Context): Song {
     val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
-        isVault = isVaultContent(),
+        isVault = isVaultContent(context),
         panoScrobbleOptIn = ScrobbleKeyProvider(context).vaultPanoScrobbleOptIn
     )
     if (allowRealMetadata) return this

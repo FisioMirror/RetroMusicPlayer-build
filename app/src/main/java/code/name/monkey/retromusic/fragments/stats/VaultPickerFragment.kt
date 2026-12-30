@@ -221,10 +221,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     override fun onDestroyView() {
         // F4: al salir del baúl sólo se quita FLAG_SECURE si la pista actual no es del baúl.
-        VaultScreenSecurity.apply(
-            activity,
-            VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong)
-        )
+        activity?.let {
+            VaultScreenSecurity.apply(
+                it,
+                VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong, it)
+            )
+        }
         biometricPrompt = null
         DjAssistantContextStore.update {
             it.copy(surface = DjSurface.HOME, vaultUnlocked = false)

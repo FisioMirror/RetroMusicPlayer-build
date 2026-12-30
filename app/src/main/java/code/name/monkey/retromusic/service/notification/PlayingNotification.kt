@@ -177,7 +177,7 @@ class PlayingNotification(
 
     fun updateMetadata(song: Song, onUpdate: () -> Unit) {
         if (song == Song.emptySong) return
-        isVaultTrack = song.isVaultContent()
+        isVaultTrack = song.isVaultContent(context)
         clearAlbumAccent()
 
         if (isVaultTrack) {
@@ -248,7 +248,7 @@ class PlayingNotification(
             currentTarget = Glide.with(context)
                 .asBitmap()
                 .songCoverOptions(song)
-                .load(RetroGlideExtension.getSongModel(song))
+                .load(RetroGlideExtension.getSongModel(song, context))
                 //.checkIgnoreMediaStore()
                 .centerCrop()
                 .into(object : CustomTarget<Bitmap>(

@@ -59,7 +59,6 @@ object RetroGlideExtension {
     }
 
     private fun getSongModel(song: Song, ignoreMediaStore: Boolean): Any {
-        if (song.isVaultContent()) return DEFAULT_SONG_IMAGE
         return if (ignoreMediaStore) {
             AudioFileCover(song.data)
         } else {
@@ -68,6 +67,11 @@ object RetroGlideExtension {
     }
 
     fun getSongModel(song: Song): Any {
+        return getSongModel(song, getContext())
+    }
+
+    fun getSongModel(song: Song, context: Context): Any {
+        if (song.isVaultContent(context)) return DEFAULT_SONG_IMAGE
         return getSongModel(song, PreferenceUtil.isIgnoreMediaStoreArtwork)
     }
 

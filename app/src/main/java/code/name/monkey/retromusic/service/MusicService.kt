@@ -634,7 +634,7 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun refreshVaultPrivacyPresentation() {
         val song = currentSong
-        if (!song.isVaultContent()) return
+        if (!song.isVaultContent(this@MusicService)) return
         updateMediaSessionMetaData {
             playingNotification?.updateMetadata(song) { startForegroundOrNotify() }
         }
@@ -1125,7 +1125,8 @@ class MusicService : MediaBrowserServiceCompat(),
                     mediaSession?.setQueueTitle(getString(R.string.now_playing_queue))
                     mediaSession?.setQueue(
                         playingQueue.toMediaSessionQueue(
-                            getString(R.string.vault_notification_title)
+                            context = this@MusicService,
+                            privateTrackTitle = getString(R.string.vault_notification_title)
                         )
                     )
                 }
@@ -1161,7 +1162,7 @@ class MusicService : MediaBrowserServiceCompat(),
         // Regla 8 (PROJECT_RULES): la reproducción del baúl no filtra título/artista a apps
         // externas (scrobbler tipo last.fm, musixmatch). La UI interna usa LocalBroadcastManager
         // (sendChangeInternal), así que esto no afecta nada dentro de la app.
-        if (song.isVaultContent()) {
+        if (song.isVaultContent(this@MusicService)) {
             return
         }
         val intent = Intent(what.replace(RETRO_MUSIC_PACKAGE_NAME, MUSIC_PACKAGE_NAME))
@@ -1219,7 +1220,7 @@ class MusicService : MediaBrowserServiceCompat(),
             return
         }
         val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
-            song.isVaultContent(),
+            song.isVaultContent(this@MusicService),
             scrobbleKeys.vaultPanoScrobbleOptIn
         )
         if (!allowRealMetadata) {
@@ -1248,7 +1249,7 @@ class MusicService : MediaBrowserServiceCompat(),
             val request = Glide.with(this)
                 .asBitmap()
                 .songCoverOptions(song)
-                .load(getSongModel(song))
+                .load(getSongModel(song, this@MusicService))
 
             if (isBlurredAlbumArt) {
                 request.transform(BlurTransformation.Builder(this@MusicService).build())
@@ -1354,7 +1355,8 @@ class MusicService : MediaBrowserServiceCompat(),
                 mediaSession?.setQueueTitle(getString(R.string.now_playing_queue))
                 mediaSession?.setQueue(
                     playingQueue.toMediaSessionQueue(
-                        getString(R.string.vault_notification_title)
+                        context = this@MusicService,
+                        privateTrackTitle = getString(R.string.vault_notification_title)
                     )
                 )
                 updateMediaSessionMetaData(::updateMediaSessionPlaybackState) // because playing queue size might have changed

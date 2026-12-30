@@ -10,7 +10,6 @@ import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.PLAYLIST_SONG_COUNT_DESC
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.PLAYLIST_Z_A
 import code.name.monkey.retromusic.model.Song
-import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import java.text.Collator
@@ -53,7 +52,8 @@ class RealRoomRepository(
     private val playlistDao: PlaylistDao,
     private val playCountDao: PlayCountDao,
     private val historyDao: HistoryDao,
-    private val djAudioFeaturesDao: DjAudioFeaturesDao
+    private val djAudioFeaturesDao: DjAudioFeaturesDao,
+    private val context: Context
 ) : RoomRepository {
     @WorkerThread
     override suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long =
@@ -144,7 +144,7 @@ class RealRoomRepository(
 
     override suspend fun upsertSongInHistory(currentSong: Song) {
         // N12: las pistas del baúl nunca se escriben en el historial de la biblioteca.
-        if (currentSong.isVaultContent()) return
+        if (currentSong.isVaultContent(context)) return
         historyDao.upsertSongInHistory(currentSong.toHistoryEntity(System.currentTimeMillis()))
     }
 
@@ -162,8 +162,8 @@ class RealRoomRepository(
         ) else emptyList()
 
     override suspend fun upsertSongInPlayCount(playCountEntity: PlayCountEntity) {
-        // N12: ids sintéticos del baúl (VAULT_ID_BASE+) quedan fuera de los contadores.
-        if (VaultSong.isVaultId(playCountEntity.id)) return
+        // N12: las pistas del baúl quedan fuera de los contadores.
+        if (playCountEntity.toSong().isVaultContent(context)) return
         playCountDao.upsertSongInPlayCount(playCountEntity)
     }
 

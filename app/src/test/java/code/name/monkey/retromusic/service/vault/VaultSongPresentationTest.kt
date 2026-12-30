@@ -3,6 +3,9 @@ package code.name.monkey.retromusic.service.vault
 import android.app.Application
 import android.content.Context
 import android.os.Parcel
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.extensions.toMediaSessionQueue
+import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
@@ -140,6 +143,42 @@ class VaultSongPresentationTest {
         val path = File(context.filesDir, "vault/private.mp3").absolutePath
 
         assertTrue(plainSong(path).isVaultContent(context))
+    }
+
+    @Test
+    fun pathBasedVaultSongIsSanitizedForExternalPresentation() {
+        val path = File(context.filesDir, "vault/private.mp3").absolutePath
+
+        val presented = plainSong(path).forExternalPresentation(context)
+
+        assertNotEquals("Title", presented.title)
+        assertEquals("", presented.data)
+        assertEquals(-1L, presented.albumId)
+    }
+
+    @Test
+    fun pathBasedVaultSongIsGenericInMediaSessionQueue() {
+        val path = File(context.filesDir, "vault/private.mp3").absolutePath
+
+        val queue = arrayListOf(plainSong(path)).toMediaSessionQueue(
+            context = context,
+            privateTrackTitle = "Privado",
+            privateTrackSubtitle = "Oculto"
+        )
+
+        assertEquals("Privado", queue.single().description.title)
+        assertEquals("Oculto", queue.single().description.subtitle)
+        assertEquals(null, queue.single().description.iconUri)
+    }
+
+    @Test
+    fun pathBasedVaultSongUsesDefaultArtwork() {
+        val path = File(context.filesDir, "vault/private.mp3").absolutePath
+
+        assertEquals(
+            R.drawable.default_audio_art,
+            RetroGlideExtension.getSongModel(plainSong(path), context)
+        )
     }
 
     @Test
