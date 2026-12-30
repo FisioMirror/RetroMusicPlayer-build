@@ -349,8 +349,8 @@ object AudioTagService {
             codec.start()
 
             var outputFormat = inputFormat
-            var sourceRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, SAMPLE_RATE)
-            var channels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 1)
+            var sourceRate = outputFormat.integerOr(MediaFormat.KEY_SAMPLE_RATE, SAMPLE_RATE)
+            var channels = outputFormat.integerOr(MediaFormat.KEY_CHANNEL_COUNT, 1)
             if (sourceRate <= 0) sourceRate = SAMPLE_RATE
             if (channels <= 0) channels = 1
 
@@ -389,8 +389,8 @@ object AudioTagService {
                 when (val outIndex = codec.dequeueOutputBuffer(info, TIMEOUT_US)) {
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         outputFormat = codec.outputFormat
-                        val newRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, sourceRate)
-                        val newChannels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, channels)
+                        val newRate = outputFormat.integerOr(MediaFormat.KEY_SAMPLE_RATE, sourceRate)
+                        val newChannels = outputFormat.integerOr(MediaFormat.KEY_CHANNEL_COUNT, channels)
                         if (newRate > 0) sourceRate = newRate
                         if (newChannels > 0) channels = newChannels
                     }
@@ -439,6 +439,9 @@ object AudioTagService {
         }
     }
 
+    private fun MediaFormat.integerOr(key: String, defaultValue: Int): Int =
+        if (containsKey(key)) getInteger(key) else defaultValue
+
     /** Mezcla los canales a mono y escribe hasta `maxSamples`; devuelve cuántas muestras wrote. */
     private fun appendMono(
         buffer: ByteBuffer,
@@ -447,7 +450,7 @@ object AudioTagService {
         out: FloatArray,
         offset: Int
     ): Int {
-        val encoding = format.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+        val encoding = format.integerOr(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
         val free = out.size - offset
         if (free <= 0) return 0
 

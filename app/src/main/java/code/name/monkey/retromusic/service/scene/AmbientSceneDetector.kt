@@ -219,12 +219,14 @@ class MediaPipeAmbientSceneDetector(
             .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .build()
-        return AudioRecord.Builder()
-            .setContext(context)
+        val builder = AudioRecord.Builder()
             .setAudioFormat(format)
             .setBufferSizeInBytes(bufferSize)
             .setAudioPlaybackCaptureConfig(captureConfig)
-            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setContext(context)
+        }
+        return builder.build()
     }
 
     private fun rmsDb(samples: ShortArray): Float {
