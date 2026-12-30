@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,6 +26,8 @@ import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.databinding.ActivityRecommendationsBinding
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
@@ -48,6 +51,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.bumptech.glide.Glide
 import org.koin.android.ext.android.inject
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -393,12 +397,18 @@ class RecommendationsActivity : AppCompatActivity() {
                 (recommendation.score * 100).roundToInt(),
                 recommendation.reason
             ) + " · " + candidate.source
+            Glide.with(context)
+                .load(candidate.coverUrl)
+                .placeholder(R.drawable.default_album_art)
+                .error(R.drawable.default_album_art)
+                .into(holder.cover)
             holder.btnPlay.setText(R.string.dj_rec_preview)
             holder.btnPlay.setOnClickListener { onPlay?.invoke(candidate) }
             holder.btnEdit.visibility = View.GONE
         }
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val cover: ImageView = view.findViewById(R.id.cover)
             val title: TextView = view.findViewById(R.id.title)
             val artist: TextView = view.findViewById(R.id.artist)
             val detail: TextView = view.findViewById(R.id.detail)
@@ -446,11 +456,16 @@ class RecommendationsActivity : AppCompatActivity() {
                 (rec.score * 100).roundToInt(),
                 rec.reason
             )
+            Glide.with(context)
+                .load(RetroGlideExtension.getSongModel(song))
+                .songCoverOptions(song)
+                .into(holder.cover)
             holder.btnPlay.setOnClickListener { onPlay?.invoke(song) }
             holder.btnEdit.setOnClickListener { onEdit?.invoke(song) }
         }
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val cover: ImageView = view.findViewById(R.id.cover)
             val title: TextView = view.findViewById(R.id.title)
             val artist: TextView = view.findViewById(R.id.artist)
             val detail: TextView = view.findViewById(R.id.detail)

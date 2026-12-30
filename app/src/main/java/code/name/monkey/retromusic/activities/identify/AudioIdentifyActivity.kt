@@ -13,6 +13,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +48,7 @@ import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.service.tagflow.pickPreview
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
+import com.bumptech.glide.Glide
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
@@ -202,7 +204,8 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             track.score.toInt()
                         ) + " · ${track.source}",
                         artist = track.artist,
-                        matched = true
+                        matched = true,
+                        coverUrl = track.coverUrl
                     )
                 )
             )
@@ -270,7 +273,8 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             track.score.toInt()
                         ) + " · ${track.source}",
                         artist = track.artist,
-                        matched = true
+                        matched = true,
+                        coverUrl = track.coverUrl
                     )
                 } else {
                     unmatched++
@@ -605,7 +609,8 @@ private data class IdentifyListItem(
     val matched: Boolean,
     val pending: Boolean = false,
     val awaitingReview: Boolean = false,
-    val reviewCandidate: PendingTagReviewCandidate? = null
+    val reviewCandidate: PendingTagReviewCandidate? = null,
+    val coverUrl: String? = null
 )
 
 private class IdentifyResultAdapter(
@@ -636,6 +641,11 @@ private class IdentifyResultAdapter(
         val item = items[position]
         holder.title.text = item.title
         holder.detail.text = item.detail
+        Glide.with(holder.itemView)
+            .load(item.coverUrl)
+            .placeholder(R.drawable.default_album_art)
+            .error(R.drawable.default_album_art)
+            .into(holder.cover)
         holder.itemView.isEnabled = item.songId != null
         holder.itemView.setOnClickListener {
             if (item.songId != null) onOpen(item)
@@ -660,6 +670,7 @@ private class IdentifyResultAdapter(
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val cover: ImageView = view.findViewById(R.id.cover)
         val title: TextView = view.findViewById(R.id.title)
         val detail: TextView = view.findViewById(R.id.detail)
         val btnPreview: MaterialButton = view.findViewById(R.id.btnPreview)

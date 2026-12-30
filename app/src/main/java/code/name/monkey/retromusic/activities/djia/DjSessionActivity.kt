@@ -22,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -43,6 +44,8 @@ import code.name.monkey.retromusic.db.SongEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.AppActivityKind
@@ -98,6 +101,7 @@ import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
+import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -2118,7 +2122,7 @@ private class DjSessionAdapter :
         val layout = if (viewType == TYPE_HEADER) {
             android.R.layout.simple_list_item_1
         } else {
-            android.R.layout.simple_list_item_2
+            R.layout.item_dj_session_track
         }
         return ViewHolder(
             LayoutInflater.from(parent.context).inflate(layout, parent, false),
@@ -2137,14 +2141,26 @@ private class DjSessionAdapter :
                 holder.title.text = row.song.title
                 holder.title.setTypeface(null, Typeface.NORMAL)
                 holder.detail?.text = "${row.song.artistName} · ${row.song.albumName}"
+                holder.cover?.let { cover ->
+                    Glide.with(holder.itemView)
+                        .load(RetroGlideExtension.getSongModel(row.song))
+                        .songCoverOptions(row.song)
+                        .into(cover)
+                }
             }
         }
     }
 
     class ViewHolder(view: View, isHeader: Boolean) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(android.R.id.text1)
+        val title: TextView = if (isHeader) {
+            view.findViewById(android.R.id.text1)
+        } else {
+            view.findViewById(R.id.dj_track_title)
+        }
         val detail: TextView? =
-            if (isHeader) null else view.findViewById(android.R.id.text2)
+            if (isHeader) null else view.findViewById(R.id.dj_track_detail)
+        val cover: ImageView? =
+            if (isHeader) null else view.findViewById(R.id.iv_dj_track_cover)
     }
 
     private companion object {

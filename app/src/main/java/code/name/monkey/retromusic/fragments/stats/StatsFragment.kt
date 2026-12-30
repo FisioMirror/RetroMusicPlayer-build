@@ -21,6 +21,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -37,11 +38,17 @@ import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TasteWeight
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.TopAlbumRow
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.LibraryHealthPriority
 import code.name.monkey.retromusic.util.LibraryHealthReport
 import code.name.monkey.retromusic.util.MotionPreferences
 import code.name.monkey.retromusic.util.scanLibraryHealth
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.bumptech.glide.Glide
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,6 +91,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     private val songsAdapter = SimpleTextAdapter()
     private val artistsAdapter = SimpleTextAdapter()
+    private val albumsAdapter = AlbumAdapter()
     private val genresAdapter = GenreAdapter()
     private val emotionsAdapter = EmotionAdapter()
 
@@ -124,6 +132,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         binding.rvTopSongs.adapter = songsAdapter
         binding.rvTopArtists.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopArtists.adapter = artistsAdapter
+        binding.rvTopAlbums.layoutManager = LinearLayoutManager(requireContext())
+        binding.rvTopAlbums.adapter = albumsAdapter
+        loadAlbumCovers()
 
         binding.rvTopGenres.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopGenres.adapter = genresAdapter
@@ -204,6 +215,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
             artistsAdapter.submit(
                 metrics.topArtists.map { "${it.artist} (${it.plays}x)" }
             )
+            albumsAdapter.submit(metrics.topAlbums)
 
             // D2: top géneros.
             genresAdapter.submit(metrics.topGenres)
@@ -348,6 +360,20 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun loadAlbumCovers() {
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val songs = withContext(Dispatchers.IO) {
+                songRepository.songs().filterNot { it.isVaultContent(appContext) }
+            }
+            val byAlbum = songs
+                .filter { it.albumName.isNotBlank() }
+                .groupBy { it.albumName }
+                .mapValues { it.value.first() }
+            albumsAdapter.setSongs(byAlbum)
+        }
     }
 
     /**
@@ -628,6 +654,56 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     // Adapters internos (una fila por ítem, colores del tema, sin hardcodear).
     // ════════════════════════════════════════════════════════════════════════════════
+
+    private class AlbumAdapter : RecyclerView.Adapter<AlbumAdapter.RowHolder>() {
+        private val items = mutableListOf<TopAlbumRow>()
+        private var songsByAlbum: Map<String, Song> = emptyMap()
+
+        fun submit(newItems: List<TopAlbumRow>) {
+            items.clear()
+            items.addAll(newItems)
+            notifyDataSetChanged()
+        }
+
+        fun setSongs(newSongs: Map<String, Song>) {
+            songsByAlbum = newSongs
+            notifyDataSetChanged()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_stat_album, parent, false)
+            return RowHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: RowHolder, position: Int) {
+            val row = items[position]
+            val context = holder.itemView.context
+            holder.title.text = row.album
+            holder.artist.text = row.artist
+            holder.plays.text = context.getString(R.string.stats_album_plays, row.plays, row.minutes)
+            val song = songsByAlbum[row.album]
+            if (song == null) {
+                Glide.with(context)
+                    .load(R.drawable.default_album_art)
+                    .into(holder.cover)
+            } else {
+                Glide.with(context)
+                    .load(RetroGlideExtension.getSongModel(song))
+                    .songCoverOptions(song)
+                    .into(holder.cover)
+            }
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val cover: ImageView = view.findViewById(R.id.iv_album_cover)
+            val title: TextView = view.findViewById(R.id.tv_album_title)
+            val artist: TextView = view.findViewById(R.id.tv_album_artist)
+            val plays: TextView = view.findViewById(R.id.tv_album_plays)
+        }
+    }
 
     /** Adapter mínimo de una columna de texto para las listas "Top". */
     private class SimpleTextAdapter : RecyclerView.Adapter<SimpleTextAdapter.RowHolder>() {

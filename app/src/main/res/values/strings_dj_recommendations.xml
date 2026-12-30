@@ -18,4 +18,5 @@
     <string name="dj_rec_preview_unavailable">Este candidato no tiene una preview válida.</string>
     <string name="dj_rec_preview_playing">Reproduciendo preview de 30 segundos…</string>
     <string name="dj_rec_preview_error">No se pudo reproducir el preview: %1$s</string>
+    <string name="dj_rec_cover_description">Carátula de la recomendación</string>
 </resources>

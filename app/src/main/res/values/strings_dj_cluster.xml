@@ -12,4 +12,6 @@
     <string name="duplicate_canonical_works_title">%1$d obras canónicas · %2$d canciones</string>
     <string name="duplicate_canonical_works_none">No se encontraron obras canónicas.</string>
     <string name="duplicate_canonical_tracks">%1$d pistas</string>
+    <string name="duplicate_group_actions">Elegir referencia y acciones</string>
+    <string name="duplicate_cover_description">Carátula del duplicado</string>
 </resources>

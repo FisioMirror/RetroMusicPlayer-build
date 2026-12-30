@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,8 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDuplicateScanBinding
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.repository.DuplicateGroup
 import code.name.monkey.retromusic.repository.DuplicateQualityPolicy
 import code.name.monkey.retromusic.repository.DuplicateScanRepository
@@ -49,6 +52,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import com.bumptech.glide.Glide
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.koin.android.ext.android.inject
 
@@ -372,7 +377,7 @@ private class DuplicateGroupAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val view = LayoutInflater.from(parent.context)
-            .inflate(android.R.layout.simple_list_item_2, parent, false)
+            .inflate(R.layout.item_duplicate_group, parent, false)
         return ViewHolder(view)
     }
 
@@ -380,24 +385,31 @@ private class DuplicateGroupAdapter(
         val group = items[position]
         val representative = group.representative
         val members = group.members
-        holder.text1.text = "${representative.song.title} - ${representative.song.artistName}"
+        holder.title.text = "${representative.song.title} - ${representative.song.artistName}"
+        Glide.with(holder.itemView)
+            .load(RetroGlideExtension.getSongModel(representative.song))
+            .songCoverOptions(representative.song)
+            .into(holder.cover)
         val bestBitrate = DuplicateQualityPolicy.bestBitrateIndex(
             group.allSongs.map { it.bitrateKbps }
         )?.let { group.allSongs[it].bitrateKbps }
         val quality = bestBitrate?.let {
             holder.itemView.context.getString(R.string.duplicate_best_bitrate, it)
         } ?: holder.itemView.context.getString(R.string.duplicate_bitrate_unknown)
-        holder.text2.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""} · $quality"
+        holder.detail.text = "${group.size} canciones · ${(group.score * 100).toInt()}% similitud · ${members.size} copia${if (members.size != 1) "s" else ""} · $quality"
         holder.itemView.setOnClickListener { onChooseReference(group) }
         holder.itemView.setOnLongClickListener {
             onGroupAction(group)
             true
         }
+        holder.actions.setOnClickListener { onGroupAction(group) }
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val text1: TextView = view.findViewById(android.R.id.text1)
-        val text2: TextView = view.findViewById(android.R.id.text2)
+        val cover: ImageView = view.findViewById(R.id.iv_duplicate_cover)
+        val title: TextView = view.findViewById(R.id.duplicate_title)
+        val detail: TextView = view.findViewById(R.id.duplicate_detail)
+        val actions: MaterialButton = view.findViewById(R.id.btn_duplicate_actions)
     }
 }
 

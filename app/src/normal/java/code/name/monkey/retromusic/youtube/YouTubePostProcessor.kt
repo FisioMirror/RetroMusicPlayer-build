@@ -3,12 +3,14 @@ package code.name.monkey.retromusic.youtube
 import android.content.Context
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
-import code.name.monkey.retromusic.lyrics.provider.LyricsResult
+import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.network.CoverArtService
-import code.name.monkey.retromusic.network.LrclibService
+import code.name.monkey.retromusic.network.DownloadedImage
+import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.util.PreferenceUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jaudiotagger.tag.FieldKey
@@ -19,9 +21,9 @@ import java.io.File
  * portada y letra usando la infraestructura existente de RetroMusicPlayer.
  *
  * Reusa:
- * - [TagWriter] para escribir metadatos (título, artista, álbum, año, género)
- * - [CoverArtService] para obtener URL de portada (Fanart.tv → TheAudioDB → Deezer)
- * - [LrclibService] para obtener letra sincronizada/plana
+ * - [TagWriter] para escribir metadatos (título, artista, álbum, año, género) y portada
+ * - [CoverArtService] para obtener y descargar portadas
+ * - [LyricsOrchestrator] para obtener letra sincronizada/plana
  * - [MetadataDiskCache] (I5) para cachear metadatos y letra
  *
  * Nota: LyricsDao (Room) no está disponible en RetroDatabase actual, por lo que la letra
@@ -29,8 +31,25 @@ import java.io.File
  */
 object YouTubePostProcessor {
 
-    private val coverArt = CoverArtService()
-    private val lrclib = LrclibService()
+    private suspend fun writeTags(
+        context: Context,
+        file: File,
+        fields: Map<FieldKey, String>,
+        image: DownloadedImage?
+    ): Boolean {
+        if (image == null) return TagWriter.writeTagFields(context, file, fields)
+        return TagWriter.writeTagsToFiles(
+            context,
+            AudioTagInfo(
+                filePaths = listOf(file.absolutePath),
+                fieldKeyValueMap = fields,
+                artworkInfo = null,
+                artworkBytes = listOf(image.bytes),
+                artworkMimeTypes = listOf(image.mimeType),
+                artworkReplace = true
+            )
+        )
+    }
 
     /**
      * Procesa un archivo de audio descargado.
@@ -42,6 +61,7 @@ object YouTubePostProcessor {
      * @param album álbum (opcional)
      * @param year año (opcional)
      * @param genre género (opcional)
+     * @param thumbnailUrl miniatura de YouTube como fallback de portada
      */
     suspend fun process(
         file: File,
@@ -50,11 +70,11 @@ object YouTubePostProcessor {
         artist: String,
         album: String? = null,
         year: Int? = null,
-        genre: String? = null
+        genre: String? = null,
+        thumbnailUrl: String? = null
     ): Boolean = withContext(Dispatchers.IO) {
         var success = true
 
-        // 1. Escribir metadatos con TagWriter (jaudiotagger)
         val fields = mutableMapOf<FieldKey, String>()
         fields[FieldKey.TITLE] = title
         fields[FieldKey.ARTIST] = artist
@@ -62,20 +82,41 @@ object YouTubePostProcessor {
         if (year != null) fields[FieldKey.YEAR] = year.toString()
         if (genre?.isNotBlank() == true) fields[FieldKey.GENRE] = genre
 
-        val tagOk = TagWriter.writeTagFields(context, file, fields)
-        if (!tagOk) success = false
-
-        // 2. Buscar y aplicar portada con CoverArtService
-        val coverUrl = try {
-            coverArt.fetchBestCover(
+        val coverArt = CoverArtService(CoverDiskCache(context))
+        val coverUrls = try {
+            coverArt.findCoverCandidates(
                 title = title,
                 artist = artist
-            )
+            ).map { it.url }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            null
+            emptyList()
         }
+        val candidates = YouTubeCoverCandidates.select(coverUrls, thumbnailUrl)
 
-        // 3. Buscar letra con orquestador LRCLIB → NetEase (fallback opt-in)
+        var tagOk = false
+        var embeddedCoverUrl: String? = null
+        for (url in candidates) {
+            val image = try {
+                coverArt.downloadImage(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            val written = writeTags(context, file, fields, image)
+            if (written) {
+                tagOk = true
+                embeddedCoverUrl = url
+                break
+            }
+        }
+        if (!tagOk) {
+            tagOk = writeTags(context, file, fields, null)
+        }
+        if (!tagOk) success = false
+
         val lyricsText = try {
             LyricsOrchestrator(
                 remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
@@ -102,16 +143,15 @@ object YouTubePostProcessor {
                 albumName = album,
                 durationSec = null
             )?.first
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
 
-        // NetEase/LRCLIB entregan una sola letra; si tiene timestamps LRC se trata como
-        // sincronizada, si no, como letra plana.
         val syncedLyrics = lyricsText?.takeIf { it.contains("[") }
         val plainLyrics = lyricsText?.takeIf { !it.contains("[") }
 
-        // 4. Cachear metadatos en MetadataDiskCache (I5)
         try {
             val cache = MetadataDiskCache(context)
             cache.putMetadata(
@@ -123,7 +163,7 @@ object YouTubePostProcessor {
                     year = year,
                     genre = genre,
                     mbid = null,
-                    coverUrl = coverUrl,
+                    coverUrl = embeddedCoverUrl,
                     lyrics = plainLyrics,
                     syncedLyrics = syncedLyrics,
                     wordSynced = syncedLyrics != null,
