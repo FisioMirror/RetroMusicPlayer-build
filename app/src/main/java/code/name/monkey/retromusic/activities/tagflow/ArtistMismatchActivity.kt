@@ -23,6 +23,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -95,6 +96,14 @@ class ArtistMismatchActivity : AppCompatActivity() {
             }
         }
         binding.toolbar.setNavigationOnClickListener { finishWithSummary() }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    finishWithSummary()
+                }
+            }
+        )
 
         startScan()
     }
@@ -269,10 +278,6 @@ class ArtistMismatchActivity : AppCompatActivity() {
             showToast(getString(R.string.artist_mismatch_summary, appliedCount), Toast.LENGTH_LONG)
         }
         finish()
-    }
-
-    override fun onBackPressed() {
-        finishWithSummary()
     }
 
     private fun setScanning(value: Boolean) {
