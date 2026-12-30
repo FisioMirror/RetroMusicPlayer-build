@@ -25,6 +25,8 @@ import code.name.monkey.retromusic.appshortcuts.DynamicShortcutManager
 import code.name.monkey.retromusic.helper.WallpaperAccentManager
 import code.name.monkey.retromusic.network.NetworkOutgoingLog
 import code.name.monkey.retromusic.repository.CoverDiskCache
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSessionStateStore
 import code.name.monkey.retromusic.service.identify.PendingTagRetryWorker
 import code.name.monkey.retromusic.service.tasks.TaskHistoryManager
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
@@ -70,6 +72,14 @@ class App : Application() {
             modules(appModules)
         }
         GlobalContext.get().get<TaskHistoryManager>()
+        val savedDjSession = GlobalContext.get().get<DjSessionStateStore>().read()
+        DjAssistantContextStore.update {
+            it.copy(
+                mood = savedDjSession.mood,
+                status = savedDjSession.status,
+                activity = savedDjSession.activity
+            )
+        }
         // C5: solo consulta la cola vencida; nunca modifica tags sin revisión.
         PendingTagRetryWorker.schedule(this)
         // default theme

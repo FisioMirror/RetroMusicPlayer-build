@@ -106,10 +106,6 @@ class DjAssistantActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
-        val savedSession = sessionStateStore.read()
-        DjAssistantContextStore.update {
-            it.copy(mood = savedSession.mood, status = savedSession.status, activity = savedSession.activity)
-        }
         updateSpeakButton()
         binding.btnSpeak.setOnClickListener {
             voiceResponsesEnabled = !voiceResponsesEnabled
