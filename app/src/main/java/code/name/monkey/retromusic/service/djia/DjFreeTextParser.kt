@@ -281,7 +281,7 @@ object DjFreeTextParser {
 
     private fun parseGenre(normalized: String): String? {
         for ((keyword, genre) in genreKeywords) {
-            if (normalized.contains(keyword)) return genre
+            if (normalized.contains(normalize(keyword))) return genre
         }
         return null
     }
@@ -314,7 +314,7 @@ object DjFreeTextParser {
 
     private fun parseLanguage(normalized: String): String? {
         for ((keyword, code) in languagePatterns) {
-            if (normalized.contains(keyword)) return code
+            if (normalized.contains(normalize(keyword))) return code
         }
         return null
     }
@@ -324,6 +324,6 @@ object DjFreeTextParser {
         val lowered = text.lowercase()
         val decomposed = Normalizer.normalize(lowered, Normalizer.Form.NFD)
         val withoutMarks = decomposed.replace(Regex("\\p{M}"), "")
-        return withoutMarks.replace(Regex("[^a-z0-9 áéíóúñü]+"), " ").trim()
+        return withoutMarks.replace(Regex("[^a-z0-9 áéíóúñü\\-–]+"), " ").trim()
     }
 }

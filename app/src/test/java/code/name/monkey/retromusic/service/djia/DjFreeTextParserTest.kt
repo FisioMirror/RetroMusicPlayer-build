@@ -153,4 +153,25 @@ class DjFreeTextParserTest {
         assertTrue(result!!.summary.contains("30"))
         assertTrue(result.summary.contains("Jazz"))
     }
+
+    @Test
+    fun `parse bpm range with dash punctuation`() {
+        for (text in listOf("rock con bpm 100-120", "rock con bpm 100–120")) {
+            val result = DjFreeTextParser.parse(text)
+            assertNotNull(result)
+            assertEquals(100, result!!.rules.minBpm)
+            assertEquals(120, result.rules.maxBpm)
+        }
+    }
+
+    @Test
+    fun `parse accented genre and language keywords`() {
+        val genre = DjFreeTextParser.parse("música electrónica")
+        assertNotNull(genre)
+        assertEquals("Electronic", genre!!.rules.targetGenre)
+
+        val language = DjFreeTextParser.parse("música en japonés")
+        assertNotNull(language)
+        assertEquals("ja", language!!.rules.targetLanguage)
+    }
 }
