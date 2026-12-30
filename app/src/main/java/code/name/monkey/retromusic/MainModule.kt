@@ -55,6 +55,7 @@ import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
+import code.name.monkey.retromusic.service.djia.DjSessionStateStore
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.service.staging.ImportAssistant
@@ -64,6 +65,7 @@ import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
 import code.name.monkey.retromusic.service.tasks.DuplicateScanTaskManager
 import code.name.monkey.retromusic.service.tasks.LibraryHealthTaskManager
 import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskHistoryManager
 import code.name.monkey.retromusic.service.tts.AndroidTtsEngine
 import code.name.monkey.retromusic.service.tts.PiperTtsManager
 import code.name.monkey.retromusic.service.tts.TtsEngine
@@ -123,6 +125,8 @@ val networkModule = module {
     // C3 — escena de sonido ambiente (opt-in, default OFF).
     single { AmbientSceneController.get(androidContext()) }
     single { TaskCenter.shared() }
+    single { TaskHistoryManager(androidContext(), get()) }
+    single { DjSessionStateStore(androidContext()) }
 
     // E2/E3 — scrobbling. Clientes con timeouts propios y SIN logging de body:
     // las requests llevan el token de ListenBrainz y la session key de Last.fm.

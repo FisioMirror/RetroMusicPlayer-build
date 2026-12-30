@@ -26,12 +26,14 @@ import code.name.monkey.retromusic.helper.WallpaperAccentManager
 import code.name.monkey.retromusic.network.NetworkOutgoingLog
 import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.service.identify.PendingTagRetryWorker
+import code.name.monkey.retromusic.service.tasks.TaskHistoryManager
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 
@@ -67,6 +69,7 @@ class App : Application() {
             androidContext(this@App)
             modules(appModules)
         }
+        GlobalContext.get().get<TaskHistoryManager>()
         // C5: solo consulta la cola vencida; nunca modifica tags sin revisión.
         PendingTagRetryWorker.schedule(this)
         // default theme

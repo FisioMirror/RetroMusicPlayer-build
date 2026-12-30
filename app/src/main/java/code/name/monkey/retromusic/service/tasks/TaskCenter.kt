@@ -30,8 +30,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.CopyOnWriteArrayList
 
 enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL, DJ, RECOMMENDATION }
 
@@ -124,13 +125,13 @@ class TaskCenter(
         val onCancel: (() -> Unit)? = null
     )
 
-    private val counter = AtomicInteger(0)
     private val tasksMap = ConcurrentHashMap<String, MutableTask>()
     private val jobs = ConcurrentHashMap<String, Job>()
     private val semaphore = Semaphore(maxConcurrent.coerceAtLeast(1))
     private val lock = Any()
     private val _tasks = MutableStateFlow<List<TaskInfo>>(emptyList())
     val taskFlow: Flow<List<TaskInfo>> = _tasks.asStateFlow()
+    private val listeners = CopyOnWriteArrayList<(List<TaskInfo>) -> Unit>()
 
     val size: Int
         get() = tasksMap.size
@@ -148,6 +149,41 @@ class TaskCenter(
         .sortedBy { it.createdAt }
 
     fun status(id: String): TaskStatus? = tasksMap[id]?.state
+
+    fun snapshot(): List<TaskInfo> = _tasks.value
+
+    fun addListener(listener: (List<TaskInfo>) -> Unit) {
+        listeners.add(listener)
+    }
+
+    fun restoreSnapshots(history: List<TaskInfo>) {
+        var changed = false
+        history.forEach { saved ->
+            if (saved.id.length > 100 || saved.id.any { !it.isLetterOrDigit() && it != '-' && it != '_' }) return@forEach
+            if (tasksMap.containsKey(saved.id)) return@forEach
+            val interrupted = saved.isActive
+            val state = if (interrupted) TaskState.CANCELLED else saved.state
+            val now = System.currentTimeMillis()
+            val task = MutableTask(
+                id = saved.id,
+                kind = saved.kind,
+                title = "",
+                detail = if (interrupted) "Tarea interrumpida al reiniciar la aplicación" else "",
+                state = state,
+                stateFlow = MutableStateFlow(state),
+                progress = saved.progress,
+                canPause = false,
+                canCancel = false,
+                createdAt = saved.createdAt,
+                startedAt = saved.createdAt,
+                finishedAt = saved.finishedAt ?: if (interrupted) now else saved.createdAt,
+                error = if (interrupted) "Tarea interrumpida al reiniciar la aplicación" else null,
+                blockFinished = true
+            )
+            if (tasksMap.putIfAbsent(saved.id, task) == null) changed = true
+        }
+        if (changed) publish()
+    }
 
     fun enqueue(name: String = "", block: suspend () -> Unit): String {
         val id = name.ifBlank { newTaskId() }
@@ -408,9 +444,12 @@ class TaskCenter(
             }.sortedByDescending { it.createdAt }
         }
         _tasks.value = snapshot
+        listeners.forEach { listener ->
+            runCatching { listener(snapshot) }
+        }
     }
 
-    private fun newTaskId(): String = "task-${counter.incrementAndGet()}"
+    private fun newTaskId(): String = "task-${UUID.randomUUID()}"
 
     private fun MutableTask.toEntry(): TaskEntry = TaskEntry(
         id = id,

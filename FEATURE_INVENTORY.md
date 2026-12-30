@@ -15,7 +15,7 @@
 
 **Iteración de editor e IA:** se agregaron sugerencias cloud revisables, enriquecimiento de candidatas, portadas múltiples con snapshots binarios, ReplayGain/copyright por lotes y undo individual persistente. **Iteración online/identificación:** candidatos Deezer/iTunes con previews, recomendaciones online y fallback textual; AudD quedó como ruta principal opt-in con token y consentimiento de subida, y AcoustID solo como proveedor legado explícito. **N18:** se agregó la UI offline de revisión, adaptador de biblioteca, selección manual, exclusión, diff y guardado confirmado de playlists locales. **N17/privacidad:** se agregó contexto DJ en memoria con política de permisos, se endurecieron letras, Glide, menús y fichas técnicas contra fugas del baúl, y se excluyeron eventos/historial de reproducciones privadas. El estado actual de compilación, tests y validaciones está centralizado en `docs/PENDIENTES_100.md`; no se heredan como verificados los claims históricos de esta tabla. El dispatch manual de Actions fue rechazado con HTTP 403.
 
-**Iteración 30-dic-2026:** se agregó el análisis de salud de biblioteca como tarea central con progreso, cancelación y notificaciones, y se cablearon las tarjetas para compartir versos y la comparación inline de traducciones sin sobrescribir el LRC original. Las suites locales actuales son 1.133 pruebas en `normalDebug` y 1.064 en `fdroidDebug`, todas sin fallos; la validación en dispositivo y CI sigue pendiente. El catálogo oficial de NVIDIA confirma los modelos actuales, pero la latencia con clave válida permanece como bloqueo externo.
+**Iteración 30-dic-2026:** se agregó el análisis de salud de biblioteca como tarea central con progreso, cancelación y notificaciones, y se cablearon las tarjetas para compartir versos y la comparación inline de traducciones sin sobrescribir el LRC original. Las suites locales actuales son 1.138 pruebas en `normalDebug` y 1.069 en `fdroidDebug`, todas sin fallos; la validación en dispositivo y CI sigue pendiente. El catálogo oficial de NVIDIA confirma los modelos actuales, pero la latencia con clave válida permanece como bloqueo externo.
 
 ---
 
@@ -335,5 +335,15 @@ Estados reales tras el último lote en árbol de trabajo (verificado estáticame
 - **DJ-A1 transiciones:** `AlbumTransitionDetector` clasifica álbum continuo, opening, ending cuando hay cantidad de tracks conocida y mixes especiales; `CrossFadePlayer` usa esa clasificación para la protección de álbumes continuos. Las pruebas puras de silencio, markers y crossfade se conservan.
 - **N19/N20 guía:** el POC de YouTube incorpora una guía Plan A/Plan B con enlaces manuales verificados a [Tune My Music](https://www.tunemymusic.com/) y [Soundiiz](https://soundiiz.com/), sin automatizar los sitios externos.
 - **Spotify investigación:** la [documentación oficial de scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) confirma scopes Web API para leer/modificar playlists y menciona Premium para `streaming` del Web Playback SDK. No hay evidencia de que los endpoints básicos de playlists exijan Premium; el `redirect_uri: Not matching configuration` sigue siendo un bloqueo de registro/configuración.
-- **Verificación de este lote:** suites completas `normalDebug` (1.133 tests) y `fdroidDebug` (1.064 tests) pasan sin fallos, y ambos APK debug compilan. Lint conserva los errores históricos (24 en normal y 22 en fdroid); CI y validación en dispositivo siguen pendientes.
+- **Verificación de este lote:** suites completas `normalDebug` (1.138 tests) y `fdroidDebug` (1.069 tests) pasan sin fallos, y ambos APK debug compilan. Lint conserva los errores históricos (24 en normal y 22 en fdroid); CI y validación en dispositivo siguen pendientes.
+
+---
+
+## Actualización 30-dic-2026 — persistencia de tareas y contexto DJ
+
+- **TASK-PERSIST:** `TaskSnapshotStore` guarda un JSON privado acotado con metadatos genéricos de tareas; no guarda títulos, detalles, errores crudos, URLs ni rutas. `TaskHistoryManager` lo inicializa desde `App`, restaura resultados terminales y marca las tareas activas interrumpidas como canceladas. Los IDs generados usan UUID para evitar colisiones tras reiniciar.
+- **RECOMMENDATIONS-TASKS:** las recomendaciones locales ya usan `TaskCenter` con progreso, cancelación, notificaciones y resultado en actividad, al igual que las online. El fallback online recarga las locales después de finalizar la tarea para evitar ejecuciones duplicadas.
+- **DJ-VOICE-OUTPUT:** el asistente añade un botón opt-in para leer sus respuestas con el `TtsEngine` existente; al cerrar la pantalla se detiene la voz sin liberar el motor compartido. Esto no afirma validación de voz neuronal offline.
+- **DJ-SESSION-PERSIST:** `DjSessionStateStore` conserva únicamente etiquetas acotadas de `mood`, `status` y `activity`; no persiste pista actual, superficie, IDs del baúl ni metadatos privados.
+- **Pendientes que no se marcan resueltos:** validación en dispositivo de voz/TTS, inferencia GGUF real, descargas YouTube reales, OAuth externo, TalkBack integral y los bloqueos de CI/ADB documentados en `docs/PENDIENTES_100.md`.
 

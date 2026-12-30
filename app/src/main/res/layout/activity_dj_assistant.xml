@@ -86,6 +86,15 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:text="@string/dj_assistant_clear_history" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSpeak"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="@string/dj_assistant_speak_off"
+                app:icon="@drawable/ic_volume_up" />
         </LinearLayout>
     </HorizontalScrollView>
 

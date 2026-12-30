@@ -50,4 +50,6 @@
     <string name="dj_assistant_playlist_error">No se pudo crear la playlist.</string>
     <string name="dj_assistant_playlist_name">DJ · %1$s</string>
     <string name="dj_assistant_history_error">No se pudo leer el historial local.</string>
+    <string name="dj_assistant_speak_off">Leer respuestas en voz: apagado</string>
+    <string name="dj_assistant_speak_on">Leer respuestas en voz: activado</string>
 </resources>

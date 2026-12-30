@@ -84,6 +84,7 @@ class RecommendationsActivity : AppCompatActivity() {
     private val taskNotifications by lazy { TaskNotificationManager(this) }
     private val taskResultRecorder by lazy { TaskResultRecorder(appActivityRepository) }
     private var recommendationHandle: TaskHandle? = null
+    private var reloadLocalAfterTask = false
     private val adapter = RecommendationsAdapter()
     private val onlineAdapter = OnlineRecommendationsAdapter()
     private var editingSong: Song? = null
@@ -153,25 +154,75 @@ class RecommendationsActivity : AppCompatActivity() {
     }
 
     private fun load() {
-        binding.btnOnline.isEnabled = true
+        if (recommendationHandle?.isActive == true) return
         binding.recycler.adapter = adapter
         binding.progress.visibility = View.VISIBLE
         binding.btnPlayAll.visibility = View.GONE
         binding.recycler.visibility = View.GONE
         binding.empty.visibility = View.GONE
-        lifecycleScope.launch(Dispatchers.Main) {
-            try {
-                val result = withContext(Dispatchers.IO) { buildRecommendations() }
-                withContext(Dispatchers.Main) { render(result) }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    binding.progress.visibility = View.GONE
-                    binding.empty.visibility = View.VISIBLE
-                    binding.emptyText.text = getString(R.string.dj_rec_error)
-                    Toast.makeText(this@RecommendationsActivity, R.string.dj_rec_error, Toast.LENGTH_LONG).show()
+        binding.btnOnline.isEnabled = false
+        binding.btnCancelRecommendations.visibility = View.VISIBLE
+        val title = getString(R.string.dj_rec_local_title)
+        val started = getString(R.string.dj_rec_local_started)
+        val handle = taskCenter.start(
+            kind = TaskKind.RECOMMENDATION,
+            title = title,
+            detail = started,
+            canCancel = true,
+            block = { task ->
+                try {
+                    task.updateProgress(0.1f, started)
+                    taskNotifications.showProgress(
+                        task.id, title, started, openClass = RecommendationsActivity::class.java
+                    )
+                    val result = withContext(Dispatchers.IO) {
+                        task.updateProgress(0.35f, started)
+                        buildRecommendations()
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (!isDestroyed) render(result)
+                    }
+                    val detail = getString(R.string.dj_rec_local_completed, result.recommendations.size)
+                    task.complete(detail)
+                    taskNotifications.showResult(
+                        task.id, title, detail, RecommendationsActivity::class.java
+                    )
+                    taskResultRecorder.record(AppActivityKind.TASK_COMPLETED, title, detail)
+                } catch (e: CancellationException) {
+                    val detail = getString(R.string.dj_rec_local_cancelled)
+                    taskNotifications.showResult(
+                        task.id, title, detail, RecommendationsActivity::class.java
+                    )
+                    taskResultRecorder.record(AppActivityKind.TASK_CANCELLED, title, detail)
+                    throw e
+                } catch (e: Exception) {
+                    val detail = getString(R.string.dj_rec_error)
+                    task.fail(detail)
+                    taskNotifications.showResult(
+                        task.id, title, detail, RecommendationsActivity::class.java
+                    )
+                    taskResultRecorder.record(AppActivityKind.TASK_FAILED, title, detail)
+                    withContext(Dispatchers.Main) {
+                        if (!isDestroyed) {
+                            binding.progress.visibility = View.GONE
+                            binding.empty.visibility = View.VISIBLE
+                            binding.emptyText.text = detail
+                            Toast.makeText(this@RecommendationsActivity, detail, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } finally {
+                    withContext(Dispatchers.Main) {
+                        if (!isDestroyed) {
+                            recommendationHandle = null
+                            binding.btnCancelRecommendations.visibility = View.GONE
+                            binding.btnOnline.isEnabled = true
+                            binding.progress.visibility = View.GONE
+                        }
+                    }
                 }
             }
-        }
+        )
+        recommendationHandle = handle
     }
 
     private data class RecommendationResult(
@@ -267,6 +318,7 @@ class RecommendationsActivity : AppCompatActivity() {
 
     private fun loadOnlineRecommendations() {
         if (!binding.btnOnline.isEnabled || recommendationHandle?.isActive == true) return
+        reloadLocalAfterTask = false
         val seed = MusicPlayerRemote.currentSong
         if (seed.id <= 0L || seed.title.isBlank()) {
             Toast.makeText(this, R.string.dj_rec_online_seed, Toast.LENGTH_LONG).show()
@@ -340,6 +392,10 @@ class RecommendationsActivity : AppCompatActivity() {
                         binding.btnCancelRecommendations.visibility = View.GONE
                         binding.btnOnline.isEnabled = true
                         binding.progress.visibility = View.GONE
+                        if (reloadLocalAfterTask) {
+                            reloadLocalAfterTask = false
+                            load()
+                        }
                     }
                 }
             }
@@ -348,9 +404,8 @@ class RecommendationsActivity : AppCompatActivity() {
     }
 
     private fun showLocalFallback(message: Int) {
-        binding.btnOnline.isEnabled = true
+        reloadLocalAfterTask = true
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-        load()
     }
 
     private fun playOnlinePreview(candidate: OnlineTrackCandidate) {

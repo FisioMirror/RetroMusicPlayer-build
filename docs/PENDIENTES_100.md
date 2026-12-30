@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.133 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.064 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
+- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.138 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.069 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -57,9 +57,11 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 | ID | Cambio implementado | Verificación que todavía falta |
 |----|---------------------|--------------------------------|
-| DJ-ASSISTANT | Nueva pantalla accesible desde Sesiones DJ: chat texto/voz con contexto local, historial persistente acotado, comentarios entre tracks con borrado individual/total, estadísticas locales sin baúl, estado/actividad y cambios de género/artista con confirmación. `DjConversationStore` rechaza IDs del baúl y no guarda rutas. | Probar voz, comentarios, edición de tags reales, historial y guards del baúl en dispositivo. |
+| DJ-ASSISTANT | Nueva pantalla accesible desde Sesiones DJ: chat texto/voz con contexto local, historial persistente acotado, comentarios entre tracks con borrado individual/total, estadísticas locales sin baúl, estado/actividad y cambios de género/artista con confirmación. `DjConversationStore` rechaza IDs del baúl y no guarda rutas. La lectura en voz de respuestas es opt-in y usa el `TtsEngine` existente. | Probar entrada/salida de voz, comentarios, edición de tags reales, historial y guards del baúl en dispositivo; no se afirma síntesis neuronal validada. |
+| DJ-SESSION-PERSIST | `DjSessionStateStore` conserva solamente etiquetas de sesión (`mood`, `status`, `activity`), acotadas y sin pista actual, IDs del baúl ni metadatos privados. | Reiniciar la app y comprobar que las etiquetas reaparecen sin filtrar el baúl. |
 | DJ-PROMPT | Playlists desde prompts usando `DjFreeTextParser`, biblioteca/Room, features y `DjIaEngine`; generación en `TaskCenter`, cancelación, notificación y confirmación antes de insertar en Room. | Generar una playlist real, cancelar durante la generación y comprobar el resultado persistido. |
-| TASK-DJ-REC | `TaskKind.DJ` y `TaskKind.RECOMMENDATION`, notificaciones genéricas y resultados `TASK_COMPLETED/FAILED/CANCELLED` en el historial de actividad. Las recomendaciones online usan el mismo patrón; YouTube conserva sus notificaciones propias. | Validar permisos de notificación, cancelación y reapertura del TaskCenter en dispositivo. |
+| TASK-DJ-REC | `TaskKind.DJ` y `TaskKind.RECOMMENDATION`, notificaciones genéricas y resultados `TASK_COMPLETED/FAILED/CANCELLED` en el historial de actividad. Recomendaciones locales y online usan el mismo patrón; YouTube conserva sus notificaciones propias. | Validar permisos de notificación, cancelación y reapertura del TaskCenter en dispositivo. |
+| TASK-PERSIST | `TaskSnapshotStore` y `TaskHistoryManager` guardan un historial privado acotado de snapshots genéricos (ID, tipo, estado, progreso y fechas), sin títulos, detalles, errores, URLs ni rutas. Al reiniciar, las tareas activas se marcan como interrumpidas y los IDs nuevos son únicos. | Probar reinicio del proceso, recuperación de resultados, cancelación de tareas interrumpidas y ausencia de datos sensibles en `task_history.json`. |
 | UI-ASSISTANT | Tarjetas Material para mensajes, recomendaciones y resultados YouTube, con portadas/miniaturas y fallback. | Revisión visual y TalkBack en dispositivo. |
 | UI-REPLAY | `WrappedReplayActivity` con tarjetas secuenciales de resumen, artistas, canciones, géneros/emociones y comparación, usando el mismo `StatsViewModel` y `includeVault`. | Navegación, compartir y privacidad pública/privada en dispositivo. |
 | DJ-TRANSITIONS | `AlbumTransitionDetector` distingue álbum continuo, opening, ending (cuando se conoce la cantidad de tracks) y mixes especiales; se conectó a la protección del crossfade. Las pruebas de silencio, marcas y crossfade existentes siguen vigentes. | Validar transiciones reales entre álbumes y tracks con/sin tags de track number. |
@@ -77,7 +79,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 ### C. P1 — pendientes de código o decisiones confirmadas
 
-- **Escaneos en segundo plano y notificaciones:** duplicados, salud, playlists DJ y recomendaciones online ya usan `TaskCenter` con cancelación, avisos y resultado en el historial de actividad. YouTube conserva sus notificaciones propias. Falta validación en dispositivo de permisos, cancelación y reapertura.
+- **Escaneos en segundo plano y notificaciones:** duplicados, salud, playlists DJ y recomendaciones locales/online ya usan `TaskCenter` con cancelación, avisos y resultado en el historial de actividad. El historial de snapshots persiste entre reinicios con metadatos genéricos; las tareas activas recuperadas se marcan como interrumpidas. YouTube conserva sus notificaciones propias. Falta validación en dispositivo de permisos, cancelación y reapertura.
 - **Privacidad del baúl:** la importación al baúl usa movimiento verificado con SHA-256 y informa si el original no pudo borrarse. La sesión desbloqueada nunca exporta archivos; la interfaz “modo espejo” fue descartada por el usuario.
 - **Traducción offline de letras:** ya existe el motor GGUF local y la elección entre offline/cloud; falta validar inferencia real, pack instalado y conservación de timestamps en dispositivo.
 - **DJ: orden y shuffle:** el cambio de orden ya está implementado; falta prueba en dispositivo de la pista inicial y el orden aleatorio.
@@ -88,7 +90,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 ### D. Features grandes que requieren plan y aprobación
 
 - **DJ integrado tipo Spotify:** la base offline ya está cableada en `DjAssistantActivity` (chat texto/voz, comentarios e historial, cambios revisables, playlists prompt y estadísticas locales). La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). Falta validación en dispositivo y de inferencia GGUF real; el baúl no se envía a la nube.
-- **Notificaciones y procesos transversales:** escaneos, recomendaciones online y tareas DJ ya comparten `TaskCenter`, progreso/cancelación, notificaciones y resultado persistente en actividad. YouTube ya tiene las suyas; falta validación en dispositivo.
+- **Notificaciones y procesos transversales:** escaneos, recomendaciones locales/online y tareas DJ comparten `TaskCenter`, progreso/cancelación, notificaciones, resultado en actividad y snapshots persistentes. YouTube ya tiene las suyas; falta validación en dispositivo.
 - **Baúl modo espejo:** ⛔ descartado por decisión del usuario; se mantiene el baúl original con desbloqueo por sesiones y controles de presentación.
 - **Investigación de audio:** la detección de transiciones ya tiene implementación y tests puros. Nuevos modelos locales de reconocimiento y la inferencia GGUF real siguen requiriendo validación técnica en dispositivo; no se afirman resultados no medidos.
 

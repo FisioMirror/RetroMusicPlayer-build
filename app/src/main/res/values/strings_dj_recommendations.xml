@@ -23,4 +23,8 @@
     <string name="dj_rec_task_completed">Recomendaciones online listas: %1$d</string>
     <string name="dj_rec_task_cancelled">Búsqueda de recomendaciones cancelada</string>
     <string name="dj_rec_task_error">No se pudo completar la búsqueda online</string>
+    <string name="dj_rec_local_title">Recomendaciones locales</string>
+    <string name="dj_rec_local_started">Analizando tu biblioteca…</string>
+    <string name="dj_rec_local_completed">Recomendaciones locales listas: %1$d</string>
+    <string name="dj_rec_local_cancelled">Carga de recomendaciones cancelada</string>
 </resources>

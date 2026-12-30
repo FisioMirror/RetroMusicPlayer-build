@@ -37,6 +37,7 @@ import code.name.monkey.retromusic.service.djia.DjAssistantMessageKind
 import code.name.monkey.retromusic.service.djia.DjAssistantMetadataField
 import code.name.monkey.retromusic.service.djia.DjAssistantSessionField
 import code.name.monkey.retromusic.service.djia.DjConversationStore
+import code.name.monkey.retromusic.service.djia.DjSessionStateStore
 import code.name.monkey.retromusic.service.djia.DjFreeTextParser
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
@@ -49,6 +50,7 @@ import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.service.tasks.TaskNotificationManager
 import code.name.monkey.retromusic.service.tasks.TaskResultRecorder
 import code.name.monkey.retromusic.service.tasks.TaskCancelledException
+import code.name.monkey.retromusic.service.tts.TtsEngine
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -73,12 +75,15 @@ class DjAssistantActivity : AppCompatActivity() {
     private val taskCenter by inject<TaskCenter>()
     private val appActivityRepository by inject<AppActivityRepository>()
     private val conversationStore by lazy { DjConversationStore(this) }
+    private val sessionStateStore by inject<DjSessionStateStore>()
+    private val ttsEngine by inject<TtsEngine>()
     private val taskNotifications by lazy { TaskNotificationManager(this) }
     private val taskResultRecorder by lazy { TaskResultRecorder(appActivityRepository) }
     private val messageAdapter = DjAssistantMessageAdapter(::deleteMessage)
     private var messages = listOf<DjAssistantMessage>()
     private var currentRules = DjIaEngine.MixRules()
     private var activePlaylistHandle: TaskHandle? = null
+    private var voiceResponsesEnabled = false
 
     private val voiceInput = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
@@ -101,6 +106,16 @@ class DjAssistantActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
+        val savedSession = sessionStateStore.read()
+        DjAssistantContextStore.update {
+            it.copy(mood = savedSession.mood, status = savedSession.status, activity = savedSession.activity)
+        }
+        updateSpeakButton()
+        binding.btnSpeak.setOnClickListener {
+            voiceResponsesEnabled = !voiceResponsesEnabled
+            if (!voiceResponsesEnabled) ttsEngine.stop()
+            updateSpeakButton()
+        }
         binding.messages.adapter = messageAdapter
         binding.btnSend.setOnClickListener { submitCommand(binding.etCommand.text?.toString().orEmpty()) }
         binding.etCommand.setOnEditorActionListener { _, _, _ ->
@@ -117,6 +132,14 @@ class DjAssistantActivity : AppCompatActivity() {
         binding.btnClearHistory.setOnClickListener { confirmClearHistory() }
         binding.btnCancelTask.setOnClickListener { activePlaylistHandle?.cancel() }
         loadHistory()
+    }
+
+    private fun updateSpeakButton() {
+        val label = getString(
+            if (voiceResponsesEnabled) R.string.dj_assistant_speak_on else R.string.dj_assistant_speak_off
+        )
+        binding.btnSpeak.text = label
+        binding.btnSpeak.contentDescription = label
     }
 
     private fun loadHistory() {
@@ -172,6 +195,9 @@ class DjAssistantActivity : AppCompatActivity() {
             trackTitle = song?.title,
             trackArtist = song?.artistName
         )
+        if (voiceResponsesEnabled && kind == DjAssistantMessageKind.ASSISTANT) {
+            ttsEngine.speak(text)
+        }
         lifecycleScope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) { conversationStore.add(message) }
@@ -279,6 +305,7 @@ class DjAssistantActivity : AppCompatActivity() {
     private fun applyRules(result: DjFreeTextParser.Result) {
         currentRules = result.rules
         DjAssistantContextStore.update { it.copy(mood = result.summary) }
+        sessionStateStore.write(DjAssistantContextStore.snapshot())
         appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_rules_applied, result.summary))
     }
 
@@ -290,6 +317,7 @@ class DjAssistantActivity : AppCompatActivity() {
                 DjAssistantSessionField.ACTIVITY -> context.copy(activity = value)
             }
         }
+        sessionStateStore.write(DjAssistantContextStore.snapshot())
         appendMessage(
             DjAssistantMessageKind.ASSISTANT,
             getString(
@@ -595,5 +623,10 @@ class DjAssistantActivity : AppCompatActivity() {
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, R.string.dj_session_voice_not_supported, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    override fun onDestroy() {
+        ttsEngine.stop()
+        super.onDestroy()
     }
 }

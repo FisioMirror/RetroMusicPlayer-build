@@ -92,7 +92,6 @@ class TaskCenterActivity : AppCompatActivity() {
 
             fun bind(task: TaskInfo) {
                 val context = binding.root.context
-                binding.tvTaskTitle.text = task.title
 
                 val status = context.getString(
                     when (task.state) {
@@ -113,6 +112,7 @@ class TaskCenterActivity : AppCompatActivity() {
                         TaskKind.RECOMMENDATION -> R.string.task_kind_recommendation
                     }
                 )
+                binding.tvTaskTitle.text = task.title.ifBlank { kind }
                 binding.tvTaskStatus.text = context.getString(
                     R.string.task_status_kind_format, kind, status
                 )
@@ -124,8 +124,8 @@ class TaskCenterActivity : AppCompatActivity() {
                 val showProgress = progress != null && task.state != TaskState.FAILED &&
                     task.state != TaskState.CANCELLED
                 binding.progressTask.visibility = if (showProgress) View.VISIBLE else View.GONE
-                if (showProgress && progress != null) {
-                    binding.progressTask.progress = (progress * 100).toInt().coerceIn(0, 100)
+                if (showProgress) {
+                    binding.progressTask.progress = ((progress ?: 0f) * 100).toInt().coerceIn(0, 100)
                 }
 
                 val active = task.isActive
