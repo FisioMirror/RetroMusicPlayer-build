@@ -58,6 +58,7 @@ import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.tasks.TaskCancelledException
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tasks.TaskKind
+import code.name.monkey.retromusic.service.tasks.TaskNotificationManager
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.IdentifyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
@@ -107,6 +108,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
     private val songRepository by inject<SongRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
     private val appActivityRepository by inject<AppActivityRepository>()
+    private val taskNotifications by lazy { TaskNotificationManager(this) }
     private val identifyKeys by inject<IdentifyKeyProvider>()
     private val metadataRepository by inject<MetadataRepository>()
     private val coverArtService by inject<CoverArtService>()
@@ -1231,15 +1233,22 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             .setCancelable(false)
             .show()
             .colorButtons()
+        val title = getString(
+            R.string.task_analysis_audio_title,
+            File(path).nameWithoutExtension
+        )
         val task = TaskCenter.start(
             kind = TaskKind.ANALYSIS,
-            title = getString(
-                R.string.task_analysis_audio_title,
-                File(path).nameWithoutExtension
-            ),
+            title = title,
             detail = getString(R.string.audio_ai_analyzing),
             canPause = true,
             onCancel = { audioAnalysisJob?.cancel() }
+        )
+        taskNotifications.showProgress(
+            task.id,
+            title,
+            getString(R.string.audio_ai_analyzing),
+            openClass = SongTagEditorActivity::class.java
         )
         audioAnalysisJob = lifecycleScope.launch {
             var released = false
@@ -1252,6 +1261,12 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                         if (task.isActive) {
                             statusView.text = message
                             task.updateProgress(null, message)
+                            taskNotifications.showProgress(
+                                task.id,
+                                title,
+                                message,
+                                openClass = SongTagEditorActivity::class.java
+                            )
                         }
                     }
                 }
@@ -1261,27 +1276,58 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 progress.dismiss()
                 if (!result.available) {
                     val message = result.error ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.audio_ai_download_error, message),
-                        Toast.LENGTH_LONG
+                    val detail = getString(R.string.audio_ai_download_error, message)
+                    task.fail(detail)
+                    taskNotifications.showResult(
+                        task.id, title, detail, SongTagEditorActivity::class.java
                     )
+                    showToast(detail, Toast.LENGTH_LONG)
                     return@launch
                 }
                 if (result.labels.isEmpty()) {
-                    task.complete(getString(R.string.audio_ai_no_labels))
+                    val detail = getString(R.string.audio_ai_no_labels)
+                    task.complete(detail)
+                    taskNotifications.showResult(
+                        task.id, title, detail, SongTagEditorActivity::class.java
+                    )
                     showToast(R.string.audio_ai_no_labels, Toast.LENGTH_LONG)
                     return@launch
                 }
-                task.complete(getString(R.string.audio_ai_result_title))
+                val detail = getString(R.string.audio_ai_result_title)
+                task.complete(detail)
+                taskNotifications.showResult(
+                    task.id, title, detail, SongTagEditorActivity::class.java
+                )
                 showAudioAnalysis(result)
             } catch (e: TaskCancelledException) {
                 progress.dismiss()
+                if (task.isCancelled) {
+                    taskNotifications.showResult(
+                        task.id,
+                        title,
+                        getString(R.string.task_state_cancelled),
+                        SongTagEditorActivity::class.java
+                    )
+                }
             } catch (e: CancellationException) {
                 progress.dismiss()
+                if (task.isCancelled) {
+                    taskNotifications.showResult(
+                        task.id,
+                        title,
+                        getString(R.string.task_state_cancelled),
+                        SongTagEditorActivity::class.java
+                    )
+                }
                 throw e
             } finally {
-                if (task.isActive) task.fail(getString(R.string.task_interrupted))
+                if (task.isActive) {
+                    val detail = getString(R.string.task_interrupted)
+                    task.fail(detail)
+                    taskNotifications.showResult(
+                        task.id, title, detail, SongTagEditorActivity::class.java
+                    )
+                }
                 if (!released) AudioTagService.release()
                 if (audioAnalysisJob === coroutineContext[Job]) audioAnalysisJob = null
             }

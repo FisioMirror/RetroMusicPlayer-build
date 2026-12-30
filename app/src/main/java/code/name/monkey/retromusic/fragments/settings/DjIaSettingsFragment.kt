@@ -62,6 +62,8 @@ import code.name.monkey.retromusic.service.djia.mergeLastPattern
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.scene.PlaybackCaptureService
 import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskHandle
+import code.name.monkey.retromusic.service.tasks.TaskNotificationManager
 import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
@@ -94,6 +96,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
     private val elevenLabsKeyProvider by inject<ElevenLabsKeyProvider>()
     private val appActivityRepository by inject<AppActivityRepository>()
+    private val taskNotifications by lazy { TaskNotificationManager(requireContext()) }
     private val statsRepository by inject<StatsRepository>()
     private val repository by inject<Repository>()
 
@@ -739,38 +742,54 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .setCancelable(false)
             .show()
             .colorButtons()
+        val title = getString(R.string.task_model_audio_title)
+        val runningDetail = getString(R.string.task_state_running)
         val task = TaskCenter.start(
             kind = TaskKind.MODEL,
-            title = getString(R.string.task_model_audio_title),
-            detail = getString(R.string.task_state_running),
+            title = title,
+            detail = runningDetail,
             canPause = true
         )
+        notifyTaskProgress(task, title, runningDetail)
         workScope.launch {
             try {
                 // El progreso llega desde Dispatchers.IO: la UI va al hilo principal.
+                var lastPercent = -1
                 val result = audioModelDownloader.download(task = task) { fraction ->
                     val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                    mainHandler.post { progressBar.progress = percent }
+                    mainHandler.post {
+                        if (!task.isActive) return@post
+                        progressBar.progress = percent
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            notifyTaskProgress(task, title, runningDetail, percent)
+                        }
+                    }
                 }
                 dialog.dismiss()
                 if (result.isSuccess) {
-                    task.complete()
+                    val detail = getString(R.string.audio_ai_downloaded)
+                    task.complete(detail)
+                    notifyTaskResult(task, title, detail)
                     showToast(R.string.audio_ai_downloaded, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
                 } else if (!task.isCancelled) {
                     val message = result.exceptionOrNull()?.message ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.audio_ai_download_error, message),
-                        Toast.LENGTH_LONG
-                    )
+                    val detail = getString(R.string.audio_ai_download_error, message)
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                    showToast(detail, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
                 }
                 updateAudioAiStatus()
             } finally {
                 // Si la pantalla se destruyó y canceló el scope, la tarea no queda "En curso".
                 if (task.isActive) {
-                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                    val detail = context?.getString(R.string.task_interrupted).orEmpty()
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                } else if (task.isCancelled) {
+                    notifyTaskResult(task, title, context?.getString(R.string.task_state_cancelled).orEmpty())
                 }
                 dialog.dismiss()
             }
@@ -859,21 +878,32 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
+        val title = getString(R.string.task_model_llm_primary_title)
+        val runningDetail = getString(R.string.task_state_running)
         val task = TaskCenter.start(
             kind = TaskKind.MODEL,
-            title = getString(R.string.task_model_llm_primary_title),
-            detail = getString(R.string.task_state_running),
+            title = title,
+            detail = runningDetail,
             canPause = true
         )
+        notifyTaskProgress(task, title, runningDetail)
         workScope.launch {
             try {
+                var lastPercent = -1
                 val result = packManager.downloadPack(
                     url = LlmPackConfig.PRIMARY_URL,
                     task = task,
                     onProgress = { fraction ->
                         // El callback llega desde Dispatchers.IO: la UI va al hilo principal.
                         val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                        mainHandler.post { progressBar.progress = percent }
+                        mainHandler.post {
+                            if (!task.isActive) return@post
+                            progressBar.progress = percent
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                notifyTaskProgress(task, title, runningDetail, percent)
+                            }
+                        }
                     },
                     expectedSize = LlmPackConfig.PRIMARY_SIZE,
                     expectedSha256 = LlmPackConfig.PRIMARY_SHA256,
@@ -883,22 +913,27 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
                 if (result.isSuccess) {
-                    task.complete()
+                    val detail = getString(R.string.dj_ia_pack_ok)
+                    task.complete(detail)
+                    notifyTaskResult(task, title, detail)
                     showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
                 } else if (!task.isCancelled) {
                     val message = result.exceptionOrNull()?.message ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.dj_ia_pack_error, message),
-                        Toast.LENGTH_LONG
-                    )
+                    val detail = getString(R.string.dj_ia_pack_error, message)
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                    showToast(detail, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
                 }
                 updatePackStatus()
             } finally {
                 if (task.isActive) {
-                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                    val detail = context?.getString(R.string.task_interrupted).orEmpty()
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                } else if (task.isCancelled) {
+                    notifyTaskResult(task, title, context?.getString(R.string.task_state_cancelled).orEmpty())
                 }
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
@@ -959,20 +994,31 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
+        val title = getString(R.string.task_model_llm_fallback_title)
+        val runningDetail = getString(R.string.task_state_running)
         val task = TaskCenter.start(
             kind = TaskKind.MODEL,
-            title = getString(R.string.task_model_llm_fallback_title),
-            detail = getString(R.string.task_state_running),
+            title = title,
+            detail = runningDetail,
             canPause = true
         )
+        notifyTaskProgress(task, title, runningDetail)
         workScope.launch {
             try {
+                var lastPercent = -1
                 val result = packManager.downloadPack(
                     url = LlmPackConfig.FALLBACK_URL,
                     task = task,
                     onProgress = { fraction ->
                         val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                        mainHandler.post { progressBar.progress = percent }
+                        mainHandler.post {
+                            if (!task.isActive) return@post
+                            progressBar.progress = percent
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                notifyTaskProgress(task, title, runningDetail, percent)
+                            }
+                        }
                     },
                     expectedSize = LlmPackConfig.FALLBACK_SIZE,
                     expectedSha256 = LlmPackConfig.FALLBACK_SHA256,
@@ -981,23 +1027,28 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
                 if (result.isSuccess) {
-                    task.complete()
+                    val detail = getString(R.string.dj_ia_pack_ok)
+                    task.complete(detail)
+                    notifyTaskResult(task, title, detail)
                     showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
                 } else if (!task.isCancelled) {
                     val message = result.exceptionOrNull()?.message ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.dj_ia_pack_error, message),
-                        Toast.LENGTH_LONG
-                    )
+                    val detail = getString(R.string.dj_ia_pack_error, message)
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                    showToast(detail, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
                 }
                 updatePackStatus()
                 updateFallbackStatus()
             } finally {
                 if (task.isActive) {
-                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                    val detail = context?.getString(R.string.task_interrupted).orEmpty()
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                } else if (task.isCancelled) {
+                    notifyTaskResult(task, title, context?.getString(R.string.task_state_cancelled).orEmpty())
                 }
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
@@ -1021,6 +1072,20 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             }
             .show()
             .colorButtons()
+    }
+
+    private fun notifyTaskProgress(task: TaskHandle, title: String, detail: String, progress: Int? = null) {
+        taskNotifications.showProgress(
+            task.id,
+            title,
+            detail,
+            progress,
+            openClass = activity?.javaClass
+        )
+    }
+
+    private fun notifyTaskResult(task: TaskHandle, title: String, detail: String) {
+        taskNotifications.showResult(task.id, title, detail, openClass = activity?.javaClass)
     }
 
     private suspend fun recordActivity(kind: AppActivityKind) {

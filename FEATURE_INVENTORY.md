@@ -355,4 +355,5 @@ Estados reales tras el último lote en árbol de trabajo (verificado estáticame
 - **DJ-TRANSITIONS-QUEUE:** `CrossFadePlayer` proporciona el conteo de tracks del álbum desde la cola al detector, y las pruebas cubren que un ending no se infiere sin ese dato.
 - **UI-A11Y:** el borrado de mensajes DJ usa un target de 48 dp y Replay anuncia los cambios de página con `accessibilityLiveRegion="polite"`. TalkBack integral sigue pendiente de validación en dispositivo.
 - **Verificación:** `normalDebug` tiene 1.144 tests y `fdroidDebug` 1.075, todos sin fallos; ambos APK debug compilan. Lint conserva 24 errores en normal y 22 en fdroid, todos históricos; CI y dispositivo siguen pendientes.
+- **TASK-NOTIFICATIONS:** packs LLM, YAMNet y análisis de audio del editor publican progreso, resultado, cancelación e interrupción con `TaskNotificationManager`. Los callbacks diferidos ignoran tareas ya terminadas y los textos se capturan antes de salir de la pantalla; los registros de actividad existentes no se duplican. Validación de permisos y notificaciones finales pendiente en dispositivo.
 
