@@ -158,4 +158,30 @@ class LearnedTasteWeightsTest {
         // The oldest (key0) should be evicted
         assertTrue(weights.keys.none { it == "key0" })
     }
+
+    @Test
+    fun `json roundtrip preserves keys with punctuation`() {
+        val key = "Artista, \"Especial\": \\\\ "
+        val weights = LearnedTasteWeights.adjust(emptyMap(), key, key, 0.5f)
+
+        val restored = LearnedTasteWeights.fromJson(
+            LearnedTasteWeights.toJson(weights),
+            nowMs = 123L
+        )
+
+        assertEquals(weights.keys, restored.keys)
+        assertEquals(0.5f, restored.values.single().weight, 0.001f)
+        assertEquals(123L, restored.values.single().updatedAtMs)
+    }
+
+    @Test
+    fun `fromJson ignores malformed entries and invalid json`() {
+        val restored = LearnedTasteWeights.fromJson(
+            "{\"artist\":0.5,\"bad\":\"no\",\"null\":null}"
+        )
+
+        assertEquals(setOf("artist"), restored.keys)
+        assertEquals(0.5f, restored["artist"]!!.weight, 0.001f)
+        assertTrue(LearnedTasteWeights.fromJson("{invalid").isEmpty())
+    }
 }

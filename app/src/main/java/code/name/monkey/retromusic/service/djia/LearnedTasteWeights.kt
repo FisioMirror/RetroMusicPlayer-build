@@ -1,5 +1,8 @@
 package code.name.monkey.retromusic.service.djia
 
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+
 /**
  * N8 / DJ-D1 — Pesos de gusto aprendidos persistentes.
  *
@@ -100,25 +103,34 @@ object LearnedTasteWeights {
 
     /** Serializa a String JSON simple: {"key":weight,"key2":weight2} */
     fun toJson(weights: Map<String, LearnedWeight>): String {
-        if (weights.isEmpty()) return "{}"
-        return weights.entries.joinToString(",", "{", "}") { (key, w) ->
-            "\"${key.replace("\"", "\\\"")}\":${w.weight}"
-        }
+        val json = JsonObject()
+        weights.forEach { (key, weight) -> json.addProperty(key, weight.weight) }
+        return json.toString()
     }
 
-    /** Deserializa desde String JSON simple. */
+    /** Deserializa desde String JSON simple, ignorando entradas inválidas. */
     fun fromJson(json: String, nowMs: Long = System.currentTimeMillis()): Map<String, LearnedWeight> {
-        if (json.isBlank() || json == "{}") return emptyMap()
-        val result = mutableMapOf<String, LearnedWeight>()
-        val body = json.trim().removePrefix("{").removeSuffix("}")
-        if (body.isBlank()) return emptyMap()
-        for (entry in body.split(",")) {
-            val parts = entry.split(":", limit = 2)
-            if (parts.size != 2) continue
-            val key = parts[0].trim().removeSurrounding("\"").replace("\\\"", "\"")
-            val weight = parts[1].trim().toFloatOrNull() ?: continue
-            result[key] = LearnedWeight(key, key, weight.coerceIn(-1f, 1f), nowMs)
+        if (json.isBlank()) return emptyMap()
+        return try {
+            val element = JsonParser.parseString(json)
+            if (!element.isJsonObject) return emptyMap()
+            val result = mutableMapOf<String, LearnedWeight>()
+            for ((key, value) in element.asJsonObject.entrySet()) {
+                val normalizedKey = normalizeKey(key)
+                if (normalizedKey.isBlank()) continue
+                val weight = runCatching { value.asFloat }.getOrNull()
+                    ?.takeIf { it.isFinite() }
+                    ?: continue
+                result[normalizedKey] = LearnedWeight(
+                    normalizedKey,
+                    key,
+                    weight.coerceIn(-1f, 1f),
+                    nowMs
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
         }
-        return result
     }
 }
