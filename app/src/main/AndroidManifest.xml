@@ -175,6 +175,12 @@
         <activity android:name=".activities.tagflow.ArtistMismatchActivity" />
         <activity android:name=".activities.tagflow.TagAutomationActivity" />
         <activity android:name=".activities.djia.DjSessionActivity" />
+        <activity
+            android:name=".activities.djia.DjAssistantActivity"
+            android:exported="false" />
+        <activity
+            android:name=".fragments.stats.WrappedReplayActivity"
+            android:exported="false" />
         <activity android:name=".activities.LibraryHealthActivity" />
         <activity
             android:name=".activities.lyrics.LyricVerseShareActivity"

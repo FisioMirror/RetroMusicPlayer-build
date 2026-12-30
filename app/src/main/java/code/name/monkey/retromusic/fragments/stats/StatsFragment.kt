@@ -169,6 +169,23 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         binding.fabShare.setOnClickListener {
             StatsCardExporter.exportAndShare(requireActivity(), binding.root)
         }
+        binding.btnWrappedReplay.setOnClickListener {
+            val period = when (binding.groupPeriod.checkedButtonId) {
+                R.id.btn_period_day -> StatsViewModel.Period.DAY
+                R.id.btn_period_week -> StatsViewModel.Period.WEEK
+                R.id.btn_period_month -> StatsViewModel.Period.MONTH
+                else -> StatsViewModel.Period.YEAR
+            }
+            startActivity(
+                WrappedReplayActivity.newIntent(
+                    requireContext(),
+                    statsViewModel.fromMs.value ?: 0L,
+                    statsViewModel.toMs.value ?: System.currentTimeMillis(),
+                    period,
+                    statsViewModel.includeVault.value ?: false
+                )
+            )
+        }
 
         statsViewModel.metrics.observe(viewLifecycleOwner) { metrics ->
             if (metrics == null) return@observe

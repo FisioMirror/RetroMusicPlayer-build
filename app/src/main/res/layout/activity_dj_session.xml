@@ -66,6 +66,15 @@
             android:text="@string/dj_session_mood_aggressive" />
     </com.google.android.material.chip.ChipGroup>
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnOpenAssistant"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/dj_assistant_title" />
+
     <TextView
         android:id="@+id/tvSession"
         android:layout_width="match_parent"

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wrapped_title">Replay de escucha</string>
+    <string name="wrapped_open">Ver Replay</string>
+    <string name="wrapped_page_summary">Tu recorrido</string>
+    <string name="wrapped_page_artists">Artistas que te acompañaron</string>
+    <string name="wrapped_page_songs">Tus canciones</string>
+    <string name="wrapped_page_genres">Géneros y emociones</string>
+    <string name="wrapped_page_comparison">Comparación</string>
+    <string name="wrapped_page_indicator">%1$d de %2$d</string>
+    <string name="wrapped_previous">Anterior</string>
+    <string name="wrapped_next">Siguiente</string>
+    <string name="wrapped_share">Compartir esta tarjeta</string>
+    <string name="wrapped_empty">Todavía no hay datos para este período.</string>
+    <string name="wrapped_no_data">Sin datos</string>
+    <string name="wrapped_loading">Calculando tu Replay local…</string>
+</resources>

@@ -24,7 +24,9 @@ data class DjAssistantContext(
     val pendingTags: Int = 0,
     val mood: String? = null,
     val audioUploadAuthorized: Boolean = false,
-    val networkMetadataAuthorized: Boolean = true
+    val networkMetadataAuthorized: Boolean = true,
+    val status: String? = null,
+    val activity: String? = null
 )
 
 object DjAssistantContextStore {

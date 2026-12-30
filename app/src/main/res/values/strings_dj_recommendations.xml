@@ -19,4 +19,8 @@
     <string name="dj_rec_preview_playing">Reproduciendo preview de 30 segundos…</string>
     <string name="dj_rec_preview_error">No se pudo reproducir el preview: %1$s</string>
     <string name="dj_rec_cover_description">Carátula de la recomendación</string>
+    <string name="dj_rec_task_started">Buscando recomendaciones online…</string>
+    <string name="dj_rec_task_completed">Recomendaciones online listas: %1$d</string>
+    <string name="dj_rec_task_cancelled">Búsqueda de recomendaciones cancelada</string>
+    <string name="dj_rec_task_error">No se pudo completar la búsqueda online</string>
 </resources>

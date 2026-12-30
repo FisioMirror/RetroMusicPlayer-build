@@ -68,8 +68,14 @@ class StatsViewModel(
         reload()
     }
 
-    fun setRange(from: Long, to: Long, period: Period = selectedPeriod) {
+    fun setRange(
+        from: Long,
+        to: Long,
+        period: Period = selectedPeriod,
+        includeVault: Boolean? = null
+    ) {
         selectedPeriod = period
+        if (includeVault != null) _includeVault.value = includeVault
         _fromMs.value = from
         _toMs.value = to
         reload()

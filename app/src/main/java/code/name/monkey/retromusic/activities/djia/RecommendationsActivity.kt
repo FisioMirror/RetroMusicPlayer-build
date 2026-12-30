@@ -32,6 +32,8 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
@@ -43,6 +45,11 @@ import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecCandidat
 import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecOptions
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TrackSimilarity
+import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskHandle
+import code.name.monkey.retromusic.service.tasks.TaskKind
+import code.name.monkey.retromusic.service.tasks.TaskNotificationManager
+import code.name.monkey.retromusic.service.tasks.TaskResultRecorder
 import code.name.monkey.retromusic.service.tagflow.PreviewPlayer
 import code.name.monkey.retromusic.service.tagflow.normalizePreviewUrl
 import code.name.monkey.retromusic.service.vault.isVaultContent
@@ -72,6 +79,11 @@ class RecommendationsActivity : AppCompatActivity() {
     private val statsRepository by inject<StatsRepository>()
     private val pendingTags by inject<PendingTagQueueRepository>()
     private val coverArtService by inject<CoverArtService>()
+    private val taskCenter by inject<TaskCenter>()
+    private val appActivityRepository by inject<AppActivityRepository>()
+    private val taskNotifications by lazy { TaskNotificationManager(this) }
+    private val taskResultRecorder by lazy { TaskResultRecorder(appActivityRepository) }
+    private var recommendationHandle: TaskHandle? = null
     private val adapter = RecommendationsAdapter()
     private val onlineAdapter = OnlineRecommendationsAdapter()
     private var editingSong: Song? = null
@@ -108,6 +120,7 @@ class RecommendationsActivity : AppCompatActivity() {
         onlineAdapter.onPlay = ::playOnlinePreview
 
         binding.btnOnline.setOnClickListener { loadOnlineRecommendations() }
+        binding.btnCancelRecommendations.setOnClickListener { recommendationHandle?.cancel() }
         binding.btnPlayAll.setOnClickListener {
             val songs = adapter.recommendedSongs().filterNot { it.isVaultContent(applicationContext) }
             if (songs.isEmpty()) return@setOnClickListener
@@ -253,7 +266,7 @@ class RecommendationsActivity : AppCompatActivity() {
     }
 
     private fun loadOnlineRecommendations() {
-        if (!binding.btnOnline.isEnabled) return
+        if (!binding.btnOnline.isEnabled || recommendationHandle?.isActive == true) return
         val seed = MusicPlayerRemote.currentSong
         if (seed.id <= 0L || seed.title.isBlank()) {
             Toast.makeText(this, R.string.dj_rec_online_seed, Toast.LENGTH_LONG).show()
@@ -273,36 +286,65 @@ class RecommendationsActivity : AppCompatActivity() {
         binding.recycler.visibility = View.GONE
         binding.empty.visibility = View.GONE
         binding.btnOnline.isEnabled = false
-        lifecycleScope.launch {
-            try {
-                val candidates = withContext(Dispatchers.IO) {
-                    coverArtService.searchTrackCandidates(seed.title, seed.artistName)
-                }
-                val ranked = OnlineRecommendationPlanner.rank(
-                    seedTitle = seed.title,
-                    seedArtist = seed.artistName,
-                    seedDurationSeconds = (seed.duration / 1000L).toInt().takeIf { it > 0 },
-                    candidates = candidates
-                ).filter { normalizePreviewUrl(it.candidate.previewUrl) != null }
-                withContext(Dispatchers.Main) {
-                    binding.progress.visibility = View.GONE
-                    binding.btnOnline.isEnabled = true
-                    if (ranked.isEmpty()) {
-                        showLocalFallback(R.string.dj_rec_online_empty_fallback)
-                    } else {
-                        binding.empty.visibility = View.GONE
-                        binding.recycler.visibility = View.VISIBLE
-                        onlineAdapter.submit(ranked)
+        binding.btnCancelRecommendations.visibility = View.VISIBLE
+        val title = getString(R.string.dj_rec_online)
+        val handle = taskCenter.start(
+            kind = TaskKind.RECOMMENDATION,
+            title = title,
+            detail = getString(R.string.dj_rec_task_started),
+            canCancel = true,
+            block = { task ->
+                try {
+                    task.updateProgress(0.1f, getString(R.string.dj_rec_task_started))
+                    taskNotifications.showProgress(task.id, title, getString(R.string.dj_rec_task_started), openClass = RecommendationsActivity::class.java)
+                    val candidates = withContext(Dispatchers.IO) {
+                        coverArtService.searchTrackCandidates(seed.title, seed.artistName)
+                    }
+                    val ranked = OnlineRecommendationPlanner.rank(
+                        seedTitle = seed.title,
+                        seedArtist = seed.artistName,
+                        seedDurationSeconds = (seed.duration / 1000L).toInt().takeIf { it > 0 },
+                        candidates = candidates
+                    ).filter { normalizePreviewUrl(it.candidate.previewUrl) != null }
+                    withContext(Dispatchers.Main) {
+                        if (isDestroyed) return@withContext
+                        if (ranked.isEmpty()) {
+                            showLocalFallback(R.string.dj_rec_online_empty_fallback)
+                        } else {
+                            binding.empty.visibility = View.GONE
+                            binding.recycler.visibility = View.VISIBLE
+                            onlineAdapter.submit(ranked)
+                        }
+                    }
+                    val detail = getString(R.string.dj_rec_task_completed, ranked.size)
+                    task.complete(detail)
+                    taskNotifications.showResult(task.id, title, detail, RecommendationsActivity::class.java)
+                    taskResultRecorder.record(AppActivityKind.TASK_COMPLETED, title, detail)
+                } catch (e: CancellationException) {
+                    val detail = getString(R.string.dj_rec_task_cancelled)
+                    taskNotifications.showResult(task.id, title, detail, RecommendationsActivity::class.java)
+                    taskResultRecorder.record(AppActivityKind.TASK_CANCELLED, title, detail)
+                    throw e
+                } catch (e: Exception) {
+                    val detail = getString(R.string.dj_rec_task_error)
+                    task.fail(detail)
+                    taskNotifications.showResult(task.id, title, detail, RecommendationsActivity::class.java)
+                    taskResultRecorder.record(AppActivityKind.TASK_FAILED, title, detail)
+                    withContext(Dispatchers.Main) {
+                        if (!isDestroyed) showLocalFallback(R.string.dj_rec_online_error_fallback)
+                    }
+                } finally {
+                    withContext(Dispatchers.Main) {
+                        if (isDestroyed) return@withContext
+                        recommendationHandle = null
+                        binding.btnCancelRecommendations.visibility = View.GONE
+                        binding.btnOnline.isEnabled = true
+                        binding.progress.visibility = View.GONE
                     }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    showLocalFallback(R.string.dj_rec_online_error_fallback)
-                }
             }
-        }
+        )
+        recommendationHandle = handle
     }
 
     private fun showLocalFallback(message: Int) {
@@ -334,6 +376,7 @@ class RecommendationsActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        recommendationHandle?.cancel()
         PreviewPlayer.stop()
         super.onDestroy()
     }

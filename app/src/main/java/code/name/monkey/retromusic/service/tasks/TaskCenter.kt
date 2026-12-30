@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL }
+enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL, DJ, RECOMMENDATION }
 
 enum class TaskState {
     PENDING,

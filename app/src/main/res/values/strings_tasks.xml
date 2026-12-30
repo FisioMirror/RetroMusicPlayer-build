@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="task_kind_dj">DJ</string>
+    <string name="task_kind_recommendation">Recomendaciones</string>
+    <string name="task_notification_channel">Tareas en segundo plano</string>
+    <string name="task_notification_channel_description">Progreso y resultados de tareas DJ y recomendaciones</string>
+    <string name="task_activity_completed_title">Tarea completada</string>
+    <string name="task_activity_completed_detail">El resultado quedó guardado en el historial local</string>
+    <string name="task_activity_failed_title">Tarea fallida</string>
+    <string name="task_activity_failed_detail">La operación no se pudo completar</string>
+    <string name="task_activity_cancelled_title">Tarea cancelada</string>
+    <string name="task_activity_cancelled_detail">La operación fue cancelada por el usuario</string>
+</resources>

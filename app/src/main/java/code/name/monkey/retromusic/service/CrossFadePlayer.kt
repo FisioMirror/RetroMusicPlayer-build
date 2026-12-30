@@ -17,9 +17,9 @@ import code.name.monkey.retromusic.service.AudioFader.Companion.createFadeAnimat
 import code.name.monkey.retromusic.service.playback.Playback.PlaybackCallbacks
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.playbackUri
+import code.name.monkey.retromusic.service.djia.AlbumTransitionDetector
 import code.name.monkey.retromusic.service.djia.CrossfadeMarkerStore
 import code.name.monkey.retromusic.service.djia.DjAdaptiveCrossfade
-import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.loudness.LoudnessPlayback
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -424,7 +424,7 @@ class CrossFadePlayer(context: Context) : AudioManagerPlayback(context),
                 if (nextSong != null && nextSong != Song.emptySong) {
                     val currentSong = MusicPlayerRemote.currentSong
                     if (PreferenceUtil.protectContinuousAlbums &&
-                        !DjIaEngine.shouldCrossfade(currentSong, nextSong)
+                        !AlbumTransitionDetector.shouldCrossfade(currentSong, nextSong)
                     ) {
                         return
                     }

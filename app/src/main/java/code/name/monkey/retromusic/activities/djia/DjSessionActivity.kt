@@ -278,6 +278,9 @@ class DjSessionActivity : AppCompatActivity() {
         }
         binding.btnDjMic.setOnClickListener { startDjVoiceInput() }
         binding.btnDjVoiceSend.setOnClickListener { applyTypedDjCommand() }
+        binding.btnOpenAssistant.setOnClickListener {
+            startActivity(Intent(this, DjAssistantActivity::class.java))
+        }
         binding.etDjCommand.setOnEditorActionListener { _, _, _ ->
             applyTypedDjCommand()
             true

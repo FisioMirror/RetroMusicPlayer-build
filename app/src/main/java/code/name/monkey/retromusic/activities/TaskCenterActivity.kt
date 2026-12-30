@@ -109,6 +109,8 @@ class TaskCenterActivity : AppCompatActivity() {
                         TaskKind.ANALYSIS -> R.string.task_kind_analysis
                         TaskKind.DOWNLOAD -> R.string.task_kind_download
                         TaskKind.MODEL -> R.string.task_kind_model
+                        TaskKind.DJ -> R.string.task_kind_dj
+                        TaskKind.RECOMMENDATION -> R.string.task_kind_recommendation
                     }
                 )
                 binding.tvTaskStatus.text = context.getString(

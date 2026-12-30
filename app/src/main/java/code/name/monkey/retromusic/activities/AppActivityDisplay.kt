@@ -37,6 +37,9 @@ fun mapKindToTitleRes(kind: AppActivityKind): Int = when (kind) {
     AppActivityKind.ARTIST_MISMATCH_SUGGESTED -> R.string.ux1_activity_artist_mismatch_suggested_title
     AppActivityKind.MODEL_DOWNLOAD_COMPLETED -> R.string.ux1_activity_model_download_complete_title
     AppActivityKind.MODEL_DOWNLOAD_FAILED -> R.string.ux1_activity_model_download_failed_title
+    AppActivityKind.TASK_COMPLETED -> R.string.task_activity_completed_title
+    AppActivityKind.TASK_FAILED -> R.string.task_activity_failed_title
+    AppActivityKind.TASK_CANCELLED -> R.string.task_activity_cancelled_title
 }
 
 /** Detalle de recurso para cada tipo de operación (fallback cuando no hay detalle custom). */
@@ -49,6 +52,9 @@ fun mapKindToDetailRes(kind: AppActivityKind): Int = when (kind) {
     AppActivityKind.ARTIST_MISMATCH_SUGGESTED -> R.string.ux1_activity_artist_mismatch_suggested_detail
     AppActivityKind.MODEL_DOWNLOAD_COMPLETED -> R.string.ux1_activity_model_download_complete_detail
     AppActivityKind.MODEL_DOWNLOAD_FAILED -> R.string.ux1_activity_model_download_failed_detail
+    AppActivityKind.TASK_COMPLETED -> R.string.task_activity_completed_detail
+    AppActivityKind.TASK_FAILED -> R.string.task_activity_failed_detail
+    AppActivityKind.TASK_CANCELLED -> R.string.task_activity_cancelled_detail
 }
 
 /** Convierte una [AppActivityEntry] en su representación de display. */

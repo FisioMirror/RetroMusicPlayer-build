@@ -62,6 +62,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     private lateinit var selectAllButton: Button
     private lateinit var clearSelectionButton: Button
     private lateinit var batchButton: Button
+    private lateinit var guideButton: Button
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val searchProvider: YouTubeSearchProvider = NewPipeSearchProvider()
@@ -89,6 +90,10 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         selectAllButton = findViewById(R.id.yt_select_all_button)
         clearSelectionButton = findViewById(R.id.yt_clear_selection_button)
         batchButton = findViewById(R.id.yt_batch_button)
+        guideButton = findViewById(R.id.yt_guide_button)
+        guideButton.setOnClickListener {
+            startActivity(Intent(this, PlaylistTransferGuideActivity::class.java))
+        }
         resultsList.choiceMode = ListView.CHOICE_MODE_NONE
         resultsList.setOnItemClickListener { _, _, position, _ ->
             lastResults.getOrNull(position)?.let { toggleSelection(it.videoId) }
@@ -165,6 +170,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         selectAllButton.isEnabled = false
         clearSelectionButton.isEnabled = false
         batchButton.isEnabled = false
+        guideButton.isEnabled = false
     }
 
     private fun setStatus(message: String, announce: Boolean = false) {
