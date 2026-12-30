@@ -313,3 +313,12 @@ Estados reales tras el último lote en árbol de trabajo (verificado estáticame
 - 🟡 **Parcial / pendiente de implementación**: B3 filtros de candidatas y forzar refresco; A5 elección manual de portada; C2 confianza YAMNet; DJ-PACK Range/Wi-Fi/rollback; DJ-A1 marcadores; AmbientSceneController cableado; G2 notificación custom; G4 reglas; G6/N10 pedidos libres; G7/G8 backup; E1 scrobble de otras apps; F2 crypto-erase; I5 TTL portadas; K1-K3 cabecera; N13/UX1; N16 OAuth; accesibilidad; E5/J6 tests; DJ-V-A/B/STT.
 - 🔒 **Bloqueado externamente**: OAuth de Spotify/Deezer/Tidal/YouTube Music (registro de app + flujo OAuth); binarios Android oficiales de Piper/Kokoro/Chromaprint (TTS neuronal/stingers); T10 en dispositivo hasta CI verde.
 
+---
+
+## Actualización — transferencia de playlists y POC por lotes
+
+- **N19 — Transferencia de playlists (Plan A):** 🟡 parser texto/CSV/JSON, planner, revisión local y guardado local implementados. Faltan conectores oficiales de lectura/escritura, dry-run remoto y sincronización de IDs. Spotify requiere scopes y configuración; YouTube Data API requiere cliente Google OAuth; Deezer/TIDAL requieren verificación oficial. Ningún conector se marca completo sin credenciales y prueba real.
+- **N20 — Plan B manual:** ✅ botones explícitos hacia Tune My Music y Soundiiz y acceso al POC de YouTube implementados en `PlaylistDraftImportActivity`. No se automatizan webs externas ni se comparten tokens o datos del baúl. Falta prueba de intents en dispositivo.
+- **N21 — Descarga por lote desde playlist de YouTube:** ✅ resolución de playlists con paginación, selección múltiple y cola por lotes implementados. El manifiesto también acepta `Artista - Canción`, IDs y URLs; las búsquedas de texto son secuenciales, limitadas a 50 y quedan en revisión. Falta validar playlists y descargas reales en dispositivo.
+- **UX-TRANSFER / UX-COVERS:** ✅ tarjetas Plan A/Plan B y carátulas en recomendaciones, estadísticas, identificación, duplicados y sesiones DJ implementados con componentes Material y fallback de arte. El post-procesado de YouTube incrusta portadas best-effort con miniatura como fallback. Falta revisión visual y de accesibilidad en dispositivo.
+

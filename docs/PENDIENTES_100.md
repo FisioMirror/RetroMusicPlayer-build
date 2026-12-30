@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (29-dic-2026):** `testNormalDebugUnitTest` pasa con **1.110 pruebas, 0 fallos** y `testFdroidDebugUnitTest` con **1.052 pruebas, 0 fallos**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL` e incluyen las librerías nativas y los assets Piper; D8 emite advertencias no fatales.
+- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.121 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.052 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -24,7 +24,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | F1/N3 | La importación al baúl distingue duplicados del baúl de los de la biblioteca, permite seleccionar la fila completa y respeta el destino elegido. | Probar ambos destinos con archivos ya presentes en la otra colección. |
 | C3 | La captura de reproducción usa un foreground service `mediaProjection`, el permiso y el tipo correctos; ya no llama a `getMediaProjection()` desde la activity. | Consentimiento, notificación de primer plano, revocación y cierre sin crash en Android 13+. |
 | N2/N4 | YouTube ya no marca como completada una descarga cuya publicación en MediaStore falló. El audio temporal se conserva y el error es visible. La notificación final queda no ongoing y no se elimina al cerrar la cola. | Descargar audio real, comprobar el archivo final, la carpeta y la notificación de finalizar/error. |
-| DJ-META-AI | Se usa `nvidia/nemotron-3.5-bolt-e4b`, con razonamiento desactivado para respuestas breves. El catálogo oficial muestra endpoint gratuito para este modelo; el modelo anterior no lo tenía. | Probar con una clave válida y comprobar respuesta de metadatos y latencia. |
+| DJ-META-AI | El cliente está configurado con `nvidia/nemotron-3.5-bolt-e4b` y razonamiento desactivado para respuestas breves. No se verificó la disponibilidad ni la latencia en esta tanda. | Verificar el catálogo oficial y probar con una clave válida; no cambiar el modelo sin esa comprobación. |
 | DJ-V-B | Piper usa `OfflineTts(null, config)` para leer los archivos copiados a `filesDir`; la copia de assets y la inicialización ya pueden reintentarse. | Confirmar voz neuronal offline real, sin fallback al TTS de Google, y reintento tras un fallo. |
 | UI.stats | Estadísticas registra su toolbar como ActionBar y la zona invisible de gestos ya no tapa la esquina del toolbar. | Comprobar overflow CSV/JSON, gesto de modo privado y TalkBack. |
 | F1/SESION | El baúl conserva su pantalla y bloqueo; el desbloqueo es una sesión en memoria que mezcla canciones cifradas en la biblioteca sólo dentro de la app. Incluye PIN/biometría, bloqueo de cola y filtros de favoritos/Para Ti. | Validar PIN, biometría, reproducción, cierre de sesión y ausencia de archivos en MediaStore/gestor de archivos. |
@@ -33,6 +33,15 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | B6-LOCAL | La traducción de letras ofrece GGUF local mediante `LlmDjAdapter`; NVIDIA queda como opción cloud explícita con consentimiento. | Ejecutar inferencia con un pack GGUF real y validar timestamps/idioma. |
 | C4-BG | El escaneo de duplicados puede ejecutarse en segundo plano mediante `TaskCenter`, con cancelación, serialización y notificaciones de progreso/resultado. | Validar progresos, cancelación, permisos de notificación y finalización sin pantalla abierta. |
 | DJ-SHUFFLE | El modo shuffle se aplica antes de abrir la nueva cola para no heredar el orden anterior. | Validar orden y pista inicial en dispositivo. |
+
+### A2. Transferencia, lote y portadas — 30-dic-2026
+
+| ID | Cambio implementado | Verificación que todavía falta |
+|----|---------------------|--------------------------------|
+| N19/N20 | La importación de playlists conserva el parser/planner local y agrega botones explícitos hacia Tune My Music y Soundiiz, más acceso al POC de YouTube. No se automatizan las webs externas. | Probar los intents externos y el reingreso manual de una playlist de YouTube. |
+| N21 | El POC resuelve playlists de YouTube con paginación, permite selección múltiple y encola por lotes. El manifiesto también acepta `Artista - Canción`, IDs y URLs; las búsquedas de texto son secuenciales, limitadas a 50 y quedan en revisión. | Validar una playlist real, coincidencias ambiguas, cancelación y ausencia de descargas automáticas al importar el texto. |
+| UI-COVERS | Recomendaciones, estadísticas, identificación, duplicados y sesiones DJ muestran carátulas con fallback al arte predeterminado. | Revisar carga asíncrona, imágenes ausentes y privacidad del baúl en dispositivo. |
+| B6-COVERS | El post-procesado de YouTube descarga la mejor portada disponible, usa la miniatura como fallback y la incrusta junto con los tags. Si la portada falla, el audio y los metadatos se conservan. | Verificar MP3/M4A/Opus reales, formatos de imagen y ausencia de portada incrustada cuando falla la red. |
 
 ### B. P0 — validaciones obligatorias en dispositivo
 
