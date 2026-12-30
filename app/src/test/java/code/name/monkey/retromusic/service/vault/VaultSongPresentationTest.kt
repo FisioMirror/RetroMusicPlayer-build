@@ -2,6 +2,7 @@ package code.name.monkey.retromusic.service.vault
 
 import android.app.Application
 import android.content.Context
+import android.os.Parcel
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
@@ -31,6 +32,29 @@ class VaultSongPresentationTest {
     fun setUp() {
         context = RuntimeEnvironment.getApplication()
         ScrobbleKeyProvider(context).clear()
+    }
+
+    @Test
+    fun vaultSongSurvivesParcelRoundTripWithoutLosingVaultType() {
+        val song = vaultSong()
+        val parcel = Parcel.obtain()
+        try {
+            song.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+
+            val restored = VaultSong.CREATOR.createFromParcel(parcel)
+
+            assertTrue(restored is VaultSong)
+            assertEquals(song, restored)
+            assertEquals(song.vaultItemId, restored.vaultItemId)
+            assertEquals(song.id, restored.id)
+            assertEquals(song.blobPath, restored.blobPath)
+            assertEquals(song.title, restored.title)
+            assertEquals(song.artistName, restored.artistName)
+            assertTrue(restored.isVaultContent())
+        } finally {
+            parcel.recycle()
+        }
     }
 
     @Test

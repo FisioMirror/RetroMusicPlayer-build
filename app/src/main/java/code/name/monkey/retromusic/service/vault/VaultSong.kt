@@ -16,6 +16,8 @@ package code.name.monkey.retromusic.service.vault
 
 import android.content.Context
 import android.net.Uri
+import android.os.Parcel
+import android.os.Parcelable
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.model.Song
@@ -62,7 +64,46 @@ class VaultSong(
     albumArtist = ""
 ) {
 
+    override fun writeToParcel(dest: Parcel, flags: Int) {
+        super.writeToParcel(dest, flags)
+        dest.writeLong(vaultItemId)
+        dest.writeString(blobPath)
+    }
+
     companion object {
+
+        @JvmField
+        val CREATOR = object : Parcelable.Creator<VaultSong> {
+            override fun createFromParcel(parcel: Parcel): VaultSong {
+                val id = parcel.readLong()
+                val title = parcel.readString().orEmpty()
+                parcel.readInt()
+                parcel.readInt()
+                val duration = parcel.readLong()
+                parcel.readString()
+                val dateModified = parcel.readLong()
+                parcel.readLong()
+                val albumName = parcel.readString().orEmpty()
+                parcel.readLong()
+                val artistName = parcel.readString().orEmpty()
+                parcel.readString()
+                parcel.readString()
+                val vaultItemId = parcel.readLong()
+                val blobPath = parcel.readString().orEmpty()
+                return VaultSong(
+                    vaultItemId = vaultItemId,
+                    id = id,
+                    title = title,
+                    blobPath = blobPath,
+                    duration = duration,
+                    dateModified = dateModified,
+                    albumName = albumName,
+                    artistName = artistName
+                )
+            }
+
+            override fun newArray(size: Int): Array<VaultSong?> = arrayOfNulls(size)
+        }
 
         /** Base de los ids sintéticos del baúl. Ningún id real (MediaStore/Room) llega acá. */
         const val VAULT_ID_BASE = 1_000_000_000_000L
