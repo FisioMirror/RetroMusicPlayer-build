@@ -2,7 +2,6 @@
 <full-backup-content>
     <!-- Baúl privado (F2/F6): nunca sale en backups de Android. -->
     <exclude domain="file" path="vault/" />
-    <exclude domain="cache" path="vault-playback/" />
     <!-- D2/F6: credenciales y preferencias sensibles fuera del backup en la nube. -->
     <exclude domain="sharedpref" path="retro_scrobble_keys.xml" />
     <exclude domain="sharedpref" path="retro_dj_identify_keys.xml" />

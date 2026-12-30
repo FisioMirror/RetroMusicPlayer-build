@@ -17,7 +17,7 @@
 
     <string name="dj_capsula_exported">Cápsula exportada en %1$s</string>
     <string name="dj_capsula_imported">Cápsula importada correctamente</string>
-    <string name="dj_capsula_imported_detail">Artistas: %1$s · Géneros: %2$s · Racha máxima: %3$s días</string>
+    <string name="dj_capsula_imported_detail">Artistas: %1$s · Géneros: %2$s · Racha máxima: %3$d días</string>
     <string name="dj_capsula_imported_sections">Playlists: %1$d · Cambios de tags: %2$d (import informativos)</string>
 
     <string name="dj_capsula_error_read">No se pudo leer la cápsula: %1$s</string>
