@@ -133,6 +133,8 @@ class OtherSettingsFragment : AbsSettingsFragment() {
     override fun onResume() {
         super.onResume()
         actualizarEstadoSpotify()
+        findPreference<Preference>("playlist_connectors")?.summary =
+            ConnectorAuthUi.summary(requireContext())
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -192,6 +194,11 @@ class OtherSettingsFragment : AbsSettingsFragment() {
 
         findPreference<Preference>("spotify_oauth")?.setOnPreferenceClickListener {
             mostrarSpotify()
+            true
+        }
+
+        findPreference<Preference>("playlist_connectors")?.setOnPreferenceClickListener {
+            ConnectorAuthUi.show(this)
             true
         }
 

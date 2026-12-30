@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026, código `b539504`):** `testNormalDebugUnitTest` pasa con **1.160 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.088 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` y `lintFdroidDebug` también terminan con `BUILD SUCCESSFUL`: **0 errores** en ambas; conservan **2.614 y 2.509 warnings**, respectivamente.
+- **Verificación local (30-dic-2026):** la línea base `b539504` quedó con **1.160 pruebas normal / 1.088 fdroid, 0 fallos**, `assembleNormalDebug`/`assembleFdroidDebug` en verde y lint con **0 errores** (2.614 y 2.509 warnings). Para la tanda actual sobre `51dc3ea`: `:app:compileNormalDebugKotlin` + `:app:compileNormalDebugUnitTestKotlin` terminaron con **BUILD SUCCESSFUL** (15m 57s) y los tests focalizados de los arreglos pasaron (`WrappedMetricsCalculatorTest` 6/6, `TagAutoWritePolicyTest` 12/12, `TagAutoWriteSettingsStoreTest` 4/4, `PlaylistTransferProtocolTest` 8/8, `PlayEventRecorderTest` 7/7, `MoodConfidenceTest` 13/13, `ImportAssistantTest` 9/9). La suite normal local (1.311 pruebas, 4 clases Room excluidas por el runtime Robolectric nativo aarch64) dejó 37 fallos de entorno y 6 fallos reales ya corregidos; la corrida completa con SQLite nativo y la variante fdroid quedan para el CI x86_64 (disparado tras el push; resultado en la sección 4).
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -131,7 +131,7 @@ La verificación completa sobre el código `b539504` quedó en **1.160 pruebas n
 - **NVIDIA:** los identificadores actuales están confirmados en el catálogo oficial, pero hacen falta una API key válida y vigente y una prueba de latencia; cambiar de modelo no reemplaza esa validación.
 - **YouTube:** NewPipe no necesita API key. La extracción real, PoToken/anti-bot y la disponibilidad de streams siguen siendo externos; no se hacen bypass ni se usan cookies no autorizadas.
 - **Piper:** el AAR y los assets ya están incluidos; lo que falta es validación en dispositivo, no descargar otro binario.
-- **Last.fm:** no se implementa la importación solicitada previamente; la lectura Pro sigue siendo un bloqueo externo. Deezer/Tidal/YouTube Music OAuth quedan para N16.
+- **Last.fm:** no se implementa la importación solicitada previamente; la lectura Pro sigue siendo un bloqueo externo. Deezer/TIDAL/YouTube Music ya tienen conectores oficiales implementados (sección 4) pero requieren credenciales/registro del usuario para activarse.
 - **CI/ADB:** el dispatch anterior fue rechazado con HTTP 403 y no hay dispositivo conectado. No se elude esa restricción; hace falta habilitar Actions o conectar el teléfono.
 
 ---
@@ -175,7 +175,7 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 - **C1:** caché Room persistente de huellas/MBID y resultados por archivo/proveedor.
 - **C2:** YAMNet con voz/instrumental, CPU, descarga validada y UI de confianza.
 - **C4:** acciones de grupo de duplicados para fusionar metadatos y eliminar del índice, con revisión.
-- **C5:** WorkManager cada 15 min prepara candidatos sin escribir tags; el usuario revisa en el editor. Se eliminó la ruta antigua que reescribía tags al abrir la cola.
+- **C5:** WorkManager cada 15 min prepara candidatos. La escritura automática es **opt-in** (apagada por defecto): al activarla en `TagAutomationActivity`, completa solo campos vacíos/`unknown` con coincidencias ≥ umbral (mínimo duro 85 %, 20 por corrida por defecto, tope 50), nunca escribe sugerencias de IA ni archivos del baúl, rechaza discrepancias de artista de alta confianza, guarda backup previo con `TagSnapshotStore` para deshacer y, si la escritura falla (p. ej. scoped storage en Android 11+), deriva la canción a revisión manual sin reintentar en bucle. Se eliminó la ruta antigua que reescribía tags al abrir la cola.
 - **C6:** detección y revisión de artista erróneo están cableadas.
 - **C3:** la escena ambiente usa micrófono opt-in y atenuación con fade; se agregaron accesos explícitos a **buscar en biblioteca** y **lista de deseos/favoritos**. `SearchFragment` acepta una consulta inicial. La opción A de **AudioPlaybackCapture** también está implementada con consentimiento `MediaProjection`, captura de `USAGE_MEDIA`, callback de revocación y modos mutuamente excluyentes; requiere validación en dispositivo.
 
@@ -212,7 +212,7 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 
 ### Online y YouTube
 
-- **N16 Spotify:** Authorization Code + PKCE está implementado con estado aleatorio, redirect `retromusic://oauth/callback`, tokens cifrados en Android Keystore, renewal y perfil `/v1/me`. No hay client secret en la app. Falta que el usuario registre la app y configure `RETRO_SPOTIFY_CLIENT_ID`; Deezer/Tidal/YouTube Music siguen pendientes.
+- **N16 Spotify:** Authorization Code + PKCE está implementado con estado aleatorio, redirect `retromusic://oauth/callback`, tokens cifrados en Android Keystore, renewal y perfil `/v1/me`. No hay client secret en la app. Plan A de playlists implementado en código (ver sección 4). Falta que el usuario registre la app y configure `RETRO_SPOTIFY_CLIENT_ID`; Deezer/TIDAL/YouTube Music tienen conectores oficiales implementados pero requieren credenciales/verificación (ver sección 4).
 - **YouTube POC:** se corrigió el cierre de respuestas de NewPipe y se endureció la validación de URLs de yt-dlp; no se implementaron bypass de PoToken/anti-bot ni cookies no autorizadas. La extracción real sigue requiriendo validación externa.
 
 ---
@@ -228,7 +228,7 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 
 ## 3. Bloqueados externamente
 
-- **N16:** el flujo Spotify ya está implementado, pero requiere que el usuario registre la app en Spotify Developer Dashboard y configure `RETRO_SPOTIFY_CLIENT_ID` con el redirect `retromusic://oauth/callback`. Deezer/Tidal/YouTube Music aún requieren sus propios registros y flujos.
+- **N16:** el flujo Spotify (OAuth + Plan A de playlists) ya está implementado, pero requiere que el usuario registre la app en Spotify Developer Dashboard y configure `RETRO_SPOTIFY_CLIENT_ID` con el redirect `retromusic://oauth/callback`. YouTube Data API/Google OAuth, Deezer y TIDAL tienen conectores implementados pero requieren credenciales/registro oficial (`RETRO_GOOGLE_CLIENT_ID`, `RETRO_DEEZER_APP_ID`, `RETRO_TIDAL_CLIENT_ID`) y verificación de scopes/redirect en los proveedores.
 - **DJ-V-A/N9 neuronal:** stingers, Kokoro y Chromaprint siguen bloqueados por binarios/modelos externos. Piper + sherpa-onnx ya están empaquetados; su única validación restante es en dispositivo.
 - **YouTube N2/N4/Y1:** NewPipe no requiere API key; la extracción real, PoToken/anti-bot y las pruebas con streams siguen siendo externos. La publicación y la notificación final ya tienen correcciones de código, pero falta validar la descarga y el archivo en dispositivo.
 - **D6 Last.fm:** la lectura Pro está bloqueada externamente; ListenBrainz deduplicación ya está resuelta.
@@ -236,9 +236,58 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 
 ---
 
-## 4. Próxima verificación recomendada
+## 4. Tanda 30-dic-2026 — `vibe/dj-features-0cc467` sobre `51dc3ea`
+
+Estado de los 18 ítems de código/integración/mejora (medido por inspección directa del árbol `app/src`):
+
+### B — Baúl, Para Ti, auditoría N12 y cápsula DJ
+- **B1 AmbientSceneController:** ✅ implementado y cableado (`config`, `get()` crea config+detector+controller coherentes, `SceneVolumePolicy.volumeFactorFor` devuelve `DEFAULT_FACTOR`/`previousScene` si `!enabled`; fade y volumen real; test en `SceneVolumePolicyTest`).
+- **B2 Baúl mover vs copiar:** ✅ `ImportAssistantDialogFragment` muestra el grupo de acción solo en destino baúl (`radio_vault_action`, `rb_action_move` default / `rb_action_copy`); `VaultRepository.addToVault` cifra, verifica SHA-256 tras descifrar y solo luego borra con `contentResolver.delete()` (`originalDeleted=false` si falla); `MoveToVaultDialog` pide consentimiento `MediaStore.createDeleteRequest`; tests en `VaultRepositoryTest`.
+- **B3 Para Ti + baúl:** ✅ `HomeFragment` botón `quickVault` → `VaultUnlockDialogFragment` (8 switches + PIN/biometría); `LibraryViewModel` `VAULT_UNLOCKED`, filtra secciones privadas y mezcla canciones visibles/búsqueda.
+- **B4 N12 auditoría:** ✅ `NetworkLogging` seguro (solo método+host+código+ms, solo debug, sin query/headers/body); `RetroGlideExtension.coverDiskCacheStrategy(isVault)` (`NONE` baúl / `RESOURCE` público) y `coverStrategy(song)`; `MetadataRepository.searchByText(song)` y `fetchLyrics` con guards `blockVaultEditor()`/`isVaultMetadataSong`; `LyricsFragment` guarda `isVaultSong`.
+- **B5 Cápsula DJ:** ✅ `CapsuleModel` serializa/valida `CapsulePlaylists`/`CapsuleBeforeAfter`, `includesVault:false` forzado; `exportCapsuleToUri` puebla playlists públicas y beforeAfter desde `TagSnapshotStore`, excluye baúl y no recrea `play_events`; tests en `CapsuleTest`.
+
+### D — Conectores oficiales y Spotify Plan A
+- **D6 N4 YouTube:** 🟡 código listo (`YouTubeExtractorInfo.VERSION="0.27.1"` alineado a NewPipeExtractor v0.27.1, `YouTubeFailure.FORBIDDEN` detecta potoken/sign in, `YouTubeRetryPolicy` 3 intentos backoff 1/2/4s sin reintentar FORBIDDEN, `YouTubeErrorMessages`, 53 pruebas). Falta evaluación real externa del motor y documentar bloqueo (red/PoToken/cuota).
+- **D7 K1-K3 importación asistida:** ✅ `AudioMetadataReader` (`MediaMetadataRetriever`), `AudioHeaderValidator` (`MediaExtractor`), SHA-256 streaming, dedup baúl/lote, `TitleCleaner`, `PlaylistDraftParser/Matcher/Policy`, `PlaylistDraftImportActivity` (umbral 85/margen 5, editar, confirmar, guardar, `openQueue` si `cbPlayAfterSave`), `ImportAssistantDialogFragment`; tests en `ImportAssistantTest`.
+- **D8 Spotify Plan A:** ✅ `SpotifyPlaylistProtocol` (match 0.72, `matchSearches`, `planCreate`/`planUpdate`, `chunkUris` 100, `findPlaylistByName`), `SpotifyWebApi` (`SpotifyHttpTransport` inyectable, `/v1/me/playlists` y `/items`, `items.total` con fallback `tracks.total`, 401/403/429/5xx, backoff, cancelación), `SpotifyPlaylistSyncService` (buildPlan lectura + execute dry-run), `SpotifyOAuthProtocol.DEFAULT_SCOPE` ampliado, `SpotifySyncUi` (diálogo dry-run/crear/actualizar/cancelar). **Bloqueado externamente:** requiere `RETRO_SPOTIFY_CLIENT_ID` y registro en Spotify Developer Dashboard.
+- **D9 YouTube Data API/Google OAuth:** ✅ `YouTubeDataClient`, `GoogleOAuthService` (PKCE S256, scope `youtube`, redirect `retromusic://oauth/callback`), `ConnectorTokenStore` (Keystore AES/GCM), `ConnectorOAuthRouter`. **Bloqueado externamente:** requiere `RETRO_GOOGLE_CLIENT_ID` y proyecto con YouTube Data API v3.
+- **D10 Deezer/TIDAL/YouTube Music:** ✅ `DeezerApiClient` (errores de negocio con HTTP 200 vía `checked`), `TidalApiClient` (OAS v2 oficial, JSON:API, lotes 50), `ConnectorOAuthProtocol` (Google/TIDAL/Deezer), `ConnectorAuthServiceImpls` (Google/TIDAL PKCE, Deezer implícito sin refresh), `ConnectorAuthServices` fábrica. **Bloqueados externamente:** requieren credenciales/verificación oficial (`RETRO_DEEZER_APP_ID`, `RETRO_TIDAL_CLIENT_ID`); no hay descarga de audio.
+
+### E — DJ IA (N8, N10, N11, Smart Mix, Piper)
+- **E11 N8 aprendizaje local:** ✅ `LearnedTasteWeights` (JSON en `dj_learned_weights`), `LearnedTasteStore` (mismas prefs, `TasteLearningSink`), `LearnedTastePolicy` (deltas puros, `repeated=true` no anulado por salto temprano), `PlayEventRecorder` con `tasteSink` y notifica al cierre/repeat; `DjSessionActivity` editor de pesos + reinicio con confirmación; tests en `LearnedTastePolicyTest`/`LearnedTasteStoreTest`/`PlayEventRecorderTest`.
+- **E12 N10 intención libre:** ✅ `DjFreeTextParser` (duración/mood/estudio/género/década/BPM/idioma) en `DjAssistantActivity`/`DjSessionActivity`; tests en `DjFreeTextParserTest`.
+- **E13 N11 reproductor:** ✅ `NowPlayingExplainer`/`NowPlayingInsightDialog` (acepta `songId` de cola y flag `autoPlaySimilar`; botones "Más como esta", "Sumar parecidas a la cola", descartar); `AbsPlayerFragment` acción `action_why_playing`; menú `menu_item_playing_queue_song` con `action_why_playing`/`action_more_like_this`; `PlayingQueueAdapter` abre el diálogo o encadena "Más como esta".
+- **E14 Smart Mix:** ✅ `SmartMixPlaylistBuilder`, `saveMixToPlaylist()`/`shareMix()` y diálogo de nombre en `DjSessionActivity` y `DjAssistantActivity` (guardar como playlist y compartir como texto).
+- **E15 Piper:** ✅ `TtsEngine.lastError`; `PiperTtsManager.lastError`/`recordError` (log con stacktrace + mensaje, no se traga); copia fallida no permanente (`assetsCopied=false`, reintenta en cada `speak`, fallback TTS sistema); `lastError=null` al obtener motor; tests en `PiperAssetCopierTest`.
+
+### F — UX1 bandeja de actividad
+- **F16 UX1:** ✅ `AppActivityRepository`/`AppActivityKind` (`BACKUP_COMPLETED/FAILED`, `SCROBBLE_SENT/FAILED`), `AppActivityCategory` + `category()` + `AppActivityPreferences` (`app_activity_prefs`, todas activas por defecto), `record()` no persiste categorías desactivadas y `entries()` filtra; `AppActivityDisplay` (títulos/detalles/categorías); `AppActivityActivity` menú "Preferencias de actividad" multi-choice; `BackupHelper.createBackup` registra éxito/fallo sin romper backup; `ScrobbleDispatcher` constructor con `activityRepository` opcional al final, registra éxito LB/LastFM y fallo en `markHard`; strings `strings_ux1.xml`; tests en `AppActivityRepositoryTest`/`AppActivityDisplayTest`.
+
+### G — Wrapped y Mood D3
+- **G17 Wrapped completo:** ✅ `WrappedMetricsCalculator.kt` puro + tests (minutos por día, rachas, heatmap, novedades vs `priorEvents`, álbumes ≥70%, descubrimientos, topHour/DayOfWeek/Day); `StatsViewModel` integra `wrapped`, `priorEvents` y `albumTrackTotalsProvider`; `MainModule` provee totales desde `AlbumRepository.albums()` con `albumKey`; `WrappedReplayActivity` 10 páginas verticales apiladas (`item_wrapped_card.xml`) y scroll/foco/share; strings `strings_wrapped.xml`.
+- **G18 Mood D3:** ✅ `MoodConfidence` con `AudioSignals(energy,bpm,loudness)`, `fromFeature(DjAudioFeaturesEntity?)` y `analyze(title,genre,lyrics,audio)` (letra real→título→género+audio); `PlayEventRecorder` lee género con `MediaMetadataRetriever` y letra embebida con jaudiotagger en modo lectura pura (`AudioFileIO.read(...).tag`, Regla 9) y `audioFeaturesDao.getForSong`; `MainModule` inyecta `audioFeaturesDao`/`tasteSink`; tests en `MoodConfidenceTest`.
+
+### Estado de compilación y pruebas (30-dic-2026)
+- **Compilación:** `:app:compileNormalDebugKotlin` + `:app:compileNormalDebugUnitTestKotlin` terminaron con `BUILD SUCCESSFUL in 15m 57s` usando JDK 21 + `LD_PRELOAD=/tmp/opencode/fixexec.so` + aapt2 nativo aarch64. Se corrigieron 2 errores previos (`METADATA_KEY_LYRICS` bajo minSdk 24 en `PlayEventRecorder.resolveTags`, `@Synchronized` en `suspend fun` de `LearnedTasteStore.onPlaybackClosed`).
+- **Tests focalizados (verdes):** `WrappedMetricsCalculatorTest` 6/6, `TagAutoWritePolicyTest` 12/12, `TagAutoWriteSettingsStoreTest` 4/4, `PlaylistTransferProtocolTest` 8/8, `PlayEventRecorderTest` 7/7, `MoodConfidenceTest` 13/13, `ImportAssistantTest` 9/9.
+- **Suite normal local:** con `-Drobolectric.conscryptMode=OFF` (el jar de Conscrypt solo trae JNI x86_64; sin el workaround fallan 4+ tests de SharedPreferences en aarch64) y excluyendo `RoomMigrationTest`, `RoomSchemaHistoryTest`, `VaultItemDaoTest` y `VaultHistoryPrivacyTest` (SQLite nativo Robolectric no soportado en Linux aarch64), corrieron **1.311 pruebas con 43 fallos**: 37 son `The Robolectric native runtime is not supported on Linux (aarch64)` (entorno, no código) y 6 eran reales, ya corregidos: expectativa de `MoodConfidenceTest` (energía que debía discrepar del género), checkpoint faltante en `PlayEventRecorderTest`, texto de resumen esperado en `PlaylistTransferProtocolTest`, y `ImportAssistant` ahora recorta título embebido y usa el nombre de archivo con extensión como `rawTitle` de respaldo. La corrida completa de esas 4 clases focalizadas quedó verde (37/37).
+- **Pendiente de CI (x86_64):** correr la suite completa normal (incluye Room/SQLite nativo y los tests de runtime que el aarch64 no puede cargar) y compilar/evaluar `fdroid` en GitHub Actions.
+- **No se afirma validación en dispositivo:** no hay dispositivo ADB conectado (ADB desconectado; depuración inalámbrica en puerto 39075 mencionada pero sin dispositivo).
+
+---
+
+## 5. Próxima verificación recomendada
 
 1. Ejecutar CI cuando el usuario habilite el workflow desde la interfaz de GitHub y revisar los logs de `normal` y `fdroid`; no se eludió el 403 del dispatch.
 2. Con un dispositivo conectado, validar C3 con consentimiento real, SAF, formatos MP4/WAV, Auto/widgets, TTS neuronal y reproducción.
 3. Completar la auditoría visual de accesibilidad y de movimiento; la auditoría XML estática ya está hecha.
 4. Probar los scopes y operaciones de playlists de Spotify; el OAuth básico con PKCE ya fue validado por el usuario.
+5. Cargar credenciales de Google/Deezer/TIDAL en el build (`RETRO_GOOGLE_CLIENT_ID`, `RETRO_DEEZER_APP_ID`, `RETRO_TIDAL_CLIENT_ID`) y validar redirect/scopes reales; sin credenciales los conectores no se activan.
+
+## 6. Entorno de compilación local (Acode/proot, aarch64) — 30-dic-2026
+
+- El SDK Android local (`/opt/android-sdk-local`, `android-35`/`android-36`, `local.properties` con `sdk.dir`, ignorado por git) trae build-tools x86-64 que no corren en aarch64. Se instaló `aapt2` nativo de Termux (`16.0.0.4-4` + libs en `/tmp/opencode/termux/root/data/data/com.termux/files/usr/`) y un wrapper `/tmp/opencode/aapt2-bin/aapt2` que limpia `LD_PRELOAD` y exporta `LD_LIBRARY_PATH` de Termux + `/system/lib64` + `/apex/com.android.runtime/lib64`.
+- JDK 21 (`/usr/lib/jvm/java-21-openjdk`) necesita `LD_PRELOAD=/tmp/opencode/fixexec.so` (shim que remapea `mprotect(PROT_EXEC)` denegado por Android). El wrapper de aapt2 desactiva `LD_PRELOAD` porque el linker bionic no carga el `.so` musl.
+- Comando que compila/ejecuta tests: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk LD_PRELOAD=/tmp/opencode/fixexec.so ./gradlew <task> --console=plain --no-parallel --no-daemon --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process -Pandroid.aapt2FromMavenOverride=/tmp/opencode/aapt2-bin/aapt2 -Dorg.gradle.jvmargs="-Xmx2g -XX:+UseParallelGC -Dfile.encoding=UTF-8"`. Usar `-P` (no `-D`) para forzar Kotlin in-process: el daemon de Kotlin falla de forma intermitente en proot con `Function not implemented` en socket/filesystem.
+- Las corridas son lentas (~5–7 min de compilación Kotlin con ~2.5 GB de RAM disponible) y el harness corta comandos a 600 s; lanzar en segundo plano y esperar la notificación.

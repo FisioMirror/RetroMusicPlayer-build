@@ -6,6 +6,7 @@
 package code.name.monkey.retromusic.activities
 
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.repository.AppActivityCategory
 import code.name.monkey.retromusic.repository.AppActivityEntry
 import code.name.monkey.retromusic.repository.AppActivityKind
 import java.text.SimpleDateFormat
@@ -40,6 +41,10 @@ fun mapKindToTitleRes(kind: AppActivityKind): Int = when (kind) {
     AppActivityKind.TASK_COMPLETED -> R.string.task_activity_completed_title
     AppActivityKind.TASK_FAILED -> R.string.task_activity_failed_title
     AppActivityKind.TASK_CANCELLED -> R.string.task_activity_cancelled_title
+    AppActivityKind.BACKUP_COMPLETED -> R.string.ux1_activity_backup_completed_title
+    AppActivityKind.BACKUP_FAILED -> R.string.ux1_activity_backup_failed_title
+    AppActivityKind.SCROBBLE_SENT -> R.string.ux1_activity_scrobble_sent_title
+    AppActivityKind.SCROBBLE_FAILED -> R.string.ux1_activity_scrobble_failed_title
 }
 
 /** Detalle de recurso para cada tipo de operación (fallback cuando no hay detalle custom). */
@@ -55,6 +60,20 @@ fun mapKindToDetailRes(kind: AppActivityKind): Int = when (kind) {
     AppActivityKind.TASK_COMPLETED -> R.string.task_activity_completed_detail
     AppActivityKind.TASK_FAILED -> R.string.task_activity_failed_detail
     AppActivityKind.TASK_CANCELLED -> R.string.task_activity_cancelled_detail
+    AppActivityKind.BACKUP_COMPLETED -> R.string.ux1_activity_backup_completed_detail
+    AppActivityKind.BACKUP_FAILED -> R.string.ux1_activity_backup_failed_detail
+    AppActivityKind.SCROBBLE_SENT -> R.string.ux1_activity_scrobble_sent_detail
+    AppActivityKind.SCROBBLE_FAILED -> R.string.ux1_activity_scrobble_failed_detail
+}
+
+/** Título de cada categoría para el diálogo de preferencias de la bandeja. */
+fun categoryTitleRes(category: AppActivityCategory): Int = when (category) {
+    AppActivityCategory.BACKUP -> R.string.ux1_category_backup
+    AppActivityCategory.SCROBBLING -> R.string.ux1_category_scrobbling
+    AppActivityCategory.DJ_ANALYSIS -> R.string.ux1_category_dj_analysis
+    AppActivityCategory.METADATA -> R.string.ux1_category_metadata
+    AppActivityCategory.MODELS -> R.string.ux1_category_models
+    AppActivityCategory.TASKS -> R.string.ux1_category_tasks
 }
 
 /** Convierte una [AppActivityEntry] en su representación de display. */

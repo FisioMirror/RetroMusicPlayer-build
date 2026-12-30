@@ -14,10 +14,13 @@
 package code.name.monkey.retromusic.service
 
 import android.app.Application
+import code.name.monkey.retromusic.db.DjAudioFeaturesDao
+import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.db.GenreAggRow
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.djia.TasteLearningSink
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -102,6 +105,72 @@ class PlayEventRecorderTest {
         now += 1_000L
         r.trackCompleted(1_000L)
         assertEquals(PlayEventEntity.ORIGIN_MANUAL, dao.rows.values.first().origin)
+    }
+
+    @Test
+    fun repetirAvisaAlSinkConRepeatYCompletarSinRepeat() = runBlocking {
+        val events = mutableListOf<Pair<PlayEventEntity, Boolean>>()
+        val sink = TasteLearningSink { event, repeated -> events += event to repeated }
+        val r = PlayEventRecorder(dao, DefaultPlaybackOrigin, null, null, sink) { now }
+
+        r.trackStarted(song(1))
+        now += 5_000L
+        r.trackStarted(song(1)) // cierra la anterior como salteada y marca repeat
+        assertEquals(1, events.size)
+        assertTrue(events[0].second)
+        assertTrue(events[0].first.skipped)
+
+        now += 200_000L
+        r.trackCompleted(200_000L)
+        assertEquals(2, events.size)
+        assertFalse(events[1].second)
+        assertTrue(events[1].first.completed)
+        assertEquals(200_000L, events[1].first.msPlayed)
+    }
+
+    @Test
+    fun unSinkQueFallaNoRompeElRegistro() = runBlocking {
+        val failing = TasteLearningSink { _, _ -> throw IllegalStateException("boom") }
+        val r = PlayEventRecorder(dao, DefaultPlaybackOrigin, null, null, failing) { now }
+
+        r.trackStarted(song(1))
+        now += 40_000L
+        r.trackCompleted(40_000L)
+
+        assertEquals(1, dao.rows.size)
+        assertTrue(dao.rows.values.first().completed)
+    }
+
+    @Test
+    fun lasFeaturesDeAudioRefinanElMoodSinTexto() = runBlocking {
+        val features = MemoryFeaturesDao(
+            DjAudioFeaturesEntity(songId = 7L, bpm = 150, energy = 0.95f, loudness = -4f)
+        )
+        val r = PlayEventRecorder(dao, DefaultPlaybackOrigin, null, features, null) { now }
+
+        r.trackStarted(song(7, data = ""))
+        r.trackPaused(0L) // la pausa persiste el checkpoint que se quiere inspeccionar
+
+        val event = dao.rows.values.first()
+        assertEquals("energetic", event.mood)
+        assertEquals(0.74f, event.moodConfidence, 0.001f)
+    }
+
+    private class MemoryFeaturesDao(
+        private val feature: DjAudioFeaturesEntity?
+    ) : DjAudioFeaturesDao {
+        override suspend fun upsert(feature: DjAudioFeaturesEntity) {}
+        override suspend fun upsertAll(features: List<DjAudioFeaturesEntity>) {}
+        override suspend fun getForSong(songId: Long): DjAudioFeaturesEntity? =
+            feature?.takeIf { it.songId == songId }
+        override suspend fun getAll(): List<DjAudioFeaturesEntity> = listOfNotNull(feature)
+        override fun observeAllByEnergy(): Flow<List<DjAudioFeaturesEntity>> =
+            flowOf(listOfNotNull(feature))
+        override suspend fun byEnergyRange(minEnergy: Float, maxEnergy: Float): List<DjAudioFeaturesEntity> =
+            emptyList()
+        override suspend fun byMood(mood: String): List<DjAudioFeaturesEntity> = emptyList()
+        override suspend fun count(): Int = if (feature != null) 1 else 0
+        override suspend fun clear() {}
     }
 
     private class MemoryDao : PlayEventDao {

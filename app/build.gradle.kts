@@ -40,6 +40,9 @@ android {
         buildConfigField("String", "FANART_TV_API_KEY_DEFAULT", "\"${envSecret("RETRO_FANART_TV_API_KEY")}\"")
         buildConfigField("String", "NVIDIA_API_KEY_DEFAULT", "\"${envSecret("RETRO_NVIDIA_API_KEY")}\"")
         buildConfigField("String", "SPOTIFY_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_SPOTIFY_CLIENT_ID")}\"")
+        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_GOOGLE_CLIENT_ID")}\"")
+        buildConfigField("String", "DEEZER_APP_ID_DEFAULT", "\"${envSecret("RETRO_DEEZER_APP_ID")}\"")
+        buildConfigField("String", "TIDAL_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_TIDAL_CLIENT_ID")}\"")
     }
     val signingProperties = getProperties("retro.properties")
     val theSigningConfig = if (signingProperties != null) {

@@ -37,6 +37,9 @@ class ImportAssistant(
     private val vaultItemDao: VaultItemDao,
     private val headerValidator: (Context, Uri) -> Boolean = { ctx, uri ->
         AudioHeaderValidator.validate(ctx, uri)
+    },
+    private val metadataReader: (Context, Uri) -> AudioMetadata = { ctx, uri ->
+        AudioMetadataReader.read(ctx, uri)
     }
 ) {
 
@@ -85,6 +88,12 @@ class ImportAssistant(
         val titleBase = fileName.substringBeforeLast('.', fileName)
         val existing = vaultItemDao.findBySha256(snapshot.sha256)
         val headerValid = runCatching { headerValidator(context, uri) }.getOrDefault(false)
+        val embedded = runCatching { metadataReader(context, uri) }.getOrNull()
+            ?: AudioMetadata()
+        val embeddedTitle = embedded.title?.trim()?.takeIf { it.isNotBlank() }
+        val extractedTitle = embeddedTitle ?: titleBase
+        val extractedArtist = embedded.artist?.trim()?.takeIf { it.isNotBlank() }
+        val extractedAlbum = embedded.album?.trim()?.takeIf { it.isNotBlank() }
         val now = System.currentTimeMillis()
         return StagingAssetDraft(
             sourceUri = uri.toString(),
@@ -94,14 +103,14 @@ class ImportAssistant(
             },
             sha256 = snapshot.sha256,
             sizeBytes = snapshot.sizeBytes,
-            durationMs = readDuration(uri),
+            durationMs = embedded.durationMs.takeIf { it > 0L } ?: readDuration(uri),
             mimeType = getMimeType(uri),
-            rawTitle = rawTitle,
-            rawArtist = null,
-            rawAlbum = null,
-            cleanedTitle = cleaner.clean(titleBase).takeIf { it.isNotBlank() },
-            cleanedArtist = null,
-            cleanedAlbum = null,
+            rawTitle = embeddedTitle ?: fileName,
+            rawArtist = extractedArtist,
+            rawAlbum = extractedAlbum,
+            cleanedTitle = cleaner.clean(extractedTitle).takeIf { it.isNotBlank() },
+            cleanedArtist = extractedArtist?.let(cleaner::clean)?.takeIf { it.isNotBlank() },
+            cleanedAlbum = extractedAlbum?.let(cleaner::clean)?.takeIf { it.isNotBlank() },
             state = if (existing != null) StagingDraftState.DUPLICATE else StagingDraftState.PENDING,
             duplicateOf = existing?.id,
             createdAt = now,

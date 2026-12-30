@@ -532,15 +532,23 @@ class DjAssistantActivity : AppCompatActivity() {
             }
             if (mix.songs.isEmpty()) throw IllegalStateException(getString(R.string.dj_assistant_playlist_empty))
             handle.updateProgress(0.75f, getString(R.string.dj_assistant_playlist_progress))
-            val confirmed = withContext(Dispatchers.Main) { confirmPlaylist(mix.songs.size) }
-            if (!confirmed) throw TaskCancelledException(getString(R.string.dj_assistant_playlist_cancelled))
+            val choice = withContext(Dispatchers.Main) { confirmPlaylist(mix.songs.size) }
             val playlistName = getString(R.string.dj_assistant_playlist_name, prompt.take(60))
-            val playlistId = withContext(Dispatchers.IO) {
-                repository.createPlaylist(SmartMixPlaylistBuilder.buildPlaylistEntity(playlistName, mix))
+            val detail = when (choice) {
+                PlaylistChoice.CANCEL -> throw TaskCancelledException(getString(R.string.dj_assistant_playlist_cancelled))
+                PlaylistChoice.SHARE -> {
+                    withContext(Dispatchers.Main) { shareMixText(playlistName, mix) }
+                    getString(R.string.dj_assistant_playlist_shared, mix.songs.size)
+                }
+                PlaylistChoice.SAVE -> {
+                    val playlistId = withContext(Dispatchers.IO) {
+                        repository.createPlaylist(SmartMixPlaylistBuilder.buildPlaylistEntity(playlistName, mix))
+                    }
+                    val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, playlistId)
+                    withContext(Dispatchers.IO) { repository.insertSongs(songEntities) }
+                    getString(R.string.dj_assistant_playlist_saved, songEntities.size)
+                }
             }
-            val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, playlistId)
-            withContext(Dispatchers.IO) { repository.insertSongs(songEntities) }
-            val detail = getString(R.string.dj_assistant_playlist_saved, songEntities.size)
             handle.complete(detail)
             taskNotifications.showResult(handle.id, title, detail, DjAssistantActivity::class.java)
             taskResultRecorder.record(AppActivityKind.TASK_COMPLETED, title, detail)
@@ -566,22 +574,45 @@ class DjAssistantActivity : AppCompatActivity() {
         }
     }
 
-    private suspend fun confirmPlaylist(count: Int): Boolean = withContext(Dispatchers.Main) {
+    private enum class PlaylistChoice { SAVE, SHARE, CANCEL }
+
+    private suspend fun confirmPlaylist(count: Int): PlaylistChoice = withContext(Dispatchers.Main) {
         suspendCancellableCoroutine { continuation ->
             val dialog = MaterialAlertDialogBuilder(this@DjAssistantActivity)
                 .setTitle(R.string.dj_assistant_playlist_task)
                 .setMessage(getString(R.string.dj_assistant_playlist_confirm, count))
                 .setPositiveButton(R.string.dj_assistant_create) { _, _ ->
-                    if (continuation.isActive) continuation.resume(true)
+                    if (continuation.isActive) continuation.resume(PlaylistChoice.SAVE)
+                }
+                .setNeutralButton(R.string.dj_session_share_mix) { _, _ ->
+                    if (continuation.isActive) continuation.resume(PlaylistChoice.SHARE)
                 }
                 .setNegativeButton(android.R.string.cancel) { _, _ ->
-                    if (continuation.isActive) continuation.resume(false)
+                    if (continuation.isActive) continuation.resume(PlaylistChoice.CANCEL)
                 }
                 .setOnCancelListener {
-                    if (continuation.isActive) continuation.resume(false)
+                    if (continuation.isActive) continuation.resume(PlaylistChoice.CANCEL)
                 }
                 .show()
             continuation.invokeOnCancellation { dialog.dismiss() }
+        }
+    }
+
+    /** Smart Mix: comparte la selección como texto (nombre + canciones + duración), sin exportar archivos. */
+    private fun shareMixText(name: String, mix: DjIaEngine.MixResult) {
+        val songList = mix.songs.joinToString("\n") { song ->
+            "• ${song.title} — ${song.artistName}"
+        }
+        val shareText = "$name\n\n$songList\n\n${mix.totalMinutes} min · ${mix.songs.size} canciones"
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+            putExtra(Intent.EXTRA_SUBJECT, name)
+        }
+        try {
+            startActivity(Intent.createChooser(intent, getString(R.string.dj_session_share_mix)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.dj_assistant_playlist_error, Toast.LENGTH_SHORT).show()
         }
     }
 

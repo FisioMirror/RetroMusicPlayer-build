@@ -1060,6 +1060,8 @@
 <string name="import_destination">¿Dónde querés copiarlos?</string>
 <string name="import_destination_vault">Baúl privado</string>
 <string name="import_destination_library">Biblioteca general</string>
+<string name="import_action_move">Mover al baúl (borra el original solo tras verificar la copia)</string>
+<string name="import_action_copy">Copiar al baúl (deja el original donde está)</string>
 <string name="import_loading">Analizando archivos y duplicados…</string>
 <string name="import_ready">%1$d archivos listos para revisar</string>
 <string name="import_importing">Copiando archivos seleccionados…</string>

@@ -66,6 +66,23 @@
         android:layout_marginEnd="16dp"
         android:text="@string/tag_automation_include_tagged" />
 
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/switchAutoWrite"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/tag_auto_write_switch" />
+
+    <TextView
+        android:id="@+id/tvAutoWriteStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+
     <TextView
         android:id="@+id/tvCurrent"
         android:layout_width="match_parent"

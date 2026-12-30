@@ -36,9 +36,13 @@ La primera operación puede apoyarse en APIs oficiales con OAuth. La segunda es 
 - Plan B: botones explícitos hacia Tune My Music y Soundiiz, campo de enlace convertido y transferencia segura al POC de YouTube; no automatizan las webs externas.
 - POC de YouTube: resolución de playlists con paginación, selección múltiple y cola por lotes. El manifiesto acepta URLs, IDs y líneas `Artista - Canción`; las búsquedas de texto se revisan antes de encolar y están limitadas a 50 por lote.
 - Post-procesado: metadatos, letras y portada se aplican best-effort; la portada se incrusta y la miniatura de YouTube sirve como fallback.
-- Spotify OAuth PKCE básico y tokens cifrados: OAuth validado por el usuario; faltan scopes y operaciones de playlists por probar.
-- YouTube Data API y OAuth de Google: requiere configuración de cliente y no está implementado en esta tanda.
-- Deezer/TIDAL: conectores condicionados a verificación oficial y credenciales.
+- Plan A implementado en código y cableado en la UI (menú detalle de playlist, `PlaylistDetailsFragment`, `SpotifySyncUi` y `PlaylistConnectorUi`):
+  - Spotify: `SpotifyPlaylistProtocol` (match 0.72, `planCreate`/`planUpdate`, `chunkUris` 100), `SpotifyWebApi` (`SpotifyHttpTransport` inyectable, `/v1/me/playlists` y `/items`, `items.total` con fallback `tracks.total`, 401/403/429/5xx, backoff, cancelación), `SpotifyPlaylistSyncService` (buildPlan lectura + execute dry-run), `SpotifyOAuthProtocol.DEFAULT_SCOPE` ampliado a read/write de playlists.
+  - YouTube Music vía YouTube Data API v3 + Google OAuth PKCE: `YouTubeDataClient`, `GoogleOAuthService`, `ConnectorTokenStore` (Keystore AES/GCM), `ConnectorOAuthRouter`.
+  - Deezer: `DeezerApiClient` (errores de negocio con HTTP 200 vía `checked`), OAuth implícito oficial móvil (`response_type=token`, token en fragmento).
+  - TIDAL API v2: `TidalApiClient` (OAS oficial, JSON:API, `accessType UNLISTED/PUBLIC`, lotes 50), `TidalOAuthService` PKCE.
+  - `ConnectorSyncService` (buildPlan solo lectura + execute dry-run/real, cancelación cooperativa, reintentos 408/429/5xx), `PlaylistTransferProtocol` (matching 0.72, chunks Deezer/TIDAL 50, YouTube max 5), `TransferHttpClient`, clientes, token store y OAuth.
+- Estado: todo el código compila a nivel de fuentes; los conectores están **bloqueados externamente** porque requieren credenciales/registro que el usuario debe configurar (`RETRO_SPOTIFY_CLIENT_ID`, `RETRO_GOOGLE_CLIENT_ID`, `RETRO_DEEZER_APP_ID`, `RETRO_TIDAL_CLIENT_ID`) y no se activan sin ellas. No se implementa descarga de audio desde ningún servicio.
 - Descarga de audio desde otros servicios: no se implementa; sólo se transfieren referencias cuando el proveedor lo permita.
 
 ## Plan B — herramientas externas manuales

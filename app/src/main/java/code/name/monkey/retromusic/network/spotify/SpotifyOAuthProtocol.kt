@@ -35,7 +35,13 @@ object SpotifyOAuthProtocol {
     const val AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
     const val TOKEN_URL = "https://accounts.spotify.com/api/token"
     const val PROFILE_URL = "https://api.spotify.com/v1/me"
-    const val DEFAULT_SCOPE = "user-read-private"
+    /**
+     * Scopes del Plan A: perfil + lectura/escritura de playlists propias y colaborativas.
+     * Spotify no ofrece scopes granulares por playlist; el usuario ve y revoca estos permisos
+     * en su cuenta. La app nunca descarga audio ni toca la biblioteca guardada.
+     */
+    const val DEFAULT_SCOPE =
+        "user-read-private playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public"
 
     private val random = SecureRandom()
 

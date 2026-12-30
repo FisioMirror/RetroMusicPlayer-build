@@ -38,4 +38,24 @@
 
     <string name="ux1_activity_model_download_failed_title">No se pudo descargar el modelo</string>
     <string name="ux1_activity_model_download_failed_detail">Revisá la conexión o el espacio e intentá de nuevo</string>
+
+    <!-- UX1: backups y scrobbling -->
+    <string name="ux1_activity_backup_completed_title">Backup completado</string>
+    <string name="ux1_activity_backup_completed_detail">La copia local terminó correctamente</string>
+    <string name="ux1_activity_backup_failed_title">Backup fallido</string>
+    <string name="ux1_activity_backup_failed_detail">No se pudo completar la copia local; revisá el espacio o los permisos</string>
+    <string name="ux1_activity_scrobble_sent_title">Scrobbles enviados</string>
+    <string name="ux1_activity_scrobble_sent_detail">Una tanda de reproducciones se envió al servicio conectado</string>
+    <string name="ux1_activity_scrobble_failed_title">Scrobble fallido</string>
+    <string name="ux1_activity_scrobble_failed_detail">Una tanda de reproducciones no se pudo enviar y quedó para reintento</string>
+
+    <!-- UX1: preferencias por categoría -->
+    <string name="ux1_activity_preferences">Preferencias de actividad</string>
+    <string name="ux1_activity_preferences_title">Mostrar categorías</string>
+    <string name="ux1_category_backup">Backups</string>
+    <string name="ux1_category_scrobbling">Scrobbling</string>
+    <string name="ux1_category_dj_analysis">Análisis DJ</string>
+    <string name="ux1_category_metadata">Metadatos</string>
+    <string name="ux1_category_models">Modelos de IA</string>
+    <string name="ux1_category_tasks">Tareas</string>
 </resources>

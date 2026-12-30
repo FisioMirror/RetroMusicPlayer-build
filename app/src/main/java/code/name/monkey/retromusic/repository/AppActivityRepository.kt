@@ -30,7 +30,62 @@ enum class AppActivityKind {
     MODEL_DOWNLOAD_FAILED,
     TASK_COMPLETED,
     TASK_FAILED,
-    TASK_CANCELLED
+    TASK_CANCELLED,
+    BACKUP_COMPLETED,
+    BACKUP_FAILED,
+    SCROBBLE_SENT,
+    SCROBBLE_FAILED
+}
+
+/** Categoría visible en las preferencias de la bandeja de actividad (UX1). */
+enum class AppActivityCategory {
+    BACKUP,
+    SCROBBLING,
+    DJ_ANALYSIS,
+    METADATA,
+    MODELS,
+    TASKS
+}
+
+/** Agrupa cada tipo de evento en una categoría configurable por el usuario. */
+fun AppActivityKind.category(): AppActivityCategory = when (this) {
+    AppActivityKind.BACKUP_COMPLETED,
+    AppActivityKind.BACKUP_FAILED -> AppActivityCategory.BACKUP
+    AppActivityKind.SCROBBLE_SENT,
+    AppActivityKind.SCROBBLE_FAILED -> AppActivityCategory.SCROBBLING
+    AppActivityKind.DJ_ANALYSIS_COMPLETED,
+    AppActivityKind.DJ_ANALYSIS_FAILED -> AppActivityCategory.DJ_ANALYSIS
+    AppActivityKind.METADATA_SUGGESTION_READY,
+    AppActivityKind.ENRICHMENT_FAILED,
+    AppActivityKind.ENRICHMENT_NO_MATCH,
+    AppActivityKind.ARTIST_MISMATCH_SUGGESTED -> AppActivityCategory.METADATA
+    AppActivityKind.MODEL_DOWNLOAD_COMPLETED,
+    AppActivityKind.MODEL_DOWNLOAD_FAILED -> AppActivityCategory.MODELS
+    AppActivityKind.TASK_COMPLETED,
+    AppActivityKind.TASK_FAILED,
+    AppActivityKind.TASK_CANCELLED -> AppActivityCategory.TASKS
+}
+
+/**
+ * Preferencias por categoría de la bandeja (UX1). Se guardan en SharedPreferences propio
+ * (`app_activity_prefs`), separado del archivo de historial. Por defecto todas están activas.
+ */
+class AppActivityPreferences(context: Context) {
+    private val prefs = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun isEnabled(category: AppActivityCategory): Boolean =
+        prefs.getBoolean(key(category), true)
+
+    fun setEnabled(category: AppActivityCategory, enabled: Boolean) {
+        prefs.edit().putBoolean(key(category), enabled).apply()
+    }
+
+    private fun key(category: AppActivityCategory): String = "category_${category.name.lowercase()}"
+
+    private companion object {
+        const val PREFS_NAME = "app_activity_prefs"
+    }
 }
 
 /**
@@ -60,7 +115,15 @@ class AppActivityRepository(context: Context) {
     private val file = AtomicFile(
         java.io.File(context.applicationContext.filesDir, ACTIVITY_FILE)
     )
+    private val preferences = AppActivityPreferences(context)
     private val mutex = Mutex()
+
+    fun isCategoryEnabled(category: AppActivityCategory): Boolean =
+        preferences.isEnabled(category)
+
+    fun setCategoryEnabled(category: AppActivityCategory, enabled: Boolean) {
+        preferences.setEnabled(category, enabled)
+    }
 
     suspend fun record(kind: AppActivityKind): AppActivityEntry = record(kind, null, null)
 
@@ -78,7 +141,10 @@ class AppActivityRepository(context: Context) {
                 title = title,
                 detail = detail
             )
-            write((listOf(entry) + readEntries()).take(MAX_ENTRIES))
+            // UX1: si la categoría está desactivada no se persiste nada (ni historial viejo).
+            if (preferences.isEnabled(kind.category())) {
+                write((listOf(entry) + readEntries()).take(MAX_ENTRIES))
+            }
             entry
         }
     }
@@ -125,7 +191,9 @@ class AppActivityRepository(context: Context) {
                     title = title,
                     detail = detail
                 )
-            }.sortedByDescending(AppActivityEntry::createdAt).take(MAX_ENTRIES)
+            }.filter { preferences.isEnabled(it.kind.category()) }
+                .sortedByDescending(AppActivityEntry::createdAt)
+                .take(MAX_ENTRIES)
         } catch (e: FileNotFoundException) {
             return emptyList()
         } catch (e: JSONException) {

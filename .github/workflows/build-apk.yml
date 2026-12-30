@@ -17,6 +17,9 @@ jobs:
       RETRO_FANART_TV_API_KEY: ${{ secrets.RETRO_FANART_TV_API_KEY }}
       RETRO_NVIDIA_API_KEY: ${{ secrets.RETRO_NVIDIA_API_KEY }}
       RETRO_SPOTIFY_CLIENT_ID: ${{ vars.RETRO_SPOTIFY_CLIENT_ID }}
+      RETRO_GOOGLE_CLIENT_ID: ${{ vars.RETRO_GOOGLE_CLIENT_ID }}
+      RETRO_DEEZER_APP_ID: ${{ vars.RETRO_DEEZER_APP_ID }}
+      RETRO_TIDAL_CLIENT_ID: ${{ vars.RETRO_TIDAL_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
 

@@ -25,6 +25,9 @@ import code.name.monkey.retromusic.extensions.elevatedAccentColor
 import code.name.monkey.retromusic.extensions.surfaceColor
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.fragments.search.clearText
+import code.name.monkey.retromusic.fragments.settings.PlaylistConnectorUi
+import code.name.monkey.retromusic.fragments.settings.SpotifySyncUi
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.glide.RetroGlideExtension.playlistOptions
 import code.name.monkey.retromusic.glide.playlistPreview.PlaylistPreview
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
@@ -188,6 +191,27 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_send_to_spotify ||
+            item.itemId == R.id.action_send_to_connectors
+        ) {
+            val context = requireContext()
+            // El baúl nunca sale a servicios externos: se filtra antes de mapear.
+            val publicSongs = playlist.songs.toSongs().filterNot { it.isVaultContent(context) }
+            if (item.itemId == R.id.action_send_to_spotify) {
+                SpotifySyncUi.sendPlaylist(
+                    fragment = this,
+                    playlistName = playlist.playlistEntity.playlistName,
+                    songs = publicSongs
+                )
+            } else {
+                PlaylistConnectorUi.sendPlaylist(
+                    fragment = this,
+                    playlistName = playlist.playlistEntity.playlistName,
+                    songs = publicSongs
+                )
+            }
+            return true
+        }
         return PlaylistMenuHelper.handleMenuClick(requireActivity(), playlist, item)
     }
 

@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Environment
 import code.name.monkey.retromusic.BuildConfig
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
@@ -37,23 +39,39 @@ object BackupHelper : KoinComponent {
     private val rulePlaylistStore by inject<RulePlaylistStore>()
     private val translationStore by inject<LyricsTranslationStore>()
     private val featuresDao by inject<DjAudioFeaturesDao>()
+    private val activityRepository by inject<AppActivityRepository>()
 
     suspend fun createBackup(context: Context, name: String) {
-        val backupFile =
-            File(getBackupRoot(), name + APPEND_EXTENSION)
-        if (backupFile.parentFile?.exists() != true) {
-            backupFile.parentFile?.mkdirs()
+        try {
+            val backupFile =
+                File(getBackupRoot(), name + APPEND_EXTENSION)
+            if (backupFile.parentFile?.exists() != true) {
+                backupFile.parentFile?.mkdirs()
+            }
+            val zipItems = mutableListOf<ZipItem>()
+            zipItems.addAll(getPlaylistZipItems(context))
+            zipItems.addAll(getSettingsZipItems(context))
+            getUserImageZipItems(context)?.let { zipItems.addAll(it) }
+            zipItems.addAll(getCustomArtistZipItems(context))
+            zipItems.addAll(getDataZipItems(context))
+            zipAll(context, zipItems, backupFile)
+            // Clean Cache Playlist Directory
+            File(context.filesDir, PLAYLISTS_PATH).deleteRecursively()
+            File(context.filesDir, BACKUP_DATA_PATH).deleteRecursively()
+            recordActivity(AppActivityKind.BACKUP_COMPLETED)
+        } catch (e: Exception) {
+            recordActivity(AppActivityKind.BACKUP_FAILED)
+            throw e
         }
-        val zipItems = mutableListOf<ZipItem>()
-        zipItems.addAll(getPlaylistZipItems(context))
-        zipItems.addAll(getSettingsZipItems(context))
-        getUserImageZipItems(context)?.let { zipItems.addAll(it) }
-        zipItems.addAll(getCustomArtistZipItems(context))
-        zipItems.addAll(getDataZipItems(context))
-        zipAll(context, zipItems, backupFile)
-        // Clean Cache Playlist Directory
-        File(context.filesDir, PLAYLISTS_PATH).deleteRecursively()
-        File(context.filesDir, BACKUP_DATA_PATH).deleteRecursively()
+    }
+
+    /** UX1: registra el resultado del backup sin incluir nombre de archivo ni datos privados. */
+    private suspend fun recordActivity(kind: AppActivityKind) {
+        try {
+            activityRepository.record(kind)
+        } catch (_: Exception) {
+            // La bandeja de actividad nunca debe romper el backup.
+        }
     }
 
     /**

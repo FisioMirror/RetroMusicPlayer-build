@@ -150,7 +150,8 @@ class PendingTagQueueRepository(context: Context) {
     /** Marca un candidato encontrado en segundo plano como pendiente de revisión manual. */
     suspend fun markReviewReady(
         songId: Long,
-        candidate: PendingTagReviewCandidate
+        candidate: PendingTagReviewCandidate,
+        error: String? = null
     ): PendingTagItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val current = loadLocked()
@@ -160,7 +161,7 @@ class PendingTagQueueRepository(context: Context) {
                 reviewCandidate = candidate,
                 awaitingReview = true,
                 nextAttemptAt = Long.MAX_VALUE,
-                lastError = null
+                lastError = error
             )
             current[index] = updated
             saveLocked(current)

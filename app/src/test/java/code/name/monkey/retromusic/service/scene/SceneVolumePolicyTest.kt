@@ -29,6 +29,17 @@ class SceneVolumePolicyTest {
     }
 
     @Test
+    fun configDeshabilitadoIgnoraLaEscenaYDevuelveUno() {
+        // Aunque el detector entregue VOICE con confianza alta, con C3 apagado no se atenúa.
+        val config = SceneConfig(enabled = false)
+        val (factor, escena) = SceneVolumePolicy.volumeFactorFor(
+            AudioScene.VOICE, AudioScene.MUSIC, 1.0f, config
+        )
+        assertEquals(1.0f, factor, 0.001f)
+        assertEquals(AudioScene.MUSIC, escena)
+    }
+
+    @Test
     fun pisoMinimoRespetoSiempre() {
         val config = SceneConfig(
             enabled = true,

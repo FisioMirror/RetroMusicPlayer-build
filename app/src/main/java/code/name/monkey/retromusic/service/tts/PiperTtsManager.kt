@@ -49,6 +49,9 @@ class PiperTtsManager(
     private var assetsCopied = false
     @Volatile
     private var closed = false
+    @Volatile
+    override var lastError: String? = null
+        private set
     private var generation = 0L
     private var audioTrack: AudioTrack? = null
 
@@ -76,7 +79,8 @@ class PiperTtsManager(
                     try {
                         val audio = native.generate(text = text, sid = 0, speed = 1.0f)
                         if (isCurrent(request)) playPcmAudio(audio.samples, audio.sampleRate, request)
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
+                        recordError("falló la síntesis nativa; se usa el TTS del sistema", e)
                         invalidateNativeEngine(native)
                         if (isCurrent(request)) fallback.speak(text)
                     }
@@ -85,8 +89,15 @@ class PiperTtsManager(
                 }
             }
         } catch (e: Exception) {
+            recordError("no se pudo encolar la síntesis; se usa el TTS del sistema", e)
             if (isCurrent(request)) fallback.speak(text)
         }
+    }
+
+    /** Registra el fallo de forma visible (log con stacktrace + [lastError]) sin tragarlo. */
+    private fun recordError(message: String, error: Throwable) {
+        lastError = "$message: ${error.message ?: error.javaClass.simpleName}"
+        Log.e(TAG, "Piper: $message", error)
     }
 
     override fun stop() {
@@ -122,8 +133,9 @@ class PiperTtsManager(
                 assetCopier.copyRequiredAssets()
                 assetsCopied = true
             } catch (e: Exception) {
+                // No es permanente: assetsCopied queda en false y el próximo speak reintenta.
                 assetsCopied = false
-                Log.w(TAG, "Piper: no se pudieron copiar los assets (${e.javaClass.simpleName})")
+                recordError("no se pudieron copiar los assets de Piper", e)
                 return null
             }
         }
@@ -164,9 +176,13 @@ class PiperTtsManager(
                 debug = false
             )
             val config = OfflineTtsConfig(model = modelConfig)
-            OfflineTts(null, config).also { nativeTts = it }
+            OfflineTts(null, config).also {
+                nativeTts = it
+                lastError = null
+            }
         } catch (e: Throwable) {
-            Log.w(TAG, "Piper: no se pudo inicializar el motor nativo (${e.javaClass.simpleName})")
+            // nativeFailed no se recuerda como estado permanente: cada speak reintenta.
+            recordError("no se pudo inicializar el motor nativo de Piper", e)
             null
         }
     }

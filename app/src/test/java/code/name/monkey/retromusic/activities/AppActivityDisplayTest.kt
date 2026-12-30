@@ -1,8 +1,10 @@
 package code.name.monkey.retromusic.activities
 
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.repository.AppActivityCategory
 import code.name.monkey.retromusic.repository.AppActivityEntry
 import code.name.monkey.retromusic.repository.AppActivityKind
+import code.name.monkey.retromusic.repository.category
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -110,6 +112,38 @@ class AppActivityDisplayTest {
         entradas.clear()
 
         assertTrue(entradas.isEmpty())
+    }
+
+    @Test
+    fun los_kinds_de_backup_y_scrobbling_tienen_titulo_y_detalle_propios() {
+        val casos = listOf(
+            Triple(AppActivityKind.BACKUP_COMPLETED, R.string.ux1_activity_backup_completed_title, R.string.ux1_activity_backup_completed_detail),
+            Triple(AppActivityKind.BACKUP_FAILED, R.string.ux1_activity_backup_failed_title, R.string.ux1_activity_backup_failed_detail),
+            Triple(AppActivityKind.SCROBBLE_SENT, R.string.ux1_activity_scrobble_sent_title, R.string.ux1_activity_scrobble_sent_detail),
+            Triple(AppActivityKind.SCROBBLE_FAILED, R.string.ux1_activity_scrobble_failed_title, R.string.ux1_activity_scrobble_failed_detail),
+        )
+        casos.forEach { (kind, esperadoTitulo, esperadoDetalle) ->
+            assertEquals(esperadoTitulo, mapKindToTitleRes(kind))
+            assertEquals(esperadoDetalle, mapKindToDetailRes(kind))
+        }
+    }
+
+    @Test
+    fun cada_kind_pertenece_a_una_categoria_configurable() {
+        assertEquals(AppActivityCategory.BACKUP, AppActivityKind.BACKUP_COMPLETED.category())
+        assertEquals(AppActivityCategory.BACKUP, AppActivityKind.BACKUP_FAILED.category())
+        assertEquals(AppActivityCategory.SCROBBLING, AppActivityKind.SCROBBLE_SENT.category())
+        assertEquals(AppActivityCategory.SCROBBLING, AppActivityKind.SCROBBLE_FAILED.category())
+        assertEquals(AppActivityCategory.DJ_ANALYSIS, AppActivityKind.DJ_ANALYSIS_COMPLETED.category())
+        assertEquals(AppActivityCategory.METADATA, AppActivityKind.ENRICHMENT_NO_MATCH.category())
+        assertEquals(AppActivityCategory.MODELS, AppActivityKind.MODEL_DOWNLOAD_FAILED.category())
+        assertEquals(AppActivityCategory.TASKS, AppActivityKind.TASK_CANCELLED.category())
+        assertEquals(R.string.ux1_category_backup, categoryTitleRes(AppActivityCategory.BACKUP))
+        assertEquals(R.string.ux1_category_scrobbling, categoryTitleRes(AppActivityCategory.SCROBBLING))
+        assertEquals(R.string.ux1_category_dj_analysis, categoryTitleRes(AppActivityCategory.DJ_ANALYSIS))
+        assertEquals(R.string.ux1_category_metadata, categoryTitleRes(AppActivityCategory.METADATA))
+        assertEquals(R.string.ux1_category_models, categoryTitleRes(AppActivityCategory.MODELS))
+        assertEquals(R.string.ux1_category_tasks, categoryTitleRes(AppActivityCategory.TASKS))
     }
 
     @Test

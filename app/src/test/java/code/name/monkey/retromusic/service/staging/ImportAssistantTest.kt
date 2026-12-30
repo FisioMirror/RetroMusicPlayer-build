@@ -152,6 +152,58 @@ class ImportAssistantTest {
     }
 
     @Test
+    fun prepareUri_usaMetadatosEmbebidosYLosLimpia() = runBlocking {
+        val metadataAssistant = ImportAssistant(
+            context = context,
+            vaultItemDao = dao,
+            headerValidator = { _, _ -> true },
+            metadataReader = { _, _ ->
+                AudioMetadata(
+                    title = "  Mi Tema (Official Video)  ",
+                    artist = "  Artista Real  ",
+                    album = "  Álbum Real  ",
+                    durationMs = 123_456L
+                )
+            }
+        )
+        val uri = Uri.parse("content://test/audio/archivo.mp3")
+        shadowOf(context.contentResolver).registerInputStream(
+            uri,
+            ByteArrayInputStream("audio".toByteArray())
+        )
+
+        val draft = metadataAssistant.prepareUris(listOf(uri)).single()
+        assertEquals("  Mi Tema (Official Video)  ".trim(), draft.rawTitle)
+        assertEquals("Artista Real", draft.rawArtist)
+        assertEquals("Álbum Real", draft.rawAlbum)
+        assertEquals("Mi Tema", draft.cleanedTitle)
+        assertEquals("Artista Real", draft.cleanedArtist)
+        assertEquals("Álbum Real", draft.cleanedAlbum)
+        assertEquals(123_456L, draft.durationMs)
+    }
+
+    @Test
+    fun prepareUri_sinMetadatosEmbebidos_caeAlNombreDeArchivo() = runBlocking {
+        val metadataAssistant = ImportAssistant(
+            context = context,
+            vaultItemDao = dao,
+            headerValidator = { _, _ -> true },
+            metadataReader = { _, _ -> AudioMetadata() }
+        )
+        val uri = Uri.parse("content://test/audio/desconocido.mp3")
+        shadowOf(context.contentResolver).registerInputStream(
+            uri,
+            ByteArrayInputStream("audio".toByteArray())
+        )
+
+        val draft = metadataAssistant.prepareUris(listOf(uri)).single()
+        assertEquals("desconocido.mp3", draft.rawTitle)
+        assertNull(draft.rawArtist)
+        assertNull(draft.rawAlbum)
+        assertEquals("desconocido", draft.cleanedTitle)
+    }
+
+    @Test
     fun pending_yDuplicate_filtranCorrectamente() = runBlocking {
         val pending = StagingAssetDraft.fromUri(
             uri = "content://test/a.mp3",

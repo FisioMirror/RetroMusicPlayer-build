@@ -7,6 +7,7 @@ package code.name.monkey.retromusic.activities
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityAppActivityBinding
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.repository.AppActivityCategory
 import code.name.monkey.retromusic.repository.AppActivityEntry
 import code.name.monkey.retromusic.repository.AppActivityRepository
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -45,12 +47,47 @@ class AppActivityActivity : AppCompatActivity() {
         refresh()
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(0, MENU_PREFERENCES, 0, R.string.ux1_activity_preferences)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        return true
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == android.R.id.home) {
             finish()
             return true
         }
+        if (item.itemId == MENU_PREFERENCES) {
+            showPreferencesDialog()
+            return true
+        }
         return super.onOptionsItemSelected(item)
+    }
+
+    /** UX1: el usuario elige qué categorías se muestran/registran en la bandeja. */
+    private fun showPreferencesDialog() {
+        val categories = AppActivityCategory.entries.toTypedArray()
+        val checked = BooleanArray(categories.size) {
+            activityRepository.isCategoryEnabled(categories[it])
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.ux1_activity_preferences_title)
+            .setMultiChoiceItems(
+                categories.map { getString(categoryTitleRes(it)) }.toTypedArray(),
+                checked
+            ) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                categories.forEachIndexed { index, category ->
+                    activityRepository.setCategoryEnabled(category, checked[index])
+                }
+                refresh()
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun refresh() {
@@ -155,6 +192,8 @@ class AppActivityActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val MENU_PREFERENCES = 1001
+
         fun newIntent(context: android.content.Context) =
             android.content.Intent(context, AppActivityActivity::class.java)
     }

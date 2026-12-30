@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_sync_menu">Enviar a Spotify (Plan A)</string>
+    <string name="spotify_sync_not_connected">Conectá tu cuenta de Spotify en Ajustes → Avanzado antes de sincronizar.</string>
+    <string name="spotify_sync_empty">Esta playlist no tiene canciones públicas para enviar.</string>
+    <string name="spotify_sync_choose_title">Sincronizar «%1$s» con Spotify</string>
+    <string name="spotify_sync_choose_message">%1$d canciones públicas. Elegí una acción: la simulación (dry-run) no escribe nada en tu cuenta.</string>
+    <string name="spotify_sync_action_dry_create">Simular creación (dry-run)</string>
+    <string name="spotify_sync_action_create">Crear playlist en Spotify</string>
+    <string name="spotify_sync_action_dry_update">Simular actualización (dry-run)</string>
+    <string name="spotify_sync_action_update">Actualizar playlist existente con el mismo nombre</string>
+    <string name="spotify_sync_progress_title">Sincronizando con Spotify…</string>
+    <string name="spotify_sync_progress_message">Buscando coincidencias y preparando el plan. Podés cancelar en cualquier momento.</string>
+    <string name="spotify_sync_done_title">Resultado de la sincronización</string>
+    <string name="spotify_sync_dry_run_banner">SIMULACIÓN (no se escribió nada en Spotify)</string>
+    <string name="spotify_sync_cancelled">Sincronización cancelada; no se hicieron más cambios.</string>
+    <string name="spotify_sync_error">No se pudo sincronizar: %1$s</string>
+    <string name="spotify_sync_close">Cerrar</string>
+</resources>

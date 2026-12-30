@@ -38,6 +38,8 @@ import code.name.monkey.retromusic.repository.PendingTagItem
 import code.name.monkey.retromusic.repository.hasHighConfidenceArtistMismatch
 import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.tagflow.TagAutoWriteSettings
+import code.name.monkey.retromusic.service.tagflow.TagAutoWriteSettingsStore
 import code.name.monkey.retromusic.service.tagflow.TagAutomationMode
 import code.name.monkey.retromusic.service.tagflow.TagAutomationPlanner
 import code.name.monkey.retromusic.service.tagflow.TagAutomationProposal
@@ -91,6 +93,8 @@ class TagAutomationActivity : AppCompatActivity() {
     private var pendingSafProposals: List<TagAutomationProposal> = emptyList()
     private var previousUndoSnapshots: List<TagSnapshot> = emptyList()
     private lateinit var safLauncher: ActivityResultLauncher<IntentSenderRequest>
+    private lateinit var autoWriteStore: TagAutoWriteSettingsStore
+    private var updatingAutoWriteSwitch = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,7 +126,89 @@ class TagAutomationActivity : AppCompatActivity() {
         binding.btnSkip.setOnClickListener { skipCurrentRow() }
         binding.btnPending.setOnClickListener { showPendingQueue() }
         binding.btnUndo.setOnClickListener { confirmUndo() }
+        autoWriteStore = TagAutoWriteSettingsStore(applicationContext)
+        setupAutoWriteControls()
         updateUndoButton()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::autoWriteStore.isInitialized) updateAutoWriteStatus()
+    }
+
+    private fun setupAutoWriteControls() {
+        val settings = autoWriteStore.load()
+        setAutoWriteSwitchChecked(settings.enabled)
+        updateAutoWriteStatus(settings)
+        binding.switchAutoWrite.setOnCheckedChangeListener { _, checked ->
+            if (updatingAutoWriteSwitch) return@setOnCheckedChangeListener
+            if (checked) {
+                // La activación se confirma con un aviso explícito; si se cancela queda apagada.
+                setAutoWriteSwitchChecked(false)
+                confirmEnableAutoWrite()
+            } else {
+                val updated = autoWriteStore.load().copy(enabled = false)
+                autoWriteStore.save(updated)
+                updateAutoWriteStatus(updated)
+            }
+        }
+    }
+
+    private fun setAutoWriteSwitchChecked(checked: Boolean) {
+        updatingAutoWriteSwitch = true
+        binding.switchAutoWrite.isChecked = checked
+        updatingAutoWriteSwitch = false
+    }
+
+    private fun confirmEnableAutoWrite() {
+        val threshold = (binding.etThreshold.text.toString().toFloatOrNull()
+            ?: TagAutoWriteSettings.DEFAULT_THRESHOLD)
+            .let { applyThresholdBounds(it) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tag_auto_write_confirm_title)
+            .setMessage(getString(R.string.tag_auto_write_confirm_message, threshold))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val updated = autoWriteStore.load().copy(
+                    enabled = true,
+                    threshold = applyThresholdBounds(
+                        binding.etThreshold.text.toString().toFloatOrNull()
+                            ?: TagAutoWriteSettings.DEFAULT_THRESHOLD
+                    ).toFloat()
+                )
+                autoWriteStore.save(updated)
+                setAutoWriteSwitchChecked(true)
+                updateAutoWriteStatus(updated)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun applyThresholdBounds(value: Float): Int {
+        val safe = if (value.isFinite()) value else TagAutoWriteSettings.DEFAULT_THRESHOLD
+        return safe.coerceIn(
+            TagAutoWriteSettings.MIN_THRESHOLD,
+            TagAutoWriteSettings.MAX_THRESHOLD
+        ).toInt()
+    }
+
+    private fun updateAutoWriteStatus(settings: TagAutoWriteSettings = autoWriteStore.load()) {
+        binding.tvAutoWriteStatus.text = if (!settings.enabled) {
+            getString(R.string.tag_auto_write_disabled_status)
+        } else {
+            val last = autoWriteStore.lastRun()
+            val lastText = if (last.hasData) {
+                getString(R.string.tag_auto_write_last_run, last.written, last.review, last.failed)
+            } else {
+                getString(R.string.tag_auto_write_never_run)
+            }
+            getString(
+                R.string.tag_auto_write_enabled_status,
+                settings.threshold.toInt(),
+                settings.maxPerRun,
+                lastText
+            )
+        }
     }
 
     private fun startScan(mode: TagAutomationMode) {
@@ -732,7 +818,7 @@ class TagAutomationActivity : AppCompatActivity() {
 
     private fun showPendingQueue() {
         lifecycleScope.launch {
-            // C5: la cola sólo muestra candidatos; la escritura siempre requiere revisión manual.
+            // C5: la cola muestra candidatos; la escritura automática es opt-in y aparte.
             val items = withContext(Dispatchers.IO) { pendingTags.snapshot() }
             if (items.isEmpty()) {
                 showToast(R.string.tag_automation_pending_empty, Toast.LENGTH_SHORT)

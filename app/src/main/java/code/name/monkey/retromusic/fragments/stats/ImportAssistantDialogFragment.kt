@@ -72,6 +72,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         val b = _binding ?: return
         b.rbDestVault.isChecked = true
         b.radioDestination.setOnCheckedChangeListener { _, _ ->
+            updateVaultActionVisibility()
             selectedIndices.retainAll(selectedIndices.filter { isSelectable(it) })
             renderDrafts()
         }
@@ -91,9 +92,19 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
             importSelected()
         }
+        updateVaultActionVisibility()
         updatePositiveButton()
         loadDrafts()
     }
+
+    private fun updateVaultActionVisibility() {
+        val b = _binding ?: return
+        b.radioVaultAction.visibility = if (isLibraryDestination()) View.GONE else View.VISIBLE
+    }
+
+    private fun shouldDeleteOriginal(): Boolean =
+        !isLibraryDestination() &&
+            _binding?.radioVaultAction?.checkedRadioButtonId != R.id.rb_action_copy
 
     override fun onDestroyView() {
         _binding = null
@@ -205,6 +216,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
 
     private fun importSelected() {
         val libraryDestination = isLibraryDestination()
+        val deleteOriginal = shouldDeleteOriginal()
         val chosen = selectedIndices.filter { isSelectable(it) }.map { drafts[it] }
         if (chosen.isEmpty()) {
             showToast(getString(R.string.import_nothing_selected))
@@ -230,11 +242,11 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                         } else {
                             val item = vaultRepository.addToVault(
                                 Uri.parse(draft.sourceUri),
-                                deleteOriginal = true
+                                deleteOriginal = deleteOriginal
                             )
                             when {
                                 item == null -> failed++
-                                item.originalDeleted -> imported++
+                                deleteOriginal && item.originalDeleted -> imported++
                                 else -> copiedOnly++
                             }
                         }

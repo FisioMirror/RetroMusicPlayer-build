@@ -14,4 +14,16 @@
     <string name="wrapped_empty">Todavía no hay datos para este período.</string>
     <string name="wrapped_no_data">Sin datos</string>
     <string name="wrapped_loading">Calculando tu Replay local…</string>
+    <string name="wrapped_page_streak">Rachas</string>
+    <string name="wrapped_streak_days">%1$d días</string>
+    <string name="wrapped_streak_longest">Racha más larga: %1$d días</string>
+    <string name="wrapped_top_day">Día más escuchado: %1$s · %2$d min</string>
+    <string name="wrapped_page_heatmap">Tu horario</string>
+    <string name="wrapped_top_day_of_week">Día favorito: %1$s</string>
+    <string name="wrapped_page_days">Minutos por día</string>
+    <string name="wrapped_page_albums">Álbumes completos</string>
+    <string name="wrapped_page_discoveries">Descubrimientos</string>
+    <string name="wrapped_new_artists">Artistas nuevos</string>
+    <string name="wrapped_new_albums">Álbumes nuevos</string>
+    <string name="wrapped_new_songs">Canciones nuevas</string>
 </resources>

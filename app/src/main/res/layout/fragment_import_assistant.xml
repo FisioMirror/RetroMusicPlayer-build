@@ -42,6 +42,27 @@
             android:text="@string/import_destination_library" />
     </RadioGroup>
 
+    <RadioGroup
+        android:id="@+id/radio_vault_action"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginBottom="8dp">
+
+        <RadioButton
+            android:id="@+id/rb_action_move"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/import_action_move" />
+
+        <RadioButton
+            android:id="@+id/rb_action_copy"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/import_action_copy" />
+    </RadioGroup>
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

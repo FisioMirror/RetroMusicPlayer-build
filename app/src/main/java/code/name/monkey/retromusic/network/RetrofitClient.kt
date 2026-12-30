@@ -23,16 +23,7 @@ fun provideDefaultCache(): Cache? {
     return null
 }
 
-fun logInterceptor(): Interceptor {
-    val loggingInterceptor = HttpLoggingInterceptor()
-    if (BuildConfig.DEBUG) {
-        loggingInterceptor.level = HttpLoggingInterceptor.Level.BODY
-    } else {
-        // disable retrofit log on release
-        loggingInterceptor.level = HttpLoggingInterceptor.Level.NONE
-    }
-    return loggingInterceptor
-}
+fun logInterceptor(): Interceptor = safeNetworkLogger(BuildConfig.DEBUG)
 
 fun headerInterceptor(context: Context): Interceptor {
     return Interceptor {

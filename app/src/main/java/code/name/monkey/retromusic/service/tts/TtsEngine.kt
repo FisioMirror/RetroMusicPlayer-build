@@ -32,6 +32,13 @@ interface TtsEngine {
     val language: String?
 
     /**
+     * Último error no fatal del motor (p. ej. fallo al copiar assets de Piper). `null` si
+     * todo va bien. Sirve para diagnóstico/UI sin romper el contrato de [speak].
+     */
+    val lastError: String?
+        get() = null
+
+    /**
      * Habla [text]. Nunca lanza excepciones: errores internos se capturan y se silencia.
      */
     fun speak(text: String)

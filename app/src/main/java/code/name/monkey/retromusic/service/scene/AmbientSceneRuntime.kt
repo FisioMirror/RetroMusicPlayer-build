@@ -146,7 +146,7 @@ object AmbientSceneRuntime {
         if (controller?.isActive == true) stopListening()
         val config = SceneConfig(enabled = true)
         val detector = MediaPipeAmbientSceneDetector(config)
-        val ctrl = AmbientSceneController(ctx, detector).also { controller = it }
+        val ctrl = AmbientSceneController(ctx, detector, config = config).also { controller = it }
         ctrl.onFactorChanged = { factor -> main.post { setTarget(factor) } }
         ctrl.start()
         this.detector = detector

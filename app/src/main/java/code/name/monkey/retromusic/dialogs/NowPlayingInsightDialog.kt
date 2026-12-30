@@ -53,12 +53,25 @@ class NowPlayingInsightDialog : DialogFragment() {
     private val featuresDao by inject<DjAudioFeaturesDao>()
 
     private lateinit var song: Song
+    private var previousSong: Song? = null
     private var similar: List<Song> = emptyList()
     private var similarLoaded = false
+    private val autoPlaySimilar: Boolean
+        get() = arguments?.getBoolean(EXTRA_AUTO_SIMILAR, false) == true
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogNowPlayingInsightBinding.inflate(layoutInflater)
-        song = MusicPlayerRemote.currentSong
+        val queue = MusicPlayerRemote.playingQueue
+        val requestedId = arguments?.getLong(EXTRA_SONG_ID, -1L) ?: -1L
+        val requestedIndex = if (requestedId > 0L) queue.indexOfFirst { it.id == requestedId } else -1
+        if (requestedIndex >= 0) {
+            song = queue[requestedIndex]
+            previousSong = queue.getOrNull(requestedIndex - 1)
+        } else {
+            song = MusicPlayerRemote.currentSong
+            val pos = MusicPlayerRemote.position
+            previousSong = queue.getOrNull(pos - 1)?.takeIf { pos > 0 }
+        }
         val dialog = materialDialog(R.string.why_playing_title)
             .setView(binding.root)
             .setPositiveButton(R.string.why_playing_more_like_this, null)
@@ -113,12 +126,10 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     private fun load() {
         val current = song
-        val queue = MusicPlayerRemote.playingQueue
-        val pos = MusicPlayerRemote.position
-        val previousSong = queue.getOrNull(pos - 1)?.takeIf { pos > 0 }
+        val previous = previousSong
         lifecycleScope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) { build(current, previousSong) }
+                withContext(Dispatchers.IO) { build(current, previous) }
             }
             val b = _binding ?: return@launch
             b.progress.isVisible = false
@@ -127,6 +138,7 @@ class NowPlayingInsightDialog : DialogFragment() {
                 similarLoaded = true
                 render(insight)
                 setActionsEnabled(true)
+                if (autoPlaySimilar) playSimilar(false)
             }.onFailure {
                 b.headline.setText(R.string.why_playing_error)
             }
@@ -301,5 +313,19 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     companion object {
         const val TAG = "NowPlayingInsight"
+        private const val EXTRA_SONG_ID = "song_id"
+        private const val EXTRA_AUTO_SIMILAR = "auto_similar"
+
+        /**
+         * N11: abre la explicación de una pista concreta de la cola (o la actual si no se pasa).
+         * Con [autoPlaySimilar] encadena directamente «Más como esta» al terminar de calcular.
+         */
+        fun newInstance(songId: Long, autoPlaySimilar: Boolean = false) =
+            NowPlayingInsightDialog().apply {
+                arguments = Bundle().apply {
+                    putLong(EXTRA_SONG_ID, songId)
+                    putBoolean(EXTRA_AUTO_SIMILAR, autoPlaySimilar)
+                }
+            }
     }
 }

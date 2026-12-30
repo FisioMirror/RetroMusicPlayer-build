@@ -38,10 +38,11 @@ import kotlinx.coroutines.launch
 class AmbientSceneController(
     private val context: Context,
     private val detector: AmbientSceneDetector,
-    private val policy: SceneVolumePolicy = SceneVolumePolicy
+    private val policy: SceneVolumePolicy = SceneVolumePolicy,
+    config: SceneConfig? = null
 ) : SceneListener {
 
-    private val config: SceneConfig = SceneConfig(
+    private val config: SceneConfig = config ?: SceneConfig(
         enabled = PreferenceUtil.sceneAmbientEnabled
     )
 
@@ -144,11 +145,11 @@ class AmbientSceneController(
          */
         fun get(context: Context): AmbientSceneController {
             return instance ?: synchronized(this) {
+                val config = SceneConfig(enabled = PreferenceUtil.sceneAmbientEnabled)
                 instance ?: AmbientSceneController(
                     context = context.applicationContext,
-                    detector = MediaPipeAmbientSceneDetector(SceneConfig(
-                        enabled = PreferenceUtil.sceneAmbientEnabled
-                    ))
+                    detector = MediaPipeAmbientSceneDetector(config),
+                    config = config
                 ).also { instance = it }
             }
         }

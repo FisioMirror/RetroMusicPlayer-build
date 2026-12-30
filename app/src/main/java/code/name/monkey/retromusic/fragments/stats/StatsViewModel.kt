@@ -42,7 +42,12 @@ import java.util.Calendar
  * Nunca consulta la red: todo se calcula sobre los eventos ya cargados de Room.
  */
 class StatsViewModel(
-    private val statsRepository: StatsRepository
+    private val statsRepository: StatsRepository,
+    /**
+     * Pistas totales por álbum de la biblioteca (`albumKey → songCount`) para el umbral
+     * de álbum escuchado ≥ 70 %. Se inyecta desde Koin y tiene default vacío para tests.
+     */
+    private val albumTrackTotalsProvider: suspend () -> Map<String, Int> = { emptyMap() }
 ) : ViewModel() {
 
     private var selectedPeriod: Period = Period.YEAR
@@ -110,6 +115,23 @@ class StatsViewModel(
                 val emotionDistribution = computeEmotionDistribution(events)
                 val (previousFrom, previousTo) = previousRangeFor(selectedPeriod, to)
                 val previousEvents = statsRepository.getEvents(previousFrom, previousTo, includeVault)
+                // Wrapped completo: novedades = eventos anteriores al período actual.
+                val priorEvents = if (from > 0L) {
+                    statsRepository.getEvents(0L, from, includeVault)
+                } else {
+                    emptyList()
+                }
+                val albumTotals = try {
+                    albumTrackTotalsProvider()
+                } catch (e: Exception) {
+                    emptyMap()
+                }
+                val wrapped = WrappedMetricsCalculator.calculate(
+                    events = events,
+                    priorEvents = priorEvents,
+                    albumTotalTracks = albumTotals,
+                    nowMs = to
+                )
                 val previousPeriod = PreviousPeriodMetrics(
                     countEvents = previousEvents.size.toLong(),
                     totalMinutes = previousEvents.sumOf { it.msPlayed } / 60_000L,
@@ -133,7 +155,8 @@ class StatsViewModel(
                         topAlbums = topAlbums,
                         topGenres = topGenres,
                         emotionDistribution = emotionDistribution,
-                        previousPeriod = previousPeriod
+                        previousPeriod = previousPeriod,
+                        wrapped = wrapped
                     )
                 }
             } finally {
@@ -194,7 +217,9 @@ class StatsViewModel(
         val topGenres: List<TopGenreRow> = emptyList(),
         // D3 — distribución de emociones (emoción → porcentaje 0..100).
         val emotionDistribution: Map<String, Float> = emptyMap(),
-        val previousPeriod: PreviousPeriodMetrics? = null
+        val previousPeriod: PreviousPeriodMetrics? = null,
+        // Wrapped completo (D2): rachas, heatmap, novedades, álbumes ≥70 %, minutos por día.
+        val wrapped: WrappedMetricsCalculator.Result? = null
     )
 
     /** Períodos que el usuario puede elegir en la pantalla de estadísticas (D2). */

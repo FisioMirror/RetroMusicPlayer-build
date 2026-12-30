@@ -60,6 +60,8 @@ class SpotifyOAuthService(context: Context) {
         return fetchAccount(tokens.accessToken)
     }
 
+    fun pendingState(): String? = runCatching { store.readPending()?.state }.getOrNull()
+
     fun logout() = store.clear()
 
     fun validAccessToken(): String? {

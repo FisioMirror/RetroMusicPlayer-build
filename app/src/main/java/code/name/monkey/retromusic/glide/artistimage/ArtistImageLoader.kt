@@ -92,11 +92,10 @@ class Factory(
         keyProvider
     )
 
-    private fun createLogInterceptor(): Interceptor {
-        val interceptor = HttpLoggingInterceptor()
-        interceptor.level = HttpLoggingInterceptor.Level.BODY
-        return interceptor
-    }
+    private fun createLogInterceptor(): Interceptor =
+        code.name.monkey.retromusic.network.safeNetworkLogger(
+            code.name.monkey.retromusic.BuildConfig.DEBUG
+        )
 
     override fun build(multiFactory: MultiModelLoaderFactory): ModelLoader<ArtistImage, InputStream> {
         return ArtistImageLoader(

@@ -48,6 +48,7 @@
     <string name="dj_assistant_playlist_cancelled">La generación de la playlist fue cancelada.</string>
     <string name="dj_assistant_playlist_empty">No hay canciones locales compatibles con ese prompt.</string>
     <string name="dj_assistant_playlist_error">No se pudo crear la playlist.</string>
+    <string name="dj_assistant_playlist_shared">Playlist compartida como texto con %1$d canciones.</string>
     <string name="dj_assistant_playlist_name">DJ · %1$s</string>
     <string name="dj_assistant_history_error">No se pudo leer el historial local.</string>
     <string name="dj_assistant_speak_off">Leer respuestas en voz: apagado</string>

@@ -19,6 +19,7 @@ import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
 import code.name.monkey.retromusic.extensions.launchYouTubeDownload
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.service.djia.PlaylistDraftLibraryAdapter
@@ -341,6 +342,9 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                 }
                 baseline = draft
                 showToast(getString(R.string.playlist_draft_saved, name))
+                if (binding.cbPlayAfterSave.isChecked && songs.isNotEmpty()) {
+                    MusicPlayerRemote.openQueue(songs, 0, true)
+                }
                 finish()
             } catch (e: CancellationException) {
                 throw e

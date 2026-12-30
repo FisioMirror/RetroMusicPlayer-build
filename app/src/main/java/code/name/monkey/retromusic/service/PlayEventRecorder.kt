@@ -15,14 +15,19 @@
 package code.name.monkey.retromusic.service
 
 import android.media.MediaMetadataRetriever
+import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.ScrobbleDispatcher
 import code.name.monkey.retromusic.service.djia.MoodConfidence
+import code.name.monkey.retromusic.service.djia.TasteLearningSink
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
+import java.io.File
 
 /**
  * Registra un [PlayEventEntity] por reproducción significativa.
@@ -48,6 +53,10 @@ class PlayEventRecorder(
      * grabación de estadísticas sigue funcionando igual.
      */
     private val scrobbleDispatcher: ScrobbleDispatcher? = null,
+    /** D3 — features locales (BPM/energía/loudness) para refinar el mood. Opcional. */
+    private val audioFeaturesDao: DjAudioFeaturesDao? = null,
+    /** N8 — aprendizaje local por saltos/repite. Opcional (sin sink no aprende). */
+    private val tasteSink: TasteLearningSink? = null,
     private val clockSource: () -> Long = { System.currentTimeMillis() }
 ) {
     /** Origen de reproducción actual (mutable para cambiar entre cola normal y baúl). */
@@ -63,8 +72,16 @@ class PlayEventRecorder(
 
     /** Abre el evento de una pista; si había otro abierto, lo cierra como salteado. */
     suspend fun trackStarted(song: Song, playing: Boolean = true) {
-        val genre = resolveGenre(song)
-        val mood = MoodConfidence.analyze(song.title, genre)
+        val tags = resolveTags(song)
+        val genre = tags.first
+        val lyrics = tags.second
+        // D3 — señales de audio locales ya calculadas (si existen) para refinar el mood.
+        val audioSignals = try {
+            audioFeaturesDao?.getForSong(song.id)?.let { MoodConfidence.AudioSignals.fromFeature(it) }
+        } catch (e: Exception) {
+            null
+        }
+        val mood = MoodConfidence.analyze(song.title, genre, lyrics, audioSignals)
         var closed: PlayEventEntity? = null
         mutex.withLock {
             val now = clockSource()
@@ -88,19 +105,26 @@ class PlayEventRecorder(
             )
             clock.start(now, playing)
         }
-        closed?.let { notifyScrobbler(it) }
+        closed?.let { finished ->
+            notifyScrobbler(finished)
+            // N8: repetir la misma pista (volver a empezarla) es una señal positiva.
+            notifyTasteLearning(finished, repeated = finished.songId == song.id)
+        }
         // E2/E3: «sonando ahora» solo si de verdad arrancó a sonar (dedupe en el dispatcher).
         if (playing) current?.let { scrobbleDispatcher?.onNowPlaying(it) }
     }
 
     /**
-     * Lee el género del archivo vía MediaMetadataRetriever. Devuelve "" si el archivo no
-     * tiene tag de género, no es legible o el formato no lo expone: nunca rompe el registro.
+     * Lee género (vía [MediaMetadataRetriever]) y letra embebida (vía jaudiotagger, frame USLT/LYRICS)
+     * del archivo. Devuelve pares vacíos si el archivo no tiene tags, no es legible o el formato no
+     * los expone: nunca rompe el registro. `MediaMetadataRetriever` no expone la letra (no existe
+     * `METADATA_KEY_LYRICS` en el SDK), por eso la letra se lee con jaudiotagger como en el resto de
+     * la app.
      */
-    private fun resolveGenre(song: Song): String {
+    private fun resolveTags(song: Song): Pair<String, String> {
         val path = song.data
-        if (path.isBlank()) return ""
-        return try {
+        if (path.isBlank()) return "" to ""
+        val genre = try {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(path)
@@ -113,6 +137,15 @@ class PlayEventRecorder(
         } catch (e: Exception) {
             ""
         }
+        // Regla 9: lectura pura. `tag` (no `tagOrCreateDefault`) no crea ni modifica nada.
+        val lyrics = runCatching {
+            AudioFileIO.read(File(path))
+                .tag
+                ?.getFirst(FieldKey.LYRICS)
+                ?.trim()
+                .orEmpty()
+        }.getOrDefault("")
+        return genre to lyrics
     }
 
     /**
@@ -168,7 +201,10 @@ class PlayEventRecorder(
         }
         // E2/E3/E4 — push al scrobbler. El propio dispatcher filtra el baúl
         // (ScrobbleRepository.shouldScrobble) y degrada solo si no hay red ni claves.
-        closed?.let { notifyScrobbler(it) }
+        closed?.let {
+            notifyScrobbler(it)
+            notifyTasteLearning(it, repeated = false)
+        }
     }
 
     /** Devuelve true si hay un evento abierto (pista sonando o pausada). */
@@ -220,6 +256,15 @@ class PlayEventRecorder(
 
     private suspend fun notifyScrobbler(event: PlayEventEntity) {
         scrobbleDispatcher?.onTrackFinished(event)
+    }
+
+    private suspend fun notifyTasteLearning(event: PlayEventEntity, repeated: Boolean) {
+        val sink = tasteSink ?: return
+        try {
+            sink.onPlaybackClosed(event, repeated)
+        } catch (e: Exception) {
+            // El aprendizaje nunca debe interferir con la reproducción.
+        }
     }
 
     companion object {

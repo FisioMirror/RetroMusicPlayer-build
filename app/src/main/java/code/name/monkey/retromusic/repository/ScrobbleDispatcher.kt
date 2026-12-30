@@ -80,7 +80,9 @@ class ScrobbleDispatcher(
     private val keys: ScrobbleKeyProvider,
     private val listenBrainz: ListenBrainzService,
     private val lastFm: LastFmScrobbleService,
-    private val playEventDao: PlayEventDao
+    private val playEventDao: PlayEventDao,
+    /** UX1 — bandeja de actividad (opcional para no romper tests/llamadas viejas). */
+    private val activityRepository: AppActivityRepository? = null
 ) {
 
     // ---- Constantes de ritmo y backoff ----
@@ -336,6 +338,7 @@ class ScrobbleDispatcher(
 
         when (response.code()) {
             in 200..299 -> {
+                recordActivity(AppActivityKind.SCROBBLE_SENT)
                 batch.forEach { item ->
                     // nextAttemptAt=0: un éxito borra cualquier backoff viejo (si no, el otro
                     // destino quedaría bloqueado por el backoff de un intento anterior fallido).
@@ -431,6 +434,7 @@ class ScrobbleDispatcher(
 
         when (val result = LastFmResponseParser.parse(body)) {
             is LastFmResult.Success -> {
+                recordActivity(AppActivityKind.SCROBBLE_SENT)
                 // "ok" con accepted/ignored: los filtrados por Last.fm no se reintentan.
                 // nextAttemptAt=0: el éxito borra el backoff viejo (ver comentario en LB).
                 batch.forEach { item ->
@@ -538,6 +542,16 @@ class ScrobbleDispatcher(
      * Fallo duro (auth, configuración, protocolo): backoff creciente y descarte tras
      * [MAX_HARD_ATTEMPTS] intentos (o inmediato con [dropImmediately]).
      */
+    /** UX1: registra actividad de scrobbling sin títulos, artistas ni tokens. */
+    private suspend fun recordActivity(kind: AppActivityKind) {
+        val repo = activityRepository ?: return
+        try {
+            repo.record(kind)
+        } catch (_: Exception) {
+            // La bandeja nunca interrumpe el envío de scrobbles.
+        }
+    }
+
     private suspend fun markHard(
         batch: List<ScrobbleQueueItem>,
         now: Long,
@@ -545,6 +559,7 @@ class ScrobbleDispatcher(
         backoffBaseMs: Long = HARD_BACKOFF_BASE_MS,
         dropImmediately: Boolean = false
     ) {
+        recordActivity(AppActivityKind.SCROBBLE_FAILED)
         batch.forEach { item ->
             val attempts = item.attempts + 1
             val backoff = backoffBaseMs * attempts

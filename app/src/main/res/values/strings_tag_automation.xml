@@ -54,4 +54,15 @@
     <string name="tag_automation_undone">%1$d archivos revertidos.</string>
     <string name="tag_automation_undo_nothing">No hay cambios para deshacer.</string>
     <string name="tag_automation_saf_cancelled">La aplicación SAF fue cancelada; no se copiaron cambios.</string>
+    <string name="tag_auto_write_switch">Escribir etiquetas automáticamente en segundo plano</string>
+    <string name="tag_auto_write_confirm_title">Activar escritura automática de etiquetas</string>
+    <string name="tag_auto_write_confirm_message">La búsqueda periódica completará solo los campos vacíos (título, artista, álbum, género y año) cuando la coincidencia llegue a %1$d%% o más.\n\n• Nunca escribe sugerencias de IA ni archivos del baúl.\n• Guarda un backup previo para poder deshacer.\n• En Android 11 o superior puede fallar si el sistema no permite modificar el archivo; en ese caso la canción queda para revisión manual y no se reintenta en bucle.\n\n¿Activar?</string>
+    <string name="tag_auto_write_enabled_status">Escritura automática activa: coincidencias ≥ %1$d%% · hasta %2$d canciones por corrida · solo campos vacíos. %3$s</string>
+    <string name="tag_auto_write_disabled_status">Escritura automática desactivada: el reintento en segundo plano solo busca candidatos para que los revises.</string>
+    <string name="tag_auto_write_last_run">Última corrida: %1$d escritas, %2$d para revisar y %3$d con error.</string>
+    <string name="tag_auto_write_never_run">Todavía no se escribieron etiquetas automáticamente.</string>
+    <string name="tag_auto_write_review_error_write">No se pudieron escribir las etiquetas automáticamente (en Android 11+ puede requerir permiso SAF); revisala en el editor.</string>
+    <string name="tag_auto_write_review_error_backup">No se pudo guardar el backup previo; no se modificó el archivo. Revisala en el editor.</string>
+    <string name="tag_auto_write_review_error_snapshot">No se pudo leer el archivo para respaldarlo; no se modificó. Revisala en el editor.</string>
+    <string name="tag_auto_write_review_rejected">La coincidencia encontrada no cumple las reglas de escritura automática; revisala en el editor.</string>
 </resources>

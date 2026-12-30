@@ -47,4 +47,6 @@
     <string name="playlist_draft_no_matches">No hay canciones coincidentes para guardar.</string>
     <string name="playlist_draft_default_name">Importada</string>
     <string name="playlist_draft_required">Completá el título de la pista.</string>
+    <string name="playlist_draft_play_after_save">Reproducir la playlist al guardar</string>
+    <string name="playlist_draft_optional_steps">Los pasos son opcionales: podés analizar, emparejar o editar cuando quieras. Al confirmar se guardan solo las canciones emparejadas y se omiten las pendientes, dudosas o excluidas.</string>
 </resources>

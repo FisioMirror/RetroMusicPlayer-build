@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Conectores oficiales: YouTube Music (YouTube Data API), Deezer y TIDAL -->
+    <string name="connector_oauth_error">No se pudo completar la conexión: %1$s</string>
+    <string name="connector_pref_title">YouTube Music, Deezer y TIDAL</string>
+    <string name="connector_pref_summary">Conectar cuentas para exportar playlists con APIs oficiales (sin descargar audio)</string>
+    <string name="connector_summary_connected">Conectados: %1$s</string>
+    <string name="connector_summary_none">Ningún servicio conectado</string>
+    <string name="connector_choose_title">Elegí el servicio de destino</string>
+    <string name="connector_not_configured_title">%1$s no está configurado</string>
+    <string name="connector_not_configured_message">Este build no tiene credenciales para %1$s.\n\nConfigurá: %2$s y volvé a compilar. La app no incluye credenciales de terceros ni esquiva el OAuth oficial.</string>
+    <string name="connector_connect">Conectar</string>
+    <string name="connector_connect_message">%1$s todavía no está conectado. Se abrirá el OAuth oficial en el navegador; al terminar volvé a esta pantalla y reintentá la sincronización.</string>
+    <string name="connector_connect_opened">Completá la autorización de %1$s en el navegador y volvé a la app.</string>
+    <string name="connector_connect_error">No se pudo abrir la autorización de %1$s: %2$s</string>
+    <string name="connector_disconnect_title">Desconectar %1$s</string>
+    <string name="connector_disconnect_message">Se borrarán los tokens guardados en este dispositivo. Tus playlists en %1$s no se tocan.</string>
+    <string name="connector_disconnect">Desconectar</string>
+    <string name="connector_disconnected">%1$s desconectado</string>
+
+    <string name="connector_sync_menu">Enviar a YouTube Music / Deezer / TIDAL</string>
+    <string name="connector_sync_empty">Esta playlist no tiene canciones públicas para enviar.</string>
+    <string name="connector_sync_choose_title">Sincronizar «%1$s» con %2$s</string>
+    <string name="connector_sync_choose_message">%1$d canciones públicas. La simulación (dry-run) hace solo lecturas y no escribe nada en tu cuenta.</string>
+    <string name="connector_sync_action_dry_create">Simular creación (dry-run)</string>
+    <string name="connector_sync_action_create">Crear playlist</string>
+    <string name="connector_sync_action_dry_update">Simular actualización (dry-run)</string>
+    <string name="connector_sync_action_update">Actualizar playlist existente con el mismo nombre</string>
+    <string name="connector_sync_progress_title">Sincronizando con %1$s…</string>
+    <string name="connector_sync_progress_message">Buscando coincidencias y preparando el plan. Podés cancelar en cualquier momento.</string>
+    <string name="connector_sync_done_title">Resultado de la sincronización</string>
+    <string name="connector_sync_dry_run_banner">SIMULACIÓN (no se escribió nada en el servicio)</string>
+    <string name="connector_sync_cancelled">Sincronización cancelada; no se hicieron más cambios.</string>
+    <string name="connector_sync_error">No se pudo sincronizar: %1$s</string>
+    <string name="connector_sync_created">Playlist creada con id %1$s</string>
+    <string name="connector_sync_updated">Playlist actualizada con id %1$s</string>
+    <string name="connector_sync_added">Pistas agregadas: %1$d</string>
+    <string name="connector_sync_removed">Ítems quitados: %1$d</string>
+    <string name="connector_sync_unmatched">Sin coincidencia (no se agregaron):</string>
+</resources>

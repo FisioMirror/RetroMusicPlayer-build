@@ -103,6 +103,9 @@ object SceneVolumePolicy {
         confidence: Float,
         config: SceneConfig
     ): Pair<Float, AudioScene> {
+        if (!config.enabled) {
+            return Pair(DEFAULT_FACTOR, previousScene)
+        }
         val effectiveScene = if (confidence < config.minConfidence) {
             // Histerese: no aceptar la escena nueva si no hay suficiente confianza.
             previousScene

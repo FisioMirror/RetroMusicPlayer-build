@@ -6,7 +6,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
-import code.name.monkey.retromusic.network.spotify.SpotifyOAuthService
+import code.name.monkey.retromusic.network.transfer.ConnectorOAuthRouter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,14 +34,12 @@ class SpotifyOAuthActivity : AppCompatActivity() {
         handling = true
         lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { SpotifyOAuthService(applicationContext).handleCallback(uri) }
+                runCatching { ConnectorOAuthRouter.handle(applicationContext, uri) }
             }
             val message = result.fold(
-                onSuccess = { account ->
-                    getString(R.string.spotify_oauth_connected, account.displayName ?: account.id)
-                },
+                onSuccess = { connected -> connected },
                 onFailure = { error ->
-                    getString(R.string.spotify_oauth_error, error.message ?: getString(R.string.spotify_oauth_unknown_error))
+                    getString(R.string.connector_oauth_error, error.message ?: getString(R.string.spotify_oauth_unknown_error))
                 }
             )
             Toast.makeText(this@SpotifyOAuthActivity, message, Toast.LENGTH_LONG).show()

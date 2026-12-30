@@ -51,6 +51,7 @@ import code.name.monkey.retromusic.lyrics.provider.LocalLyricsTranslationEngine
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.lyrics.provider.RemoteLyricsTranslationEngine
 import code.name.monkey.retromusic.repository.*
+import code.name.monkey.retromusic.service.djia.LearnedTasteStore
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
@@ -207,7 +208,9 @@ private val roomModule = module {
         PlayEventRecorder(
             get<RetroDatabase>().playEventDao(),
             DefaultPlaybackOrigin,
-            get()
+            get(),
+            get<DjAudioFeaturesDao>(),
+            LearnedTasteStore(androidContext())
         )
     } bind PlayEventRecorder::class
 
@@ -378,7 +381,7 @@ private val dataModule = module {
     single {
         // Orden del constructor: (queue, scrobbleRepository, keys, listenBrainz, lastFm,
         // playEventDao). Koin resuelve cada get() por tipo, no por posición.
-        ScrobbleDispatcher(get(), get(), get(), get(), get(), get<PlayEventDao>())
+        ScrobbleDispatcher(get(), get(), get(), get(), get(), get<PlayEventDao>(), get())
     }
 }
 
@@ -392,7 +395,11 @@ private val viewModules = module {
     }
 
     viewModel {
-        StatsViewModel(get())
+        StatsViewModel(get()) { get<AlbumRepository>().albums().associate { album ->
+            code.name.monkey.retromusic.fragments.stats.WrappedMetricsCalculator.albumKey(
+                album.artistName, album.title
+            ) to album.songCount
+        } }
     }
 
     single {
