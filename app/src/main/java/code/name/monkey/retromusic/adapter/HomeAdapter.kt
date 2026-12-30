@@ -54,7 +54,7 @@ class HomeAdapter(private val activity: AppCompatActivity) :
             LayoutInflater.from(activity).inflate(R.layout.section_recycler_view, parent, false)
         return when (viewType) {
             RECENT_ARTISTS, TOP_ARTISTS -> ArtistViewHolder(layout)
-            FAVOURITES -> PlaylistViewHolder(layout)
+            FAVOURITES, VAULT_UNLOCKED -> PlaylistViewHolder(layout)
             TOP_ALBUMS, RECENT_ALBUMS -> AlbumViewHolder(layout)
             else -> {
                 ArtistViewHolder(layout)
@@ -117,6 +117,15 @@ class HomeAdapter(private val activity: AppCompatActivity) :
                     activity.findNavController(R.id.fragment_container).navigate(
                         R.id.detailListFragment,
                         bundleOf("type" to FAVOURITES)
+                    )
+                }
+            }
+            VAULT_UNLOCKED -> {
+                val viewHolder = holder as PlaylistViewHolder
+                viewHolder.bindView(home)
+                viewHolder.clickableArea.setOnClickListener {
+                    activity.findNavController(R.id.fragment_container).navigate(
+                        R.id.vault_picker_fragment
                     )
                 }
             }

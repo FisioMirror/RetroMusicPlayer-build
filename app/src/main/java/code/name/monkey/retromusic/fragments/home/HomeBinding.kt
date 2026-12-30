@@ -24,4 +24,6 @@ class HomeBinding(
     val quickDuplicates = homeBinding.homeContent.quickTools.quickDuplicates
     val quickStats = homeBinding.homeContent.quickTools.quickStats
     val quickActivity = homeBinding.homeContent.quickTools.quickActivity
+    val quickVault = homeBinding.homeContent.quickTools.quickVault
+    val quickTagTools = homeBinding.homeContent.quickTools.quickTagTools
 }

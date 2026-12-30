@@ -58,6 +58,7 @@ class DuplicateScanRepository(
 ) {
 
     private val mutex = Mutex()
+    private val scanMutex = Mutex()
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     private val fingerprintsFile = File(context.applicationContext.filesDir, "duplicate_fingerprints.json")
@@ -94,6 +95,14 @@ class DuplicateScanRepository(
         threshold: Float = FingerprintDecoder.DEFAULT_HAMMING_THRESHOLD,
         progress: ((processed: Int, total: Int) -> Unit)? = null,
         job: kotlinx.coroutines.Job? = null
+    ): DuplicateScanResult = scanMutex.withLock {
+        scanInternal(threshold, progress, job)
+    }
+
+    private suspend fun scanInternal(
+        threshold: Float,
+        progress: ((processed: Int, total: Int) -> Unit)?,
+        job: kotlinx.coroutines.Job?
     ): DuplicateScanResult = withContext(Dispatchers.IO) {
         val start = System.currentTimeMillis()
         lastThreshold = threshold

@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (29-dic-2026):** `testNormalDebugUnitTest` pasa con **1.098 pruebas, 0 fallos** y `testFdroidDebugUnitTest` con **1.040 pruebas, 0 fallos**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL` e incluyen las librerías nativas y los assets Piper; D8 emite advertencias no fatales.
+- **Verificación local actual (29-dic-2026):** `testNormalDebugUnitTest` pasa con **1.110 pruebas, 0 fallos** y `testFdroidDebugUnitTest` con **1.052 pruebas, 0 fallos**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL` e incluyen las librerías nativas y los assets Piper; D8 emite advertencias no fatales.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -27,6 +27,12 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | DJ-META-AI | Se usa `nvidia/nemotron-3.5-bolt-e4b`, con razonamiento desactivado para respuestas breves. El catálogo oficial muestra endpoint gratuito para este modelo; el modelo anterior no lo tenía. | Probar con una clave válida y comprobar respuesta de metadatos y latencia. |
 | DJ-V-B | Piper usa `OfflineTts(null, config)` para leer los archivos copiados a `filesDir`; la copia de assets y la inicialización ya pueden reintentarse. | Confirmar voz neuronal offline real, sin fallback al TTS de Google, y reintento tras un fallo. |
 | UI.stats | Estadísticas registra su toolbar como ActionBar y la zona invisible de gestos ya no tapa la esquina del toolbar. | Comprobar overflow CSV/JSON, gesto de modo privado y TalkBack. |
+| F1/SESION | El baúl conserva su pantalla y bloqueo; el desbloqueo es una sesión en memoria que mezcla canciones cifradas en la biblioteca sólo dentro de la app. Incluye PIN/biometría, bloqueo de cola y filtros de favoritos/Para Ti. | Validar PIN, biometría, reproducción, cierre de sesión y ausencia de archivos en MediaStore/gestor de archivos. |
+| F1/OPCIONES | El diálogo de desbloqueo permite activar biblioteca, metadatos/carátula de notificación, versión pública y favoritos; los archivos nunca se exportan. | Validar cada interruptor y la versión pública/privada de Android. |
+| UI.TAGS | Para Ti incluye acceso al baúl y un centro de herramientas de tags con editor individual, lotes, automatización, artistas y respaldo. | Probar intents con canciones públicas válidas y navegación a Ajustes > Otros. |
+| B6-LOCAL | La traducción de letras ofrece GGUF local mediante `LlmDjAdapter`; NVIDIA queda como opción cloud explícita con consentimiento. | Ejecutar inferencia con un pack GGUF real y validar timestamps/idioma. |
+| C4-BG | El escaneo de duplicados puede ejecutarse en segundo plano mediante `TaskCenter`, con cancelación, serialización y notificaciones de progreso/resultado. | Validar progresos, cancelación, permisos de notificación y finalización sin pantalla abierta. |
+| DJ-SHUFFLE | El modo shuffle se aplica antes de abrir la nueva cola para no heredar el orden anterior. | Validar orden y pista inicial en dispositivo. |
 
 ### B. P0 — validaciones obligatorias en dispositivo
 
@@ -40,10 +46,10 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 ### C. P1 — pendientes de código o decisiones confirmadas
 
-- **Escaneos en segundo plano y notificaciones:** duplicados y otros procesos largos todavía necesitan progreso, finalización, sugerencias y errores centralizados. YouTube ya tiene su propio aviso final; la integración general sigue pendiente.
-- **Privacidad del baúl:** la importación actual copia con `deleteOriginal=false`. Hay que decidir explícitamente entre copia y movimiento seguro; no se borra el original sin confirmación y verificación SHA-256. La interfaz “modo espejo” del baúl es una feature aparte.
-- **Traducción offline de letras:** `RemoteLyricsTranslationEngine` todavía usa NVIDIA. Falta conectarla al `LlmEngine` local y validar el pack GGUF; no se debe presentar la respuesta passthrough como traducción.
-- **DJ: orden y shuffle:** `MusicPlayerRemote.doOpenQueue()` abre la cola antes de aplicar el modo shuffle solicitado. Puede producir la pista/orden incorrecto reportado en C6; necesita fix focalizado y prueba en dispositivo.
+- **Escaneos en segundo plano y notificaciones:** el escaneo de duplicados ya tiene tarea central, cancelación y avisos; faltan validación en dispositivo y extender el mismo patrón a otros procesos largos. YouTube ya tiene su propio aviso final.
+- **Privacidad del baúl:** la importación al baúl usa movimiento verificado con SHA-256 y informa si el original no pudo borrarse. La sesión desbloqueada nunca exporta archivos; la interfaz “modo espejo” fue descartada por el usuario.
+- **Traducción offline de letras:** ya existe el motor GGUF local y la elección entre offline/cloud; falta validar inferencia real, pack instalado y conservación de timestamps en dispositivo.
+- **DJ: orden y shuffle:** el cambio de orden ya está implementado; falta prueba en dispositivo de la pista inicial y el orden aleatorio.
 - **Transiciones de audio:** detección de ending/opening entre álbumes y transiciones especiales todavía no está implementada.
 - **Accesibilidad integral:** falta auditoría visual/TalkBack completa, alternativas para gestos ocultos y revisión de targets; el arreglo del toolbar no cierra ese punto.
 - **Scrobbling C12:** el switch y el permiso de Notification Listener deben verificarse en el dispositivo; no se asume un cambio de código sin reproducirlo.
@@ -52,7 +58,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 - **DJ integrado tipo Spotify:** chat por voz/texto, comentarios entre tracks, cambio de género/estado/artista/actividad, consulta de historial, playlists prompt y control de comentarios. La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). La implementación offline debe usar la biblioteca, las estadísticas locales y `LlmEngine`, no enviar el baúl a la nube.
 - **Notificaciones y procesos transversales:** escaneos, descargas, recomendaciones y tareas DJ con progreso y resultado persistente.
-- **Baúl modo espejo:** reutilizar la interfaz del reproductor normal sin reducir la privacidad.
+- **Baúl modo espejo:** ⛔ descartado por decisión del usuario; se mantiene el baúl original con desbloqueo por sesiones y controles de presentación.
 - **Letras:** tarjeta de imagen para compartir verso y traducción inline comparativa; el compartir texto básico ya existe.
 - **Investigación de audio:** modelos locales de reconocimiento musical y detección de transiciones, sin prometer resultados antes de una prueba técnica.
 

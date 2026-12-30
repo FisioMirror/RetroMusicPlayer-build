@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.util
 
 import android.content.Context
+import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
 
 enum class VaultNotificationMode(val value: String) {
     DISCREET("discreet"),
@@ -140,8 +141,20 @@ class ScrobbleKeyProvider(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_AVOID_DOUBLE_SCROBBLE, value).apply()
 
     var vaultNotificationMode: VaultNotificationMode
-        get() = VaultNotificationMode.from(prefs.getString(KEY_VAULT_NOTIFICATION_MODE, null))
-        set(value) = prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
+        get() {
+            val options = VaultSessionPreferences(context).options
+            return when {
+                !options.showInNotifications ||
+                    (!options.showTitle && !options.showArtist && !options.showAlbum && !options.showArtwork) ->
+                    VaultNotificationMode.DISCREET
+                options.showArtwork -> VaultNotificationMode.COMPLETE
+                else -> VaultNotificationMode.BALANCED
+            }
+        }
+        set(value) {
+            prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
+            VaultSessionPreferences(context).options = VaultSessionPreferences.optionsForMode(value)
+        }
 
     // ---- E1: scrobble de reproducciones de otras apps (MediaSessionManager) ----
 
@@ -210,7 +223,10 @@ class ScrobbleKeyProvider(context: Context) {
     }
 
     /** Borra TODAS las credenciales y preferencias (la UI lo expone como "Desconfigurar scrobbling"). */
-    fun clear() = prefs.edit().clear().apply()
+    fun clear() {
+        prefs.edit().clear().apply()
+        VaultSessionPreferences(context).resetNotificationOptions()
+    }
 
     private companion object {
         const val KEY_LB_TOKEN = "listenbrainz_token"

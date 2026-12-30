@@ -43,9 +43,9 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
+import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
-import code.name.monkey.retromusic.util.VaultNotificationMode
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
@@ -58,6 +58,7 @@ class PlayingNotification(
 ) : NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID) {
 
     private var currentTarget: CustomTarget<Bitmap>? = null
+    private val vaultPreferences = VaultSessionPreferences(context)
     private var isVaultTrack = false
     private var isFavorite = false
 
@@ -192,48 +193,39 @@ class PlayingNotification(
     }
 
     /**
-     * Aplica la metadatos de una pista del baúl según [VaultNotificationMode]:
-     * - DISCREET: texto genérico, visibilidad privada, sin carátula (no se filtra nada del baúl).
-     * - BALANCED: metadatos reales en el panel, carátula por defecto (no la del contenido del baúl).
-     * - COMPLETE: metadatos reales + carátula cargada con Glide, como cualquier canción pública.
+     * Aplica los metadatos de una pista del baúl según las opciones de la sesión.
+     * El texto y la carátula reales sólo se escriben cuando el usuario los habilitó.
      */
     private fun applyVaultMetadata(song: Song, onUpdate: () -> Unit) {
-        when (scrobbleKeys.vaultNotificationMode) {
-            VaultNotificationMode.DISCREET -> {
-                // J7 — Baúl privado: nunca se expone título, artista, álbum ni carátula del baúl.
-                setNotificationText(
-                    context.getString(R.string.vault_notification_title),
-                    context.getString(R.string.vault_notification_text)
-                )
-                setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                setPublicVersion(createVaultPublicVersion())
-                currentTarget?.let { Glide.with(context).clear(it) }
-                currentTarget = null
-                setAlbumArtImage(null)
-                onUpdate()
-            }
-            VaultNotificationMode.BALANCED -> {
-                // Metadatos reales en el panel, pero sin revelar la carátula del contenido del baúl.
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setPublicVersion(null)
-                setStyle(
-                    MediaStyle()
-                        .setMediaSession(mediaSessionToken)
-                        .setShowActionsInCompactView(1, 2, 3)
-                )
-                setNotificationText(song.title, song.artistName, song.albumName)
-                currentTarget?.let { Glide.with(context).clear(it) }
-                currentTarget = null
-                setAlbumArtImage(null)
-                onUpdate()
-            }
-            VaultNotificationMode.COMPLETE -> {
-                // Completo: metadatos reales y carátula completa, como cualquier canción pública.
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setPublicVersion(null)
-                setNotificationText(song.title, song.artistName, song.albumName)
-                loadAlbumArt(song, onUpdate)
-            }
+        val options = vaultPreferences.options
+        val genericTitle = context.getString(R.string.vault_notification_title)
+        val genericText = context.getString(R.string.vault_notification_text)
+        val title = if (options.showInNotifications && options.showTitle) song.title else genericTitle
+        val artist = when {
+            !options.showInNotifications -> genericText
+            options.showArtist -> song.artistName
+            else -> genericText
+        }
+        val album = if (options.showInNotifications && options.showAlbum) song.albumName else null
+        setNotificationText(title, artist, album)
+        setVisibility(
+            if (options.publicNotification) NotificationCompat.VISIBILITY_PUBLIC
+            else NotificationCompat.VISIBILITY_PRIVATE
+        )
+        if (options.publicNotification && options.showInNotifications &&
+            (options.showTitle || options.showArtist || options.showAlbum)
+        ) {
+            setPublicVersion(null)
+        } else {
+            setPublicVersion(createVaultPublicVersion())
+        }
+        currentTarget?.let { Glide.with(context).clear(it) }
+        currentTarget = null
+        if (options.showInNotifications && options.showArtwork) {
+            loadAlbumArt(song, onUpdate)
+        } else {
+            setAlbumArtImage(if (PreferenceUtil.notificationCompactStyle) null else defaultAlbumArt())
+            onUpdate()
         }
     }
 
@@ -366,9 +358,8 @@ class PlayingNotification(
     fun updateFavorite(isFavorite: Boolean) {
         this.isFavorite = isFavorite
         mActions[0] = buildFavoriteAction(isFavorite)
-        // Solo el modo DISCREET reconstruye una versión pública genérica; BALANCED/COMPLETE
-        // mantienen metadatos reales y no necesitan versión pública alternativa.
-        if (isVaultTrack && scrobbleKeys.vaultNotificationMode == VaultNotificationMode.DISCREET) {
+        val options = vaultPreferences.options
+        if (isVaultTrack && (!options.publicNotification || !options.showInNotifications)) {
             setPublicVersion(createVaultPublicVersion())
         }
     }

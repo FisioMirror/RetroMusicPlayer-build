@@ -24,7 +24,8 @@ import androidx.annotation.IntDef
     SUGGESTIONS,
     FAVOURITES,
     GENRES,
-    PLAYLISTS
+    PLAYLISTS,
+    VAULT_UNLOCKED
 )
 @Retention(AnnotationRetention.SOURCE)
 annotation class HomeSection
@@ -41,3 +42,4 @@ const val HISTORY_PLAYLIST = 8
 const val LAST_ADDED_PLAYLIST = 9
 const val TOP_PLAYED_PLAYLIST = 10
 const val RULE_PLAYLIST = 11
+const val VAULT_UNLOCKED = 12

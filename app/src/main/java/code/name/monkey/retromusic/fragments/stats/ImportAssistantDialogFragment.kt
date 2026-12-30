@@ -216,6 +216,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         lifecycleScope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 var imported = 0
+                var copiedOnly = 0
                 var duplicates = 0
                 var failed = 0
                 chosen.forEach { draft ->
@@ -227,17 +228,14 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                                 LibraryImportStatus.FAILED -> failed++
                             }
                         } else {
-                            val existing = vaultRepository.findBySha256(draft.sha256)
-                            if (existing != null) {
-                                duplicates++
-                            } else if (vaultRepository.addToVault(
-                                    Uri.parse(draft.sourceUri),
-                                    deleteOriginal = false
-                                ) != null
-                            ) {
-                                imported++
-                            } else {
-                                failed++
+                            val item = vaultRepository.addToVault(
+                                Uri.parse(draft.sourceUri),
+                                deleteOriginal = true
+                            )
+                            when {
+                                item == null -> failed++
+                                item.originalDeleted -> imported++
+                                else -> copiedOnly++
                             }
                         }
                     } catch (e: Exception) {
@@ -245,23 +243,38 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                         failed++
                     }
                 }
-                ImportOutcome(imported, duplicates, failed)
+                ImportOutcome(imported, copiedOnly, duplicates, failed)
             }
             if (!isAdded) return@launch
-            if (outcome.imported > 0) {
+            if (outcome.imported > 0 || outcome.copiedOnly > 0) {
                 val result = Bundle().apply {
-                    putInt(RESULT_VAULT_COUNT, if (libraryDestination) 0 else outcome.imported)
+                    putInt(
+                        RESULT_VAULT_COUNT,
+                        if (libraryDestination) 0 else outcome.imported + outcome.copiedOnly
+                    )
                     putInt(RESULT_LIBRARY_COUNT, if (libraryDestination) outcome.imported else 0)
                 }
                 parentFragmentManager.setFragmentResult(REQUEST_KEY, result)
-                showToast(
-                    getString(
-                        R.string.import_result,
-                        outcome.imported,
-                        outcome.duplicates,
-                        outcome.failed
+                if (libraryDestination) {
+                    showToast(
+                        getString(
+                            R.string.import_result,
+                            outcome.imported,
+                            outcome.duplicates,
+                            outcome.failed
+                        )
                     )
-                )
+                } else {
+                    showToast(
+                        getString(
+                            R.string.import_result_move,
+                            outcome.imported,
+                            outcome.copiedOnly,
+                            outcome.duplicates,
+                            outcome.failed
+                        )
+                    )
+                }
                 dismiss()
             } else {
                 busy = false
@@ -285,6 +298,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
 
     private data class ImportOutcome(
         val imported: Int,
+        val copiedOnly: Int,
         val duplicates: Int,
         val failed: Int
     )

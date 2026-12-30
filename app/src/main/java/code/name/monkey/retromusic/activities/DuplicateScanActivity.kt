@@ -14,16 +14,21 @@
  */
 package code.name.monkey.retromusic.activities
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDuplicateScanBinding
@@ -35,6 +40,7 @@ import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.djia.AudioCluster.Cluster
 import code.name.monkey.retromusic.service.djia.AudioCluster.Reason
 import code.name.monkey.retromusic.service.identity.TrackIdentity
+import code.name.monkey.retromusic.service.tasks.DuplicateScanTaskManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +64,7 @@ class DuplicateScanActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDuplicateScanBinding
     private val duplicateScanRepository by inject<DuplicateScanRepository>()
+    private val duplicateScanTaskManager by inject<DuplicateScanTaskManager>()
     private val adapter = DuplicateGroupAdapter(
         onChooseReference = { group -> showReferencePicker(group) },
         onGroupAction = { group -> showGroupActions(group) }
@@ -73,6 +80,13 @@ class DuplicateScanActivity : AppCompatActivity() {
     /** Job del escaneo en curso (para poder cancelarlo desde el botón Cancelar). */
     private var scanJob: Job? = null
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) showToast(R.string.duplicate_scan_background_permission)
+        startBackgroundScan()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityDuplicateScanBinding.inflate(layoutInflater)
@@ -87,6 +101,7 @@ class DuplicateScanActivity : AppCompatActivity() {
         binding.listCanonicalWorks.adapter = canonicalWorksAdapter
 
         binding.btnScan.setOnClickListener { startScan() }
+        binding.btnBackgroundScan.setOnClickListener { requestBackgroundScan() }
         binding.btnCancel.setOnClickListener {
             scanJob?.cancel()
             scanJob = null
@@ -110,6 +125,28 @@ class DuplicateScanActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private fun requestBackgroundScan() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            startBackgroundScan()
+        }
+    }
+
+    private fun startBackgroundScan() {
+        duplicateScanTaskManager.start() ?: run {
+            showToast(R.string.duplicate_scan_background_already_running)
+            return
+        }
+        binding.tvStatus.setText(R.string.duplicate_scan_background_started)
+        showToast(R.string.duplicate_scan_background_started)
     }
 
     private fun startScan() {

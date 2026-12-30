@@ -65,7 +65,17 @@ class LlmDjAdapter {
         }
     }
 
-    suspend fun completeRaw(prompt: String): String? = withContext(Dispatchers.Default) {
+    suspend fun completeRaw(prompt: String): String? = generateRaw(
+        prompt = prompt,
+        maxTokens = BLOCK_MAX_TOKENS,
+        systemPrompt = BLOCK_NARRATE_SYSTEM_PROMPT
+    )
+
+    suspend fun generateRaw(
+        prompt: String,
+        maxTokens: Int,
+        systemPrompt: String? = null
+    ): String? = withContext(Dispatchers.Default) {
         try {
             val ctx = appContext ?: return@withContext null
             if (runCatching { PreferenceUtil.djIaLowRam }.getOrDefault(false)) return@withContext null
@@ -74,13 +84,17 @@ class LlmDjAdapter {
             val result = engine.generate(
                 prompt = prompt,
                 config = LlmEngine.GenerationConfig(
-                    maxTokens = BLOCK_MAX_TOKENS,
-                    systemPrompt = BLOCK_NARRATE_SYSTEM_PROMPT
+                    maxTokens = maxTokens,
+                    systemPrompt = systemPrompt
                 )
             )
             result.text.takeIf { result.finishReason == LlmEngine.FinishReason.COMPLETED }
         } catch (e: CancellationException) {
             throw e
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: UnsatisfiedLinkError) {
+            null
         } catch (e: Exception) {
             null
         }

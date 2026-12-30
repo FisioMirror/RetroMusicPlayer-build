@@ -78,6 +78,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     /** Estado de desbloqueo en memoria; se pierde al salir o ir a segundo plano. */
     private var unlocked = false
+    private var unlockedByVaultScreen = false
     private var biometricPrompt: BiometricPrompt? = null
 
     /** Ítem pendiente de restaurar al original cuando el usuario vuelve a conceder permiso SAF. */
@@ -176,6 +177,9 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
         // F4/N12: bloqueo con PIN y biometría opcional.
         binding.btnVaultLockSettings.setOnClickListener { showLockSettingsDialog() }
+        binding.btnVaultSessionOptions.setOnClickListener {
+            VaultUnlockDialogFragment.show(this)
+        }
         // F2: rotación de clave y borrado criptográfico irreversible.
         binding.btnVaultRotateKey.setOnClickListener { confirmRotateKey() }
         binding.btnVaultCryptoErase.setOnClickListener { confirmCryptoErase() }
@@ -197,6 +201,9 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         super.onResume()
         // N12: sin capturas ni miniatura en Recientes mientras el baúl está abierto.
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (VaultLockManager.isLockEnabled(requireContext())) {
+            unlocked = libraryViewModel.vaultUnlocked.value == true
+        }
         applyLockState()
         updateSafNotice()
     }
@@ -204,7 +211,10 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     override fun onStop() {
         super.onStop()
         // Al salir o mandar la app a segundo plano se vuelve a pedir el bloqueo.
+        val lockLibrarySession = unlockedByVaultScreen
         unlocked = false
+        unlockedByVaultScreen = false
+        if (lockLibrarySession) libraryViewModel.lockVault()
         _binding?.etVaultPin?.text?.clear()
         DjAssistantContextStore.update { it.copy(vaultUnlocked = false) }
     }
@@ -256,11 +266,17 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         )
     }
 
+    private fun markUnlocked() {
+        unlocked = true
+        unlockedByVaultScreen = true
+        libraryViewModel.unlockVault()
+    }
+
     private fun attemptPinUnlock() {
         val b = _binding ?: return
         val pin = b.etVaultPin.text.toString()
         if (VaultLockManager.verifyPin(requireContext(), pin)) {
-            unlocked = true
+            markUnlocked()
             b.etVaultPin.text.clear()
             applyLockState()
         } else {
@@ -278,7 +294,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                     result: BiometricPrompt.AuthenticationResult
                 ) {
                     if (!isAdded) return
-                    unlocked = true
+                    markUnlocked()
                     applyLockState()
                 }
 
@@ -377,9 +393,10 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                     context,
                     biometricSwitch.isChecked && biometricAvailable
                 )
-                unlocked = true
+                markUnlocked()
                 dialog.dismiss()
                 updateLockSettingsLabel()
+                applyLockState()
                 showToast(getString(R.string.vault_lock_saved))
             }
             if (lockEnabled) {
@@ -391,7 +408,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                             return@setOnClickListener
                         }
                         VaultLockManager.clearPin(context)
-                        unlocked = true
+                        markUnlocked()
                         dialog.dismiss()
                         updateLockSettingsLabel()
                         applyLockState()
@@ -663,6 +680,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             }
             if (!isAdded) return@launch
             vaultAdapter.submit(items)
+            libraryViewModel.refreshVaultLibrary()
             val empty = items.isEmpty()
             binding.tvVaultEmpty.visibility = if (empty) View.VISIBLE else View.GONE
             binding.btnPlayAll.isEnabled = !empty

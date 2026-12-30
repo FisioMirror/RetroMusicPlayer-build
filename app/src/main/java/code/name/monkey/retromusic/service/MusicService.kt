@@ -109,6 +109,7 @@ import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPrefere
 import code.name.monkey.retromusic.service.PlaybackOrigin
 import code.name.monkey.retromusic.service.PlaybackOriginTag
 import code.name.monkey.retromusic.service.VaultPlaybackOrigin
+import code.name.monkey.retromusic.service.vault.VaultLibrarySession
 import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
@@ -172,6 +173,7 @@ class MusicService : MediaBrowserServiceCompat(),
     private val mMusicProvider = get<AutoMusicProvider>(AutoMusicProvider::class.java)
     private val playEventRecorder = get<PlayEventRecorder>(PlayEventRecorder::class.java)
     private val scrobbleKeys = get<ScrobbleKeyProvider>(ScrobbleKeyProvider::class.java)
+    private val vaultSession = get<VaultLibrarySession>(VaultLibrarySession::class.java)
     private val vaultPlaybackOrigin = get<VaultPlaybackOrigin>(VaultPlaybackOrigin::class.java)
     private lateinit var storage: PersistentStorage
     private var trackEndedByCrossfade = false
@@ -949,7 +951,10 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun toggleFavorite() {
         serviceScope.launch {
-            toggleFavorite(currentSong)
+            val changed = toggleFavorite(currentSong)
+            if (!changed) {
+                showToast(R.string.vault_favorites_blocked)
+            }
             LocalBroadcastManager.getInstance(this@MusicService)
                 .sendBroadcast(Intent(FAVORITE_STATE_CHANGED))
         }
@@ -994,13 +999,13 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     private fun removeSongImpl(song: Song) {
-        val deletePosition = playingQueue.indexOf(song)
+        val deletePosition = playingQueue.indexOfFirst { it.id == song.id }
         if (deletePosition != -1) {
             playingQueue.removeAt(deletePosition)
             rePosition(deletePosition)
         }
 
-        val originalDeletePosition = originalPlayingQueue.indexOf(song)
+        val originalDeletePosition = originalPlayingQueue.indexOfFirst { it.id == song.id }
         if (originalDeletePosition != -1) {
             originalPlayingQueue.removeAt(originalDeletePosition)
             rePosition(originalDeletePosition)
@@ -1014,7 +1019,9 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun removeSongs(songs: List<Song>) {
         for (song in songs) {
-            while (playingQueue.contains(song) || originalPlayingQueue.contains(song)) {
+            while (playingQueue.any { it.id == song.id } ||
+                originalPlayingQueue.any { it.id == song.id }
+            ) {
                 removeSongImpl(song)
             }
         }
@@ -1028,6 +1035,15 @@ class MusicService : MediaBrowserServiceCompat(),
      * pista en la misma posición (ahora normal) y [openCurrent] devuelve el origen a
      * [DefaultPlaybackOrigin] automáticamente.
      */
+    fun removeAllVaultSongsFromQueue() {
+        val vaultSongs = (playingQueue + originalPlayingQueue)
+            .filter { it.isVaultContent() }
+            .distinctBy { it.id }
+        if (vaultSongs.isNotEmpty()) {
+            removeSongs(vaultSongs)
+        }
+    }
+
     fun removeVaultSongsFromQueue(vaultItemIds: List<Long>) {
         if (vaultItemIds.isEmpty()) {
             return
@@ -1081,8 +1097,11 @@ class MusicService : MediaBrowserServiceCompat(),
                     // Las filas del baúl vuelven como Song planas (MusicPlaybackQueueStore no
                     // las tipa); VaultSongMapper las reconvierte a VaultSong por rango de id
                     // sintético y descarta las que ya no tienen blob (ítem borrado entre sesiones).
+                    val sessionUnlocked = vaultSession.isUnlocked()
                     val restoredVaultQueue = VaultSongMapper.restoreQueue(restoredQueue)
+                        .filter { sessionUnlocked || !it.isVaultContent() }
                     val restoredVaultOriginal = VaultSongMapper.restoreQueue(restoredOriginalQueue)
+                        .filter { sessionUnlocked || !it.isVaultContent() }
                     if (restoredVaultQueue.isEmpty()) {
                         // Toda la cola eran canciones del baúl borradas: no restaurar nada
                         // (degrada elegante; queuesRestored igual se marca más abajo).

@@ -32,6 +32,7 @@ import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.CastPlayer
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.getExternalStorageDirectory
 import code.name.monkey.retromusic.util.logE
 import kotlinx.coroutines.CoroutineScope
@@ -256,8 +257,10 @@ object MusicPlayerRemote : KoinComponent {
                 startPlaying
             ) && musicService != null
         ) {
-            musicService?.openQueue(queue, startPosition, startPlaying)
-            setShuffleMode(shuffleMode)
+            if (musicService != null) {
+                setShuffleMode(shuffleMode)
+                musicService?.openQueue(queue, startPosition, startPlaying)
+            }
         }
     }
 
@@ -541,6 +544,18 @@ object MusicPlayerRemote : KoinComponent {
     @JvmStatic
     fun onVaultItemDeleted(vaultItemId: Long) {
         musicService?.removeVaultSongsFromQueue(listOf(vaultItemId))
+    }
+
+    fun lockVault() {
+        val service = musicService ?: return
+        val vaultWasPlaying = currentSong.isVaultContent()
+        if (vaultWasPlaying) service.pause()
+        service.removeAllVaultSongsFromQueue()
+        if (vaultWasPlaying) service.pause()
+    }
+
+    fun refreshVaultPrivacyPresentation() {
+        musicService?.refreshVaultPrivacyPresentation()
     }
 
     fun switchToRemotePlayback(castPlayer: CastPlayer) {

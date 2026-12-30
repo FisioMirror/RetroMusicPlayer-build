@@ -47,6 +47,7 @@ import code.name.monkey.retromusic.network.provideDefaultCache
 import code.name.monkey.retromusic.network.provideLastFmRest
 import code.name.monkey.retromusic.network.provideLastFmRetrofit
 import code.name.monkey.retromusic.network.provideOkHttp
+import code.name.monkey.retromusic.lyrics.provider.LocalLyricsTranslationEngine
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.lyrics.provider.RemoteLyricsTranslationEngine
 import code.name.monkey.retromusic.repository.*
@@ -58,6 +59,9 @@ import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.service.staging.ImportAssistant
 import code.name.monkey.retromusic.service.scene.AmbientSceneController
+import code.name.monkey.retromusic.service.vault.VaultLibrarySession
+import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
+import code.name.monkey.retromusic.service.tasks.DuplicateScanTaskManager
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tts.AndroidTtsEngine
 import code.name.monkey.retromusic.service.tts.PiperTtsManager
@@ -103,6 +107,12 @@ val networkModule = module {
     single { RulePlaylistStore(androidContext()) }
     single { LyricsTranslationStore(androidContext()) }
     single { RemoteLyricsTranslationEngine(get()) }
+    single {
+        val djAdapter = get<LlmDjAdapter>()
+        LocalLyricsTranslationEngine { prompt, maxTokens, systemPrompt ->
+            djAdapter.generateRaw(prompt, maxTokens, systemPrompt)
+        }
+    }
     single { CoverArtService(get()) }
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
@@ -337,6 +347,9 @@ private val dataModule = module {
             FingerprintService
         )
     }
+    single {
+        DuplicateScanTaskManager(androidContext(), get(), get())
+    }
 
     // H3 — renombrado de archivos por patrón.
     single {
@@ -363,8 +376,11 @@ private val dataModule = module {
 
 private val viewModules = module {
 
+    single { VaultLibrarySession() }
+    single { VaultSessionPreferences(androidContext()) }
+
     viewModel {
-        LibraryViewModel(get())
+        LibraryViewModel(get(), get(), get(), get())
     }
 
     viewModel {

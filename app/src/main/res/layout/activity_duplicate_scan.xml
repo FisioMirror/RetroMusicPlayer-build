@@ -33,6 +33,15 @@
                 android:layout_marginBottom="8dp" android:minWidth="48dp" android:minHeight="48dp" />
 
             <Button
+                android:id="@+id/btn_background_scan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/duplicate_scan_background_button"
+                android:layout_marginBottom="8dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp" />
+
+            <Button
                 android:id="@+id/btn_cancel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

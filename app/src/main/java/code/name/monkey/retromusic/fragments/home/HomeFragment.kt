@@ -42,6 +42,8 @@ import code.name.monkey.retromusic.extensions.elevatedAccentColor
 import code.name.monkey.retromusic.extensions.setUpMediaRouteButton
 import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
+import code.name.monkey.retromusic.fragments.stats.TagToolsDialogFragment
+import code.name.monkey.retromusic.fragments.stats.VaultUnlockDialogFragment
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.profileBannerOptions
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
@@ -89,6 +91,11 @@ class HomeFragment :
         libraryViewModel.getHome().observe(viewLifecycleOwner) {
             homeAdapter.swapData(it)
         }
+        libraryViewModel.vaultUnlocked.observe(viewLifecycleOwner) { unlocked ->
+            binding.quickVault.setText(
+                if (unlocked) R.string.vault_lock_action else R.string.vault_unlock_action
+            )
+        }
 
         loadProfile()
         setupTitle()
@@ -105,7 +112,8 @@ class HomeFragment :
             listOf(binding.history, binding.lastAdded),
             listOf(binding.topPlayed, binding.actionShuffle),
             listOf(binding.quickIdentify, binding.quickDjSessions),
-            listOf(binding.quickDuplicates, binding.quickStats)
+            listOf(binding.quickDuplicates, binding.quickStats),
+            listOf(binding.quickVault, binding.quickTagTools)
         ).forEach { row ->
             row.maxOf { it.lineCount }.let { maxLineCount ->
                 row.forEach { button ->
@@ -146,6 +154,12 @@ class HomeFragment :
         }
         binding.quickActivity.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ACTIVITY)
+        }
+        binding.quickVault.setOnClickListener {
+            VaultUnlockDialogFragment.show(this)
+        }
+        binding.quickTagTools.setOnClickListener {
+            TagToolsDialogFragment.show(this)
         }
 
         binding.topPlayed.setOnClickListener {
@@ -215,6 +229,8 @@ class HomeFragment :
         binding.quickDuplicates.elevatedAccentColor()
         binding.quickStats.elevatedAccentColor()
         binding.quickActivity.elevatedAccentColor()
+        binding.quickVault.elevatedAccentColor()
+        binding.quickTagTools.elevatedAccentColor()
     }
 
     private fun checkForMargins() {

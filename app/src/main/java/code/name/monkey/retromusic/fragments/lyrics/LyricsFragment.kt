@@ -57,6 +57,7 @@ import code.name.monkey.retromusic.lyrics.provider.LyricsTranslationStore
 import code.name.monkey.retromusic.lyrics.provider.LyricsTranslator
 import code.name.monkey.retromusic.lyrics.provider.ResolvedLyrics
 import code.name.monkey.retromusic.lyrics.provider.RomanizationHelper
+import code.name.monkey.retromusic.lyrics.provider.LocalLyricsTranslationEngine
 import code.name.monkey.retromusic.lyrics.provider.RemoteLyricsTranslationEngine
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
@@ -88,6 +89,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private lateinit var song: Song
     private val translationStore by inject<LyricsTranslationStore>()
     private val remoteTranslator by inject<RemoteLyricsTranslationEngine>()
+    private val localTranslator by inject<LocalLyricsTranslationEngine>()
     private val nvidiaKeys by inject<NvidiaAiKeyProvider>()
 
     private lateinit var normalLyricsLauncher: ActivityResultLauncher<IntentSenderRequest>
@@ -598,9 +600,53 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                 inputType = InputType.TYPE_CLASS_TEXT
             ) { _, text -> lang = text.toString() }
             positiveButton(res = R.string.lyrics_action_translate) {
-                requestCloudTranslation(currentLrc, lang)
+                chooseTranslationProvider(currentLrc, lang)
             }
             negativeButton(res = android.R.string.cancel)
+        }
+    }
+
+    private fun chooseTranslationProvider(currentLrc: String, lang: String) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.lyrics_translate_provider_title)
+            .setItems(
+                arrayOf(
+                    getString(R.string.lyrics_translate_local),
+                    getString(R.string.lyrics_translate_cloud)
+                )
+            ) { _, which ->
+                if (which == 0) translateWithLocal(currentLrc, lang)
+                else requestCloudTranslation(currentLrc, lang)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun translateWithLocal(currentLrc: String, lang: String) {
+        val cached = translationStore.get(song.id, lang, currentLrc)
+        if (cached != null) {
+            editSyncedLyrics(lyrics = cached)
+            return
+        }
+        showLyricsMessage(R.string.lyrics_local_translating)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val translated = withContext(Dispatchers.IO) {
+                    LyricsTranslator.translateLrc(currentLrc, lang, localTranslator)
+                }
+                val error = localTranslator.lastError
+                if (error != null) {
+                    showLyricsError(error)
+                    return@launch
+                }
+                translationStore.put(song.id, lang, currentLrc, translated)
+                editSyncedLyrics(lyrics = translated)
+                showLyricsMessage(R.string.lyrics_action_translate_saved)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                showLyricsMessage(R.string.lyrics_action_translate_error)
+            }
         }
     }
 

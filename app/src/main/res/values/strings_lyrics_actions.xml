@@ -11,6 +11,10 @@
     <string name="lyrics_cloud_allow">Entendido, traducir</string>
     <string name="lyrics_cloud_key_missing">Configura la API key de NVIDIA en Preferencias → DJ IA.</string>
     <string name="lyrics_cloud_translating">Traduciendo con NVIDIA AI…</string>
+    <string name="lyrics_translate_provider_title">¿Dónde quieres traducir la letra?</string>
+    <string name="lyrics_translate_local">Offline con el modelo GGUF local</string>
+    <string name="lyrics_translate_cloud">NVIDIA AI (envía la letra a la nube)</string>
+    <string name="lyrics_local_translating">Traduciendo offline con el modelo local…</string>
 
     <!-- B4 — Desfase global de letras LRC (LrcOffsetAdjuster). -->
     <string name="lyrics_action_adjust_offset">Ajustar desfase</string>
