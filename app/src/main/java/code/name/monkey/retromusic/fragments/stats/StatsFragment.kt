@@ -68,8 +68,7 @@ import java.util.TimeZone
  * Pantalla de estadísticas tipo Wrapped (MVP + D2 géneros + D3 emociones).
  *
  * - pública por defecto (sin canciones del baúl);
- * - privada con el gesto de tres toques sobre la zona designada (esquina superior derecha,
- *   sin botón visible, indicador sutil);
+ * - privada con el gesto de tres toques o el botón visible de alternativa accesible;
  * - FAB para exportar la tarjeta como imagen PNG;
  * - overflow CSV/JSON (D5);
  * - selector de período (hoy/semana/mes/año) con transiciones entre tarjetas;
@@ -169,6 +168,12 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         binding.fabShare.setOnClickListener {
             StatsCardExporter.exportAndShare(requireActivity(), binding.root)
         }
+        binding.btnPrivateMode.setOnClickListener {
+            statsViewModel.togglePrivateMode()
+        }
+        binding.btnOpenVault.setOnClickListener {
+            mainActivity.requestOpenVault()
+        }
         binding.btnWrappedReplay.setOnClickListener {
             val period = when (binding.groupPeriod.checkedButtonId) {
                 R.id.btn_period_day -> StatsViewModel.Period.DAY
@@ -252,6 +257,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         statsViewModel.includeVault.observe(viewLifecycleOwner) { isPrivate ->
             binding.viewPrivateIndicator.visibility =
                 if (isPrivate == true) View.VISIBLE else View.GONE
+            binding.btnPrivateMode.setText(
+                if (isPrivate == true) R.string.stats_show_public else R.string.stats_show_private
+            )
             // Cambiar de modo público↔privado también implica transición de tarjetas.
             animateContentChange()
         }
@@ -310,8 +318,8 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
      * Gesto de tres toques: activa/desactiva el modo privado.
      *
      * La zona ya está garantizada por [binding.viewGestureZone]; aquí solo se cuenta
-     * la ráfaga dentro de una ventana de 1200 ms. No hay botón visible: el único
-     * indicador es el punto sutil al activarse.
+     * la ráfaga dentro de una ventana de 1200 ms. El botón visible ofrece la misma acción
+     * de forma accesible y el indicador sutil muestra el estado activo.
      */
     private fun handleTap() {
         val now = SystemClock.uptimeMillis()

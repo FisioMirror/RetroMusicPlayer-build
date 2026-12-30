@@ -130,6 +130,22 @@
                 android:layout_marginBottom="12dp"
                 android:text="@string/wrapped_open" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPrivateMode"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="@string/stats_show_private" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenVault"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="@string/vault_unlock_action" />
+
             <TextView
                 android:id="@+id/tv_period_comparison"
                 android:layout_width="match_parent"

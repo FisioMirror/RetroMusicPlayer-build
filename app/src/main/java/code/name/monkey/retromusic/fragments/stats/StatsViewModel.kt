@@ -31,7 +31,7 @@ import java.util.Calendar
  * ViewModel de la pantalla de estadísticas (MVP Wrapped + D2 géneros + D3 emociones).
  *
  * Expone métricas agregadas sobre [PlayEventEntity] para un rango de fechas y un modo
- * [includeVault] (público por defecto; privado solo tras el gesto de tres toques).
+ * [includeVault] (público por defecto; privado tras el gesto o el botón accesible).
  *
  * D2 — [topGenres]: agregado por género desde `play_events`, respetando `includeVault`.
  * D3 — [emotionDistribution]: distribución de emociones del período, determinista y 100 %
@@ -62,7 +62,7 @@ class StatsViewModel(
     private val _loading = MutableLiveData<Boolean>(false)
     val loading: LiveData<Boolean> = _loading
 
-    /** Cambia el modo público/privado. El privado solo se activa con el gesto de 3 toques. */
+    /** Cambia el modo público/privado desde el gesto o el botón accesible. */
     fun setIncludeVault(value: Boolean) {
         _includeVault.value = value
         reload()
@@ -81,7 +81,7 @@ class StatsViewModel(
         reload()
     }
 
-    /** Activa el modo privado (tres toques). No hay botón visible: se llama desde el gesture detector. */
+    /** Alterna el modo privado desde el gesto o el botón visible. */
     fun togglePrivateMode() {
         setIncludeVault(!(_includeVault.value ?: false))
     }
