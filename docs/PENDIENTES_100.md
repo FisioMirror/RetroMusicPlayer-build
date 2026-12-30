@@ -2,7 +2,7 @@
 
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.121 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.052 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
+- **Verificación local actual (30-dic-2026):** `testNormalDebugUnitTest` pasa con **1.125 pruebas, 0 fallos, 0 errores y 0 skipped** y `testFdroidDebugUnitTest` con **1.056 pruebas, 0 fallos, 0 errores y 0 skipped**. `assembleNormalDebug` y `assembleFdroidDebug` terminan con `BUILD SUCCESSFUL`. `lintNormalDebug` conserva **24 errores** y `lintFdroidDebug` **22 errores** históricos; no se marcaron como resueltos.
 - **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo ni CI de GitHub para este lote. El dispatch manual anterior de Actions fue rechazado con HTTP 403.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
@@ -11,7 +11,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 ---
 
-## 0. Lista oficial priorizada — actualización 29-dic-2026
+## 0. Lista oficial priorizada — actualización 30-dic-2026
 
 > Esta sección manda sobre el inventario histórico de más abajo. `✅ código` significa que el cambio está implementado y compila; no significa que haya sido validado en un teléfono. No hay dispositivos ADB conectados en esta sesión y no se afirma un CI verde para este lote.
 
@@ -24,7 +24,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | F1/N3 | La importación al baúl distingue duplicados del baúl de los de la biblioteca, permite seleccionar la fila completa y respeta el destino elegido. | Probar ambos destinos con archivos ya presentes en la otra colección. |
 | C3 | La captura de reproducción usa un foreground service `mediaProjection`, el permiso y el tipo correctos; ya no llama a `getMediaProjection()` desde la activity. | Consentimiento, notificación de primer plano, revocación y cierre sin crash en Android 13+. |
 | N2/N4 | YouTube ya no marca como completada una descarga cuya publicación en MediaStore falló. El audio temporal se conserva y el error es visible. La notificación final queda no ongoing y no se elimina al cerrar la cola. | Descargar audio real, comprobar el archivo final, la carpeta y la notificación de finalizar/error. |
-| DJ-META-AI | El cliente está configurado con `nvidia/nemotron-3.5-bolt-e4b` y razonamiento desactivado para respuestas breves. No se verificó la disponibilidad ni la latencia en esta tanda. | Verificar el catálogo oficial y probar con una clave válida; no cambiar el modelo sin esa comprobación. |
+| DJ-META-AI | El cliente está configurado con `nvidia/nemotron-3.5-bolt-e4b` y razonamiento desactivado para respuestas breves. El catálogo oficial confirma el identificador y el endpoint; la traducción usa `qwen/qwen4-35b-a3b`, también confirmado. | Probar latencia y respuestas con una clave válida; no cambiar el modelo sin medir la alternativa. |
 | DJ-V-B | Piper usa `OfflineTts(null, config)` para leer los archivos copiados a `filesDir`; la copia de assets y la inicialización ya pueden reintentarse. | Confirmar voz neuronal offline real, sin fallback al TTS de Google, y reintento tras un fallo. |
 | UI.stats | Estadísticas registra su toolbar como ActionBar y la zona invisible de gestos ya no tapa la esquina del toolbar. | Comprobar overflow CSV/JSON, gesto de modo privado y TalkBack. |
 | F1/SESION | El baúl conserva su pantalla y bloqueo; el desbloqueo es una sesión en memoria que mezcla canciones cifradas en la biblioteca sólo dentro de la app. Incluye PIN/biometría, bloqueo de cola y filtros de favoritos/Para Ti. | Validar PIN, biometría, reproducción, cierre de sesión y ausencia de archivos en MediaStore/gestor de archivos. |
@@ -43,6 +43,16 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | UI-COVERS | Recomendaciones, estadísticas, identificación, duplicados y sesiones DJ muestran carátulas con fallback al arte predeterminado. | Revisar carga asíncrona, imágenes ausentes y privacidad del baúl en dispositivo. |
 | B6-COVERS | El post-procesado de YouTube descarga la mejor portada disponible, usa la miniatura como fallback y la incrusta junto con los tags. Si la portada falla, el audio y los metadatos se conservan. | Verificar MP3/M4A/Opus reales, formatos de imagen y ausencia de portada incrustada cuando falla la red. |
 
+### A3. Salud en segundo plano y letras — 30-dic-2026
+
+| ID | Cambio implementado | Verificación que todavía falta |
+|----|---------------------|--------------------------------|
+| C4-BG-HEALTH | El análisis de salud de la biblioteca ahora comparte el flujo de `TaskCenter`: progreso, cancelación, resultado/error y notificación que abre `LibraryHealthActivity`. El analyzer filtra el contenido del baúl y el gestor sincroniza el handle para cancelar incluso al inicio. | Probar progreso, cancelación inmediata, permisos de notificación y reapertura de la pantalla en dispositivo. |
+| B6-CARD | Se agregó `LyricVerseShareActivity`: genera una tarjeta JPEG con carátula, título, artista y verso actual, y la comparte por `FileProvider`. El compartir texto existente se conserva y el baúl sigue bloqueado. | Validar la imagen generada, el chooser, los permisos URI y que ninguna canción privada salga de la app. |
+| B6-INLINE | La traducción local/cloud se guarda en caché y se muestra en un panel independiente; ya no llama a `editSyncedLyrics` para reemplazar el LRC original. El panel funciona también sobre letras sincronizadas y se limpia al recargar la canción o la letra. | Probar traducción local real, traducción cloud con clave, comparación visual, recarga y ausencia de escritura accidental del LRC. |
+| DJ-META-AI | Se verificó en el catálogo oficial de NVIDIA que `nvidia/nemotron-3.5-bolt-e4b` y `qwen/qwen4-35b-a3b` existen y usan `https://integrate.api.nvidia.com/v1/chat/completions`. No se cambió el modelo configurado. | Probar latencia y respuestas con una API key válida; los `SocketTimeoutException` siguen siendo un bloqueo de red/configuración, no una razón para cambiar modelos a ciegas. |
+| N2/N4 | Se revisó el camino de publicación de YouTube: la política existente exige indexación en Android 10+ sin carpeta propia y conserva el original en carpetas personalizadas/legacy. Sus pruebas de política están incluidas en la suite normal. | Descargar audio real y simular una publicación fallida en dispositivo para confirmar archivo final, biblioteca y notificación. |
+
 ### B. P0 — validaciones obligatorias en dispositivo
 
 1. **Identificación y duplicados:** canción real sin metadatos, proveedor AudD o AcoustID, resultado por huella y escaneo de duplicados con huellas crudas.
@@ -55,11 +65,11 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 ### C. P1 — pendientes de código o decisiones confirmadas
 
-- **Escaneos en segundo plano y notificaciones:** el escaneo de duplicados ya tiene tarea central, cancelación y avisos; faltan validación en dispositivo y extender el mismo patrón a otros procesos largos. YouTube ya tiene su propio aviso final.
+- **Escaneos en segundo plano y notificaciones:** los escaneos de duplicados y salud ya tienen tarea central, cancelación y avisos; faltan validación en dispositivo y extender el patrón a otros procesos largos. YouTube ya tiene su propio aviso final.
 - **Privacidad del baúl:** la importación al baúl usa movimiento verificado con SHA-256 y informa si el original no pudo borrarse. La sesión desbloqueada nunca exporta archivos; la interfaz “modo espejo” fue descartada por el usuario.
 - **Traducción offline de letras:** ya existe el motor GGUF local y la elección entre offline/cloud; falta validar inferencia real, pack instalado y conservación de timestamps en dispositivo.
 - **DJ: orden y shuffle:** el cambio de orden ya está implementado; falta prueba en dispositivo de la pista inicial y el orden aleatorio.
-- **Transiciones de audio:** detección de ending/opening entre álbumes y transiciones especiales todavía no está implementada.
+- **Transiciones de audio:** ya existen el detector de silencio, los marcadores intro/outro, el crossfade adaptativo y `CrossFadePlayer`; falta validar en dispositivo la detección de ending/opening entre álbumes y las transiciones especiales, sin reimplementar el motor existente.
 - **Accesibilidad integral:** falta auditoría visual/TalkBack completa, alternativas para gestos ocultos y revisión de targets; el arreglo del toolbar no cierra ese punto.
 - **Scrobbling C12:** el switch y el permiso de Notification Listener deben verificarse en el dispositivo; no se asume un cambio de código sin reproducirlo.
 
@@ -68,13 +78,12 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 - **DJ integrado tipo Spotify:** chat por voz/texto, comentarios entre tracks, cambio de género/estado/artista/actividad, consulta de historial, playlists prompt y control de comentarios. La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). La implementación offline debe usar la biblioteca, las estadísticas locales y `LlmEngine`, no enviar el baúl a la nube.
 - **Notificaciones y procesos transversales:** escaneos, descargas, recomendaciones y tareas DJ con progreso y resultado persistente.
 - **Baúl modo espejo:** ⛔ descartado por decisión del usuario; se mantiene el baúl original con desbloqueo por sesiones y controles de presentación.
-- **Letras:** tarjeta de imagen para compartir verso y traducción inline comparativa; el compartir texto básico ya existe.
 - **Investigación de audio:** modelos locales de reconocimiento musical y detección de transiciones, sin prometer resultados antes de una prueba técnica.
 
 ### E. Bloqueos externos y configuración
 
 - **Spotify:** registrar exactamente `retromusic://oauth/callback` en la aplicación de Spotify Developer y configurando `RETRO_SPOTIFY_CLIENT_ID` como variable de Actions. El error `redirect_uri: Not matching configuration` es de configuración, no justifica exponer credenciales en el código.
-- **NVIDIA:** hace falta una API key válida y vigente; el cambio de modelo no reemplaza una clave ni una prueba de red.
+- **NVIDIA:** los identificadores actuales están confirmados en el catálogo oficial, pero hacen falta una API key válida y vigente y una prueba de latencia; cambiar de modelo no reemplaza esa validación.
 - **YouTube:** NewPipe no necesita API key. La extracción real, PoToken/anti-bot y la disponibilidad de streams siguen siendo externos; no se hacen bypass ni se usan cookies no autorizadas.
 - **Piper:** el AAR y los assets ya están incluidos; lo que falta es validación en dispositivo, no descargar otro binario.
 - **Last.fm:** no se implementa la importación solicitada previamente; la lectura Pro sigue siendo un bloqueo externo. Deezer/Tidal/YouTube Music OAuth quedan para N16.
