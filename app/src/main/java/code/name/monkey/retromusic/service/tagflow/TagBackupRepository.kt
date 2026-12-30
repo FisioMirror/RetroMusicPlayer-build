@@ -339,7 +339,7 @@ class TagBackupRepository(
                     }
                     output.write(buffer, 0, count)
                 }
-                output.toString(StandardCharsets.UTF_8)
+                output.toString(StandardCharsets.UTF_8.name())
             }
         }
 

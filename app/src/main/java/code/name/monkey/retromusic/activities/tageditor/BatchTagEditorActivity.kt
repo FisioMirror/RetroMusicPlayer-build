@@ -19,6 +19,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
@@ -31,6 +32,7 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -703,6 +705,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
      * A8: escribe por SAF un lote con cambios (posiblemente distintos por archivo).
      * Prepara copias con tags en cache y pide permiso a MediaStore antes de tocar los originales.
      */
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun writeBatchViaSaf(
         entries: List<Pair<String, Map<JaudioFieldKey, String>>>,
         action: BatchSafAction,
@@ -930,6 +933,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun writePersistentUndoViaSaf(snapshots: List<TagSnapshot>) {
         lifecycleScope.launch {
             val safeSnapshots = snapshots.filterNot { snapshot ->

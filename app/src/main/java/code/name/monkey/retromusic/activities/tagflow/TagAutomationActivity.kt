@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.activities.tagflow
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.text.InputType
@@ -15,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -611,6 +613,7 @@ class TagAutomationActivity : AppCompatActivity() {
         finishApplied(result.first, result.second)
     }
 
+    @RequiresApi(Build.VERSION_CODES.R)
     private fun prepareSafApply(proposals: List<TagAutomationProposal>) {
         lifecycleScope.launch {
             val pairs = withContext(Dispatchers.IO) {

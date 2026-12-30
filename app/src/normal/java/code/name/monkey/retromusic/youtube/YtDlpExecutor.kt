@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.youtube
 
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
@@ -104,7 +105,7 @@ class YtDlpExecutor(private val context: Context) {
                         // Ante cancelación de la corrutina, matamos el proceso.
                         val job = kotlinx.coroutines.currentCoroutineContext()[Job]
                         disposeHandle = job?.invokeOnCompletion { cause ->
-                            if (cause != null) process?.destroyForcibly()
+                            if (cause != null) destroyProcess(process)
                         }
 
                         val output = readFully(process.inputStream)
@@ -128,7 +129,7 @@ class YtDlpExecutor(private val context: Context) {
                         }
                     }
                 } catch (e: CancellationException) {
-                    process?.destroyForcibly()
+                    destroyProcess(process)
                     throw e
                 } finally {
                     disposeHandle?.dispose()
@@ -137,6 +138,15 @@ class YtDlpExecutor(private val context: Context) {
         } catch (e: Exception) {
             failure(null, null, null, null,
                 "Error ejecutando yt-dlp: ${e.message ?: "Error desconocido"}")
+        }
+    }
+
+    private fun destroyProcess(process: Process?) {
+        if (process == null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            process.destroyForcibly()
+        } else {
+            process.destroy()
         }
     }
 
