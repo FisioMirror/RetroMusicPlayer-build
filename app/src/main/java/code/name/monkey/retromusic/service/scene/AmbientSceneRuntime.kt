@@ -127,7 +127,9 @@ object AmbientSceneRuntime {
             val ctx = app ?: return@post
             val foreground = playing && startedActivities > 0
             val playbackAllowed = PreferenceUtil.scenePlaybackCaptureEnabled && foreground &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && playbackProjection != null
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && playbackProjection != null &&
+                ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
             val microphoneAllowed = PreferenceUtil.sceneAmbientEnabled && foreground &&
                 ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED

@@ -1,6 +1,8 @@
 package code.name.monkey.retromusic.service.scene
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
@@ -10,6 +12,7 @@ import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import kotlinx.coroutines.CoroutineScope
@@ -190,6 +193,11 @@ class MediaPipeAmbientSceneDetector(
         sampleRate: Int,
         bufferSize: Int
     ): AudioRecord {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("RECORD_AUDIO permission not granted")
+        }
         val projection = playbackProjection
         if (projection == null) {
             return AudioRecord(
