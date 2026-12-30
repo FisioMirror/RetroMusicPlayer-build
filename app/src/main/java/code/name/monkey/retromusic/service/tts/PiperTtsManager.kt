@@ -117,7 +117,7 @@ class PiperTtsManager(
     private fun ensureNativeEngine(): OfflineTts? {
         if (closed) return null
         synchronized(lock) { nativeTts?.let { return it } }
-        if (!assetsCopied) {
+        if (!assetsCopied || !assetCopier.requiredAssetsArePresent()) {
             try {
                 assetCopier.copyRequiredAssets()
                 assetsCopied = true

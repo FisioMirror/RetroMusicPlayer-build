@@ -29,7 +29,7 @@ class PiperAssetCopierTest {
             assertArrayEquals(provider.bytes(MODEL), model.readBytes())
 
             val nested = File(root, "espeak-ng-data/lang/es")
-            assertTrue(nested.delete())
+            nested.writeText("corrupto")
             assertFalse(copier.requiredAssetsArePresent())
             copier.copyRequiredAssets()
             assertTrue(copier.requiredAssetsArePresent())
