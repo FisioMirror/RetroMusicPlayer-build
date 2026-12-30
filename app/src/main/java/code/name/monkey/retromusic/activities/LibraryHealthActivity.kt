@@ -11,21 +11,17 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
-import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.djia.HealthIssueActionPlanner
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
-import code.name.monkey.retromusic.util.filterPublicLibraryHealthSongs
+import code.name.monkey.retromusic.service.tasks.LibraryHealthTaskManager
 import com.google.android.material.color.MaterialColors
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
 /** DJ-D2 — scanner adicional de solo lectura, priorizado por severidad. */
 class LibraryHealthActivity : AppCompatActivity() {
 
-    private val songRepository by inject<SongRepository>()
+    private val taskManager by inject<LibraryHealthTaskManager>()
 
     private lateinit var progressBar: ProgressBar
     private lateinit var tvStatus: TextView
@@ -44,7 +40,10 @@ class LibraryHealthActivity : AppCompatActivity() {
         tvSummary = findViewById(R.id.tv_health_summary)
         containerIssues = findViewById(R.id.container_health_issues)
 
-        runAnalysis()
+        observeAnalysis()
+        if (taskManager.report.value == null && taskManager.error.value == null) {
+            taskManager.start()
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -52,48 +51,55 @@ class LibraryHealthActivity : AppCompatActivity() {
         return true
     }
 
-    private fun runAnalysis() {
+    private fun observeAnalysis() {
         progressBar.visibility = View.VISIBLE
         tvStatus.text = getString(R.string.library_health_scanning)
         tvSummary.text = ""
         containerIssues.removeAllViews()
-
         lifecycleScope.launch {
-            try {
-                val songs = withContext(Dispatchers.IO) {
-                    filterPublicLibraryHealthSongs(songRepository.songs(), applicationContext)
-                }
-                val report = LibraryHealthAnalyzer.analyzeLibrary(applicationContext, songs)
-
-                progressBar.visibility = View.GONE
-                tvStatus.text = getString(R.string.library_health_done)
-                tvSummary.text = getString(
-                    R.string.library_health_summary,
-                    report.totalSongs,
-                    report.criticalCount,
-                    report.warningCount,
-                    report.infoCount
-                ) + "\n" + getString(
-                    R.string.library_health_score,
-                    report.healthScore,
-                    report.flags.songsWithIssues
-                )
-                val visibleIssues = report.issues.take(MAX_VISIBLE_ISSUES)
-                showIssues(visibleIssues)
-                if (visibleIssues.size < report.issues.size) {
-                    containerIssues.addView(
-                        TextView(this@LibraryHealthActivity).apply {
-                            text = getString(R.string.library_health_limited, MAX_VISIBLE_ISSUES)
-                            setPadding(dp(16), dp(16), dp(16), dp(16))
-                        }
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                progressBar.visibility = View.GONE
-                tvStatus.text = getString(R.string.library_health_analysis_error)
+            taskManager.report.collect { report ->
+                if (report != null) showReport(report)
             }
+        }
+        lifecycleScope.launch {
+            taskManager.error.collect { error ->
+                if (error != null) {
+                    progressBar.visibility = View.GONE
+                    tvStatus.text = error
+                }
+            }
+        }
+        taskManager.report.value?.let(::showReport)
+        taskManager.error.value?.let { error ->
+            progressBar.visibility = View.GONE
+            tvStatus.text = error
+        }
+    }
+
+    private fun showReport(report: LibraryHealthAnalyzer.HealthReport) {
+        progressBar.visibility = View.GONE
+        tvStatus.text = getString(R.string.library_health_done)
+        tvSummary.text = getString(
+            R.string.library_health_summary,
+            report.totalSongs,
+            report.criticalCount,
+            report.warningCount,
+            report.infoCount
+        ) + "\n" + getString(
+            R.string.library_health_score,
+            report.healthScore,
+            report.flags.songsWithIssues
+        )
+        containerIssues.removeAllViews()
+        val visibleIssues = report.issues.take(MAX_VISIBLE_ISSUES)
+        showIssues(visibleIssues)
+        if (visibleIssues.size < report.issues.size) {
+            containerIssues.addView(
+                TextView(this@LibraryHealthActivity).apply {
+                    text = getString(R.string.library_health_limited, MAX_VISIBLE_ISSUES)
+                    setPadding(dp(16), dp(16), dp(16), dp(16))
+                }
+            )
         }
     }
 

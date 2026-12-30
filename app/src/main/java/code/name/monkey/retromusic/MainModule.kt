@@ -62,6 +62,7 @@ import code.name.monkey.retromusic.service.scene.AmbientSceneController
 import code.name.monkey.retromusic.service.vault.VaultLibrarySession
 import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
 import code.name.monkey.retromusic.service.tasks.DuplicateScanTaskManager
+import code.name.monkey.retromusic.service.tasks.LibraryHealthTaskManager
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tts.AndroidTtsEngine
 import code.name.monkey.retromusic.service.tts.PiperTtsManager
@@ -349,6 +350,9 @@ private val dataModule = module {
     }
     single {
         DuplicateScanTaskManager(androidContext(), get(), get())
+    }
+    single {
+        LibraryHealthTaskManager(androidContext(), get(), get())
     }
 
     // H3 — renombrado de archivos por patrón.

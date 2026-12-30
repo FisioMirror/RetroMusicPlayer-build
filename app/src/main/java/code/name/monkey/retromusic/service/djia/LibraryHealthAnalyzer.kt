@@ -55,12 +55,20 @@ object LibraryHealthAnalyzer {
         val healthScore get() = flags.healthScore
     }
 
-    suspend fun analyzeLibrary(context: Context, songs: List<Song>): HealthReport =
+    suspend fun analyzeLibrary(
+        context: Context,
+        songs: List<Song>,
+        onProgress: ((done: Int, total: Int) -> Unit)? = null
+    ): HealthReport =
         withContext(Dispatchers.IO) {
             val issues = mutableListOf<HealthIssue>()
             val publicSongs = filterPublicLibraryHealthSongs(songs, context)
-            for (song in publicSongs) {
+            onProgress?.invoke(0, publicSongs.size)
+            for ((index, song) in publicSongs.withIndex()) {
                 currentCoroutineContext().ensureActive()
+                if (index > 0 && index % 25 == 0) {
+                    onProgress?.invoke(index, publicSongs.size)
+                }
                 try {
                     analyzeSong(context, song, issues)
                 } catch (e: CancellationException) {
@@ -69,6 +77,7 @@ object LibraryHealthAnalyzer {
                     Log.w(TAG, "Error analizando una canción de biblioteca: ${e.javaClass.simpleName}")
                 }
             }
+            onProgress?.invoke(publicSongs.size, publicSongs.size)
             val scannedAt = System.currentTimeMillis()
             val issuesBySong = issues.groupBy { it.songId }
             val flags = publicSongs.map { song ->
