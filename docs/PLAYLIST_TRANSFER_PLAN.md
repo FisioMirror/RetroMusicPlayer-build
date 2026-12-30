@@ -33,7 +33,7 @@ La primera operación puede apoyarse en APIs oficiales con OAuth. La segunda es 
 ### Estado de implementación actual
 
 - Parser, planner, revisión local y guardado de playlist local: implementados y conservados.
-- Plan B: botones explícitos hacia Tune My Music y Soundiiz, más acceso al POC de YouTube; no automatizan las webs externas.
+- Plan B: botones explícitos hacia Tune My Music y Soundiiz, campo de enlace convertido y transferencia segura al POC de YouTube; no automatizan las webs externas.
 - POC de YouTube: resolución de playlists con paginación, selección múltiple y cola por lotes. El manifiesto acepta URLs, IDs y líneas `Artista - Canción`; las búsquedas de texto se revisan antes de encolar y están limitadas a 50 por lote.
 - Post-procesado: metadatos, letras y portada se aplican best-effort; la portada se incrusta y la miniatura de YouTube sirve como fallback.
 - Spotify OAuth PKCE y tokens cifrados: base existente; faltan scopes y operaciones de playlists.
@@ -52,8 +52,9 @@ El flujo manual es:
 
 1. El usuario abre una herramienta externa desde la app y realiza la transferencia allí.
 2. Si el destino es YouTube o YouTube Music, copia el enlace de la playlist creada.
-3. Vuelve a RetroMusicPlayer y pega ese enlace en el POC.
-4. La app resuelve los videos de la playlist, muestra el lote para revisión y lo encola con calidad elegida.
+3. Vuelve a la guía de transferencia y pega ese enlace en el campo Plan B.
+4. El botón «Cargar en el descargador POC» transfiere el texto sin compartir metadatos del baúl. El POC precarga el enlace para revisión; una playlist YouTube válida se resuelve y el texto libre no inicia búsquedas automáticas.
+5. La app resuelve los videos de la playlist, muestra el lote para revisión y lo encola con calidad elegida.
 
 Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas del baúl ni metadatos privados. Las herramientas externas no se automatizan desde la app.
 
@@ -88,10 +89,10 @@ Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas
 
 ## Verificación local de esta tanda
 
-- `testNormalDebugUnitTest`: 1.125 pruebas, 0 fallos, 0 errores, 0 skipped.
-- `testFdroidDebugUnitTest`: 1.056 pruebas, 0 fallos, 0 errores, 0 skipped.
+- `testNormalDebugUnitTest` (HEAD `ecc4f5f`): 1.152 pruebas, 0 fallos, 0 errores, 0 skipped.
+- `testFdroidDebugUnitTest` (HEAD `ecc4f5f`): 1.080 pruebas, 0 fallos, 0 errores, 0 skipped.
 - `assembleNormalDebug` y `assembleFdroidDebug`: `BUILD SUCCESSFUL`.
-- `lintNormalDebug`: 24 errores históricos; `lintFdroidDebug`: 22 errores históricos. No se afirmaron como resueltos.
+- `lintNormalDebug`: 24 errores y 2.613 warnings históricos; `lintFdroidDebug`: 22 errores y 2.508 warnings históricos. No se afirmaron como resueltos.
 - Falta validación en dispositivo y CI; no hay ADB conectado ni un dispatch de Actions disponible en esta sesión.
 
 ## Referencias
