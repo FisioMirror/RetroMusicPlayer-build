@@ -197,4 +197,25 @@ class RomanizationHelperTest {
         assertFalse(RomanizationHelper.isValidRomanization("test", ""))
         assertFalse(RomanizationHelper.isValidRomanization(null, "test"))
     }
+
+    @Test
+    fun `mergePlain combines timestamped romanized lines`() {
+        val result = RomanizationHelper.mergePlain(
+            "こんにちは\n\n世界",
+            "[00:01.00]Konnichiwa\n[00:02.00]Sekai"
+        )
+
+        assertEquals("こんにちは  |  Konnichiwa\n\n世界  |  Sekai", result)
+    }
+
+    @Test
+    fun `mergePlain returns original when line counts differ`() {
+        val original = "こんにちは\n世界"
+        assertEquals(original, RomanizationHelper.mergePlain(original, "Konnichiwa"))
+    }
+
+    @Test
+    fun `mergePlain leaves Latin text unchanged`() {
+        assertEquals("Hello", RomanizationHelper.mergePlain("Hello", "Hello"))
+    }
 }

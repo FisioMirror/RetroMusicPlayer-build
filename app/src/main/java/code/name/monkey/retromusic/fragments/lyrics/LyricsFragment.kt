@@ -988,7 +988,9 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         when {
             // N5: si la letra es no latina y hay romanización, se muestra junto al original.
             synced != null -> editSyncedLyrics(lyrics = mergeRomanization(synced, resolved.romanized))
-            plain != null -> editNormalLyrics(lyrics = plain)
+            plain != null -> editNormalLyrics(
+                lyrics = RomanizationHelper.mergePlain(plain, resolved.romanized)
+            )
             else -> showLyricsMessage(R.string.lyrics_candidates_error)
         }
     }

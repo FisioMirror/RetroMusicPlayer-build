@@ -170,6 +170,28 @@ object RomanizationHelper {
         }
     }
 
+    fun mergePlain(original: String?, romanized: String?): String {
+        if (original.isNullOrBlank() || romanized.isNullOrBlank() || !needsRomanization(original)) {
+            return original.orEmpty()
+        }
+        val timeTag = Regex("""^\[[^\]]+]""")
+        val romanizedLines = romanized.lines().mapNotNull { line ->
+            val trimmed = line.trim()
+            trimmed.removePrefix(timeTag.find(trimmed)?.value.orEmpty()).trim()
+        }.filter { it.isNotBlank() }
+        val originalLines = original.lines()
+        if (originalLines.count { it.isNotBlank() } != romanizedLines.size) return original
+
+        var romanizedIndex = 0
+        return originalLines.joinToString("\n") { line ->
+            if (line.isBlank()) {
+                line
+            } else {
+                formatForDisplay(line, romanizedLines[romanizedIndex++])
+            }
+        }
+    }
+
     /**
      * Valida que una romanización sea consistente con el original.
      *
