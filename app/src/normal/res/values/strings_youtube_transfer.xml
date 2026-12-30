@@ -7,6 +7,8 @@
     <string name="yt_guide_plan_b_steps">1. Creá la playlist en Tune My Music o Soundiiz.\n2. Abrí esa playlist en YouTube o YouTube Music.\n3. Pegá su enlace en el POC y revisá la selección antes de descargar.</string>
     <string name="yt_guide_tune_my_music">Abrir Tune My Music</string>
     <string name="yt_guide_soundiiz">Abrir Soundiiz</string>
-    <string name="yt_guide_open_poc">Ir al descargador POC</string>
+    <string name="yt_guide_open_poc">Cargar en el descargador POC</string>
+    <string name="yt_guide_playlist_input">Enlace de la playlist convertida</string>
+    <string name="yt_guide_playlist_hint">Pegá aquí el enlace de YouTube o YouTube Music</string>
     <string name="yt_guide_privacy">Los sitios externos son una alternativa manual. La app no automatiza sus páginas, no comparte el baúl ni guarda credenciales de esos servicios.</string>
 </resources>
