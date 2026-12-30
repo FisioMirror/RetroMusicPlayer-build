@@ -176,6 +176,9 @@
         <activity android:name=".activities.tagflow.TagAutomationActivity" />
         <activity android:name=".activities.djia.DjSessionActivity" />
         <activity android:name=".activities.LibraryHealthActivity" />
+        <activity
+            android:name=".activities.lyrics.LyricVerseShareActivity"
+            android:exported="false" />
         <activity android:name=".activities.NetworkOutgoingActivity" />
         <activity android:name=".activities.djia.RecommendationsActivity" />
         <activity android:name=".activities.PlaylistDraftImportActivity" />

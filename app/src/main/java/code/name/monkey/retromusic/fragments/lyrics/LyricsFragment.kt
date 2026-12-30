@@ -34,6 +34,7 @@ import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.lyrics.LyricVerseShareActivity
 import code.name.monkey.retromusic.activities.tageditor.ConfidenceUi
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.FragmentLyricsBinding
@@ -47,6 +48,7 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.lyrics.LrcOffsetAdjuster
 import code.name.monkey.retromusic.lyrics.LrcValidator
+import code.name.monkey.retromusic.lyrics.LyricTextUtils
 import code.name.monkey.retromusic.lyrics.LrcView
 import code.name.monkey.retromusic.lyrics.LyricsFormats
 import code.name.monkey.retromusic.lyrics.LyricsQuality
@@ -99,6 +101,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private lateinit var cacheFile: File
     private var syncedLyrics: String = ""
     private var currentProgressMs: Long = 0L
+    private var translatedLyrics: String? = null
+    private var translationVisible: Boolean = false
     private lateinit var syncedFileUri: Uri
 
     private var lyricsType: LyricsType = LyricsType.NORMAL_LYRICS
@@ -258,6 +262,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             R.id.action_lyrics_adjust_offset -> adjustLyricsOffset()
             R.id.action_lyrics_sync_lines -> syncLyricsLines()
             R.id.action_lyrics_share_verse -> shareCurrentVerse()
+            R.id.action_lyrics_share_card -> shareCurrentVerseCard()
+            R.id.action_lyrics_toggle_translation -> toggleTranslation()
             R.id.action_lyrics_import -> {
                 if (isVaultSong(song)) {
                     showVaultLyricsBlocked()
@@ -450,7 +456,64 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         }
     }
 
+    private fun clearTranslation() {
+        translatedLyrics = null
+        translationVisible = false
+        if (_binding != null) {
+            binding.translatedLyrics.text = ""
+            binding.translatedLyricsContainer.isVisible = false
+        }
+    }
+
+    private fun showTranslatedInline(text: String) {
+        if (text.isBlank()) {
+            showLyricsMessage(R.string.lyrics_translation_empty)
+            return
+        }
+        translatedLyrics = text
+        translationVisible = true
+        val lines = LyricsFormats.parseAny(text)
+        binding.translatedLyrics.text = if (lines.isEmpty()) text else LyricTextUtils.plainText(lines)
+        binding.translatedLyricsContainer.isVisible = true
+    }
+
+    private fun toggleTranslation() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        if (translationVisible) {
+            translationVisible = false
+            binding.translatedLyricsContainer.isVisible = false
+            return
+        }
+        translatedLyrics?.let {
+            showTranslatedInline(it)
+            return
+        }
+        val currentLrc = syncedLyrics.takeIf { it.isNotBlank() }
+            ?: LyricUtil.getStringFromLrc(LyricUtil.getSyncedLyricsFile(song))
+            ?: LyricUtil.getEmbeddedSyncedLyrics(song)
+            ?: ""
+        if (currentLrc.isBlank()) {
+            showLyricsMessage(R.string.lyrics_translation_empty)
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val cached = withContext(Dispatchers.IO) {
+                val sourceHash = LyricsTranslationStore.sourceHash(currentLrc)
+                translationStore.all()
+                    .filter { it.songId == song.id && it.sourceHash == sourceHash }
+                    .maxByOrNull { it.updatedAt }
+                    ?.text
+            }
+            if (cached != null) showTranslatedInline(cached)
+            else showLyricsMessage(R.string.lyrics_translation_empty)
+        }
+    }
+
     private fun loadNormalLyrics() {
+        clearTranslation()
         if (isVaultSong(song)) {
             binding.normalLyrics.isVisible = false
             binding.noLyricsFound.isVisible = true
@@ -493,6 +556,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
      * @return success
      */
     private fun loadLRCLyrics(): Boolean {
+        clearTranslation()
         if (isVaultSong(song)) return false
         val lrcFile = LyricUtil.getSyncedLyricsFile(song)
         val lrcContent = lrcFile?.let { LyricUtil.getStringFromLrc(it) }
@@ -525,6 +589,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     }
 
     private fun loadLyrics() {
+        clearTranslation()
         if (isVaultSong(song)) {
             binding.lyricsView.isVisible = false
             binding.wordLyricsView.isVisible = false
@@ -553,18 +618,20 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
         }
     }
 
+    private fun currentVerseText(): String {
+        if (lyricsType == LyricsType.SYNCED_LYRICS) {
+            val lines = LyricsFormats.parseAny(syncedLyrics)
+            return LyricTextUtils.currentLine(lines, currentProgressMs)?.text?.trim().orEmpty()
+        }
+        return binding.normalLyrics.text.toString().trim()
+    }
+
     private fun shareCurrentVerse() {
         if (isVaultSong(song)) {
             showVaultLyricsBlocked()
             return
         }
-        val text = if (lyricsType == LyricsType.SYNCED_LYRICS) {
-            val lines = LyricsFormats.parseAny(syncedLyrics)
-            val current = lines.lastOrNull { it.startMs <= currentProgressMs } ?: lines.firstOrNull()
-            current?.text?.trim().orEmpty()
-        } else {
-            binding.normalLyrics.text.toString().trim()
-        }
+        val text = currentVerseText()
         if (text.isBlank()) {
             showLyricsMessage(R.string.lyrics_share_empty)
             return
@@ -575,6 +642,24 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             putExtra(Intent.EXTRA_TEXT, text)
         }
         startActivity(Intent.createChooser(share, getString(R.string.lyrics_action_share_verse)))
+    }
+
+    private fun shareCurrentVerseCard() {
+        if (isVaultSong(song)) {
+            showVaultLyricsBlocked()
+            return
+        }
+        val text = currentVerseText()
+        if (text.isBlank()) {
+            showLyricsMessage(R.string.lyrics_share_empty)
+            return
+        }
+        startActivity(
+            Intent(requireContext(), LyricVerseShareActivity::class.java).apply {
+                putExtra(LyricVerseShareActivity.EXTRA_SONG, song)
+                putExtra(LyricVerseShareActivity.EXTRA_VERSE, text)
+            }
+        )
     }
 
     /** B6: traducir letra sincronizada preservando timestamps (LyricsTranslator). */
@@ -625,7 +710,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private fun translateWithLocal(currentLrc: String, lang: String) {
         val cached = translationStore.get(song.id, lang, currentLrc)
         if (cached != null) {
-            editSyncedLyrics(lyrics = cached)
+            showTranslatedInline(cached)
             return
         }
         showLyricsMessage(R.string.lyrics_local_translating)
@@ -640,8 +725,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                     return@launch
                 }
                 translationStore.put(song.id, lang, currentLrc, translated)
-                editSyncedLyrics(lyrics = translated)
-                showLyricsMessage(R.string.lyrics_action_translate_saved)
+                showTranslatedInline(translated)
+                showLyricsMessage(R.string.lyrics_translation_shown)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -653,7 +738,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
     private fun requestCloudTranslation(currentLrc: String, lang: String) {
         val cached = translationStore.get(song.id, lang, currentLrc)
         if (cached != null) {
-            editSyncedLyrics(lyrics = cached)
+            showTranslatedInline(cached)
             return
         }
         val hasKey = runCatching { nvidiaKeys.hasApiKey() }.getOrDefault(false)
@@ -689,8 +774,8 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
                     return@launch
                 }
                 translationStore.put(song.id, lang, currentLrc, translated)
-                editSyncedLyrics(lyrics = translated)
-                showLyricsMessage(R.string.lyrics_action_translate_saved)
+                showTranslatedInline(translated)
+                showLyricsMessage(R.string.lyrics_translation_shown)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -984,6 +1069,7 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             withContext(Dispatchers.Main) {
                 val text = result?.first ?: ""
                 if (text.isNotBlank()) {
+                    clearTranslation()
                     binding.normalLyrics.isVisible = true
                     binding.noLyricsFound.isVisible = false
                     binding.normalLyrics.text = text

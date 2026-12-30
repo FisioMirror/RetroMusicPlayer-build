@@ -33,6 +33,14 @@
         android:title="@string/lyrics_action_share_verse"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_lyrics_share_card"
+        android:title="@string/lyrics_action_share_card"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_toggle_translation"
+        android:title="@string/lyrics_action_toggle_translation"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_lyrics_import"
         android:title="@string/lyrics_action_import"
         app:showAsAction="never" />
