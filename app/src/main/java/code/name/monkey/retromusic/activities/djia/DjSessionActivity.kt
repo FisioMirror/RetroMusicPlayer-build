@@ -74,6 +74,9 @@ import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
+import code.name.monkey.retromusic.service.djia.DjContextualCommand
+import code.name.monkey.retromusic.service.djia.DjContextualCommandParser
+import code.name.monkey.retromusic.service.djia.DjContextualLibraryPlanner
 import code.name.monkey.retromusic.service.djia.ArtistFatigueDecay
 import code.name.monkey.retromusic.service.djia.DjAction
 import code.name.monkey.retromusic.service.djia.DjActionRequest
@@ -1680,6 +1683,12 @@ class DjSessionActivity : AppCompatActivity() {
     private fun applyTypedDjCommand() {
         val command = binding.etDjCommand.text?.toString()?.trim().orEmpty()
         if (command.isBlank()) return
+        val contextual = DjContextualCommandParser.parse(command)
+        if (contextual != null) {
+            binding.etDjCommand.setText("")
+            executeContextualCommand(contextual)
+            return
+        }
         val parsed = DjVoiceCommands.parse(command)
 
         if (parsed is DjVoiceCommands.Command.PlayQuery) {
@@ -1707,6 +1716,83 @@ class DjSessionActivity : AppCompatActivity() {
         binding.etDjCommand.setText("")
         binding.tvAnalysisStatus.text = feedback.first
         speakDjNote(feedback.second)
+    }
+
+    private fun executeContextualCommand(command: DjContextualCommand) {
+        binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_searching)
+        lifecycleScope.launch {
+            try {
+                val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+                val input = withContext(Dispatchers.IO) {
+                    val songs = songRepository.songs().filterNot {
+                        it.isVaultContent(applicationContext) && !vaultUnlocked
+                    }
+                    val features = audioFeaturesDao.getAll().associate { entity ->
+                        entity.songId to DjContextualLibraryPlanner.Features(entity.genre, entity.mood)
+                    }
+                    songs to features
+                }
+                val result = DjContextualLibraryPlanner.select(command, input.first, input.second)
+                when (command) {
+                    is DjContextualCommand.PlayArtists -> {
+                        if (result.songs.isEmpty()) {
+                            binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_not_found)
+                            speakDjNote(getString(R.string.dj_contextual_not_found))
+                            return@launch
+                        }
+                        MusicPlayerRemote.openQueue(result.songs, 0, true)
+                        val message = getString(R.string.dj_contextual_playing, result.songs.size)
+                        binding.tvAnalysisStatus.text = message
+                        speakDjNote(message)
+                    }
+                    is DjContextualCommand.CreatePlaylist -> {
+                        if (result.songs.isEmpty()) {
+                            binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_not_found)
+                            return@launch
+                        }
+                        withContext(Dispatchers.Main) {
+                            confirmContextualPlaylist(command.prompt, result.songs)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_error)
+            }
+        }
+    }
+
+    private fun confirmContextualPlaylist(prompt: String, songs: List<Song>) {
+        val input = EditText(this).apply {
+            setText(getString(R.string.dj_assistant_playlist_name, prompt.take(60)))
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_save_playlist_title)
+            .setMessage(getString(R.string.dj_assistant_playlist_confirm, songs.size))
+            .setView(input)
+            .setPositiveButton(R.string.dj_session_save_playlist_save) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val playlistId = withContext(Dispatchers.IO) {
+                            repository.createPlaylist(PlaylistEntity(playlistName = name))
+                        }
+                        val entities = SmartMixPlaylistBuilder.buildSongEntities(songs, playlistId)
+                        withContext(Dispatchers.IO) { repository.insertSongs(entities) }
+                        binding.tvAnalysisStatus.text = getString(
+                            R.string.dj_session_save_playlist_saved,
+                            name,
+                            entities.size
+                        )
+                    } catch (_: Exception) {
+                        binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_error)
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /**

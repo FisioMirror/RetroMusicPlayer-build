@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_contextual_searching">Buscando coincidencias locales…</string>
+    <string name="dj_contextual_not_found">No encontré canciones locales compatibles con ese pedido.</string>
+    <string name="dj_contextual_playing">Reproduciendo %1$d canciones seleccionadas.</string>
+    <string name="dj_contextual_error">No se pudo ejecutar el comando contextual.</string>
+</resources>

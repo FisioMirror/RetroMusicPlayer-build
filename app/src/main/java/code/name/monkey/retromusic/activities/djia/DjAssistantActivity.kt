@@ -41,6 +41,8 @@ import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TopGenreRow
 import code.name.monkey.retromusic.service.djia.DjAssistantCommand
+import code.name.monkey.retromusic.service.djia.DjContextualCommand
+import code.name.monkey.retromusic.service.djia.DjContextualLibraryPlanner
 import code.name.monkey.retromusic.service.djia.DjAssistantCommandParser
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjAssistantMessage
@@ -294,6 +296,7 @@ class DjAssistantActivity : AppCompatActivity() {
         when (val command = DjAssistantCommandParser.parse(text)) {
             is DjAssistantCommand.Comment -> saveComment(command.text)
             is DjAssistantCommand.Playlist -> startPlaylist(command.prompt)
+            is DjAssistantCommand.Contextual -> executeContextualCommand(command.command)
             DjAssistantCommand.Stats -> showStats()
             is DjAssistantCommand.MetadataChange -> confirmMetadataChange(command.field, command.value)
             is DjAssistantCommand.SessionState -> updateSessionState(command.field, command.value)
@@ -616,7 +619,46 @@ class DjAssistantActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun startPlaylist(prompt: String) {
+    private fun executeContextualCommand(command: DjContextualCommand) {
+        when (command) {
+            is DjContextualCommand.CreatePlaylist -> startPlaylist(command.prompt, command)
+            is DjContextualCommand.PlayArtists -> {
+                lifecycleScope.launch {
+                    try {
+                        val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+                        val input = withContext(Dispatchers.IO) {
+                            val songs = songRepository.songs().filterNot {
+                                it.isVaultContent(this@DjAssistantActivity) && !vaultUnlocked
+                            }
+                            val features = audioFeaturesDao.getAll().associate { entity ->
+                                entity.songId to DjContextualLibraryPlanner.Features(entity.genre, entity.mood)
+                            }
+                            songs to features
+                        }
+                        val result = DjContextualLibraryPlanner.select(command, input.first, input.second)
+                        if (result.songs.isEmpty()) {
+                            appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_not_found))
+                            return@launch
+                        }
+                        MusicPlayerRemote.openQueue(result.songs, 0, true)
+                        appendMessage(
+                            DjAssistantMessageKind.ASSISTANT,
+                            getString(R.string.dj_contextual_playing, result.songs.size)
+                        )
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startPlaylist(
+        prompt: String,
+        contextual: DjContextualCommand.CreatePlaylist? = null
+    ) {
         if (activePlaylistHandle?.isActive == true) return
         val title = getString(R.string.dj_assistant_playlist_task)
         val handle = taskCenter.start(
@@ -624,7 +666,7 @@ class DjAssistantActivity : AppCompatActivity() {
             title = title,
             detail = getString(R.string.dj_assistant_playlist_started),
             canCancel = true,
-            block = { task -> runPlaylist(task, title, prompt) }
+            block = { task -> runPlaylist(task, title, prompt, contextual) }
         )
         activePlaylistHandle = handle
         binding.btnCancelTask.visibility = View.VISIBLE
@@ -637,7 +679,12 @@ class DjAssistantActivity : AppCompatActivity() {
         )
     }
 
-    private suspend fun runPlaylist(handle: TaskHandle, title: String, prompt: String) {
+    private suspend fun runPlaylist(
+        handle: TaskHandle,
+        title: String,
+        prompt: String,
+        contextual: DjContextualCommand.CreatePlaylist?
+    ) {
         try {
             handle.updateProgress(0.05f, getString(R.string.dj_assistant_playlist_progress))
             taskNotifications.showProgress(handle.id, title, getString(R.string.dj_assistant_playlist_progress), openClass = DjAssistantActivity::class.java)
@@ -653,13 +700,29 @@ class DjAssistantActivity : AppCompatActivity() {
             handle.updateProgress(0.35f, getString(R.string.dj_assistant_playlist_progress))
             val parsed = DjFreeTextParser.parse(prompt)
             val rules = parsed?.rules ?: currentRules
-            val mix = withContext(Dispatchers.IO) {
-                DjIaEngine.buildMix(
-                    candidates = input.first,
-                    rules = rules,
-                    featuresBySongId = input.second,
-                    playCountBySongId = input.third
+            val mix = if (contextual != null) {
+                val selection = DjContextualLibraryPlanner.select(
+                    contextual,
+                    input.first,
+                    input.second.mapValues { (_, features) ->
+                        DjContextualLibraryPlanner.Features(features.genre, features.mood)
+                    }
                 )
+                DjIaEngine.MixResult(
+                    songs = selection.songs,
+                    title = prompt.take(60),
+                    totalMinutes = (selection.songs.sumOf { it.duration } / 60_000L).toInt(),
+                    skippedByRule = 0
+                )
+            } else {
+                withContext(Dispatchers.IO) {
+                    DjIaEngine.buildMix(
+                        candidates = input.first,
+                        rules = rules,
+                        featuresBySongId = input.second,
+                        playCountBySongId = input.third
+                    )
+                }
             }
             if (mix.songs.isEmpty()) throw IllegalStateException(getString(R.string.dj_assistant_playlist_empty))
             handle.updateProgress(0.75f, getString(R.string.dj_assistant_playlist_progress))

@@ -34,6 +34,7 @@ sealed interface DjAssistantCommand {
     data class Voice(val command: DjVoiceCommands.Command) : DjAssistantCommand
     data class Comment(val text: String) : DjAssistantCommand
     data class Playlist(val prompt: String) : DjAssistantCommand
+    data class Contextual(val command: DjContextualCommand) : DjAssistantCommand
     data class MetadataChange(val field: DjAssistantMetadataField, val value: String) : DjAssistantCommand
     data class SessionState(val field: DjAssistantSessionField, val value: String) : DjAssistantCommand
     data class Rules(val result: DjFreeTextParser.Result) : DjAssistantCommand
@@ -58,6 +59,9 @@ object DjAssistantCommandParser {
         if (normalized.startsWith("comentario")) {
             val value = text.replace(commentPrefix, "").trim()
             return DjAssistantCommand.Comment(value)
+        }
+        DjContextualCommandParser.parse(text)?.let { command ->
+            return DjAssistantCommand.Contextual(command)
         }
         if (normalized.contains("playlist") &&
             (playlistPrefix.containsMatchIn(normalized) || normalized.startsWith("crea playlist") || normalized.startsWith("crear playlist"))
