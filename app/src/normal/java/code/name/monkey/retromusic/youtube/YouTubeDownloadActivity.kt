@@ -63,6 +63,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     private lateinit var clearSelectionButton: Button
     private lateinit var batchButton: Button
     private lateinit var guideButton: Button
+    private lateinit var folderButton: Button
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val searchProvider: YouTubeSearchProvider = NewPipeSearchProvider()
@@ -70,6 +71,32 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     private var searchJob: Job? = null
     private var lastResults: List<YouTubeSearchResult> = emptyList()
     private val selectedVideoIds = mutableSetOf<String>()
+    private var pendingEnqueueAction: (() -> Unit)? = null
+
+    private val folderPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri == null) {
+            pendingEnqueueAction = null
+            setStatus(getString(R.string.yt_folder_cancelled), announce = true)
+            return@registerForActivityResult
+        }
+        val permissionGranted = runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }.isSuccess
+        if (!permissionGranted) {
+            pendingEnqueueAction = null
+            setStatus(getString(R.string.yt_folder_permission_error), announce = true)
+            return@registerForActivityResult
+        }
+        YouTubeDownloadPrefs.setDownloadFolder(this, uri)
+        updateFolderButton()
+        pendingEnqueueAction?.invoke()
+        pendingEnqueueAction = null
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -91,6 +118,9 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         clearSelectionButton = findViewById(R.id.yt_clear_selection_button)
         batchButton = findViewById(R.id.yt_batch_button)
         guideButton = findViewById(R.id.yt_guide_button)
+        folderButton = findViewById(R.id.yt_folder_button)
+        folderButton.setOnClickListener { folderPickerLauncher.launch(null) }
+        updateFolderButton()
         guideButton.setOnClickListener {
             startActivity(Intent(this, PlaylistTransferGuideActivity::class.java))
         }
@@ -171,6 +201,17 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         clearSelectionButton.isEnabled = false
         batchButton.isEnabled = false
         guideButton.isEnabled = false
+        folderButton.isEnabled = false
+    }
+
+    private fun updateFolderButton() {
+        folderButton.setText(
+            if (YouTubeDownloadPrefs.hasCustomFolder) {
+                R.string.yt_folder_change
+            } else {
+                R.string.yt_choose_folder
+            }
+        )
     }
 
     private fun setStatus(message: String, announce: Boolean = false) {
@@ -340,7 +381,33 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         }
     }
 
+    private fun ensureDestination(action: () -> Unit) {
+        if (!YouTubeDownloadPrefs.youtubeDownloadFolder.isNullOrBlank()) {
+            action()
+            return
+        }
+        pendingEnqueueAction = action
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.yt_folder_dialog_title)
+            .setMessage(R.string.yt_folder_dialog_message)
+            .setPositiveButton(R.string.yt_choose_folder) { _, _ ->
+                folderPickerLauncher.launch(null)
+            }
+            .setNegativeButton(R.string.yt_use_default_folder) { _, _ ->
+                YouTubeDownloadPrefs.useMediaStore(this)
+                updateFolderButton()
+                pendingEnqueueAction?.invoke()
+                pendingEnqueueAction = null
+            }
+            .setOnCancelListener { pendingEnqueueAction = null }
+            .show()
+    }
+
     private fun enqueueVideo(videoId: String, title: String?, artist: String?) {
+        ensureDestination { enqueueVideoNow(videoId, title, artist) }
+    }
+
+    private fun enqueueVideoNow(videoId: String, title: String?, artist: String?) {
         if (!YouTubeDownloadPrefs.isEnabled(this)) {
             applyDisabledState()
             return
@@ -371,6 +438,10 @@ class YouTubeDownloadActivity : AppCompatActivity() {
             setStatus(getString(R.string.yt_batch_no_videos), announce = true)
             return
         }
+        ensureDestination { enqueueVideosNow(videos) }
+    }
+
+    private fun enqueueVideosNow(videos: List<YouTubeSearchResult>) {
         if (!YouTubeDownloadPrefs.isEnabled(this)) {
             applyDisabledState()
             return

@@ -7,9 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.documentfile.provider.DocumentFile
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import code.name.monkey.retromusic.R
@@ -215,17 +217,36 @@ class YouTubeDownloadService : Service() {
                     task.updateProgress(null, getString(R.string.yt_status_processing))
                     updateNotification(getString(R.string.yt_notif_processing), 1f)
                     processMetadataBestEffort(file, outcome)
-                    val hasCustomFolder = !YouTubeDownloadPrefs.youtubeDownloadFolder.isNullOrBlank()
+                    val destination = YouTubeDownloadDestination.classify(
+                        YouTubeDownloadPrefs.youtubeDownloadFolder
+                    )
+                    val hasCustomFolder = destination != YouTubeDownloadDestination.Kind.MEDIA_STORE
                     val keepOriginal = YouTubePublicationPolicy.keepOriginal(
                         Build.VERSION.SDK_INT,
                         hasCustomFolder
                     )
-                    val indexed = scanBestEffort(file, outcome.mimeType, keepOriginal)
-                    val publication = YouTubePublicationPolicy.evaluate(
-                        Build.VERSION.SDK_INT,
-                        hasCustomFolder,
-                        indexed
-                    )
+                    val indexed = when (destination) {
+                        YouTubeDownloadDestination.Kind.SAF_TREE -> saveToSaf(
+                            YouTubeDownloadPrefs.safDownloadFolder,
+                            file,
+                            outcome.mimeType
+                        )
+                        else -> scanBestEffort(file, outcome.mimeType, keepOriginal)
+                    }
+                    val publication = if (
+                        destination == YouTubeDownloadDestination.Kind.SAF_TREE && !indexed
+                    ) {
+                        YouTubePublicationPolicy.Outcome(
+                            completed = false,
+                            savedToLibrary = false
+                        )
+                    } else {
+                        YouTubePublicationPolicy.evaluate(
+                            Build.VERSION.SDK_INT,
+                            hasCustomFolder,
+                            indexed
+                        )
+                    }
                     if (!publication.completed) {
                         failTaskAndNotify(
                             task,
@@ -282,6 +303,33 @@ class YouTubeDownloadService : Service() {
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            false
+        }
+    }
+
+    private suspend fun saveToSaf(
+        folderUri: Uri?,
+        file: File,
+        mimeType: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (folderUri == null) return@withContext false
+        val tree = DocumentFile.fromTreeUri(this@YouTubeDownloadService, folderUri)
+            ?: return@withContext false
+        val directory = tree.findFile("youtube_downloads")
+            ?: tree.createDirectory("youtube_downloads")
+            ?: return@withContext false
+        val target = directory.findFile(file.name)
+            ?: directory.createFile(mimeType, file.name)
+            ?: return@withContext false
+        val copied = contentResolver.openOutputStream(target.uri, "wt")?.use { output ->
+            file.inputStream().use { input -> input.copyTo(output) }
+            true
+        } ?: false
+        if (copied) {
+            file.delete()
+            true
+        } else {
+            runCatching { contentResolver.delete(target.uri, null, null) }
             false
         }
     }
@@ -522,15 +570,21 @@ class YouTubeDownloadService : Service() {
      */
     private fun getOutputDir(): File {
         val folder = YouTubeDownloadPrefs.youtubeDownloadFolder
-        if (!folder.isNullOrBlank()) {
-            return File(folder, "youtube_downloads").apply { mkdirs() }
+        return when (YouTubeDownloadDestination.classify(folder)) {
+            YouTubeDownloadDestination.Kind.SAF_TREE ->
+                File(cacheDir, "youtube_downloads").apply { mkdirs() }
+            YouTubeDownloadDestination.Kind.LEGACY_PATH ->
+                File(requireNotNull(folder), "youtube_downloads").apply { mkdirs() }
+            YouTubeDownloadDestination.Kind.MEDIA_STORE -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    File(cacheDir, "youtube_downloads").apply { mkdirs() }
+                } else {
+                    val external = externalMediaDirs.firstOrNull()
+                    val base = external ?: filesDir
+                    File(base, "youtube_downloads").apply { mkdirs() }
+                }
+            }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            return File(cacheDir, "youtube_downloads").apply { mkdirs() }
-        }
-        val external = externalMediaDirs.firstOrNull()
-        val base = external ?: filesDir
-        return File(base, "youtube_downloads").apply { mkdirs() }
     }
 
     // ------------------------------------------------------- notificaciones

@@ -84,6 +84,15 @@
     <string name="yt_quality_low">Baja (hasta 128k)</string>
     <string name="yt_quality_opus">Opus nativo (webm)</string>
 
+    <!-- Destino de descargas -->
+    <string name="yt_choose_folder">Elegir carpeta de descargas</string>
+    <string name="yt_folder_change">Cambiar carpeta de descargas</string>
+    <string name="yt_folder_dialog_title">¿Dónde guardar las descargas?</string>
+    <string name="yt_folder_dialog_message">Elegí una carpeta SAF o usá Música/RetroMusic para publicar en la biblioteca.</string>
+    <string name="yt_use_default_folder">Usar Música/RetroMusic</string>
+    <string name="yt_folder_cancelled">No se eligió carpeta; la descarga no se encoló.</string>
+    <string name="yt_folder_permission_error">No se pudo persistir el permiso de la carpeta elegida.</string>
+
     <!-- Preferencias -->
     <string name="yt_pref_title">Descarga de YouTube</string>
     <string name="yt_pref_enabled_title">Habilitar descarga de YouTube</string>

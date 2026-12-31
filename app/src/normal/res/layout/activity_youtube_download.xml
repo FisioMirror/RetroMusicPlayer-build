@@ -95,6 +95,14 @@
         android:layout_marginTop="8dp" />
 
     <Button
+        android:id="@+id/yt_folder_button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/yt_choose_folder"
+        android:contentDescription="@string/yt_choose_folder"
+        android:layout_marginTop="8dp" />
+
+    <Button
         android:id="@+id/yt_download_button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
