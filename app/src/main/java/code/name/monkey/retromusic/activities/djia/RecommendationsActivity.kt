@@ -297,6 +297,7 @@ class RecommendationsActivity : AppCompatActivity() {
 
         val events = statsRepository.getEvents(sevenDaysAgo, now, includeVault = false)
         val recentlyPlayedSongIds = events.map { it.songId }.toSet()
+        val recentlyPlayedArtistIds = events.mapNotNull { songsById[it.songId]?.artistId }.toSet()
 
         // ── Semilla: canción sonando, o gusto del usuario, o nada ──────────────────
         val current = MusicPlayerRemote.currentSong
@@ -329,7 +330,9 @@ class RecommendationsActivity : AppCompatActivity() {
         val options = RecOptions(
             excludeSongIds = excludeIds,
             recentlyPlayedSongIds = recentlyPlayedSongIds,
+            recentlyPlayedArtistIds = recentlyPlayedArtistIds,
             avoidRecentlyPlayed = true,
+            artistFatigue = true,
             avoidSameArtistAsSeed = false,
             seedArtistId = -1L,
             limit = 25

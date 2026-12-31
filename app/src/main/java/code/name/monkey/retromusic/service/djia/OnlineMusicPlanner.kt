@@ -79,6 +79,7 @@ object OnlineRecommendationPlanner {
         if (limit <= 0) return emptyList()
         val seedTitleCompact = MusicTextSimilarity.compact(seedTitle)
         val seedArtistCompact = MusicTextSimilarity.compact(seedArtist)
+        val seen = mutableSetOf<String>()
         return candidates.mapNotNull { candidate ->
             val title = candidate.title?.trim().orEmpty()
             val artist = candidate.artist?.trim().orEmpty()
@@ -103,6 +104,12 @@ object OnlineRecommendationPlanner {
                 else -> "Descubrimiento online"
             }
             OnlineRecommendation(candidate, score, reason)
+        }.filter { recommendation ->
+            val candidate = recommendation.candidate
+            seen.add(
+                MusicTextSimilarity.compact(candidate.title) + "|" +
+                    MusicTextSimilarity.compact(candidate.artist)
+            )
         }.sortedWith(
             compareByDescending<OnlineRecommendation> { it.score }
                 .thenBy { it.candidate.title.orEmpty() }

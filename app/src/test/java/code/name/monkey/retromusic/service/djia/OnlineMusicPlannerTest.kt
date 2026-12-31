@@ -57,6 +57,22 @@ class OnlineMusicPlannerTest {
     }
 
     @Test
+    fun onlineEliminaDuplicadosNormalizados() {
+        val candidates = listOf(
+            candidate(title = "Canción", artist = "Artista", providerId = "first"),
+            candidate(title = " Cancion ", artist = "ARTISTA", providerId = "duplicate")
+        )
+        val result = OnlineRecommendationPlanner.rank(
+            seedTitle = "Semilla",
+            seedArtist = "Otro",
+            seedDurationSeconds = 180,
+            candidates = candidates
+        )
+        assertEquals(1, result.size)
+        assertEquals("first", result.single().candidate.providerId)
+    }
+
+    @Test
     fun transferenciaExactaQuedaMarcadaComoCoincidente() {
         val source = TransferTrack("Canción", "Artista", "Álbum", 180)
         val match = TransferMatch(

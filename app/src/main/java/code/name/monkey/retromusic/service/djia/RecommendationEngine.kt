@@ -40,6 +40,7 @@ object RecommendationEngine {
         val avoidRecentlyPlayed: Boolean = true,
         val avoidSameArtistAsSeed: Boolean = false,
         val seedArtistId: Long = -1L,
+        val artistFatigue: Boolean = false,
         val limit: Int = 25
     )
 
@@ -91,6 +92,11 @@ object RecommendationEngine {
             }
             .map { cand ->
                 var score = TrackSimilarity.similarity(seed, cand.profile)
+                if (options.artistFatigue && cand.profile.artistId > 0L &&
+                    cand.profile.artistId in options.recentlyPlayedArtistIds
+                ) {
+                    score -= 0.08f
+                }
                 if (!score.isFinite()) {
                     score = 0.5f
                 } else {
