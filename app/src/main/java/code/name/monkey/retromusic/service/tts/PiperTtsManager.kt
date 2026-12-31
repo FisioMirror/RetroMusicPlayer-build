@@ -23,6 +23,7 @@ import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import code.name.monkey.retromusic.util.PreferenceUtil
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
@@ -57,17 +58,30 @@ class PiperTtsManager(
 
     init {
         modelDir.mkdirs()
-        executor.execute { ensureNativeEngine() }
+        if (PreferenceUtil.djVoicePiperEnabled) executor.execute { ensureNativeEngine() }
     }
 
     override val isReady: Boolean
-        get() = synchronized(lock) { !closed && (nativeTts != null || fallback.isReady) }
+        get() = if (!PreferenceUtil.djVoicePiperEnabled) {
+            fallback.isReady
+        } else {
+            synchronized(lock) { !closed && (nativeTts != null || fallback.isReady) }
+        }
 
     override val language: String?
-        get() = synchronized(lock) { nativeTts?.lang() } ?: fallback.language
+        get() = if (PreferenceUtil.djVoicePiperEnabled) {
+            synchronized(lock) { nativeTts?.lang() } ?: fallback.language
+        } else {
+            fallback.language
+        }
 
     override fun speak(text: String) {
         if (text.isBlank()) return
+        if (!PreferenceUtil.djVoicePiperEnabled) {
+            stop()
+            fallback.speak(text)
+            return
+        }
         val request = synchronized(lock) {
             if (closed) return
             ++generation
@@ -126,7 +140,7 @@ class PiperTtsManager(
     }
 
     private fun ensureNativeEngine(): OfflineTts? {
-        if (closed) return null
+        if (closed || !PreferenceUtil.djVoicePiperEnabled) return null
         synchronized(lock) { nativeTts?.let { return it } }
         if (!assetsCopied || !assetCopier.requiredAssetsArePresent()) {
             try {

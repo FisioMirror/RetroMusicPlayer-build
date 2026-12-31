@@ -192,6 +192,7 @@ class DjSessionActivity : AppCompatActivity() {
     /** Pesos de gusto aprendidos (N8/DJ-D1). Vacíos por defecto; se pueden ajustar con [adjustLearnedWeight]. */
     private var learnedWeights: Map<String, LearnedWeight> = emptyMap()
     private val ttsEngine by inject<TtsEngine>()
+    private var updatingVoiceControls = false
     private val djVoiceInput = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -315,6 +316,26 @@ class DjSessionActivity : AppCompatActivity() {
             applyTypedDjCommand()
             true
         }
+        binding.switchDjVoiceEnabled.setOnCheckedChangeListener { _, checked ->
+            if (updatingVoiceControls) return@setOnCheckedChangeListener
+            PreferenceUtil.djVoiceEnabled = checked
+            if (checked) initDjVoice() else ttsEngine.stop()
+            updateDjVoiceControls()
+        }
+        binding.btnDjPiper.setOnClickListener {
+            val piperEnabled = !PreferenceUtil.djVoicePiperEnabled
+            PreferenceUtil.djVoicePiperEnabled = piperEnabled
+            if (piperEnabled && !PreferenceUtil.djVoiceEnabled) {
+                PreferenceUtil.djVoiceEnabled = true
+            }
+            ttsEngine.stop()
+            updateDjVoiceControls()
+            showToast(
+                if (piperEnabled) R.string.dj_voice_piper_selected
+                else R.string.dj_voice_piper_off
+            )
+        }
+        updateDjVoiceControls()
         if (PreferenceUtil.djVoiceEnabled) initDjVoice()
         binding.btnPlay.setOnClickListener {
             val songs = adapter.itemsSnapshot()
@@ -1875,6 +1896,23 @@ class DjSessionActivity : AppCompatActivity() {
 
     private fun initDjVoice() {
         // TtsEngine se inicializa automáticamente vía Koin (single). No hay nada que hacer aquí.
+    }
+
+    private fun updateDjVoiceControls() {
+        updatingVoiceControls = true
+        try {
+            binding.switchDjVoiceEnabled.isChecked = PreferenceUtil.djVoiceEnabled
+            binding.btnDjPiper.setText(
+                if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_on
+                else R.string.dj_voice_piper_off
+            )
+            binding.btnDjPiper.contentDescription = getString(
+                if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_on
+                else R.string.dj_voice_piper_off
+            )
+        } finally {
+            updatingVoiceControls = false
+        }
     }
 
     /** TTS opt-in: lee la nota con ElevenLabs (si opt-in + key) o con el TTS del sistema. */

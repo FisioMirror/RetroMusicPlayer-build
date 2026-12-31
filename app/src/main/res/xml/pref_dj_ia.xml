@@ -137,6 +137,14 @@
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
         android:defaultValue="false"
+        android:key="dj_voice_piper_enabled"
+        android:layout="@layout/list_item_view_switch"
+        android:summary="@string/dj_voice_piper_summary"
+        android:title="@string/dj_voice_piper_title"
+        app:icon="@drawable/ic_volume_up" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+        android:defaultValue="false"
         android:key="dj_ia_low_ram"
         android:layout="@layout/list_item_view_switch"
         android:summary="@string/dj_lowram_summary"

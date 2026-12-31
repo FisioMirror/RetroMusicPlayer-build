@@ -159,7 +159,13 @@ object PreferenceUtil {
         PreferenceManager.getDefaultSharedPreferences(App.getContext())
     }
 
-    val djVoiceEnabled get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
+    var djVoiceEnabled
+        get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("dj_ia_voice_enabled", value) }
+
+    var djVoicePiperEnabled
+        get() = sharedPreferences.getBoolean("dj_voice_piper_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("dj_voice_piper_enabled", value) }
 
     /** Opt-in: usa ElevenLabs (API de nube) para las notas de voz del DJ en lugar del TTS del sistema. Default: false. */
     val djVoiceElevenLabsEnabled get() = sharedPreferences.getBoolean("dj_voice_elevenlabs_enabled", false)

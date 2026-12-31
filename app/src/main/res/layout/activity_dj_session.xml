@@ -466,6 +466,28 @@
                             app:icon="@drawable/ic_send" />
                     </LinearLayout>
 
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchDjVoiceEnabled"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="14dp"
+                        android:text="@string/dj_ia_voice_title" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDjPiper"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginEnd="6dp"
+                        android:gravity="start|center_vertical"
+                        android:text="@string/dj_voice_piper_off"
+                        app:icon="@drawable/ic_volume_up"
+                        app:iconGravity="start" />
+
                     <!-- Fila al asistente, como una celda de ajustes de Apple Music -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnOpenAssistant"

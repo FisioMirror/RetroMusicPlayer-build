@@ -64,6 +64,7 @@ import code.name.monkey.retromusic.service.tasks.TaskCancelledException
 import code.name.monkey.retromusic.service.tts.TtsEngine
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,11 +118,24 @@ class DjAssistantActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
+        voiceResponsesEnabled = PreferenceUtil.djVoiceEnabled
         updateSpeakButton()
         binding.btnSpeak.setOnClickListener {
             voiceResponsesEnabled = !voiceResponsesEnabled
+            PreferenceUtil.djVoiceEnabled = voiceResponsesEnabled
             if (!voiceResponsesEnabled) ttsEngine.stop()
             updateSpeakButton()
+        }
+        binding.btnPiper.setOnClickListener {
+            PreferenceUtil.djVoicePiperEnabled = !PreferenceUtil.djVoicePiperEnabled
+            ttsEngine.stop()
+            updateSpeakButton()
+            Toast.makeText(
+                this,
+                if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_selected
+                else R.string.dj_voice_piper_off,
+                Toast.LENGTH_SHORT
+            ).show()
         }
         binding.messages.adapter = messageAdapter
         binding.btnSend.setOnClickListener { submitCommand(binding.etCommand.text?.toString().orEmpty()) }
@@ -165,6 +179,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnPlaylist,
             binding.btnComment,
             binding.btnSpeak,
+            binding.btnPiper,
             binding.btnClearHistory
         ).forEach { it.applyDjTonal(0.08f) }
         binding.btnClearHistory.iconTint =
@@ -195,6 +210,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnComment,
             binding.btnClearHistory,
             binding.btnSpeak,
+            binding.btnPiper,
             binding.btnMic,
             binding.btnSend,
             binding.btnCancelTask
@@ -204,6 +220,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnPlaylist,
             binding.btnComment,
             binding.btnSpeak,
+            binding.btnPiper,
             binding.btnClearHistory
         ).forEachIndexed { index, view -> view.fadeSlideIn(160L + index * 40L, 10f, 280L) }
     }
@@ -240,6 +257,14 @@ class DjAssistantActivity : AppCompatActivity() {
         )
         binding.btnSpeak.iconTint = android.content.res.ColorStateList.valueOf(
             if (voiceResponsesEnabled) accent else DjPalette.onSurfaceVariant(this)
+        )
+        binding.btnPiper.setText(
+            if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_on
+            else R.string.dj_voice_piper_off
+        )
+        binding.btnPiper.contentDescription = getString(
+            if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_on
+            else R.string.dj_voice_piper_off
         )
     }
 
