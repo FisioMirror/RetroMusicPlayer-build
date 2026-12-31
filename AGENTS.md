@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> Las reglas generales vigentes están en `PROJECT_RULES.md`. Esta guía no sobrescribe esas decisiones; las bitácoras históricas se conservan como referencia punto-en-el-tiempo.
+
 Guidance for coding agents working in this repository.
 
 ## Project Shape
@@ -15,15 +17,16 @@ Guidance for coding agents working in this repository.
 
 ## Build And Verification
 
-- Use Java 21.
-- Prefer these checks before handing off code changes:
-  - `./gradlew lint`
-  - `./gradlew app:assemble`
+- Use Java 21 and the checked-in Gradle wrapper.
+- Build local or CI depends on the environment: use local Gradle when JDK 21 and the Android SDK are available; otherwise use GitHub Actions.
 - For a faster local loop, use focused module tasks such as:
   - `./gradlew :app:assembleNormalDebug`
   - `./gradlew :app:assembleFdroidDebug`
-- CI currently validates wrapper integrity, `./gradlew lint`, and `./gradlew app:assemble`.
-- There is no substantial test suite in this checkout right now; do not invent broad test scaffolding for a narrow fix unless the change needs it.
+  - `./gradlew :app:testNormalDebugUnitTest`
+  - `./gradlew :app:testFdroidDebugUnitTest`
+- The repo has a substantial JVM/Robolectric test suite; run the relevant tests when changing code.
+- `.github/workflows/build-apk.yml` builds `normal` and `fdroid` and runs `testNormalDebugUnitTest`.
+- General project rules are in `PROJECT_RULES.md`; this guide does not override them.
 
 ## Architecture Rules
 
@@ -87,7 +90,7 @@ Si vas a trabajar en este repositorio, lee **primero** `CONTEXTO.md` y `AGENTS_C
 | **Regla 13** | No saltar entre funciones incompletas. Dejar cada función al 100% (verificada en CI o dispositivo) antes de pasar a la siguiente. |
 | **Regla 9** | Nada se borra sin confirmación explícita del usuario. Los archivos originales nunca se eliminan sin verificación SHA-256 previa. |
 | **Regla C2** | Credenciales y preferencias sensibles nunca se escriben en código fuente ni se loguean. |
-| **Build local** | No hay build local (falta SDK 36/aapt2 x86-64/JDK 21). Toda compilación y tests corren en **GitHub Actions**. |
+| **Build local** | Build local o CI según el entorno: local con JDK 21/SDK disponible; GitHub Actions cuando falte toolchain. Ver `PROJECT_RULES.md`. |
 | **Identidad de commit** | `FisioMirror <FisioMirror@users.noreply.github.com>` |
 | **Token GitHub** | En `/public/projects/.infra/secrets.env` (no imprimir en logs ni chat) |
 | **Token ntfy** | En `/public/.config/opencode/.env` (para avisos push) |

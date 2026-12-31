@@ -1,5 +1,7 @@
 # COORDINACIÓN DE AGENTES — RetroMusicPlayer + TagFlow
 
+> Tablero histórico. Las reglas generales vigentes están en `PROJECT_RULES.md`; el estado actual de tasks/CI está en `docs/PENDIENTES_100.md` y `docs/RECONCILIACION_DOCUMENTAL.md`.
+
 **Fecha:** 28-dic-2026  
 **Propósito:** Tablero compartido para que múltiples agentes/subagentes trabajen en paralelo sin pisarse entre sí.  
 **Regla de oro:** Cada agente declara qué está haciendo, qué necesita y qué terminó. Antes de tocar un archivo, verificar que ningún otro agente lo esté editando.

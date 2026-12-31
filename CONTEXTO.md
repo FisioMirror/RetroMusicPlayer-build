@@ -1,5 +1,7 @@
 # CONTEXTO DEL PROYECTO — RetroMusicPlayer + TagFlow
 
+> Las reglas generales vigentes están en `PROJECT_RULES.md` y las contradicciones resueltas en `docs/RECONCILIACION_DOCUMENTAL.md`. Las secciones históricas de este archivo son referencia punto-en-el-tiempo.
+
 **Fecha:** 27-dic-2026  
 **Rama:** `copilot-integracion`  
 **Repositorio:** `FisioMirror/RetroMusicPlayer` (fork) + espejo `FisioMirror/RetroMusicPlayer-build` (CI)  
@@ -30,7 +32,7 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | **Regla 9** | Nada se borra sin confirmación explícita del usuario. Los archivos originales nunca se eliminan sin verificación SHA-256 previa. |
 | **Regla 8** | Los eventos del baúl (in_vault) se excluyen de las estadísticas públicas y del scrobbling salvo opt-in explícito. |
 | **Regla C2** | Credenciales y preferencias sensibles nunca se escriben en código fuente ni se loguean. |
-| **CI único** | Compilación solo por GitHub Actions. No hay build local (falta SDK 36/aapt2 x86-64/JDK 21). |
+| **Build local/CI** | Build local o CI según el entorno: local con JDK 21/SDK disponible; GitHub Actions cuando falte toolchain. |
 | **Identidad de commit** | `FisioMirror <FisioMirror@users.noreply.github.com>` |
 | **Token GitHub** | En `/public/projects/.infra/secrets.env` (no imprimir en logs ni chat) |
 | **Token ntfy** | En `/public/.config/opencode/.env` (para avisos push) |
@@ -81,10 +83,10 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 
 | ID | Función | Estado | Motivo |
 |----|---------|--------|--------|
-| G5 | Ecualizador interno | ⛔ | Descartado por usuario (23-dic); delega en panel del sistema |
+| G5 | Ecualizador interno | 🟡 Reabierto | La decisión de no implementar queda reabierta; se puede implementar con las reglas técnicas y de privacidad aplicables |
 | I2 | Build local aarch64 | ⛔ | Faltan SDK 36/aapt2 x86-64/JDK 21; solo CI de GitHub |
 | C3 | Reconocimiento del entorno | 🚧 | Requiere RECORD_AUDIO + spec; no en manifest |
-| DJ-V-B | TTS neuronal local (Piper/Kokoro) | 🚧 | `piper-jni 1.4.1` no trae binarios Android; TTS del sistema opt-in, apagado por defecto |
+| DJ-V-B | TTS neuronal local (Piper/sherpa-onnx) | 🚧 | AAR y assets empaquetados; fallback al TTS del sistema; falta validar síntesis real en dispositivo. Kokoro no está implementado |
 | DJ-V-C | ElevenLabs API | ✅ | Opt-in, desactivada por defecto, API key del usuario |
 | C3 | Recomendación del entorno | 🚧 | Requiere permiso RECORD_AUDIO |
 

@@ -1,5 +1,7 @@
 # CLAIMS DE ARCHIVOS — RetroMusicPlayer
 
+> Las reglas generales vigentes están en `PROJECT_RULES.md`. Los claims son coordinación de archivos, no estado funcional.
+
 **Regla:** Un solo agente por archivo. Si un archivo está en esta tabla con estado `🚧 En curso`, ningún otro agente debe tocarlo hasta que pase a `✅ Completo` o se elimine la fila.
 
 **Regla de inactividad (28-dic-2026, orden del usuario):** Todo agente que esté inactivo en su trabajo por más de **3 horas** pierde el derecho parcial sobre sus archivos reclamados: pasado ese plazo, otro agente puede reclamar y editar esos archivos sin esperar a que los libere. Para recuperar ese derecho (volver a reclamar los archivos cedidos por inactividad) el agente original necesita **autorización explícita del usuario**. La inactividad se cuenta desde la última actividad registrada del agente (commit, push, cambio en `AGENTS_CLAIMS.md` o nota en `AGENTS_CONVERSATIONS/`).
