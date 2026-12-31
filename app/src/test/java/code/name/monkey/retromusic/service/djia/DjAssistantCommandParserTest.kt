@@ -35,6 +35,8 @@ class DjAssistantCommandParserTest {
     @Test
     fun recognizesTransportCommandsWithoutTreatingThemAsChat() {
         assertTrue(DjAssistantCommandParser.parse("pausa") is DjAssistantCommand.Voice)
+        assertTrue(DjAssistantCommandParser.parse("pon Bohemian Rhapsody") is DjAssistantCommand.Voice)
+        assertTrue(DjAssistantCommandParser.parse("abrir el baúl") is DjAssistantCommand.Voice)
         assertTrue(DjAssistantCommandParser.parse("") is DjAssistantCommand.Unknown)
     }
 }

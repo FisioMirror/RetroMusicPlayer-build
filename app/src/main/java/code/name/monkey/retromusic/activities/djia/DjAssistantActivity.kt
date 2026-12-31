@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityDjAssistantBinding
 import code.name.monkey.retromusic.extensions.DjPalette
@@ -482,6 +483,10 @@ class DjAssistantActivity : AppCompatActivity() {
     }
 
     private fun executeVoice(command: DjVoiceCommands.Command, raw: String) {
+        if (command is DjVoiceCommands.Command.PlayQuery) {
+            playAssistantQuery(command.query)
+            return
+        }
         val label: String
         when (command) {
             DjVoiceCommands.Command.PlayPause -> {
@@ -528,6 +533,10 @@ class DjAssistantActivity : AppCompatActivity() {
                 val song = currentSong()
                 label = if (song == null || song.isVaultContent(this)) "reproduciendo" else "${song.title} — ${song.artistName}"
             }
+            DjVoiceCommands.Command.OpenVault -> {
+                startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.OPEN_VAULT, true))
+                label = "abrir el baúl"
+            }
             DjVoiceCommands.Command.MoreEnergy,
             DjVoiceCommands.Command.CalmDown,
             DjVoiceCommands.Command.ChangeVibe -> {
@@ -541,6 +550,34 @@ class DjAssistantActivity : AppCompatActivity() {
             else -> label = raw
         }
         appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_voice_applied, label))
+    }
+
+    private fun playAssistantQuery(query: String) {
+        if (query.isBlank()) return
+        appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_searching, query))
+        lifecycleScope.launch {
+            try {
+                val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+                val matches = withContext(Dispatchers.IO) {
+                    songRepository.songs(query).filterNot {
+                        it.isVaultContent(this@DjAssistantActivity) && !vaultUnlocked
+                    }
+                }
+                if (matches.isEmpty()) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_not_found, query))
+                    return@launch
+                }
+                MusicPlayerRemote.openQueue(matches, 0, true)
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_session_voice_playing, matches.first().title)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
     }
 
     private fun adjustVolume(direction: Int) {

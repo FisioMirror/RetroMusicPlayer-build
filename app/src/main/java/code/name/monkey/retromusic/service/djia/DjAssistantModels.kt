@@ -95,10 +95,7 @@ object DjAssistantCommandParser {
         }
 
         val voice = DjVoiceCommands.parse(text)
-        if (voice !is DjVoiceCommands.Command.Unknown &&
-            voice !is DjVoiceCommands.Command.PlayQuery &&
-            voice !is DjVoiceCommands.Command.OpenVault
-        ) {
+        if (voice !is DjVoiceCommands.Command.Unknown) {
             return DjAssistantCommand.Voice(voice)
         }
         DjFreeTextParser.parse(text)?.let { result ->
