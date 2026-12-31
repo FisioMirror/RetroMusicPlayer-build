@@ -1,35 +1,58 @@
 package code.name.monkey.retromusic.fragments.stats
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.os.Bundle
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.widget.GridLayout
 import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import android.widget.Toast
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
+import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.base.AbsThemeActivity
 import code.name.monkey.retromusic.databinding.ActivityWrappedReplayBinding
 import code.name.monkey.retromusic.databinding.ItemWrappedPageBinding
 import code.name.monkey.retromusic.databinding.ItemWrappedRowBinding
 import code.name.monkey.retromusic.databinding.ItemWrappedStatBinding
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyStatusChip
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.countUp
 import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.floatGently
+import code.name.monkey.retromusic.extensions.hapticConfirm
+import code.name.monkey.retromusic.extensions.hapticTick
 import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.motionEnabled
 import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.roundedBg
 import code.name.monkey.retromusic.extensions.staggerIn
+import code.name.monkey.retromusic.extensions.stopFloating
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.withAlphaF
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.views.wrapped.WrappedAmbientView
+import com.bumptech.glide.Glide
 import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.R as MaterialR
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import java.text.NumberFormat
 import java.util.Calendar
@@ -37,21 +60,33 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Wrapped / Replay de escucha (D2) con identidad editorial propia: pager horizontal con
- * tarjeta hero de gradiente derivado de los tokens Material 3 del tema, tiles de estadísticas,
- * mapa de calor 7×24, rankings con barras y chips de emociones.
+ * Wrapped / Replay de escucha (D2), rediseño UI Parte 2.
  *
- * Todo se calcula localmente desde [StatsViewModel]; el botón compartir intenta exportar la
- * página visible con [StatsCardExporter] y cae a texto plano si la vista no está lista.
+ * Experiencia tipo "historias" (referencias: Spotify Wrapped, Apple Music Replay, YouTube Music
+ * Recap) adaptada al lenguaje visual de Retro Music:
+ * - Portada → capítulos numerados → cierre con tarjeta resumen y acciones.
+ * - Barra segmentada superior y avance automático opcional (play/pausa); tocar el pager pausa.
+ * - Tarjeta hero plana tintada con el acento (sin degradados) y fondo vivo
+ *   [WrappedAmbientView] distinto por capítulo; contadores animados, portadas con flotación
+ *   suave, mapa de calor interactivo, "antes y ahora" y espectro de emociones.
+ * - Todo respeta movimiento reducido; háptica ligera al cambiar de página.
+ * - Privacidad: las portadas de canciones del baúl nunca se cargan (se muestra el ícono).
+ *
+ * Los datos siguen saliendo de [StatsViewModel] sin cambios de lógica.
  */
-class WrappedReplayActivity : AppCompatActivity() {
+class WrappedReplayActivity : AbsThemeActivity() {
 
     private lateinit var binding: ActivityWrappedReplayBinding
     private val statsViewModel: StatsViewModel by viewModel()
+    private val songRepository: SongRepository by inject()
     private val pagerAdapter = WrappedPagerAdapter()
     private val snapHelper = PagerSnapHelper()
     private var pages: List<WrappedPage> = emptyList()
     private var currentPage = 0
+    private var songsById: Map<Long, Song> = emptyMap()
+
+    private var autoplay = false
+    private var storyAnimator: ValueAnimator? = null
 
     private val density: Float get() = resources.displayMetrics.density
 
@@ -61,6 +96,7 @@ class WrappedReplayActivity : AppCompatActivity() {
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        ToolbarContentTintHelper.colorBackButton(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         val layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
@@ -79,20 +115,27 @@ class WrappedReplayActivity : AppCompatActivity() {
                 }
             }
         })
+        // Tocar o arrastrar el contenido pausa el avance automático (como en las historias).
+        binding.pager.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN && autoplay) setAutoplay(false)
+                return false
+            }
+        })
 
-        binding.btnPrevious.setOnClickListener {
-            if (currentPage > 0) binding.pager.smoothScrollToPosition(currentPage - 1)
-        }
-        binding.btnNext.setOnClickListener {
-            if (currentPage < pages.lastIndex) binding.pager.smoothScrollToPosition(currentPage + 1)
-        }
+        binding.btnPrevious.setOnClickListener { goTo(currentPage - 1) }
+        binding.btnNext.setOnClickListener { goTo(currentPage + 1) }
         binding.btnShare.setOnClickListener { sharePage() }
-        binding.btnPrevious.installPressSpring()
-        binding.btnNext.installPressSpring()
-        binding.btnShare.installPressSpring()
+        binding.btnAutoplay.setOnClickListener { setAutoplay(!autoplay) }
+        listOf(binding.btnPrevious, binding.btnNext, binding.btnShare, binding.btnAutoplay)
+            .forEach { it.installPressSpring() }
+        applyChromeColors()
 
         statsViewModel.loading.observe(this) { loading ->
-            binding.progress.visibility = if (loading == true) View.VISIBLE else View.GONE
+            val show = loading == true && pages.isEmpty()
+            binding.progress.visibility = if (show) View.VISIBLE else View.GONE
+            binding.loadingEq.setActive(show)
+            binding.transportBar.alpha = if (show) 0.4f else 1f
         }
         statsViewModel.metrics.observe(this) { metrics ->
             if (metrics != null) render(metrics)
@@ -104,12 +147,92 @@ class WrappedReplayActivity : AppCompatActivity() {
         val period = intent.getStringExtra(EXTRA_PERIOD)
             ?.let { runCatching { StatsViewModel.Period.valueOf(it) }.getOrNull() }
             ?: StatsViewModel.Period.YEAR
+        binding.toolbar.subtitle = getString(
+            when (period) {
+                StatsViewModel.Period.DAY -> R.string.wrapped_period_day
+                StatsViewModel.Period.WEEK -> R.string.wrapped_period_week
+                StatsViewModel.Period.MONTH -> R.string.wrapped_period_month
+                StatsViewModel.Period.YEAR -> R.string.wrapped_period_year
+            }
+        )
         statsViewModel.setRange(
             from,
             to,
             period,
             includeVault = intent.getBooleanExtra(EXTRA_INCLUDE_VAULT, false)
         )
+    }
+
+    override fun onPause() {
+        setAutoplay(false)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        storyAnimator?.cancel()
+        super.onDestroy()
+    }
+
+    private fun applyChromeColors() {
+        val p = uiPalette()
+        binding.btnAutoplay.backgroundTintList = ColorStateList.valueOf(p.accent)
+        binding.btnAutoplay.iconTint = ColorStateList.valueOf(p.onAccent)
+        val icon = ColorStateList.valueOf(p.textPrimary)
+        binding.btnPrevious.iconTint = icon
+        binding.btnNext.iconTint = icon
+        binding.btnShare.iconTint = icon
+        binding.loadingEq.setColors(p.accent.withAlphaF(0.55f), p.accent)
+        binding.storyProgress.resolveColors()
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Navegación, historias y avance automático
+    // ---------------------------------------------------------------------------------------
+
+    private fun goTo(position: Int) {
+        if (position !in pages.indices) return
+        if (motionEnabled()) binding.pager.smoothScrollToPosition(position)
+        else binding.pager.scrollToPosition(position)
+        updateIndicator(position)
+    }
+
+    private fun setAutoplay(enabled: Boolean) {
+        if (enabled && pages.size <= 1) return
+        autoplay = enabled
+        binding.btnAutoplay.setIconResource(if (enabled) R.drawable.ic_pause else R.drawable.ic_play_arrow)
+        binding.btnAutoplay.contentDescription = getString(
+            if (enabled) R.string.wrapped_autoplay_pause else R.string.wrapped_autoplay_play
+        )
+        if (enabled) {
+            if (currentPage >= pages.lastIndex) goTo(0)
+            startStoryTimer()
+        } else {
+            storyAnimator?.cancel()
+            storyAnimator = null
+            binding.storyProgress.progress = 1f
+        }
+    }
+
+    private fun startStoryTimer() {
+        storyAnimator?.cancel()
+        if (!autoplay) return
+        storyAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = STORY_DURATION_MS
+            interpolator = LinearInterpolator()
+            addUpdateListener { binding.storyProgress.progress = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (cancelled || !autoplay) return
+                    if (currentPage < pages.lastIndex) goTo(currentPage + 1) else setAutoplay(false)
+                }
+            })
+            start()
+        }
     }
 
     private fun syncCurrentPageFromScroll(recyclerView: RecyclerView) {
@@ -125,12 +248,41 @@ class WrappedReplayActivity : AppCompatActivity() {
         pages = buildPages(metrics)
         pagerAdapter.notifyDataSetChanged()
         binding.pager.scrollToPosition(0)
+        binding.storyProgress.segments = pages.size
+        binding.storyProgress.visibility = if (pages.size > 1) View.VISIBLE else View.INVISIBLE
+        binding.btnAutoplay.visibility = if (pages.size > 1) View.VISIBLE else View.GONE
         rebuildDots()
+        currentPage = -1
         updateIndicator(0)
+        resolveCovers(metrics)
+    }
+
+    /** Resuelve las canciones del top fuera del hilo principal para mostrar sus portadas. */
+    private fun resolveCovers(metrics: StatsViewModel.Metrics) {
+        val ids = metrics.topSongs.map { it.songId }.filterNot { VaultSong.isVaultId(it) }.distinct()
+        if (ids.isEmpty()) return
+        lifecycleScope.launch {
+            val resolved = withContext(Dispatchers.IO) {
+                ids.mapNotNull { id ->
+                    runCatching { songRepository.song(id) }.getOrNull()
+                        ?.takeIf { it.id == id }
+                        ?.let { id to it }
+                }.toMap()
+            }
+            if (resolved.isEmpty()) return@launch
+            songsById = resolved
+            pages.forEachIndexed { index, page ->
+                if (page.heroSongId != null || page.rows.any { it.songId != null }) {
+                    pagerAdapter.notifyItemChanged(index, PAYLOAD_COVERS)
+                }
+            }
+        }
     }
 
     private fun updateIndicator(position: Int) {
-        currentPage = position.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+        val target = position.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+        val changed = target != currentPage
+        currentPage = target
         binding.pageIndicator.text = getString(
             R.string.wrapped_page_indicator,
             currentPage + 1,
@@ -138,57 +290,45 @@ class WrappedReplayActivity : AppCompatActivity() {
         )
         binding.btnPrevious.isEnabled = currentPage > 0
         binding.btnNext.isEnabled = currentPage < pages.lastIndex
+        binding.btnPrevious.alpha = if (binding.btnPrevious.isEnabled) 1f else 0.35f
+        binding.btnNext.alpha = if (binding.btnNext.isEnabled) 1f else 0.35f
+        binding.storyProgress.current = currentPage
+        binding.storyProgress.progress = if (autoplay) 0f else 1f
         updateDots()
+        if (changed) {
+            binding.pager.hapticTick()
+            if (autoplay) startStoryTimer()
+        }
     }
 
     private fun rebuildDots() {
         binding.dotsContainer.removeAllViews()
         binding.dotsContainer.visibility = if (pages.size > 1) View.VISIBLE else View.GONE
         if (pages.size <= 1) return
-        val inactive = withAlpha(colorOf(MaterialR.attr.colorOnSurfaceVariant, MaterialR.attr.colorOnSurface), 0.35f)
         repeat(pages.size) {
             val dot = View(this)
-            binding.dotsContainer.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply {
-                gravity = Gravity.CENTER_VERTICAL
+            binding.dotsContainer.addView(dot, LinearLayout.LayoutParams(dp(6), dp(6)).apply {
+                gravity = android.view.Gravity.CENTER_VERTICAL
                 marginStart = dp(2)
                 marginEnd = dp(2)
             })
-            dot.background = dotBackground(inactive)
         }
-        binding.dotsContainer.contentDescription = getString(
-            R.string.wrapped_dots_description,
-            currentPage + 1,
-            pages.size
-        )
     }
 
     private fun updateDots() {
-        val active = colorOf(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        val inactive = withAlpha(colorOf(MaterialR.attr.colorOnSurfaceVariant, MaterialR.attr.colorOnSurface), 0.35f)
+        val p = uiPalette()
+        val inactive = p.textPrimary.withAlphaF(0.25f)
         for (index in 0 until binding.dotsContainer.childCount) {
             val dot = binding.dotsContainer.getChildAt(index)
             val params = dot.layoutParams as? LinearLayout.LayoutParams ?: continue
             val isActive = index == currentPage
-            val targetWidth = dp(if (isActive) 20 else 8)
+            val targetWidth = dp(if (isActive) 18 else 6)
             if (params.width != targetWidth) {
                 params.width = targetWidth
                 dot.layoutParams = params
             }
-            dot.background = dotBackground(if (isActive) active else inactive)
+            dot.background = roundedBg(if (isActive) p.accent else inactive, dp(3).toFloat())
         }
-        if (pages.isNotEmpty()) {
-            binding.dotsContainer.contentDescription = getString(
-                R.string.wrapped_dots_description,
-                currentPage + 1,
-                pages.size
-            )
-        }
-    }
-
-    private fun dotBackground(color: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(4).toFloat()
-        setColor(color)
     }
 
     // ---------------------------------------------------------------------------------------
@@ -196,6 +336,7 @@ class WrappedReplayActivity : AppCompatActivity() {
     // ---------------------------------------------------------------------------------------
 
     private enum class PageKind(val iconRes: Int) {
+        INTRO(R.drawable.ic_play_arrow),
         SUMMARY(R.drawable.ic_history),
         STREAK(R.drawable.ic_trending_up),
         HEATMAP(R.drawable.ic_dashboard),
@@ -206,6 +347,7 @@ class WrappedReplayActivity : AppCompatActivity() {
         GENRES(R.drawable.ic_palette),
         DISCOVERIES(R.drawable.ic_star),
         COMPARISON(R.drawable.ic_trending_up),
+        OUTRO(R.drawable.ic_share),
         EMPTY(R.drawable.ic_music_note_off)
     }
 
@@ -215,13 +357,16 @@ class WrappedReplayActivity : AppCompatActivity() {
         val title: String,
         val subtitle: String,
         val value: String,
-        val progress: Int? = null
+        val progress: Int? = null,
+        val songId: Long? = null
     )
 
     private data class HeatmapData(
         val cells: Map<Pair<Int, Int>, Int>,
         val maxPlays: Int
     )
+
+    private data class CompareData(val previousMinutes: Long, val currentMinutes: Long)
 
     private data class EmotionChip(val label: String, val percent: Float)
 
@@ -230,10 +375,19 @@ class WrappedReplayActivity : AppCompatActivity() {
         val title: String,
         val heroValue: String,
         val heroSubtitle: String,
+        val kicker: String = "",
+        /** Si no es nulo, [heroValue] se anima contando hasta este número. */
+        val heroNumber: Long? = null,
+        val heroNumberFormat: ((Long) -> String)? = null,
+        val heroSongId: Long? = null,
+        val badge: String? = null,
+        val badgeUp: Boolean = true,
+        val ambient: WrappedAmbientView.Style = WrappedAmbientView.Style.RINGS,
         val stats: List<StatTile> = emptyList(),
         val rowsHeader: String? = null,
         val rows: List<RankRow> = emptyList(),
         val heatmap: HeatmapData? = null,
+        val compare: CompareData? = null,
         val emotions: List<EmotionChip> = emptyList(),
         val showRank: Boolean = true
     )
@@ -245,7 +399,8 @@ class WrappedReplayActivity : AppCompatActivity() {
                     kind = PageKind.EMPTY,
                     title = getString(R.string.wrapped_empty_title),
                     heroValue = minutesValue(0L),
-                    heroSubtitle = getString(R.string.wrapped_empty_hint)
+                    heroSubtitle = getString(R.string.wrapped_empty_hint),
+                    ambient = WrappedAmbientView.Style.RINGS
                 )
             )
         }
@@ -255,6 +410,20 @@ class WrappedReplayActivity : AppCompatActivity() {
         val previousHasData = previous != null && (previous.countEvents > 0L || previous.totalMinutes > 0L)
         val deltaText = deltaText(m, previous, previousHasData)
         val result = mutableListOf<WrappedPage>()
+        val deltaPctOrNull = if (previousHasData && previous != null && previous.totalMinutes > 0L) {
+            ((m.totalMinutes - previous.totalMinutes) * 100f / previous.totalMinutes).roundToInt()
+        } else null
+
+        // 0. Portada / intro (tipo apertura de Apple Music Replay)
+        result += WrappedPage(
+            kind = PageKind.INTRO,
+            title = getString(R.string.wrapped_intro_title),
+            kicker = getString(R.string.wrapped_intro_kicker),
+            heroValue = minutesValue(m.totalMinutes),
+            heroNumber = m.totalMinutes,
+            heroSubtitle = getString(R.string.wrapped_intro_hint),
+            ambient = WrappedAmbientView.Style.RINGS
+        )
 
         // 1. Resumen
         val topArtist = m.topArtists.firstOrNull()?.artist
@@ -269,7 +438,11 @@ class WrappedReplayActivity : AppCompatActivity() {
             kind = PageKind.SUMMARY,
             title = getString(R.string.wrapped_page_summary),
             heroValue = minutesValue(m.totalMinutes),
+            heroNumber = m.totalMinutes,
             heroSubtitle = summarySubtitle,
+            badge = deltaPctOrNull?.let { badgeFor(it) },
+            badgeUp = (deltaPctOrNull ?: 0) >= 0,
+            ambient = WrappedAmbientView.Style.ORBIT,
             stats = listOf(
                 StatTile(fmt(m.distinctSongs.toLong()), getString(R.string.wrapped_label_songs)),
                 StatTile(fmt(m.distinctArtists.toLong()), getString(R.string.wrapped_label_artists)),
@@ -298,7 +471,10 @@ class WrappedReplayActivity : AppCompatActivity() {
                 kind = PageKind.STREAK,
                 title = getString(R.string.wrapped_page_streak),
                 heroValue = getString(R.string.wrapped_streak_days, streak.currentDays),
+                heroNumber = streak.currentDays.toLong(),
+                heroNumberFormat = { getString(R.string.wrapped_streak_days, it.toInt()) },
                 heroSubtitle = subtitle,
+                ambient = WrappedAmbientView.Style.WAVES,
                 stats = listOf(
                     StatTile(streak.currentDays.toString(), getString(R.string.wrapped_label_current_streak)),
                     StatTile(streak.longestDays.toString(), getString(R.string.wrapped_label_longest_streak)),
@@ -340,7 +516,8 @@ class WrappedReplayActivity : AppCompatActivity() {
                     maxPlays = maxPlays
                 ),
                 rowsHeader = getString(R.string.wrapped_top_hours_title),
-                rows = hourRows
+                rows = hourRows,
+                ambient = WrappedAmbientView.Style.GRID
             )
         }
 
@@ -352,9 +529,11 @@ class WrappedReplayActivity : AppCompatActivity() {
                 kind = PageKind.DAYS,
                 title = getString(R.string.wrapped_page_days),
                 heroValue = top?.let { minutesValue(it.minutes) } ?: getString(R.string.wrapped_no_data),
+                heroNumber = top?.minutes,
                 heroSubtitle = top?.let {
                     getString(R.string.wrapped_top_day, formatDay(it.dayStartMs), it.minutes)
                 } ?: "",
+                ambient = WrappedAmbientView.Style.WAVES,
                 rows = wrapped.minutesByDay
                     .sortedByDescending { it.minutes }
                     .take(10)
@@ -378,6 +557,7 @@ class WrappedReplayActivity : AppCompatActivity() {
                 title = getString(R.string.wrapped_page_artists),
                 heroValue = first.artist,
                 heroSubtitle = getString(R.string.stats_album_plays, first.plays, first.minutes),
+                ambient = WrappedAmbientView.Style.ORBIT,
                 rows = m.topArtists.map { artist ->
                     RankRow(
                         title = artist.artist,
@@ -398,8 +578,11 @@ class WrappedReplayActivity : AppCompatActivity() {
                 title = getString(R.string.wrapped_page_songs),
                 heroValue = first.title,
                 heroSubtitle = "${first.artist} · ${playsLabel(first.plays)}",
+                heroSongId = first.songId,
+                ambient = WrappedAmbientView.Style.RINGS,
                 rows = m.topSongs.map { song ->
                     RankRow(
+                        songId = song.songId,
                         title = song.title,
                         subtitle = "${song.artist} · ${playsLabel(song.plays)}",
                         value = minutesValue(song.minutes),
@@ -418,6 +601,7 @@ class WrappedReplayActivity : AppCompatActivity() {
                 title = getString(R.string.wrapped_page_albums),
                 heroValue = first.album,
                 heroSubtitle = "${first.artist} · ${albumCompletion(first.playedTracks, first.totalTracks)}",
+                ambient = WrappedAmbientView.Style.ORBIT,
                 rows = notableAlbums.map { album ->
                     RankRow(
                         title = album.album,
@@ -446,6 +630,7 @@ class WrappedReplayActivity : AppCompatActivity() {
                 title = getString(R.string.wrapped_page_genres),
                 heroValue = heroValue,
                 heroSubtitle = subtitle,
+                ambient = WrappedAmbientView.Style.WAVES,
                 rows = m.topGenres.map { genre ->
                     RankRow(
                         title = genre.genre,
@@ -496,7 +681,9 @@ class WrappedReplayActivity : AppCompatActivity() {
                     kind = PageKind.DISCOVERIES,
                     title = getString(R.string.wrapped_page_discoveries),
                     heroValue = fmt(total.toLong()),
+                    heroNumber = total.toLong(),
                     heroSubtitle = getString(R.string.wrapped_label_new_total),
+                    ambient = WrappedAmbientView.Style.GRID,
                     stats = listOf(
                         StatTile(discoveries.artists.size.toString(), getString(R.string.wrapped_label_new_artists)),
                         StatTile(discoveries.albums.size.toString(), getString(R.string.wrapped_label_new_albums)),
@@ -524,6 +711,8 @@ class WrappedReplayActivity : AppCompatActivity() {
                 title = getString(R.string.wrapped_page_comparison),
                 heroValue = heroValue,
                 heroSubtitle = deltaText,
+                compare = CompareData(previous.totalMinutes, m.totalMinutes),
+                ambient = WrappedAmbientView.Style.ORBIT,
                 rows = listOf(
                     RankRow(
                         title = getString(R.string.wrapped_metric_minutes),
@@ -563,7 +752,47 @@ class WrappedReplayActivity : AppCompatActivity() {
             )
         }
 
-        return result
+        // 11. Cierre: tarjeta resumen lista para compartir
+        val topSong = m.topSongs.firstOrNull()
+        result += WrappedPage(
+            kind = PageKind.OUTRO,
+            title = getString(R.string.wrapped_outro_title),
+            kicker = getString(R.string.wrapped_outro_kicker),
+            heroValue = minutesValue(m.totalMinutes),
+            heroNumber = m.totalMinutes,
+            heroSubtitle = getString(R.string.wrapped_outro_hint),
+            heroSongId = topSong?.songId,
+            ambient = WrappedAmbientView.Style.RINGS,
+            rows = buildList {
+                m.topArtists.firstOrNull()?.let {
+                    add(RankRow(getString(R.string.wrapped_outro_top_artist), it.artist, playsLabel(it.plays)))
+                }
+                topSong?.let {
+                    add(RankRow(getString(R.string.wrapped_outro_top_song), "${it.title} · ${it.artist}", playsLabel(it.plays), songId = it.songId))
+                }
+                m.topGenres.firstOrNull()?.let {
+                    add(RankRow(getString(R.string.wrapped_outro_top_genre), it.genre, minutesValue(it.minutes)))
+                }
+            },
+            stats = listOf(
+                StatTile(fmt(m.distinctSongs.toLong()), getString(R.string.wrapped_label_songs)),
+                StatTile(fmt(m.activeDays.toLong()), getString(R.string.wrapped_label_days))
+            ),
+            showRank = false
+        )
+
+        // Numeración editorial "Capítulo N" para las páginas intermedias.
+        var chapter = 0
+        return result.map { page ->
+            if (page.kind == PageKind.INTRO || page.kind == PageKind.OUTRO || page.kind == PageKind.EMPTY) page
+            else page.copy(kicker = getString(R.string.wrapped_kicker_chapter, ++chapter))
+        }
+    }
+
+    private fun badgeFor(deltaPct: Int): String = if (deltaPct >= 0) {
+        getString(R.string.wrapped_badge_delta_up, deltaPct)
+    } else {
+        getString(R.string.wrapped_badge_delta_down, -deltaPct)
     }
 
     private fun deltaText(
@@ -606,192 +835,292 @@ class WrappedReplayActivity : AppCompatActivity() {
             holder.bind(pages[position])
         }
 
+        override fun onBindViewHolder(holder: PageViewHolder, position: Int, payloads: MutableList<Any>) {
+            if (payloads.contains(PAYLOAD_COVERS)) {
+                holder.bindCovers(pages[position])
+            } else {
+                super.onBindViewHolder(holder, position, payloads)
+            }
+        }
+
+        override fun onViewRecycled(holder: PageViewHolder) {
+            holder.binding.heroCover.stopFloating()
+            super.onViewRecycled(holder)
+        }
+
         override fun getItemCount(): Int = pages.size
 
         inner class PageViewHolder(
             val binding: ItemWrappedPageBinding
         ) : RecyclerView.ViewHolder(binding.root) {
 
+            private val rowBindings = mutableListOf<Pair<RankRow, ItemWrappedRowBinding>>()
+
             fun bind(page: WrappedPage) {
+                val p = uiPalette()
+                binding.pageKicker.text = page.kicker
+                binding.pageKicker.visibility = if (page.kicker.isBlank()) View.GONE else View.VISIBLE
+                binding.pageKicker.setTextColor(p.accent)
                 binding.pageTitle.text = page.title
                 binding.heroIcon.setImageResource(page.kind.iconRes)
-                binding.heroValue.text = page.heroValue
+                binding.heroIcon.imageTintList = ColorStateList.valueOf(p.onAccent)
+                binding.heroIconBadge.background = roundedBg(p.accent, dp(18).toFloat())
                 binding.heroSubtitle.text = page.heroSubtitle
                 binding.heroSubtitle.visibility = if (page.heroSubtitle.isBlank()) View.GONE else View.VISIBLE
-                applyHeroGradient(binding.heroCard)
+                binding.heroCard.applyHeroSurface(28, strong = page.kind == PageKind.INTRO || page.kind == PageKind.OUTRO)
+                binding.heroAmbient.style = page.ambient
+                binding.heroAmbient.intensity = if (page.kind == PageKind.INTRO) 0.9f else 0.55f
+                bindHeroValue(page)
+                bindBadge(page)
+                listOf(binding.heatmapContainer, binding.compareContainer, binding.chipsContainer)
+                    .forEach { it.applyTileSurface(22) }
                 bindStats(page, binding)
                 bindHeatmap(page, binding)
+                bindCompare(page, binding)
                 bindRows(page, binding)
                 bindEmotions(page, binding)
+                bindOutro(page)
+                bindCovers(page)
                 animatePage(binding)
             }
 
-            private fun animatePage(binding: ItemWrappedPageBinding) {
-                if (binding.heroCard.visibility == View.VISIBLE) {
-                    binding.heroCard.fadeSlideIn(0L, 14f, 420L)
+            private fun bindHeroValue(page: WrappedPage) {
+                val number = page.heroNumber
+                if (number != null && number > 0L) {
+                    val format = page.heroNumberFormat ?: { n: Long -> minutesValue(n) }
+                    binding.heroValue.contentDescription = page.heroValue
+                    binding.heroValue.countUp(number, duration = 1100L, delayMs = 180L, format = format)
+                } else {
+                    binding.heroValue.contentDescription = null
+                    binding.heroValue.text = page.heroValue
                 }
+            }
+
+            private fun bindBadge(page: WrappedPage) {
+                val badge = page.badge
+                if (badge.isNullOrBlank()) {
+                    binding.heroBadge.visibility = View.GONE
+                    return
+                }
+                binding.heroBadge.visibility = View.VISIBLE
+                binding.heroBadge.text = badge
+                binding.heroBadge.applyStatusChip(if (page.badgeUp) UiTones.OK else UiTones.WARN)
+            }
+
+            fun bindCovers(page: WrappedPage) {
+                val heroSong = page.heroSongId?.let { songsById[it] }
+                if (heroSong != null) {
+                    binding.heroCover.visibility = View.VISIBLE
+                    loadCover(heroSong, binding.heroCover)
+                    binding.heroCover.floatGently(3.5f)
+                } else {
+                    binding.heroCover.stopFloating()
+                    binding.heroCover.visibility = View.GONE
+                }
+                rowBindings.forEach { (row, rb) ->
+                    val song = row.songId?.let { songsById[it] }
+                    if (song != null) {
+                        rb.rowCover.visibility = View.VISIBLE
+                        loadCover(song, rb.rowCover)
+                    } else if (row.songId != null && VaultSong.isVaultId(row.songId)) {
+                        // Contenido privado: nunca se carga su portada real.
+                        rb.rowCover.visibility = View.VISIBLE
+                        rb.rowCover.setImageResource(R.drawable.default_audio_art)
+                    } else {
+                        rb.rowCover.visibility = View.GONE
+                    }
+                }
+            }
+
+            private fun bindOutro(page: WrappedPage) {
+                val isOutro = page.kind == PageKind.OUTRO
+                binding.outroActions.visibility = if (isOutro) View.VISIBLE else View.GONE
+                if (!isOutro) return
+                binding.btnReplayAgain.setOnClickListener {
+                    it.hapticConfirm()
+                    goTo(0)
+                }
+                binding.btnShareCard.setOnClickListener { sharePage() }
+                binding.btnReplayAgain.installPressSpring()
+                binding.btnShareCard.installPressSpring()
+                val p = uiPalette()
+                binding.btnShareCard.backgroundTintList = ColorStateList.valueOf(p.accent)
+                binding.btnShareCard.setTextColor(p.onAccent)
+                binding.btnShareCard.iconTint = ColorStateList.valueOf(p.onAccent)
+            }
+
+            private fun bindRows(page: WrappedPage, binding: ItemWrappedPageBinding) {
+                rowBindings.clear()
+                binding.rowsHeader.text = page.rowsHeader ?: ""
+                binding.rowsHeader.visibility =
+                    if (page.rowsHeader.isNullOrBlank() || page.rows.isEmpty()) View.GONE else View.VISIBLE
+                binding.rowsContainer.removeAllViews()
+                binding.rowsContainer.visibility = if (page.rows.isEmpty()) View.GONE else View.VISIBLE
+                if (page.rows.isEmpty()) return
+                val p = uiPalette()
+                val inflater = LayoutInflater.from(this@WrappedReplayActivity)
+                page.rows.forEachIndexed { index, rowData ->
+                    val row = ItemWrappedRowBinding.inflate(inflater, binding.rowsContainer, false)
+                    row.rowRoot.applyTileSurface(18)
+                    row.rank.text = String.format(Locale.getDefault(), "%02d", index + 1)
+                    row.rank.visibility = if (page.showRank) View.VISIBLE else View.GONE
+                    // El #1 se destaca con el acento; el resto en tono secundario.
+                    row.rank.setTextColor(if (index == 0) p.accent else p.textSecondary)
+                    row.rowTitle.text = rowData.title
+                    row.rowSubtitle.text = rowData.subtitle
+                    row.rowSubtitle.visibility = if (rowData.subtitle.isBlank()) View.GONE else View.VISIBLE
+                    row.rowValue.text = rowData.value
+                    row.rowValue.visibility = if (rowData.value.isBlank()) View.GONE else View.VISIBLE
+                    row.root.contentDescription = getString(
+                        R.string.wrapped_rank_description,
+                        index + 1,
+                        rowData.title,
+                        rowData.subtitle,
+                        rowData.value
+                    )
+                    if (rowData.progress != null) {
+                        row.rowBar.visibility = View.VISIBLE
+                        row.rowBar.setIndicatorColor(if (index == 0) p.accent else p.accent.withAlphaF(0.7f))
+                        row.rowBar.trackColor = p.textPrimary.withAlphaF(if (p.isDark) 0.10f else 0.07f)
+                        if (!page.showRank) {
+                            (row.rowBar.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart = 0
+                        }
+                        row.rowBar.setProgressCompat(0, false)
+                        val target = rowData.progress.coerceIn(0, 100)
+                        if (motionEnabled()) {
+                            row.rowBar.postDelayed({ row.rowBar.setProgressCompat(target, true) }, 160L + index * 40L)
+                        } else {
+                            row.rowBar.setProgressCompat(target, false)
+                        }
+                    } else {
+                        row.rowBar.visibility = View.GONE
+                    }
+                    binding.rowsContainer.addView(row.root)
+                    rowBindings += rowData to row
+                }
+            }
+
+            private fun animatePage(binding: ItemWrappedPageBinding) {
+                if (!motionEnabled()) return
+                binding.heroCard.fadeSlideIn(0L, 14f, 420L)
                 val statViews = (0 until binding.statsGrid.childCount).map {
                     binding.statsGrid.getChildAt(it)
                 }
                 statViews.forEachIndexed { index, view ->
-                    if (view.visibility == View.VISIBLE) view.popIn(70L + index * 45L, 300L)
+                    if (view.visibility == View.VISIBLE) view.popIn(90L + index * 50L, 300L)
                 }
-                if (binding.heatmapContainer.visibility == View.VISIBLE) {
-                    binding.heatmapContainer.fadeSlideIn(80L, 12f, 360L)
+                listOf(binding.heatmapContainer, binding.compareContainer).forEach {
+                    if (it.visibility == View.VISIBLE) it.fadeSlideIn(100L, 12f, 360L)
                 }
                 if (binding.rowsHeader.visibility == View.VISIBLE) {
-                    binding.rowsHeader.fadeSlideIn(80L, 10f, 320L)
+                    binding.rowsHeader.fadeSlideIn(100L, 10f, 320L)
                 }
                 val rowViews = (0 until binding.rowsContainer.childCount).map {
                     binding.rowsContainer.getChildAt(it)
                 }
-                rowViews.staggerIn(stepMs = 35L, fromDp = 12f, startDelay = 110L)
+                rowViews.staggerIn(stepMs = 40L, fromDp = 14f, startDelay = 140L)
                 if (binding.chipsContainer.visibility == View.VISIBLE) {
-                    binding.chipsContainer.fadeSlideIn(160L, 12f, 360L)
+                    binding.chipsContainer.fadeSlideIn(180L, 12f, 360L)
+                }
+                if (binding.outroActions.visibility == View.VISIBLE) {
+                    binding.outroActions.popIn(320L, 320L)
                 }
             }
         }
     }
 
-    private fun applyHeroGradient(target: View) {
-        val primary = colorOf(MaterialR.attr.colorPrimaryContainer, MaterialR.attr.colorPrimary)
-        val secondary = colorOf(MaterialR.attr.colorSecondaryContainer, MaterialR.attr.colorPrimary)
-        val surface = colorOf(MaterialR.attr.colorSurface, MaterialR.attr.colorPrimary)
-        val middle = blendColors(primary, secondary, 0.55f)
-        val end = blendColors(primary, surface, 0.35f)
-        val drawable = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(primary, middle, end)
-        ).apply {
-            cornerRadius = dp(28).toFloat()
-        }
-        target.background = drawable
+    private fun loadCover(song: Song, target: android.widget.ImageView) {
+        Glide.with(target)
+            .load(RetroGlideExtension.getSongModel(song))
+            .songCoverOptions(song)
+            .into(target)
     }
 
     private fun bindStats(page: WrappedPage, binding: ItemWrappedPageBinding) {
         binding.statsGrid.removeAllViews()
         binding.statsGrid.visibility = if (page.stats.isEmpty()) View.GONE else View.VISIBLE
         if (page.stats.isEmpty()) return
+        binding.statsGrid.columnCount = if (page.stats.size == 3) 3 else 2
         val inflater = LayoutInflater.from(this)
         page.stats.forEach { tile ->
             val item = ItemWrappedStatBinding.inflate(inflater, binding.statsGrid, false)
+            item.statRoot.applyTileSurface(20)
             item.statValue.text = tile.value
             item.statLabel.text = tile.label
-            val params = item.root.layoutParams as? GridLayout.LayoutParams
-            if (params != null) {
-                params.width = 0
-                params.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                item.root.layoutParams = params
+            item.statRoot.contentDescription = "${tile.value} ${tile.label}"
+            val numeric = tile.value.filter { it.isDigit() }.toLongOrNull()
+            if (numeric != null && tile.value.all { it.isDigit() || it == '.' || it == ',' }) {
+                item.statValue.countUp(numeric, duration = 800L, delayMs = 220L)
             }
-            binding.statsGrid.addView(item.root)
+            val params = GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED),
+                GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            ).apply {
+                width = 0
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            binding.statsGrid.addView(item.root, params)
         }
     }
 
     private fun bindHeatmap(page: WrappedPage, binding: ItemWrappedPageBinding) {
-        val container = binding.heatmapContainer
-        container.removeAllViews()
         val data = page.heatmap
         if (data == null) {
-            container.visibility = View.GONE
+            binding.heatmapContainer.visibility = View.GONE
             return
         }
-        container.visibility = View.VISIBLE
-
-        val primary = colorOf(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        val surfaceVariant = colorOf(MaterialR.attr.colorSurfaceVariant, MaterialR.attr.colorSurface)
-        val onSurfaceVariant = colorOf(MaterialR.attr.colorOnSurfaceVariant, MaterialR.attr.colorOnSurface)
-
-        container.addView(sectionTitle(getString(R.string.wrapped_heatmap_title), primary))
-
-        val grid = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            contentDescription = getString(R.string.wrapped_heatmap_description)
-        }
-        val dayLabels = arrayOf("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
-        for (dayOfWeek in 1..7) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+        binding.heatmapContainer.visibility = View.VISIBLE
+        val days = resources.getStringArray(R.array.wrapped_heatmap_days_short)
+        binding.heatmapView.dayLabels = days
+        binding.heatmapView.setData(data.cells, data.maxPlays)
+        binding.heatmapDetail.text = getString(R.string.wrapped_heatmap_tap_hint)
+        binding.heatmapView.onCellSelected = { dayOfWeek, hour, plays ->
+            val hourText = String.format(Locale.getDefault(), "%02d:00", hour)
+            val day = dayOfWeekName(dayOfWeek).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+            binding.heatmapDetail.text = if (plays > 0) {
+                getString(R.string.wrapped_heatmap_detail, day, hourText, playsLabel(plays))
+            } else {
+                getString(R.string.wrapped_heatmap_detail_none, day, hourText)
             }
-            row.addView(TextView(this).apply {
-                text = dayLabels[(dayOfWeek - 1).coerceIn(0, dayLabels.lastIndex)]
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-                setTextColor(onSurfaceVariant)
-                gravity = Gravity.CENTER_VERTICAL
-                layoutParams = LinearLayout.LayoutParams(dp(26), dp(16))
-            })
-            for (hour in 0..23) {
-                val plays = data.cells[dayOfWeek to hour] ?: 0
-                val fraction = if (data.maxPlays <= 0) 0f else plays.toFloat() / data.maxPlays
-                val color = if (plays <= 0) {
-                    surfaceVariant
-                } else {
-                    blendColors(surfaceVariant, primary, 0.25f + 0.75f * fraction)
-                }
-                val cell = View(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = dp(3).toFloat()
-                        setColor(color)
-                    }
-                }
-                row.addView(cell, LinearLayout.LayoutParams(0, dp(14), 1f).apply {
-                    marginStart = dp(1)
-                    marginEnd = dp(1)
-                })
-            }
-            grid.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(2) })
         }
-        container.addView(grid)
-
-        val legend = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.END
-        }
-        legend.addView(legendLabel(getString(R.string.wrapped_heatmap_legend_less), onSurfaceVariant))
+        // Leyenda de 5 escalones tonales (planos).
+        val p = uiPalette()
+        val legend = binding.heatmapLegend
+        legend.removeAllViews()
+        legend.addView(legendLabel(getString(R.string.wrapped_heatmap_legend_less)))
         for (index in 0..4) {
-            val fraction = index / 4f
-            val color = if (index == 0) surfaceVariant else blendColors(surfaceVariant, primary, 0.25f + 0.75f * fraction)
-            val swatch = View(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = dp(3).toFloat()
-                    setColor(color)
-                }
-            }
+            val color = if (index == 0) p.textPrimary.withAlphaF(if (p.isDark) 0.06f else 0.05f)
+            else p.step(0.25f + 0.1875f * index)
+            val swatch = View(this).apply { background = roundedBg(color, dp(3).toFloat()) }
             legend.addView(swatch, LinearLayout.LayoutParams(dp(12), dp(12)).apply {
                 marginStart = dp(3)
                 marginEnd = dp(3)
             })
         }
-        legend.addView(legendLabel(getString(R.string.wrapped_heatmap_legend_more), onSurfaceVariant))
-        container.addView(legend, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(8) })
+        legend.addView(legendLabel(getString(R.string.wrapped_heatmap_legend_more)))
     }
 
-    private fun sectionTitle(text: String, color: Int): TextView = TextView(this).apply {
-        this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(color)
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            topMargin = dp(20)
-            bottomMargin = dp(8)
+    private fun bindCompare(page: WrappedPage, binding: ItemWrappedPageBinding) {
+        val data = page.compare
+        if (data == null) {
+            binding.compareContainer.visibility = View.GONE
+            return
         }
+        binding.compareContainer.visibility = View.VISIBLE
+        binding.compareView.setData(
+            previous = data.previousMinutes,
+            current = data.currentMinutes,
+            previousLabel = getString(R.string.wrapped_compare_before),
+            currentLabel = getString(R.string.wrapped_compare_now),
+            previousValue = minutesValue(data.previousMinutes),
+            currentValue = minutesValue(data.currentMinutes)
+        )
     }
 
-    private fun legendLabel(text: String, color: Int): TextView = TextView(this).apply {
+    private fun legendLabel(text: String): android.widget.TextView = android.widget.TextView(this).apply {
         this.text = text
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
-        setTextColor(color)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+        setTextColor(uiPalette().textSecondary)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -801,80 +1130,52 @@ class WrappedReplayActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindRows(page: WrappedPage, binding: ItemWrappedPageBinding) {
-        binding.rowsHeader.text = page.rowsHeader ?: ""
-        binding.rowsHeader.visibility =
-            if (page.rowsHeader.isNullOrBlank() || page.rows.isEmpty()) View.GONE else View.VISIBLE
-        binding.rowsContainer.removeAllViews()
-        binding.rowsContainer.visibility = if (page.rows.isEmpty()) View.GONE else View.VISIBLE
-        if (page.rows.isEmpty()) return
-        val inflater = LayoutInflater.from(this)
-        page.rows.forEachIndexed { index, rowData ->
-            val row = ItemWrappedRowBinding.inflate(inflater, binding.rowsContainer, false)
-            row.rank.text = String.format(Locale.getDefault(), "%02d", index + 1)
-            row.rank.visibility = if (page.showRank) View.VISIBLE else View.GONE
-            row.rowTitle.text = rowData.title
-            row.rowSubtitle.text = rowData.subtitle
-            row.rowSubtitle.visibility = if (rowData.subtitle.isBlank()) View.GONE else View.VISIBLE
-            row.rowValue.text = rowData.value
-            row.rowValue.visibility = if (rowData.value.isBlank()) View.GONE else View.VISIBLE
-            if (rowData.progress != null) {
-                row.rowBar.visibility = View.VISIBLE
-                if (!page.showRank) {
-                    (row.rowBar.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-                        it.marginStart = 0
-                    }
-                }
-                row.rowBar.setProgressCompat(0, false)
-                val target = rowData.progress.coerceIn(0, 100)
-                row.rowBar.post { row.rowBar.setProgressCompat(target, true) }
-            } else {
-                row.rowBar.visibility = View.GONE
-            }
-            binding.rowsContainer.addView(row.root)
-        }
-    }
-
     private fun bindEmotions(page: WrappedPage, binding: ItemWrappedPageBinding) {
-        val container = binding.chipsContainer
-        container.removeAllViews()
         if (page.emotions.isEmpty()) {
-            container.visibility = View.GONE
+            binding.chipsContainer.visibility = View.GONE
             return
         }
-        container.visibility = View.VISIBLE
-        val primary = colorOf(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        container.addView(sectionTitle(getString(R.string.wrapped_emotions_title), primary))
-        val group = ChipGroup(this).apply {
-            isSingleLine = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        page.emotions.forEach { emotion ->
+        binding.chipsContainer.visibility = View.VISIBLE
+        val spectrum = binding.moodSpectrum
+        spectrum.setParts(page.emotions.map { it.percent })
+        binding.moodLegend.removeAllViews()
+        val p = uiPalette()
+        page.emotions.forEachIndexed { index, emotion ->
+            val swatch = spectrum.colorFor(index, page.emotions.size)
             val chip = Chip(this).apply {
                 text = "${emotion.label} · ${percentValue(emotion.percent.roundToInt())}"
                 isClickable = false
                 isCheckable = false
                 isFocusable = false
-                chipMinHeight = dp(32).toFloat()
+                chipMinHeight = dp(30).toFloat()
+                chipBackgroundColor = ColorStateList.valueOf(swatch.withAlphaF(0.16f))
+                chipStrokeWidth = 0f
+                setTextColor(p.textPrimary)
+                chipIcon = roundedBg(swatch, dp(5).toFloat()).apply { setSize(dp(10), dp(10)) }
+                isChipIconVisible = true
+                chipIconSize = dp(10).toFloat()
             }
-            group.addView(chip)
+            binding.moodLegend.addView(chip)
         }
-        container.addView(group)
     }
 
     // ---------------------------------------------------------------------------------------
     // Utilidades
     // ---------------------------------------------------------------------------------------
 
+    /**
+     * Exporta la página visible completa (pageContent incluye la firma al pie) como PNG.
+     * Si la vista no está lista cae a texto plano.
+     */
     private fun sharePage() {
         val page = pages.getOrNull(currentPage) ?: return
+        setAutoplay(false)
+        binding.btnShare.hapticConfirm()
         val holder = binding.pager.findViewHolderForAdapterPosition(currentPage) as? WrappedPagerAdapter.PageViewHolder
-        val root = holder?.binding?.root
-        if (root != null && root.width > 0 && root.height > 0) {
-            val shared = runCatching { StatsCardExporter.exportAndShare(this, root) }.isSuccess
+        val content = holder?.binding?.pageContent
+        if (content != null && content.width > 0 && content.height > 0) {
+            Toast.makeText(this, R.string.wrapped_share_preparing, Toast.LENGTH_SHORT).show()
+            val shared = runCatching { StatsCardExporter.exportAndShare(this, content) }.isSuccess
             if (shared) return
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -884,6 +1185,8 @@ class WrappedReplayActivity : AppCompatActivity() {
         }
         runCatching {
             startActivity(Intent.createChooser(intent, getString(R.string.wrapped_share)))
+        }.onFailure {
+            Toast.makeText(this, R.string.wrapped_share_error, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -894,40 +1197,18 @@ class WrappedReplayActivity : AppCompatActivity() {
             append('\n').append(page.heroSubtitle)
         }
         page.stats.forEach { tile ->
-            append('\n').append("• ${tile.value} ${tile.label}")
+            append('\n').append("· ${tile.value} ${tile.label}")
         }
         page.rows.forEach { row ->
-            append('\n').append("• ${row.title}")
+            append('\n').append("· ${row.title}")
             if (row.subtitle.isNotBlank()) append(" — ${row.subtitle}")
             if (row.value.isNotBlank()) append(" (${row.value})")
         }
         page.emotions.forEach { emotion ->
-            append('\n').append("• ${emotion.label}: ${percentValue(emotion.percent.roundToInt())}")
+            append('\n').append("· ${emotion.label}: ${percentValue(emotion.percent.roundToInt())}")
         }
+        append("\n\n").append(getString(R.string.wrapped_brand))
     }
-
-    private fun colorOf(attrRes: Int, fallbackAttr: Int): Int {
-        val value = TypedValue()
-        if (theme.resolveAttribute(attrRes, value, true)) return value.data
-        if (theme.resolveAttribute(fallbackAttr, value, true)) return value.data
-        return Color.GRAY
-    }
-
-    private fun blendColors(from: Int, to: Int, fraction: Float): Int {
-        val f = fraction.coerceIn(0f, 1f)
-        return Color.rgb(
-            (Color.red(from) + (Color.red(to) - Color.red(from)) * f).roundToInt(),
-            (Color.green(from) + (Color.green(to) - Color.green(from)) * f).roundToInt(),
-            (Color.blue(from) + (Color.blue(to) - Color.blue(from)) * f).roundToInt()
-        )
-    }
-
-    private fun withAlpha(color: Int, alpha: Float): Int = Color.argb(
-        (alpha.coerceIn(0f, 1f) * 255f).roundToInt(),
-        Color.red(color),
-        Color.green(color),
-        Color.blue(color)
-    )
 
     private fun fmt(value: Long): String = NumberFormat.getIntegerInstance().format(value)
 
@@ -979,6 +1260,8 @@ class WrappedReplayActivity : AppCompatActivity() {
         private const val EXTRA_TO = "to"
         private const val EXTRA_PERIOD = "period"
         private const val EXTRA_INCLUDE_VAULT = "include_vault"
+        private const val STORY_DURATION_MS = 7_000L
+        private const val PAYLOAD_COVERS = "covers"
 
         fun newIntent(
             context: Context,

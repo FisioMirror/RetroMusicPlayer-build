@@ -1,25 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Fila de ranking: número grande, portada opcional, títulos, valor y barra animada. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rowRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginBottom="6dp"
+    android:minHeight="64dp"
     android:orientation="vertical"
-    android:paddingTop="10dp"
-    android:paddingBottom="10dp">
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="top"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/rank"
-            android:layout_width="28dp"
+            android:layout_width="36dp"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceTitleSmall"
-            android:textColor="?attr/colorPrimary"
-            android:textStyle="bold" />
+            android:fontFeatureSettings="tnum"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:text="01" />
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/rowCover"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="12dp"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Small"
+            tools:visibility="visible" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -32,42 +49,42 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:maxLines="2"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorOnSurface" />
+                android:maxLines="1"
+                android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                android:textColor="?android:attr/textColorPrimary"
+                tools:text="Canción" />
 
             <TextView
                 android:id="@+id/rowSubtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
+                android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+                android:textColor="?android:attr/textColorSecondary"
+                tools:text="Artista · 24 reproducciones" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/rowValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:gravity="end"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
-            android:textColor="?attr/colorOnSurface"
-            android:textStyle="bold" />
+            android:layout_marginStart="8dp"
+            android:fontFeatureSettings="tnum"
+            android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
+            android:textColor="?android:attr/textColorPrimary"
+            tools:text="96 min" />
     </LinearLayout>
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/rowBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="28dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginStart="36dp"
+        android:layout_marginTop="8dp"
+        android:importantForAccessibility="no"
         android:max="100"
-        android:visibility="gone"
-        app:indicatorColor="?attr/colorPrimary"
-        app:trackColor="?attr/colorSurfaceVariant"
+        app:indicatorTrackGapSize="0dp"
         app:trackCornerRadius="3dp"
-        app:trackThickness="6dp" />
+        app:trackThickness="5dp" />
 </LinearLayout>
