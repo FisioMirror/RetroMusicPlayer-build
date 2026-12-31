@@ -14,7 +14,10 @@ import code.name.monkey.retromusic.service.playback.Playback
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 
-class PlaybackManager(val context: Context) {
+class PlaybackManager(
+    val context: Context,
+    private val crossFadeDurationProvider: () -> Int = { PreferenceUtil.crossFadeDuration }
+) {
 
     var playback: Playback? = null
     private var playbackLocation = PlaybackLocation.LOCAL
@@ -202,7 +205,7 @@ class PlaybackManager(val context: Context) {
 
     private fun createLocalPlayback(): Playback {
         // Set RetroExoPlayer when crossfade duration is 0 i.e. off
-        return if (PreferenceUtil.crossFadeDuration == 0) {
+        return if (crossFadeDurationProvider() == 0) {
             RetroExoPlayer(context)
         } else {
             CrossFadePlayer(context)

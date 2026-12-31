@@ -1,8 +1,6 @@
 package code.name.monkey.retromusic.service
 
 import android.content.Context
-import androidx.preference.PreferenceManager
-import code.name.monkey.retromusic.CROSS_FADE_DURATION
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,17 +18,16 @@ class PlaybackManagerSceneVolumeTest {
     fun tearDown() {
         manager?.release()
         manager = null
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putInt(CROSS_FADE_DURATION, 0)
-            .apply()
     }
 
     @Test
     fun factorDeEscenaSeReaplicaAlCambiarDePlayer() {
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putInt(CROSS_FADE_DURATION, 1)
-            .apply()
-        val playbackManager = PlaybackManager(context).also { manager = it }
+        // Inyectado: evita depender del PreferenceUtil global (que en Robolectric puede quedar
+        // ligado al Application de otro test dentro del mismo sandbox).
+        val playbackManager = PlaybackManager(
+            context,
+            crossFadeDurationProvider = { 1 }
+        ).also { manager = it }
 
         playbackManager.setAmbientVolumeFactor(0.6f)
         assertEquals(
