@@ -638,6 +638,16 @@
                             app:cornerRadius="16dp"
                             app:icon="@drawable/ic_edit" />
 
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnAudioEffects"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/internal_audio_title"
+                            app:cornerRadius="16dp"
+                            app:icon="@drawable/ic_equalizer" />
+
                         <HorizontalScrollView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.InternalAudioEffectsActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityDjAssistantBinding
@@ -153,6 +154,9 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.etCommand.requestFocus()
         }
         binding.btnPlaylist.setOnClickListener { showPlaylistPrompt() }
+        binding.btnAudioEffects.setOnClickListener {
+            startActivity(Intent(this, InternalAudioEffectsActivity::class.java))
+        }
         binding.btnClearHistory.setOnClickListener { confirmClearHistory() }
         binding.btnCancelTask.setOnClickListener { activePlaylistHandle?.cancel() }
         setupUiPolish()
@@ -180,6 +184,7 @@ class DjAssistantActivity : AppCompatActivity() {
         listOf(
             binding.btnStats,
             binding.btnPlaylist,
+            binding.btnAudioEffects,
             binding.btnComment,
             binding.btnSpeak,
             binding.btnPiper,
@@ -210,6 +215,7 @@ class DjAssistantActivity : AppCompatActivity() {
         listOf(
             binding.btnStats,
             binding.btnPlaylist,
+            binding.btnAudioEffects,
             binding.btnComment,
             binding.btnClearHistory,
             binding.btnSpeak,
@@ -221,6 +227,7 @@ class DjAssistantActivity : AppCompatActivity() {
         listOf(
             binding.btnStats,
             binding.btnPlaylist,
+            binding.btnAudioEffects,
             binding.btnComment,
             binding.btnSpeak,
             binding.btnPiper,

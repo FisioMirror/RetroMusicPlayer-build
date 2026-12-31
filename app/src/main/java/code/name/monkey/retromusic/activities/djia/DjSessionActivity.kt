@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.InternalAudioEffectsActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
@@ -314,6 +315,9 @@ class DjSessionActivity : AppCompatActivity() {
         binding.btnDjVoiceSend.setOnClickListener { applyTypedDjCommand() }
         binding.btnOpenAssistant.setOnClickListener {
             startActivity(Intent(this, DjAssistantActivity::class.java))
+        }
+        binding.btnAudioEffects.setOnClickListener {
+            startActivity(Intent(this, InternalAudioEffectsActivity::class.java))
         }
         binding.etDjCommand.setOnEditorActionListener { _, _, _ ->
             applyTypedDjCommand()
