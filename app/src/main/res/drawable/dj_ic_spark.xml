@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Destello de cuatro puntas: "por qué te la sugerimos". Vector plano, sin degradado. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:tint="?attr/colorControlNormal"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M12,2l2.2,7.8L22,12l-7.8,2.2L12,22l-2.2,-7.8L2,12l7.8,-2.2z" />
+</vector>

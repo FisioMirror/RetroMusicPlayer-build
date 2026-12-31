@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rediseño UI/UX: textos nuevos de las pantallas propias -->
+
+    <!-- Etiquetas automáticas -->
+    <string name="tag_automation_hero_overline">METADATOS</string>
+    <string name="tag_automation_hero_subtitle">Completá metadatos faltantes con coincidencias verificadas, backup previo y revisión cuando haga falta.</string>
+    <string name="tag_automation_section_scan">Escaneo y umbral</string>
+    <string name="tag_automation_section_results">Resultados</string>
+    <string name="tag_automation_section_actions">Acciones</string>
+    <string name="tag_automation_auto_write_badge">Segundo plano</string>
+
+    <!-- Importar / transferir playlists -->
+    <string name="playlist_draft_hero_overline">PLAYLIST</string>
+    <string name="playlist_draft_hero_subtitle">Pegá tu lista, revisá las coincidencias y guardá la playlist local. Nada se guarda hasta que confirmes.</string>
+    <string name="playlist_draft_section_plan_b">Plan B · Herramientas externas</string>
+    <string name="playlist_draft_section_status">Estado del borrador</string>
+    <string name="playlist_draft_section_tracks">Pistas</string>
+
+    <!-- Asistente de importación -->
+    <string name="import_hero_overline">IMPORTACIÓN SEGURA</string>
+    <string name="import_section_destination">Destino</string>
+    <string name="import_section_files">Archivos detectados</string>
+
+    <!-- Bandeja de actividad -->
+    <string name="ux1_activity_hero_overline">ACTIVIDAD</string>
+    <string name="ux1_activity_hero_title">Tu actividad reciente</string>
+    <string name="ux1_activity_hero_subtitle">Un registro local de tareas, backups, metadatos, modelos y scrobbles.</string>
+    <string name="ux1_activity_count">%1$d eventos · %2$d sin leer</string>
+    <string name="ux1_activity_empty_subtitle">Cuando haya backups, análisis, etiquetas o scrobbles, los vas a ver acá.</string>
+    <string name="ux1_activity_unread">Sin leer</string>
+    <string name="ux1_activity_read">Leído</string>
+
+    <!-- ¿Por qué suena esto? -->
+    <string name="why_playing_hero_overline">DJ-IA · EXPLICACIÓN</string>
+    <string name="why_playing_hero_subtitle">Todo lo que el DJ sabe de esta canción, explicado localmente.</string>
+    <string name="why_playing_cover_description">Portada de la canción actual</string>
+
+    <!-- Conectores y Spotify -->
+    <string name="transfer_dialog_overline">SINCRONIZACIÓN</string>
+    <string name="transfer_dialog_choose_hint">Elegí una opción para continuar</string>
+    <string name="transfer_dialog_progress_overline">EN CURSO</string>
+    <string name="transfer_dialog_result_overline">LISTO</string>
+    <string name="transfer_dialog_icon_description">Icono del diálogo</string>
+
+    <!-- DJ -->
+    <string name="dj_session_hero_overline">DJ-IA · SESIÓN</string>
+    <string name="dj_session_hero_subtitle">Mezcla inteligente y local: ánimo, energía, tempo y variedad.</string>
+    <string name="dj_session_section_tools">Herramientas</string>
+    <string name="dj_session_section_adjust">Ajustar sobre la marcha</string>
+    <string name="dj_session_section_mix">Mezcla propuesta</string>
+    <string name="dj_session_energy_arc_description">Energía objetivo de la sesión</string>
+    <string name="dj_session_energy_label">Energía</string>
+    <string name="dj_session_energy_percent">Energía %1$d%%</string>
+    <string name="dj_assistant_hero_overline">ASISTENTE DJ</string>
+    <string name="dj_assistant_thinking">Armando tu playlist…</string>
+    <string name="dj_assistant_ready">Listo para ayudarte</string>
+    <string name="dj_rec_hero_overline">DJ-IA · RECOMENDACIONES</string>
+    <string name="dj_rec_hero_subtitle">Parecidas a lo que suena o a tu gusto, con puntaje de afinidad. Nada se reproduce solo.</string>
+    <string name="dj_rec_affinity_description">Puntaje de afinidad</string>
+    <string name="dj_rec_affinity_percent">Afinidad %1$d%%</string>
+</resources>

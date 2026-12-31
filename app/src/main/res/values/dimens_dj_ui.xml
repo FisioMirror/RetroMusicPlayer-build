@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lovable-UI-DJ: medidas compartidas por las pantallas DJ (Sesión, Asistente, Recomendaciones, Insight). -->
+<resources>
+    <dimen name="dj_ui_screen_margin">16dp</dimen>
+    <dimen name="dj_ui_hero_radius">28dp</dimen>
+    <dimen name="dj_ui_card_radius">22dp</dimen>
+    <dimen name="dj_ui_cover_radius">12dp</dimen>
+    <dimen name="dj_ui_pill_height">52dp</dimen>
+    <dimen name="dj_ui_chip_gap">8dp</dimen>
+    <dimen name="dj_ui_section_gap">20dp</dimen>
+</resources>

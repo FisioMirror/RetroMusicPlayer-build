@@ -45,45 +45,50 @@ object SpotifySyncUi {
         val context = fragment.requireContext()
         val oauth = SpotifyOAuthService(context.applicationContext)
         if (!oauth.isConfigured || !oauth.isConnected) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.spotify_sync_menu)
-                .setMessage(R.string.spotify_sync_not_connected)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            TransferDialogs.showMessage(
+                context = context,
+                title = context.getString(R.string.spotify_sync_menu),
+                message = context.getString(R.string.spotify_sync_not_connected),
+                iconRes = R.drawable.ic_library_music
+            )
             return
         }
         if (songs.isEmpty()) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.spotify_sync_menu)
-                .setMessage(R.string.spotify_sync_empty)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            TransferDialogs.showMessage(
+                context = context,
+                title = context.getString(R.string.spotify_sync_menu),
+                message = context.getString(R.string.spotify_sync_empty),
+                iconRes = R.drawable.ic_library_music
+            )
             return
         }
         val actions = Action.entries.toTypedArray()
-        val labels = actions.map { action ->
-            context.getString(
-                when (action) {
-                    Action.DRY_CREATE -> R.string.spotify_sync_action_dry_create
-                    Action.CREATE -> R.string.spotify_sync_action_create
-                    Action.DRY_UPDATE -> R.string.spotify_sync_action_dry_update
-                    Action.UPDATE -> R.string.spotify_sync_action_update
+        val options = actions.map { action ->
+            TransferDialogs.Option(
+                title = context.getString(
+                    when (action) {
+                        Action.DRY_CREATE -> R.string.spotify_sync_action_dry_create
+                        Action.CREATE -> R.string.spotify_sync_action_create
+                        Action.DRY_UPDATE -> R.string.spotify_sync_action_dry_update
+                        Action.UPDATE -> R.string.spotify_sync_action_update
+                    }
+                ),
+                iconRes = when (action) {
+                    Action.DRY_CREATE, Action.DRY_UPDATE -> R.drawable.ic_search
+                    Action.CREATE -> R.drawable.ic_playlist_add
+                    Action.UPDATE -> R.drawable.ic_refresh
                 }
             )
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(context)
-            .setTitle(context.getString(R.string.spotify_sync_choose_title, playlistName))
-            .setMessage(
-                context.getString(
-                    R.string.spotify_sync_choose_message,
-                    songs.size
-                )
-            )
-            .setItems(labels) { _, which ->
-                runSync(fragment, playlistName, songs, actions[which], oauth)
-            }
-            .setNegativeButton(R.string.spotify_oauth_cancel, null)
-            .show()
+        }
+        TransferDialogs.showOptions(
+            context = context,
+            title = context.getString(R.string.spotify_sync_choose_title, playlistName),
+            message = context.getString(R.string.spotify_sync_choose_message, songs.size),
+            iconRes = R.drawable.ic_library_music,
+            options = options
+        ) { which ->
+            runSync(fragment, playlistName, songs, actions[which], oauth)
+        }
     }
 
     private fun runSync(
@@ -95,15 +100,12 @@ object SpotifySyncUi {
     ) {
         val context = fragment.requireContext()
         val cancelled = AtomicBoolean(false)
-        val progress = MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.spotify_sync_progress_title)
-            .setMessage(R.string.spotify_sync_progress_message)
-            .setCancelable(false)
-            .setNegativeButton(R.string.spotify_oauth_cancel) { dialog, _ ->
-                cancelled.set(true)
-                dialog.dismiss()
-            }
-            .show()
+        val progress = TransferDialogs.showProgress(
+            context = context,
+            title = context.getString(R.string.spotify_sync_progress_title),
+            message = context.getString(R.string.spotify_sync_progress_message),
+            onCancel = { cancelled.set(true) }
+        )
 
         val localTracks = songs.map { song ->
             SpotifyLocalTrack(
@@ -176,7 +178,12 @@ object SpotifySyncUi {
                             })
                         }
                     }
-                    showResult(fragment, context.getString(R.string.spotify_sync_done_title), body)
+                    showResult(
+                        fragment,
+                        context.getString(R.string.spotify_sync_done_title),
+                        body,
+                        success = true
+                    )
                 },
                 onFailure = { error ->
                     val message = if (error is SpotifyCancelledException) {
@@ -187,18 +194,24 @@ object SpotifySyncUi {
                             error.message ?: error.javaClass.simpleName
                         )
                     }
-                    showResult(fragment, context.getString(R.string.spotify_sync_done_title), message)
+                    showResult(
+                        fragment,
+                        context.getString(R.string.spotify_sync_done_title),
+                        message,
+                        success = false
+                    )
                 }
             )
         }
     }
 
-    private fun showResult(fragment: Fragment, title: String, message: String) {
+    private fun showResult(fragment: Fragment, title: String, message: String, success: Boolean) {
         if (!fragment.isAdded) return
-        MaterialAlertDialogBuilder(fragment.requireContext())
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(R.string.spotify_sync_close, null)
-            .show()
+        TransferDialogs.showResult(
+            context = fragment.requireContext(),
+            title = title,
+            message = message,
+            success = success
+        )
     }
 }

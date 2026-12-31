@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- UI Parte 2: bandeja de actividad -->
+    <string name="ui2_activity_unread_label">sin leer</string>
+    <string name="ui2_activity_all_read">Todo al día</string>
+    <string name="ui2_filter_all">Todo</string>
+    <string name="ui2_filter_unread">Sin leer</string>
+    <string name="ui2_section_today">Hoy</string>
+    <string name="ui2_section_yesterday">Ayer</string>
+    <string name="ui2_section_week">Esta semana</string>
+    <string name="ui2_section_older">Anteriores</string>
+    <string name="ui2_activity_filter_empty">Nada en este filtro</string>
+    <string name="ui2_activity_filter_empty_hint">Probá con otra categoría o volvé a «Todo».</string>
+    <string name="ui2_activity_unread_empty">No tenés eventos sin leer</string>
+    <string name="ui2_activity_failed">Error</string>
+    <string name="ui2_activity_cancelled">Cancelado</string>
+    <string name="ui2_activity_marked_read">Marcadas como leídas</string>
+    <string name="ui2_activity_cleared">Historial borrado</string>
+    <string name="ui2_activity_entry_description">%1$s. %2$s. %3$s. %4$s</string>
+    <!-- Etiquetas automáticas -->
+    <string name="ui2_tag_row_strong">Confianza alta · %1$d%% · %2$d candidatos</string>
+    <string name="ui2_tag_row_review">Revisar · %1$d%% · %2$d candidatos</string>
+    <string name="ui2_tag_row_weak">Confianza baja · %1$d%% · %2$d candidatos</string>
+    <string name="ui2_tag_row_none">Sin candidatos</string>
+    <string name="ui2_tag_row_error">Error al identificar</string>
+    <!-- Asistente de importación -->
+    <string name="ui2_import_state_ready">Lista</string>
+    <string name="ui2_import_state_duplicate">Duplicada</string>
+    <string name="ui2_import_state_error">Error</string>
+    <string name="ui2_import_selected_count">Importar %1$d</string>
+</resources>

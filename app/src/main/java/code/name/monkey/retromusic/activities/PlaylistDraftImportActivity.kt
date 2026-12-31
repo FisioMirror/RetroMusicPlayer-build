@@ -9,7 +9,13 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
+import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
+import code.name.monkey.retromusic.activities.base.AbsThemeActivity
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.withAlphaF
+import code.name.monkey.retromusic.extensions.hapticConfirm
+import code.name.monkey.retromusic.extensions.shakeNo
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import code.name.monkey.retromusic.R
@@ -17,7 +23,16 @@ import code.name.monkey.retromusic.adapter.playlist.PlaylistDraftTrackAdapter
 import code.name.monkey.retromusic.databinding.ActivityPlaylistDraftImportBinding
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import android.view.View
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.pulseOnce
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.launchYouTubeDownload
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
@@ -38,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
-class PlaylistDraftImportActivity : AppCompatActivity() {
+class PlaylistDraftImportActivity : AbsThemeActivity() {
     private lateinit var binding: ActivityPlaylistDraftImportBinding
     private val repository by inject<Repository>()
 
@@ -60,6 +75,7 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        ToolbarContentTintHelper.colorBackButton(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.draftList.layoutManager = LinearLayoutManager(this)
         binding.draftList.adapter = adapter
@@ -83,7 +99,38 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                 showToast(R.string.transfer_youtube_unavailable)
             }
         }
+        setupUiPolish()
         updateView()
+    }
+
+    /**
+     * Rediseño UI Parte 2: cabecera plana tintada con el acento (sin degradados), tarjetas
+     * planas, colores del tema Retro en lugar del primario Material, entrada escalonada.
+     */
+    private fun setupUiPolish() {
+        val p = uiPalette()
+        binding.playlistHero.applyHeroGradient(24)
+        binding.planACard.applyTileSurface(22)
+        binding.statusCard.applyTileSurface(22)
+        binding.planBCard.applyTileSurface(22)
+        binding.root.retintPrimaryToAccent()
+        binding.playlistHeroIcon.background = roundedBg(p.accent, dpToPx(22).toFloat())
+        binding.playlistHeroIcon.setColorFilter(p.onAccent)
+        binding.matchingEq.setColors(p.accent.withAlphaF(0.55f), p.accent)
+        binding.playlistHeroIcon.popIn(80L)
+        listOf(binding.planACard, binding.statusCard, binding.planBCard)
+            .forEachIndexed { index, card ->
+                card.fadeSlideIn(110L + index * 60L, 14f)
+            }
+        listOf(
+            binding.btnParse,
+            binding.btnMatch,
+            binding.btnAddTrack,
+            binding.btnConfirm,
+            findViewById<Button>(R.id.btnTransferTuneMyMusic),
+            findViewById<Button>(R.id.btnTransferSoundiiz),
+            findViewById<Button>(R.id.btnTransferYouTubePoc)
+        ).forEach { it.installPressSpring() }
     }
 
     private fun parseDraft() {
@@ -102,20 +149,26 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
     private fun matchDraft() {
         if (draft.tracks.isEmpty()) {
             showToast(R.string.playlist_draft_empty)
+            binding.playlistInput.shakeNo()
             return
         }
         binding.draftStatus.text = getString(R.string.playlist_draft_matching)
+        setMatching(true)
         lifecycleScope.launch {
             try {
                 ensureLibrary()
                 draft = withContext(Dispatchers.IO) {
                     PlaylistDraftMatcher.match(draft, candidates)
                 }
+                setMatching(false)
                 updateView()
+                binding.statusCard.pulseOnce(1.02f)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                setMatching(false)
                 showToast(R.string.playlist_draft_load_error)
+                binding.statusCard.shakeNo()
                 updateView()
             }
         }
@@ -170,6 +223,35 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
             }
         }
         binding.btnConfirm.isEnabled = matchedTracks().isNotEmpty()
+        binding.btnConfirm.alpha = if (binding.btnConfirm.isEnabled) 1f else 0.5f
+        bindStack(matched, review, unmatched, excluded)
+    }
+
+    /** Barra apilada con el reparto de estados del borrador (mismos colores que las filas). */
+    private fun bindStack(matched: Int, review: Int, unmatched: Int, excluded: Int) {
+        val pending = draft.tracks.count { it.status == PlaylistDraftStatus.PENDING }
+        val total = matched + review + unmatched + excluded + pending
+        binding.draftStack.visibility = if (total == 0) View.GONE else View.VISIBLE
+        if (total == 0) return
+        val p = uiPalette()
+        val order = listOf(
+            PlaylistDraftStatus.MATCHED to matched,
+            PlaylistDraftStatus.NEEDS_REVIEW to review,
+            PlaylistDraftStatus.UNMATCHED to unmatched,
+            PlaylistDraftStatus.PENDING to pending,
+            PlaylistDraftStatus.EXCLUDED to excluded
+        )
+        binding.draftStack.setSegments(
+            order.map { it.second }.toIntArray(),
+            order.map { PlaylistDraftTrackAdapter.statusColor(it.first, p.accent, p.textSecondary.withAlphaF(0.5f)) }.toIntArray()
+        )
+    }
+
+    private fun setMatching(matching: Boolean) {
+        binding.matchingEq.visibility = if (matching) View.VISIBLE else View.GONE
+        binding.matchingEq.setActive(matching)
+        binding.btnMatch.isEnabled = !matching
+        binding.btnParse.isEnabled = !matching
     }
 
     private fun setExcluded(track: PlaylistDraftTrack, excluded: Boolean) {

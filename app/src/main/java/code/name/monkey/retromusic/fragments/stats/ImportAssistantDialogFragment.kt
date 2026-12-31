@@ -16,6 +16,17 @@
  */
 package code.name.monkey.retromusic.fragments.stats
 
+import android.content.res.ColorStateList
+import android.widget.ImageView
+import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.applyStatusChip
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.hapticTick
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.withAlphaF
 import android.app.Dialog
 import android.net.Uri
 import android.os.Bundle
@@ -28,6 +39,10 @@ import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentImportAssistantBinding
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.LibraryImportRepository
 import code.name.monkey.retromusic.repository.LibraryImportStatus
@@ -56,6 +71,8 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
     private var libraryDuplicateHashes = emptySet<String>()
     private var firstDraftIndexByHash = emptyMap<String, Int>()
     private var busy = false
+    private var polished = false
+    private var rowsAnimated = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = FragmentImportAssistantBinding.inflate(layoutInflater)
@@ -92,9 +109,28 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
             importSelected()
         }
+        setupUiPolish()
         updateVaultActionVisibility()
         updatePositiveButton()
         loadDrafts()
+    }
+
+    /** Rediseño UI/UX del asistente: hero con gradiente del tema y entrada suave. */
+    private fun setupUiPolish() {
+        if (polished) return
+        polished = true
+        val b = _binding ?: return
+        val p = requireContext().uiPalette()
+        b.importHero.applyHeroGradient(20)
+        b.root.retintPrimaryToAccent()
+        b.importHeroIcon.background = requireContext().roundedBg(p.accent, requireContext().dpToPx(20).toFloat())
+        b.importHeroIcon.setColorFilter(p.onAccent)
+        b.importProgress.progressTintList = ColorStateList.valueOf(p.accent)
+        b.importProgress.indeterminateTintList = ColorStateList.valueOf(p.accent)
+        b.importHeroIcon.popIn(70L)
+        b.btnSelectAll.installPressSpring()
+        b.btnDeselectAll.installPressSpring()
+        b.importInstructions.fadeSlideIn(90L, 10f, 300L)
     }
 
     private fun updateVaultActionVisibility() {
@@ -194,6 +230,21 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             val title = row.findViewById<TextView>(R.id.item_title)
             val subtitle = row.findViewById<TextView>(R.id.item_subtitle)
             val selectable = isSelectable(index)
+            val icon = row.findViewById<ImageView>(R.id.item_icon)
+            val status = row.findViewById<TextView>(R.id.item_status)
+            val p = requireContext().uiPalette()
+            val (statusText, tone) = when {
+                draft.validationFailed -> getString(R.string.ui2_import_state_error) to UiTones.ERROR
+                isDuplicateForDestination(index) -> getString(R.string.ui2_import_state_duplicate) to UiTones.WARN
+                else -> getString(R.string.ui2_import_state_ready) to UiTones.OK
+            }
+            status.text = statusText
+            status.applyStatusChip(tone)
+            icon.background = requireContext().roundedBg(tone.withAlphaF(0.16f), requireContext().dpToPx(12).toFloat())
+            icon.setColorFilter(if (selectable) p.accent else tone)
+            row.applyTileSurface(16)
+            row.alpha = if (selectable) 1f else 0.6f
+            checkBox.buttonTintList = ColorStateList.valueOf(p.accent)
             title.text = draft.cleanedTitle ?: draft.rawTitle
             subtitle.text = when {
                 draft.validationFailed -> getString(R.string.import_read_error)
@@ -202,15 +253,25 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             }
             checkBox.isEnabled = selectable
             checkBox.isChecked = index in selectedIndices
-            checkBox.setOnCheckedChangeListener { _, checked ->
+            checkBox.setOnCheckedChangeListener { v, checked ->
                 if (checked) selectedIndices.add(index) else selectedIndices.remove(index)
+                v.hapticTick()
                 updatePositiveButton()
             }
+            row.contentDescription = "${title.text}. ${subtitle.text}. $statusText"
             row.setOnClickListener {
                 if (selectable) checkBox.isChecked = !checkBox.isChecked
             }
             b.draftsContainer.addView(row)
+            if (!rowsAnimated) {
+                row.fadeSlideIn(
+                    delayMs = index.coerceAtMost(8) * 35L,
+                    fromDp = 10f,
+                    duration = 280L
+                )
+            }
         }
+        if (drafts.isNotEmpty()) rowsAnimated = true
         updatePositiveButton()
     }
 
@@ -306,6 +367,16 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
     private fun updatePositiveButton() {
         val button = (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE) ?: return
         button.isEnabled = !busy && selectedIndices.isNotEmpty()
+        // El botón muestra cuántos archivos se importarán, como en los diálogos de Apple Music.
+        button.text = if (selectedIndices.isEmpty()) {
+            getString(R.string.import_selected)
+        } else {
+            getString(R.string.ui2_import_selected_count, selectedIndices.size)
+        }
+        button.setTextColor(
+            if (button.isEnabled) requireContext().uiPalette().accent
+            else requireContext().uiPalette().textSecondary
+        )
     }
 
     private data class ImportOutcome(

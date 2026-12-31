@@ -1,68 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pista del borrador (UI Parte 2). Fila compacta tipo Spotify/Apple Music: carril de estado a la
+  izquierda, número de posición, título/artista, chip de estado con puntaje y acciones de ícono.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/trackRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="12dp">
+    android:layout_marginVertical="3dp"
+    android:minHeight="64dp"
+    android:orientation="horizontal">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/trackTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceBody1"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/trackSubtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceCaption" />
-        </LinearLayout>
-
-        <CheckBox
-            android:id="@+id/trackExcluded"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/playlist_draft_exclude" />
-    </LinearLayout>
+    <View
+        android:id="@+id/trackRail"
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:layout_marginVertical="10dp"
+        android:layout_marginStart="6dp" />
 
     <TextView
-        android:id="@+id/trackStatus"
-        android:layout_width="match_parent"
+        android:id="@+id/trackPosition"
+        android:layout_width="34dp"
         android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceCaption" />
+        android:layout_gravity="center_vertical"
+        android:fontFeatureSettings="tnum"
+        android:gravity="center"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?android:attr/textColorSecondary"
+        tools:text="12" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:layout_gravity="center_vertical"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingVertical="10dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnEditTrack"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/trackTitle"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/playlist_draft_edit" />
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textColor="?android:attr/textColorPrimary"
+            tools:text="Canción" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnMatchTrack"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/trackSubtitle"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:text="@string/playlist_draft_choose_match" />
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?android:attr/textColorSecondary"
+            tools:text="Artista · Álbum" />
+
+        <TextView
+            android:id="@+id/trackStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textStyle="bold"
+            tools:text="Coincide · 92" />
     </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnMatchTrack"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="center_vertical"
+        android:contentDescription="@string/playlist_draft_choose_match"
+        app:icon="@drawable/ic_library_music"
+        app:iconSize="20dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnEditTrack"
+        style="@style/Widget.Material3.Button.IconButton"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="center_vertical"
+        android:contentDescription="@string/playlist_draft_edit"
+        app:icon="@drawable/ic_edit"
+        app:iconSize="20dp" />
+
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/trackExcluded"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/playlist_draft_exclude" />
 </LinearLayout>
