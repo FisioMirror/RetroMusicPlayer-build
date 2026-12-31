@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.fragments.stats
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.db.VaultItemEntity
@@ -30,6 +31,11 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class VaultRestoreResult(
+    val restored: Boolean,
+    val usedFallback: Boolean = false
+)
+
 /**
  * Repositorio de uso del baúl privado.
  *
@@ -42,7 +48,10 @@ import kotlinx.coroutines.withContext
 class VaultRepository(
     private val context: Context,
     private val vaultItemDao: VaultItemDao,
-    private val crypto: VaultCipher = VaultCryptoStore
+    private val crypto: VaultCipher = VaultCryptoStore,
+    private val documentCreator: (Context, Uri, String, String) -> Uri? = { ctx, treeUri, mimeType, displayName ->
+        DocumentsContract.createDocument(ctx.contentResolver, treeUri, mimeType, displayName)
+    }
 ) {
 
     /** Carpeta privada del baúl (solo accesible por esta app). */
@@ -215,21 +224,46 @@ class VaultRepository(
         }
 
     /** Restores decrypted audio to the original SAF document without reading from that URI. */
-    suspend fun restoreToOriginal(item: VaultItemEntity): Boolean = withContext(Dispatchers.IO) {
-        val originalUri = item.uri?.let(Uri::parse) ?: return@withContext false
+    suspend fun restoreToOriginal(item: VaultItemEntity): Boolean =
+        restoreToOriginal(item, null).restored
+
+    suspend fun restoreToOriginal(
+        item: VaultItemEntity,
+        fallbackTreeUri: Uri?
+    ): VaultRestoreResult = withContext(Dispatchers.IO) {
+        val originalUri = item.uri?.takeIf { it.isNotBlank() }?.let {
+            runCatching { Uri.parse(it) }.getOrNull()
+        }
+        if (originalUri == null && fallbackTreeUri == null) {
+            return@withContext VaultRestoreResult(restored = false)
+        }
         val playbackCopy = crypto.createPlaybackCopy(context, File(item.blobPath))
+        var fallbackDocumentUri: Uri? = null
+        var fallbackCompleted = false
         try {
-            val output = try {
-                context.contentResolver.openOutputStream(originalUri, "wt")
-            } catch (_: SecurityException) {
-                null
-            } catch (_: IOException) {
-                null
-            } ?: return@withContext false
-            FileInputStream(playbackCopy).use { input ->
-                output.use { input.copyTo(it) }
+            val originalOutput = originalUri?.let(::openOriginalOutput)
+            if (originalOutput != null) {
+                FileInputStream(playbackCopy).use { input ->
+                    originalOutput.use { input.copyTo(it) }
+                }
+                return@withContext VaultRestoreResult(restored = true)
             }
-            true
+            if (fallbackTreeUri == null) {
+                return@withContext VaultRestoreResult(restored = false)
+            }
+            val fallback = createFallbackDocument(fallbackTreeUri, item, originalUri)
+                ?: return@withContext VaultRestoreResult(restored = false)
+            fallbackDocumentUri = fallback.uri
+            FileInputStream(playbackCopy).use { input ->
+                fallback.output.use { input.copyTo(it) }
+            }
+            fallbackCompleted = true
+            VaultRestoreResult(restored = true, usedFallback = true)
+        } catch (e: Exception) {
+            if (!fallbackCompleted) {
+                fallbackDocumentUri?.let(::deleteDocument)
+            }
+            throw e
         } finally {
             if (playbackCopy.exists() && !playbackCopy.delete()) {
                 throw IOException("Could not remove the temporary restored audio copy")
@@ -239,19 +273,101 @@ class VaultRepository(
 
     // ── helpers privados ─────────────────────────────────────────────────────
 
-    private fun getDisplayName(uri: Uri): String {
-        return try {
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0) cursor.getString(idx)?.takeIf { it.isNotBlank() } ?: "audio"
-                    else "audio"
-                } else "audio"
-            } ?: "audio"
-        } catch (e: Exception) {
-            "audio"
+    private fun openOriginalOutput(uri: Uri): java.io.OutputStream? = try {
+        context.contentResolver.openOutputStream(uri, "wt")
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun createFallbackDocument(
+        treeUri: Uri,
+        item: VaultItemEntity,
+        originalUri: Uri?
+    ): FallbackDocument? {
+        val mimeType = item.mimeType?.trim()?.takeIf { it.isNotEmpty() } ?: "audio/*"
+        val documentUri = try {
+            documentCreator(
+                context,
+                treeUri,
+                mimeType,
+                restoredDisplayName(item, originalUri)
+            )
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        val output = try {
+            context.contentResolver.openOutputStream(documentUri, "wt")
+        } catch (_: Exception) {
+            null
+        }
+        if (output == null) {
+            deleteDocument(documentUri)
+            return null
+        }
+        return FallbackDocument(documentUri, output)
+    }
+
+    private fun restoredDisplayName(item: VaultItemEntity, originalUri: Uri?): String {
+        val originalName = originalUri?.let(::queryDisplayName)
+        val rawName = originalName
+            ?: item.customTitle?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "restored-audio"
+        val safeName = rawName
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .trim()
+            .ifBlank { "restored-audio" }
+            .take(180)
+        if (originalName != null) return safeName
+        val extension = extensionForMime(item.mimeType)
+        return if (extension.isNotEmpty() && !safeName.endsWith(extension, ignoreCase = true)) {
+            safeName + extension
+        } else {
+            safeName
         }
     }
+
+    private fun extensionForMime(mimeType: String?): String = when (
+        mimeType?.substringBefore(';')?.trim()?.lowercase()
+    ) {
+        "audio/mpeg", "audio/mp3" -> ".mp3"
+        "audio/mp4", "audio/m4a", "audio/x-m4a" -> ".m4a"
+        "audio/ogg", "audio/vorbis" -> ".ogg"
+        "audio/flac", "audio/x-flac" -> ".flac"
+        "audio/wav", "audio/x-wav" -> ".wav"
+        "audio/webm" -> ".webm"
+        "audio/aac" -> ".aac"
+        else -> ""
+    }
+
+    private fun deleteDocument(uri: Uri?) {
+        if (uri == null) return
+        try {
+            context.contentResolver.delete(uri, null, null)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = try {
+        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx)?.takeIf { it.isNotBlank() } else null
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun getDisplayName(uri: Uri): String = queryDisplayName(uri) ?: "audio"
+
+    private data class FallbackDocument(
+        val uri: Uri,
+        val output: java.io.OutputStream
+    )
 
     private fun getSize(uri: Uri): Long {
         return try {

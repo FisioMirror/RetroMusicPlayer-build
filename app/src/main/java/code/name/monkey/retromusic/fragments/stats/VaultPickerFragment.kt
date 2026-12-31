@@ -512,11 +512,14 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             runCatching { Uri.parse(it) }.getOrNull()
         }
         if (uri == null || !isSafDocument(uri)) {
-            // Ítems restaurados desde un respaldo o sin URI SAF: explicar por qué no se puede.
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.vault_restore_no_original_title)
-                .setMessage(R.string.vault_restore_no_original)
-                .setPositiveButton(android.R.string.ok, null)
+                .setMessage(R.string.vault_restore_no_original_folder)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
+                    pendingRestoreItemId = item.id
+                    pickFolder.launch(null)
+                }
                 .show()
                 .colorButtons()
             return
@@ -540,58 +543,71 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
      * A8 — escribe una copia descifrada en el documento SAF original. Si Android revocó el
      * permiso persistido, pide volver a elegir la carpeta que lo contiene y reintenta.
      */
-    private fun startRestoreToOriginal(item: VaultItemEntity) {
+    private fun startRestoreToOriginal(item: VaultItemEntity, fallbackTreeUri: Uri? = null) {
         val ctx = context ?: return
         val uri = item.uri?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        if (uri == null) {
-            MaterialAlertDialogBuilder(ctx)
-                .setTitle(R.string.vault_restore_no_original_title)
-                .setMessage(R.string.vault_restore_no_original)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-                .colorButtons()
+        if (uri == null && fallbackTreeUri == null) {
+            requestRestoreFolder(item, R.string.vault_restore_no_original_folder)
             return
         }
-        val access = VaultSafAccess.persistedAccess(ctx, uri)
-        if (!access.read || !access.write) {
-            MaterialAlertDialogBuilder(ctx)
-                .setTitle(R.string.vault_saf_permission_dialog_title)
-                .setMessage(R.string.vault_saf_permission_needed)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
-                    pendingRestoreItemId = item.id
-                    pickFolder.launch(null)
-                }
-                .show()
-                .colorButtons()
-            return
+        if (uri != null) {
+            val access = VaultSafAccess.persistedAccess(ctx, uri)
+            if (!access.read || !access.write) {
+                requestRestoreFolder(item, R.string.vault_saf_permission_needed)
+                return
+            }
         }
         lifecycleScope.launch {
-            val ok = try {
-                withContext(Dispatchers.IO) { vaultRepository.restoreToOriginal(item) }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    vaultRepository.restoreToOriginal(item, fallbackTreeUri)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(
                     TAG,
-                    "Could not restore a vault copy to its original URI: ${e.javaClass.simpleName}",
+                    "Could not restore a vault copy: ${e.javaClass.simpleName}",
                     e
                 )
-                false
+                null
             }
             if (!isAdded) return@launch
-            if (ok) {
-                try {
-                    withContext(Dispatchers.IO) { vaultRepository.markOriginalRestored(item.id) }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    Log.e(TAG, "Could not clear originalDeleted: ${e.javaClass.simpleName}", e)
+            if (result?.restored == true) {
+                if (!result.usedFallback) {
+                    try {
+                        withContext(Dispatchers.IO) { vaultRepository.markOriginalRestored(item.id) }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        Log.e(TAG, "Could not clear originalDeleted: ${e.javaClass.simpleName}", e)
+                    }
                 }
-                showToast(getString(R.string.vault_restore_done))
+                showToast(
+                    getString(
+                        if (result.usedFallback) R.string.vault_restore_folder_done
+                        else R.string.vault_restore_done
+                    )
+                )
                 reloadVault()
+            } else if (fallbackTreeUri == null) {
+                requestRestoreFolder(item, R.string.vault_restore_original_unavailable)
             } else {
                 showToast(getString(R.string.vault_restore_failed))
             }
         }
+    }
+
+    private fun requestRestoreFolder(item: VaultItemEntity, message: Int) {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.vault_saf_permission_dialog_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
+                pendingRestoreItemId = item.id
+                pickFolder.launch(null)
+            }
+            .show()
+            .colorButtons()
     }
 
     /** Aviso visible cuando se perdió el permiso persistido del último árbol SAF elegido. */
@@ -755,7 +771,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 if (item == null) {
                     showToast(getString(R.string.vault_restore_failed))
                 } else {
-                    startRestoreToOriginal(item)
+                    startRestoreToOriginal(item, treeUri)
                 }
             }
         } else {

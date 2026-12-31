@@ -230,6 +230,43 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun restoreToOriginal_documentoEliminadoCreaCopiaEnCarpetaElegida() = runBlocking {
+        val bytes = "audio restaurado en carpeta".toByteArray()
+        val sourceUri = Uri.parse("content://test/audio/origen-eliminado")
+        shadowOf(context.contentResolver).registerInputStream(sourceUri, ByteArrayInputStream(bytes))
+        val item = repository.addToVault(sourceUri, deleteOriginal = false)!!
+        val deletedUri = Uri.parse("content://test/audio/documento-eliminado")
+        val itemWithDeletedUri = dao.findById(item.id)!!.copy(
+            uri = deletedUri.toString(),
+            mimeType = "audio/mpeg"
+        )
+        val treeUri = Uri.parse("content://test/tree/restore")
+        val restoredUri = Uri.parse("content://test/tree/restore/nuevo.mp3")
+        val output = ByteArrayOutputStream()
+        shadowOf(context.contentResolver).registerOutputStream(restoredUri, output)
+        var createdName: String? = null
+        val fallbackRepository = VaultRepository(
+            context,
+            dao,
+            cipher,
+            documentCreator = { _, tree, mime, name ->
+                assertEquals(treeUri, tree)
+                assertEquals("audio/mpeg", mime)
+                createdName = name
+                restoredUri
+            }
+        )
+
+        val result = fallbackRepository.restoreToOriginal(itemWithDeletedUri, treeUri)
+
+        assertTrue(result.restored)
+        assertTrue(result.usedFallback)
+        assertArrayEquals(bytes, output.toByteArray())
+        assertTrue(createdName.orEmpty().endsWith(".mp3"))
+        assertFalse("La copia descifrada temporal debe borrarse", cipher.lastPlaybackCopy?.exists() == true)
+    }
+
+    @Test
     fun markOriginalRestored_actualizaLaBanderaEnDao() = runBlocking {
         dao.insert(entity(sha = "s1", originalDeleted = true))
         repository.markOriginalRestored(1L)

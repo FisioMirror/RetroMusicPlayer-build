@@ -999,8 +999,11 @@
     <string name="vault_restore_confirm_message">Se escribirá una copia descifrada en la ubicación original. La copia cifrada del baúl se conserva.</string>
     <string name="vault_restore_no_original_title">Sin archivo original</string>
     <string name="vault_restore_no_original">Este ítem no tiene un archivo original asociado (por ejemplo, porque se restauró desde un respaldo cifrado).</string>
+    <string name="vault_restore_no_original_folder">Este ítem no tiene un archivo original disponible. Elegí una carpeta para crear una copia restaurada.</string>
+    <string name="vault_restore_original_unavailable">No se pudo escribir en el archivo original. Elegí una carpeta para crear una copia restaurada.</string>
+    <string name="vault_restore_folder_done">Copia restaurada en la carpeta elegida.</string>
     <string name="vault_restore_done">Archivo original restaurado.</string>
-    <string name="vault_restore_failed">No se pudo restaurar el archivo original.</string>
+    <string name="vault_restore_failed">No se pudo restaurar el archivo.</string>
     <string name="vault_saf_permission_lost">Android quitó el permiso de la última carpeta elegida. Tocá acá para volver a dárselo.</string>
     <string name="vault_saf_permission_dialog_title">Permiso de carpeta</string>
     <string name="vault_saf_permission_needed">Para escribir en el archivo original hace falta permiso de escritura sobre su carpeta. Volvé a elegir la carpeta que lo contiene.</string>
