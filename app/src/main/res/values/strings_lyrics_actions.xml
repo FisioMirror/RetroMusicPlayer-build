@@ -51,6 +51,10 @@
     <string name="lyrics_share_card_error">No se pudo crear la tarjeta de imagen.</string>
     <string name="lyrics_share_cover_description">Carátula de la canción</string>
     <string name="lyrics_share_empty">No hay una línea para compartir.</string>
+    <string name="lyrics_share_verse_selector">Verso o texto</string>
+    <string name="lyrics_share_style">Estilo</string>
+    <string name="lyrics_share_theme">Tema</string>
+    <string name="lyrics_share_color">Color del texto</string>
     <string name="lyrics_action_toggle_translation">Comparar traducción</string>
     <string name="lyrics_translation_empty">Todavía no hay una traducción para mostrar.</string>
     <string name="lyrics_translation_shown">Traducción mostrada sin modificar la letra original.</string>

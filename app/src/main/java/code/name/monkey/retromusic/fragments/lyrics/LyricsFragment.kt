@@ -654,10 +654,16 @@ class LyricsFragment : AbsMainActivityFragment(R.layout.fragment_lyrics),
             showLyricsMessage(R.string.lyrics_share_empty)
             return
         }
+        val candidates = if (lyricsType == LyricsType.SYNCED_LYRICS) {
+            LyricsFormats.parseAny(syncedLyrics).map { it.text }
+        } else {
+            text.lines()
+        }
         startActivity(
             Intent(requireContext(), LyricVerseShareActivity::class.java).apply {
                 putExtra(LyricVerseShareActivity.EXTRA_SONG, song)
                 putExtra(LyricVerseShareActivity.EXTRA_VERSE, text)
+                putExtra(LyricVerseShareActivity.EXTRA_VERSES, candidates.toTypedArray())
             }
         )
     }
