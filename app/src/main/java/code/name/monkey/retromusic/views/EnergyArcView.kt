@@ -1,5 +1,7 @@
 package code.name.monkey.retromusic.views
 
+import code.name.monkey.retromusic.extensions.DjPalette
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -45,6 +47,14 @@ class EnergyArcView @JvmOverloads constructor(
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
+    }
+    private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
     }
     private val arcRect = RectF()
     private var energy = 0f
@@ -101,9 +111,11 @@ class EnergyArcView @JvmOverloads constructor(
 
     private fun resolveColors() {
         if (colorsResolved) return
-        primary = context.themeColorAttr(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        accent = context.themeColorAttr(MaterialR.attr.colorSecondary, MaterialR.attr.colorPrimary)
-        track = context.themeColorAttr(MaterialR.attr.colorSurfaceVariant, MaterialR.attr.colorSurface)
+        // Lovable-UI-DJ: el arco sigue el acento de Retro Music (sin secundario M3, que en
+        // la paleta base es morado) y la pista es una mezcla sólida acento/superficie.
+        primary = DjPalette.accent(context)
+        accent = primary
+        track = DjPalette.tint(context, 0.14f)
         onSurface = context.themeColorAttr(MaterialR.attr.colorOnSurface, MaterialR.attr.colorOnSurface)
         colorsResolved = true
     }
@@ -130,8 +142,31 @@ class EnergyArcView @JvmOverloads constructor(
         arcPaint.color = primary
 
         canvas.drawArc(arcRect, startAngle, sweepAngle, false, trackPaint)
+
+        // Marcas de escala por dentro del arco (como un dial de mesa de mezclas).
+        val density = resources.displayMetrics.density
+        tickPaint.strokeWidth = 1.4f * density
+        tickPaint.color = onSurface
+        val inner = radius - stroke * 0.9f
+        val outer = inner - 3.5f * density
+        for (i in 0..TICKS) {
+            val angle = Math.toRadians((startAngle + sweepAngle * i / TICKS).toDouble())
+            val lit = i.toFloat() / TICKS <= displayed + 0.001f
+            tickPaint.alpha = if (lit) 150 else 45
+            canvas.drawLine(
+                cx + inner * cos(angle).toFloat(), cy + inner * sin(angle).toFloat(),
+                cx + outer * cos(angle).toFloat(), cy + outer * sin(angle).toFloat(),
+                tickPaint
+            )
+        }
+
         val sweep = sweepAngle * displayed.coerceIn(0f, 1f)
         if (sweep > 0.5f) {
+            // Halo: el mismo color, más ancho y translúcido (luz, no degradado).
+            haloPaint.strokeWidth = stroke * 1.9f
+            haloPaint.color = primary
+            haloPaint.alpha = 34
+            canvas.drawArc(arcRect, startAngle, sweep, false, haloPaint)
             canvas.drawArc(arcRect, startAngle, sweep, false, arcPaint)
         }
 
@@ -139,8 +174,12 @@ class EnergyArcView @JvmOverloads constructor(
         val rad = Math.toRadians(endDegrees.toDouble())
         val knobX = cx + radius * cos(rad).toFloat()
         val knobY = cy + radius * sin(rad).toFloat()
-        knobPaint.color = accent
-        canvas.drawCircle(knobX, knobY, stroke * 0.55f, knobPaint)
+        knobPaint.color = primary
+        knobPaint.alpha = 60
+        canvas.drawCircle(knobX, knobY, stroke * 0.95f, knobPaint)
+        knobPaint.alpha = 255
+        knobPaint.color = onSurface
+        canvas.drawCircle(knobX, knobY, stroke * 0.42f, knobPaint)
 
         val textSize = size * 0.24f
         textPaint.textSize = textSize
@@ -152,5 +191,9 @@ class EnergyArcView @JvmOverloads constructor(
         labelPaint.color = onSurface
         labelPaint.alpha = 190
         canvas.drawText(context.getString(R.string.dj_session_energy_label), cx, cy + textSize * 0.95f, labelPaint)
+    }
+
+    private companion object {
+        const val TICKS = 12
     }
 }

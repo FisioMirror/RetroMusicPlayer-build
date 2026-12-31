@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lovable-UI-DJ: Recomendaciones. Hero sólido con el anillo de mejor afinidad, acciones en
+     pastilla y tarjetas con anillo por canción (el porcentaje vive sólo en el anillo). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -15,10 +17,10 @@
         android:id="@+id/recHero"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
+        android:layout_marginStart="@dimen/dj_ui_screen_margin"
         android:layout_marginTop="4dp"
-        android:layout_marginEnd="16dp"
-        app:cardCornerRadius="24dp"
+        android:layout_marginEnd="@dimen/dj_ui_screen_margin"
+        app:cardCornerRadius="@dimen/dj_ui_hero_radius"
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
 
@@ -27,15 +29,15 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="14dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="14dp">
+            android:paddingStart="18dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="18dp">
 
             <code.name.monkey.retromusic.views.ScoreRingView
                 android:id="@+id/recTopScore"
-                android:layout_width="80dp"
-                android:layout_height="80dp"
+                android:layout_width="88dp"
+                android:layout_height="88dp"
                 android:contentDescription="@string/dj_rec_affinity_description" />
 
             <LinearLayout
@@ -46,20 +48,17 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:letterSpacing="0.08"
-                    android:text="@string/dj_rec_hero_overline"
-                    android:textAppearance="?attr/textAppearanceLabelSmall"
-                    android:textColor="?attr/colorOnPrimaryContainer" />
+                    android:id="@+id/recOverline"
+                    style="@style/DjUi.Overline"
+                    android:text="@string/dj_rec_hero_overline" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/dj_rec_title"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
 
                 <TextView
@@ -68,7 +67,16 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/dj_rec_hero_subtitle"
                     android:textAppearance="?attr/textAppearanceBodySmall"
-                    android:textColor="?attr/colorOnPrimaryContainer" />
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:id="@+id/recCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textAppearance="?attr/textAppearanceLabelMedium"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -76,16 +84,21 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp">
+        android:paddingStart="@dimen/dj_ui_screen_margin"
+        android:paddingEnd="@dimen/dj_ui_screen_margin">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPlayAll"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/dj_ui_pill_height"
+            android:layout_marginEnd="10dp"
             android:layout_weight="1"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:textStyle="bold"
+            app:cornerRadius="26dp"
             android:text="@string/dj_rec_play_all"
             android:visibility="gone"
             app:icon="@drawable/ic_play_arrow" />
@@ -94,7 +107,10 @@
             android:id="@+id/btnOnline"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/dj_ui_pill_height"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:cornerRadius="26dp"
             android:layout_weight="1"
             android:text="@string/dj_rec_online"
             app:icon="@drawable/ic_language" />
@@ -102,14 +118,17 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCancelRecommendations"
-        style="@style/Widget.Material3.Button.TonalButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="4dp"
-        android:layout_marginEnd="16dp"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="8dp"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
         android:text="@string/dj_assistant_cancel_task"
-        android:visibility="gone" />
+        android:visibility="gone"
+        app:cornerRadius="20dp"
+        app:icon="@drawable/ic_close" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -118,9 +137,10 @@
 
         <ProgressBar
             android:id="@+id/progress"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_gravity="center"
+            android:indeterminateTint="?attr/colorControlActivated"
             android:visibility="gone" />
 
         <androidx.recyclerview.widget.RecyclerView
@@ -128,8 +148,8 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="4dp"
-            android:paddingBottom="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="24dp"
             android:visibility="gone"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 

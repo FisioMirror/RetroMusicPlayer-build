@@ -19,22 +19,26 @@
             android:id="@+id/insightHero"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="@dimen/dj_ui_card_radius"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
+                android:gravity="top"
                 android:orientation="horizontal"
-                android:padding="14dp">
+                android:paddingStart="16dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="16dp">
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/insightCoverCard"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    app:cardCornerRadius="16dp"
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:layout_gravity="top"
+                    app:cardCornerRadius="@dimen/dj_ui_cover_radius"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -45,6 +49,16 @@
                         android:contentDescription="@string/why_playing_cover_description"
                         android:scaleType="centerCrop"
                         android:src="@drawable/default_album_art" />
+
+                    <!-- Baúl privado: nunca se muestra la portada real -->
+                    <ImageView
+                        android:id="@+id/insightCoverLock"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/dj_ui_insight_vault_cover"
+                        android:src="@drawable/dj_ic_lock"
+                        android:visibility="gone" />
                 </com.google.android.material.card.MaterialCardView>
 
                 <LinearLayout
@@ -55,12 +69,10 @@
                     android:orientation="vertical">
 
                     <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.08"
-                        android:text="@string/why_playing_hero_overline"
-                        android:textAppearance="?attr/textAppearanceLabelSmall"
-                        android:textColor="?attr/colorOnPrimaryContainer" />
+                        android:id="@+id/insightOverline"
+                        style="@style/DjUi.Overline"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/why_playing_hero_overline" />
 
                     <com.google.android.material.textview.MaterialTextView
                         android:id="@+id/headline"
@@ -68,7 +80,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textColor="?attr/colorOnSurface"
                         android:textStyle="bold"
                         tools:text="Es de tu artista n.º 1" />
 
@@ -78,8 +90,19 @@
                         android:layout_marginTop="2dp"
                         android:text="@string/why_playing_hero_subtitle"
                         android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnPrimaryContainer" />
+                        android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btnInsightClose"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="-6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/dj_ui_insight_close"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_close" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -87,8 +110,10 @@
             android:id="@+id/progress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:indeterminate="true" />
+            android:layout_marginTop="12dp"
+            android:indeterminate="true"
+            app:trackCornerRadius="2dp"
+            app:trackThickness="3dp" />
 
         <LinearLayout
             android:id="@+id/sections"
@@ -99,7 +124,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDismiss"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

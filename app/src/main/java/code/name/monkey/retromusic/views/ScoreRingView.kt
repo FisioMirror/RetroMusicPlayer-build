@@ -1,5 +1,7 @@
 package code.name.monkey.retromusic.views
 
+import code.name.monkey.retromusic.extensions.DjPalette
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -45,6 +47,16 @@ class ScoreRingView @JvmOverloads constructor(
     private var onSurface = Color.WHITE
     private var colorsResolved = false
 
+    /**
+     * Si es false el anillo no dibuja el porcentaje (filas de lista: el número vive sólo en
+     * el anillo grande del hero y en la descripción accesible, sin duplicarlo en texto).
+     */
+    var showLabel: Boolean = true
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     fun setScore(score: Float, animate: Boolean = true) {
         val target = score.coerceIn(0f, 1f)
         animator?.cancel()
@@ -86,8 +98,8 @@ class ScoreRingView @JvmOverloads constructor(
 
     private fun resolveColors() {
         if (colorsResolved) return
-        primary = context.themeColorAttr(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        track = context.themeColorAttr(MaterialR.attr.colorSurfaceVariant, MaterialR.attr.colorSurface)
+        primary = DjPalette.accent(context)
+        track = DjPalette.tint(context, 0.14f)
         onSurface = context.themeColorAttr(MaterialR.attr.colorOnSurface, MaterialR.attr.colorOnSurface)
         colorsResolved = true
     }
@@ -118,6 +130,14 @@ class ScoreRingView @JvmOverloads constructor(
             canvas.drawArc(arcRect, -90f, sweep, false, arcPaint)
         }
 
+        if (!showLabel) {
+            // Punto central en el acento: indica afinidad sin repetir la cifra.
+            textPaint.color = primary
+            textPaint.alpha = (90 + 165 * displayed).toInt().coerceIn(0, 255)
+            canvas.drawCircle(cx, cy, stroke * 0.55f, textPaint)
+            textPaint.alpha = 255
+            return
+        }
         val textSize = size * 0.30f
         textPaint.textSize = textSize
         textPaint.color = onSurface

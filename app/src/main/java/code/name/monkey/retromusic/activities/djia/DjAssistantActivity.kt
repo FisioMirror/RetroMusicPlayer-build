@@ -18,7 +18,14 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityDjAssistantBinding
-import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.applyDjHeroSurface
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.djBreathe
+import code.name.monkey.retromusic.extensions.djStopBreathe
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.popIn
@@ -135,11 +142,53 @@ class DjAssistantActivity : AppCompatActivity() {
         loadHistory()
     }
 
-    /** Rediseño UI/UX del asistente: hero con gradiente, ecualizador animado y press spring. */
+    /**
+     * Lovable-UI-DJ: asistente como conversación. Hero sólido teñido con el acento, avatar
+     * circular con ecualizador que sólo se mueve mientras el DJ trabaja, atajos en pastillas,
+     * enviar habilitado sólo con texto y botón cancelar visible durante tareas largas.
+     */
     private fun setupUiPolish() {
-        binding.assistantHero.applyHeroGradient(22)
+        val accent = DjPalette.accent(this)
+        binding.assistantHero.applyDjHeroSurface(0.12f)
+        binding.assistantOverline.setTextColor(accent)
+        binding.assistantAvatar.background = roundedBg(
+            DjPalette.tint(this, 0.24f),
+            dpToPx(24).toFloat()
+        )
+        binding.emptyBadge.background = roundedBg(
+            DjPalette.tint(this, 0.14f),
+            dpToPx(36).toFloat()
+        )
+        binding.emptyIcon.setColorFilter(accent)
+        listOf(
+            binding.btnStats,
+            binding.btnPlaylist,
+            binding.btnComment,
+            binding.btnSpeak,
+            binding.btnClearHistory
+        ).forEach { it.applyDjTonal(0.08f) }
+        binding.btnClearHistory.iconTint =
+            android.content.res.ColorStateList.valueOf(DjPalette.onSurfaceVariant(this))
+        binding.btnCancelTask.applyDjOutlined()
+
+        binding.assistantBars.setActive(false)
         binding.assistantBars.popIn(70L)
         binding.empty.fadeSlideIn(120L, 10f, 320L)
+        binding.tvAssistantStatus.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                setWorkingUi(s?.toString() == getString(R.string.dj_assistant_thinking))
+            }
+        })
+
+        updateSendEnabled()
+        binding.etCommand.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) = updateSendEnabled()
+        })
+
         listOf(
             binding.btnStats,
             binding.btnPlaylist,
@@ -150,6 +199,32 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnSend,
             binding.btnCancelTask
         ).forEach { it.installPressSpring() }
+        listOf(
+            binding.btnStats,
+            binding.btnPlaylist,
+            binding.btnComment,
+            binding.btnSpeak,
+            binding.btnClearHistory
+        ).forEachIndexed { index, view -> view.fadeSlideIn(160L + index * 40L, 10f, 280L) }
+    }
+
+    /** Estado "trabajando": barras vivas, avatar que respira y cancelar a la vista. */
+    private fun setWorkingUi(working: Boolean) {
+        binding.assistantBars.setActive(working)
+        if (working) {
+            binding.assistantAvatar.djBreathe(1.06f, 1600L)
+            if (binding.btnCancelTask.visibility == View.VISIBLE) {
+                binding.btnCancelTask.fadeSlideIn(0L, 8f, 220L)
+            }
+        } else {
+            binding.assistantAvatar.djStopBreathe()
+        }
+    }
+
+    private fun updateSendEnabled() {
+        val hasText = !binding.etCommand.text.isNullOrBlank()
+        binding.btnSend.isEnabled = hasText
+        binding.btnSend.animate().alpha(if (hasText) 1f else 0.45f).setDuration(160L).start()
     }
 
     private fun updateSpeakButton() {
@@ -158,6 +233,14 @@ class DjAssistantActivity : AppCompatActivity() {
         )
         binding.btnSpeak.text = label
         binding.btnSpeak.contentDescription = label
+        // Lovable-UI-DJ: la voz activa se marca con el acento (estado visible, no sólo texto).
+        val accent = DjPalette.accent(this)
+        binding.btnSpeak.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            DjPalette.tint(this, if (voiceResponsesEnabled) 0.30f else 0.08f)
+        )
+        binding.btnSpeak.iconTint = android.content.res.ColorStateList.valueOf(
+            if (voiceResponsesEnabled) accent else DjPalette.onSurfaceVariant(this)
+        )
     }
 
     private fun loadHistory() {

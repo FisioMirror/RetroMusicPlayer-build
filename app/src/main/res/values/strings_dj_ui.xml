@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lovable-UI-DJ: textos nuevos de la capa visual del DJ. Sin emojis. -->
+<resources>
+    <string name="dj_ui_curve_description">Curva de energía: %1$d canciones, energía media %2$d %%</string>
+    <string name="dj_ui_section_mood">Ánimo</string>
+    <string name="dj_ui_section_live">En vivo</string>
+    <string name="dj_ui_section_weights">Lo que el DJ aprendió de ti</string>
+    <string name="dj_ui_tools_subtitle">Análisis de audio, silencios, perfiles, filtros y salud de la biblioteca</string>
+    <string name="dj_ui_tools_toggle">Mostrar u ocultar herramientas</string>
+    <string name="dj_ui_assistant_row_subtitle">Pídele estadísticas, playlists o un comentario sobre lo que suena</string>
+    <string name="dj_ui_mix_count">%1$d canciones · %2$d min</string>
+    <string name="dj_ui_mix_empty">Elige un ánimo y el DJ arma la mezcla aquí.</string>
+    <string name="dj_ui_track_play_from_here">Reproducir la sesión desde %1$s</string>
+    <string name="dj_ui_track_position">%1$d</string>
+    <string name="dj_ui_block_meta">%1$d canciones · %2$d min</string>
+    <string name="dj_ui_voice_hint_short">Dile algo al DJ</string>
+    <string name="dj_ui_assistant_working">Trabajando</string>
+    <string name="dj_ui_assistant_listening">Te escucho</string>
+    <string name="dj_ui_assistant_quick_actions">Atajos</string>
+    <string name="dj_ui_rec_count">%1$d sugerencias</string>
+    <string name="dj_ui_rec_best_match">Mejor afinidad</string>
+    <string name="dj_ui_rec_loading">Buscando parecidas…</string>
+    <string name="dj_ui_insight_close">Cerrar</string>
+    <string name="dj_ui_insight_vault_cover">Portada oculta: la canción está en el baúl privado</string>
+    <string name="dj_ui_insight_signals">Señales</string>
+    <string name="dj_ui_state_expanded">Desplegado</string>
+    <string name="dj_ui_state_collapsed">Plegado</string>
+</resources>

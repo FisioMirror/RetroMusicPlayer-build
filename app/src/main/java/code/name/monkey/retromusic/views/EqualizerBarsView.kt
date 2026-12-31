@@ -1,5 +1,8 @@
 package code.name.monkey.retromusic.views
 
+import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.blendToward
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -46,6 +49,14 @@ class EqualizerBarsView @JvmOverloads constructor(
     )
 
     val isActive: Boolean get() = active
+
+    /** 0..1: cuánto se mueven las barras. Sigue a la energía de la sesión. */
+    private var intensity = 0.8f
+
+    fun setIntensity(value: Float) {
+        intensity = value.coerceIn(0.15f, 1f)
+        invalidate()
+    }
 
     fun setBarCount(count: Int) {
         val clamped = count.coerceIn(1, offsets.size)
@@ -100,8 +111,10 @@ class EqualizerBarsView @JvmOverloads constructor(
 
     private fun resolveColors() {
         if (colorsResolved) return
-        barColor = context.themeColorAttr(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        accentColor = context.themeColorAttr(MaterialR.attr.colorSecondary, MaterialR.attr.colorPrimary)
+        // Lovable-UI-DJ: barras en el acento de Retro Music; la alterna es el mismo tono
+        // un poco más suave, nunca el secundario M3 (morado en la paleta base).
+        barColor = DjPalette.accent(context)
+        accentColor = barColor.blendToward(DjPalette.surface(context), 0.35f)
         colorsResolved = true
     }
 
@@ -145,7 +158,7 @@ class EqualizerBarsView @JvmOverloads constructor(
         for (index in 0 until barCount) {
             val fraction = if (active && context.motionEnabled()) {
                 val wave = abs(sin(phase * speeds[index] + offsets[index]))
-                0.22f + 0.78f * wave
+                0.22f + 0.78f * wave * (0.45f + 0.55f * intensity)
             } else {
                 0.28f + 0.12f * ((index * 2) % 3)
             }

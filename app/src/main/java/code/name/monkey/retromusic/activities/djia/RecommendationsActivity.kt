@@ -24,7 +24,13 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.databinding.ActivityRecommendationsBinding
-import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.applyDjCardSurface
+import code.name.monkey.retromusic.extensions.applyDjHeroSurface
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.djCrossfadeText
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.popIn
@@ -135,9 +141,18 @@ class RecommendationsActivity : AppCompatActivity() {
         load()
     }
 
-    /** Rediseño UI/UX: hero con anillo de afinidad animado, gradiente del tema y press spring. */
+    /**
+     * Lovable-UI-DJ: hero sólido teñido con el acento (sin degradado), anillo de mejor
+     * afinidad, contador de sugerencias y botones en pastilla.
+     */
     private fun setupUiPolish() {
-        binding.recHero.applyHeroGradient(24)
+        val accent = DjPalette.accent(this)
+        binding.recHero.applyDjHeroSurface()
+        binding.recOverline.setTextColor(accent)
+        binding.recCount.setTextColor(accent)
+        binding.btnPlayAll.applyDjPrimary()
+        binding.btnOnline.applyDjOutlined()
+        binding.btnCancelRecommendations.applyDjOutlined()
         binding.recTopScore.popIn(80L)
         binding.recTopScore.setScore(0f, animate = false)
         binding.btnPlayAll.fadeSlideIn(120L, 12f)
@@ -147,6 +162,16 @@ class RecommendationsActivity : AppCompatActivity() {
             binding.btnOnline,
             binding.btnCancelRecommendations
         ).forEach { it.installPressSpring() }
+    }
+
+    /** Contador bajo el título del hero ("12 sugerencias"); se oculta sin resultados. */
+    private fun showCount(count: Int) {
+        if (count <= 0) {
+            binding.recCount.visibility = View.GONE
+            return
+        }
+        binding.recCount.visibility = View.VISIBLE
+        binding.recCount.djCrossfadeText(getString(R.string.dj_ui_rec_count, count))
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -175,6 +200,7 @@ class RecommendationsActivity : AppCompatActivity() {
         if (recommendationHandle?.isActive == true) return
         binding.recycler.adapter = adapter
         binding.progress.visibility = View.VISIBLE
+        binding.recCount.visibility = View.GONE
         binding.btnPlayAll.visibility = View.GONE
         binding.recycler.visibility = View.GONE
         binding.empty.visibility = View.GONE
@@ -327,12 +353,14 @@ class RecommendationsActivity : AppCompatActivity() {
                 getString(R.string.dj_rec_empty_seed)
             }
             binding.recTopScore.setScore(0f, animate = true)
+            showCount(0)
             adapter.submit(emptyList())
         } else {
             binding.empty.visibility = View.GONE
             binding.recycler.visibility = View.VISIBLE
             binding.btnPlayAll.visibility = View.VISIBLE
             binding.recTopScore.setScore(displayable.maxOf { it.first.score }, animate = true)
+            showCount(displayable.size)
             adapter.submit(displayable)
         }
     }
@@ -355,6 +383,7 @@ class RecommendationsActivity : AppCompatActivity() {
         }
         binding.recycler.adapter = onlineAdapter
         binding.progress.visibility = View.VISIBLE
+        binding.recCount.visibility = View.GONE
         binding.btnPlayAll.visibility = View.GONE
         binding.recycler.visibility = View.GONE
         binding.empty.visibility = View.GONE
@@ -388,6 +417,7 @@ class RecommendationsActivity : AppCompatActivity() {
                             binding.empty.visibility = View.GONE
                             binding.recycler.visibility = View.VISIBLE
                             binding.recTopScore.setScore(ranked.maxOf { it.score }, animate = true)
+                            showCount(ranked.size)
                             onlineAdapter.submit(ranked)
                         }
                     }
@@ -518,6 +548,7 @@ class RecommendationsActivity : AppCompatActivity() {
             holder.artist.text = candidate.artist
             holder.detail.text = "${recommendation.reason} · ${candidate.source}"
             holder.scoreRing.setScore(recommendation.score, animate = true)
+            styleRecommendationRow(holder.itemView, holder.detail, holder.btnPlay, holder.btnEdit)
             Glide.with(context)
                 .load(candidate.coverUrl)
                 .placeholder(R.drawable.default_album_art)
@@ -586,6 +617,8 @@ class RecommendationsActivity : AppCompatActivity() {
             holder.artist.text = song.artistName
             holder.detail.text = rec.reason
             holder.scoreRing.setScore(rec.score, animate = true)
+            styleRecommendationRow(holder.itemView, holder.detail, holder.btnPlay, holder.btnEdit)
+            holder.itemView.setOnClickListener { onPlay?.invoke(song) }
             Glide.with(context)
                 .load(RetroGlideExtension.getSongModel(song))
                 .songCoverOptions(song)
@@ -613,4 +646,21 @@ class RecommendationsActivity : AppCompatActivity() {
             val btnEdit: MaterialButton = view.findViewById(R.id.btnEdit)
         }
     }
+}
+
+/** Lovable-UI-DJ: estilo común de las tarjetas de recomendación (local y online). */
+private fun styleRecommendationRow(
+    card: View,
+    detail: TextView,
+    play: MaterialButton,
+    edit: MaterialButton
+) {
+    val context = card.context
+    val accent = DjPalette.accent(context)
+    (card as? com.google.android.material.card.MaterialCardView)?.applyDjCardSurface(0.04f)
+    detail.setTextColor(DjPalette.onSurfaceVariant(context))
+    detail.compoundDrawablesRelative.firstOrNull()?.mutate()?.setTint(accent)
+    play.applyDjTonal(0.16f)
+    edit.setTextColor(DjPalette.onSurfaceVariant(context))
+    edit.iconTint = android.content.res.ColorStateList.valueOf(DjPalette.onSurfaceVariant(context))
 }

@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lovable-UI-DJ: tarjeta de recomendación (portada, motivo con icono, anillo de afinidad). -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="16dp"
-    android:layout_marginTop="4dp"
-    android:layout_marginEnd="16dp"
-    android:layout_marginBottom="4dp"
-    app:cardCornerRadius="22dp"
+    android:layout_marginStart="@dimen/dj_ui_screen_margin"
+    android:layout_marginTop="5dp"
+    android:layout_marginEnd="@dimen/dj_ui_screen_margin"
+    android:layout_marginBottom="5dp"
+    app:cardCornerRadius="@dimen/dj_ui_card_radius"
     app:cardElevation="0dp"
     app:strokeColor="?attr/colorSurfaceVariant"
     app:strokeWidth="1dp">
@@ -25,9 +26,9 @@
             android:orientation="horizontal">
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="72dp"
-                android:layout_height="72dp"
-                app:cardCornerRadius="16dp"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                app:cardCornerRadius="@dimen/dj_ui_cover_radius"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
@@ -53,7 +54,8 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textAppearance="?attr/textAppearanceTitleSmall"
+                    android:textColor="?attr/colorOnSurface"
                     android:textStyle="bold" />
 
                 <TextView
@@ -69,31 +71,33 @@
                     android:id="@+id/detail"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="6dp"
+                    android:drawablePadding="6dp"
                     android:ellipsize="end"
+                    android:gravity="center_vertical"
                     android:maxLines="2"
                     android:textAppearance="?attr/textAppearanceLabelMedium"
-                    android:textColor="?attr/colorPrimary" />
+                    app:drawableStartCompat="@drawable/dj_ic_spark" />
             </LinearLayout>
 
             <code.name.monkey.retromusic.views.ScoreRingView
                 android:id="@+id/scoreRing"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:layout_marginStart="8dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="10dp"
                 android:contentDescription="@string/dj_rec_affinity_description" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="10dp"
             android:gravity="end"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEdit"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:insetTop="0dp"
@@ -112,6 +116,7 @@
                 android:insetBottom="0dp"
                 android:minHeight="40dp"
                 android:text="@string/dj_rec_play"
+                app:cornerRadius="20dp"
                 app:icon="@drawable/ic_play_arrow" />
         </LinearLayout>
     </LinearLayout>

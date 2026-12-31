@@ -41,7 +41,19 @@ import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.SongEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
-import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.applyDjCardSurface
+import code.name.monkey.retromusic.extensions.applyDjChips
+import code.name.monkey.retromusic.extensions.applyDjHeroSurface
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.djCrossfadeText
+import code.name.monkey.retromusic.extensions.djConfirmPulse
+import code.name.monkey.retromusic.extensions.djRotateChevron
+import code.name.monkey.retromusic.extensions.djSetExpanded
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
@@ -320,24 +332,69 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     /**
-     * Rediseño UI/UX del DJ: hero con gradiente del tema, arco de energía animado que sigue
-     * al ánimo elegido, entrada escalonada y feedback táctil tipo Apple Music / TIDAL.
+     * Lovable-UI-DJ: capa visual de la sesión. Sin degradados: superficies sólidas teñidas
+     * con el acento de Retro Music. Entrada escalonada corta, arco y curva de energía que
+     * siguen al ánimo elegido y herramientas técnicas plegadas para dar aire a la mezcla.
      */
     private fun setupUiPolish() {
-        binding.djHero.applyHeroGradient(24)
+        binding.djHero.applyDjHeroSurface()
+        listOf(binding.djAdjustCard, binding.djVoiceCard, binding.djToolsCard)
+            .forEach { it.applyDjCardSurface() }
+        binding.btnPlay.applyDjPrimary()
+        binding.btnSavePlaylist.applyDjOutlined()
+        listOf(
+            binding.btnMoreEnergy,
+            binding.btnLowerPace,
+            binding.btnChangeVibe,
+            binding.btnNextBlock,
+            binding.btnAnalyzeTags,
+            binding.btnAnalyzeSilence
+        ).forEach { it.applyDjTonal() }
+        listOf(
+            binding.btnProfiles,
+            binding.btnFilters,
+            binding.btnEnrichMetadata,
+            binding.btnLibraryHealth,
+            binding.btnSimilarCurrent,
+            binding.btnOpenTagEditor
+        ).forEach { it.applyDjOutlined() }
+        binding.chipModes.applyDjChips()
+
+        val accent = DjPalette.accent(this)
+        binding.djHeroOverline.setTextColor(accent)
+        binding.djToolsIcon.setColorFilter(accent)
+        binding.btnOpenAssistant.iconTint = android.content.res.ColorStateList.valueOf(accent)
+        binding.btnOpenAssistant.setTextColor(DjPalette.onSurface(this))
+        binding.btnAdjustLearnedWeights.iconTint = android.content.res.ColorStateList.valueOf(accent)
+        binding.btnAdjustLearnedWeights.setTextColor(accent)
+        binding.tvAnalysisStatus.background = roundedBg(
+            DjPalette.tint(this, 0.09f),
+            dpToPx(16).toFloat(),
+            dpToPx(1),
+            DjPalette.hairline(this)
+        )
+        binding.tvAnalysisStatus.compoundDrawablesRelative.firstOrNull()?.mutate()?.setTint(accent)
+
+        // Herramientas plegadas por defecto; se abren solas si una tarea necesita el editor.
+        binding.djToolsHeader.setOnClickListener { setToolsExpanded(!toolsExpanded) }
+        binding.btnOpenTagEditor.viewTreeObserver.addOnGlobalLayoutListener {
+            if (binding.btnOpenTagEditor.visibility == View.VISIBLE && !toolsExpanded) {
+                setToolsExpanded(true)
+            }
+        }
+
         binding.djEnergyArc.popIn(80L)
         binding.djHeroBars.popIn(140L)
         updateEnergyArc(0.85f, animate = true)
         listOf(
+            binding.djHero,
             binding.chipModes,
-            binding.btnPlay,
-            binding.btnSavePlaylist,
-            binding.btnOpenAssistant,
-            binding.djToolsCard,
             binding.djAdjustCard,
-            binding.djVoiceCard
+            binding.djVoiceCard,
+            binding.djToolsCard,
+            binding.listSongs
         ).forEachIndexed { index, view ->
-            view.fadeSlideIn(110L + index * 50L, 14f)
+            view.fadeSlideIn(60L + index * 45L, 12f, 320L)
         }
         listOf(
             binding.btnPlay,
@@ -360,10 +417,84 @@ class DjSessionActivity : AppCompatActivity() {
             binding.btnDjVoiceSend,
             binding.btnOpenTagEditor
         ).forEach { it.installPressSpring() }
+
+        adapter.onTrackClick = { index ->
+            val songs = adapter.itemsSnapshot()
+            if (index in songs.indices) {
+                binding.btnNextBlock.isEnabled = mixBlocks.size > 1
+                MusicPlayerRemote.openQueue(songs, index, true)
+                adapter.setNowPlaying(songs[index].id)
+                binding.djEnergyCurve.setHighlight(index)
+            }
+        }
+        adapter.energyOf = { song -> songEnergyForUi(song) }
+        adapter.blockMeta = { block ->
+            getString(
+                R.string.dj_ui_block_meta,
+                block.songs.size,
+                (block.songs.sumOf { it.duration } / 60_000L).toInt()
+            )
+        }
+    }
+
+    private var toolsExpanded = false
+
+    private fun setToolsExpanded(expanded: Boolean) {
+        if (toolsExpanded == expanded) return
+        toolsExpanded = expanded
+        binding.djToolsContent.djSetExpanded(expanded)
+        binding.djToolsChevron.djRotateChevron(expanded)
+        binding.djToolsHeader.stateDescriptionCompat(expanded)
+    }
+
+    private fun View.stateDescriptionCompat(expanded: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            stateDescription = getString(
+                if (expanded) R.string.dj_ui_state_expanded else R.string.dj_ui_state_collapsed
+            )
+        }
+    }
+
+    /** Energía 0..1 para la UI: la analizada si existe; si no, la objetivo de su fase. */
+    private fun songEnergyForUi(song: Song): Float {
+        audioFeatures[song.id]?.energy?.takeIf { it > 0f }?.let { return it.coerceIn(0f, 1f) }
+        val phase = mixBlocks.firstOrNull { block -> block.songs.any { it.id == song.id } }?.phase
+        val target = currentRules.targetEnergy
+        return when (phase) {
+            DjIaEngine.MixPhase.WARM_UP -> (target * 0.65f).coerceIn(0.2f, 0.65f)
+            DjIaEngine.MixPhase.WIND_DOWN -> (target * 0.55f).coerceIn(0.15f, 0.6f)
+            else -> target
+        }
+    }
+
+    /** Refresca curva, contador y estado vacío después de cada rebuild. */
+    private fun renderMixOverview(result: DjIaEngine.MixResult) {
+        val songs = result.blocks.flatMap { it.songs }
+        val starts = mutableListOf<Int>()
+        var acc = 0
+        result.blocks.forEach { block ->
+            if (acc > 0) starts += acc
+            acc += block.songs.size
+        }
+        binding.djEnergyCurve.setCurve(songs.map(::songEnergyForUi), starts, animate = true)
+        val currentIndex = songs.indexOfFirst { it.id == MusicPlayerRemote.currentSong.id }
+        binding.djEnergyCurve.setHighlight(currentIndex)
+        adapter.setNowPlaying(MusicPlayerRemote.currentSong.id)
+        binding.djMixCount.djCrossfadeText(
+            if (songs.isEmpty()) "" else getString(
+                R.string.dj_ui_mix_count,
+                songs.size,
+                (songs.sumOf { it.duration } / 60_000L).toInt()
+            )
+        )
+        binding.djMixEmpty.visibility = if (songs.isEmpty()) View.VISIBLE else View.GONE
+        if (songs.isNotEmpty()) binding.btnPlay.djConfirmPulse()
+        updateEnergyArc(currentRules.targetEnergy, animate = true)
     }
 
     private fun updateEnergyArc(target: Float, animate: Boolean) {
         binding.djEnergyArc.setEnergy(target, animate)
+        binding.djHeroBars.setIntensity(target)
     }
 
 
@@ -522,6 +653,12 @@ class DjSessionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateAssistantContext()
+        // Lovable-UI-DJ: al volver del reproductor, resalta lo que suena en lista y curva.
+        val playingId = MusicPlayerRemote.currentSong.id
+        adapter.setNowPlaying(playingId)
+        binding.djEnergyCurve.setHighlight(
+            adapter.itemsSnapshot().indexOfFirst { it.id == playingId }
+        )
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -740,6 +877,7 @@ class DjSessionActivity : AppCompatActivity() {
             binding.btnPlay.isEnabled = result.songs.isNotEmpty()
             binding.btnNextBlock.isEnabled = result.blocks.size > 1
             currentMixResult = result
+            renderMixOverview(result)
 
             // DJ-D3: Sesión de rescate cuando la mezcla normal está vacía o muy corta
             // y hay biblioteca. Nunca se reproduce automáticamente; es una oferta explícita.
@@ -2158,25 +2296,38 @@ class DjSessionActivity : AppCompatActivity() {
     }
 }
 
+/**
+ * Lovable-UI-DJ: lista de la mezcla. Cabeceras de bloque con fase, justificación y duración;
+ * filas planas con número, portada redondeada, barra de energía y "sonando ahora" en vivo.
+ * Tocar una fila reproduce la sesión desde esa canción.
+ */
 private class DjSessionAdapter :
     RecyclerView.Adapter<DjSessionAdapter.ViewHolder>() {
 
     private sealed interface Row {
-        data class Header(val title: String) : Row
-        data class Track(val song: Song) : Row
+        data class Header(val title: String, val block: DjIaEngine.MixBlock) : Row
+        data class Track(val song: Song, val number: Int, val queueIndex: Int) : Row
     }
 
     private val rows = mutableListOf<Row>()
     private val animatePositions = HashSet<Int>()
+    private var nowPlayingId: Long = -1L
+
+    var onTrackClick: ((Int) -> Unit)? = null
+    var energyOf: ((Song) -> Float)? = null
+    var blockMeta: ((DjIaEngine.MixBlock) -> String)? = null
 
     fun submit(
         blocks: List<DjIaEngine.MixBlock>,
         blockTitle: (DjIaEngine.MixBlock, Int) -> String
     ) {
         rows.clear()
+        var queueIndex = 0
         blocks.forEachIndexed { index, block ->
-            rows += Row.Header(blockTitle(block, index))
-            block.songs.forEach { rows += Row.Track(it) }
+            rows += Row.Header(blockTitle(block, index), block)
+            block.songs.forEachIndexed { n, song ->
+                rows += Row.Track(song, n + 1, queueIndex++)
+            }
         }
         animatePositions.clear()
         rows.indices.forEach { animatePositions.add(it) }
@@ -2184,6 +2335,17 @@ private class DjSessionAdapter :
     }
 
     fun itemsSnapshot(): List<Song> = rows.filterIsInstance<Row.Track>().map { it.song }
+
+    fun setNowPlaying(songId: Long) {
+        if (songId == nowPlayingId) return
+        val old = nowPlayingId
+        nowPlayingId = songId
+        rows.forEachIndexed { index, row ->
+            if (row is Row.Track && (row.song.id == old || row.song.id == songId)) {
+                notifyItemChanged(index, PAYLOAD_NOW_PLAYING)
+            }
+        }
+    }
 
     override fun getItemCount(): Int = rows.size
 
@@ -2202,29 +2364,89 @@ private class DjSessionAdapter :
         )
     }
 
+    override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
+        val row = rows[position]
+        if (payloads.contains(PAYLOAD_NOW_PLAYING) && row is Row.Track) {
+            bindNowPlaying(holder, row)
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val context = holder.itemView.context
+        val accent = DjPalette.accent(context)
         when (val row = rows[position]) {
             is Row.Header -> {
-                holder.title.text = row.title
+                // El texto llega como "título — justificación" (narrador) o con la fase fija.
+                val parts = row.title.split(" — ", limit = 2)
+                holder.title.text = parts[0]
+                holder.title.setTextColor(accent)
+                holder.subtitle?.let { sub ->
+                    val why = parts.getOrNull(1).orEmpty()
+                    sub.text = why
+                    sub.visibility = if (why.isBlank()) View.GONE else View.VISIBLE
+                }
+                holder.meta?.text = if (parts.size > 1) blockMeta?.invoke(row.block).orEmpty() else ""
             }
             is Row.Track -> {
                 holder.title.text = row.song.title
                 holder.detail?.text = "${row.song.artistName} · ${row.song.albumName}"
+                holder.index?.text = row.number.toString()
                 holder.cover?.let { cover ->
                     Glide.with(holder.itemView)
                         .load(RetroGlideExtension.getSongModel(row.song))
                         .songCoverOptions(row.song)
                         .into(cover)
                 }
+                holder.energy?.let { bar ->
+                    bar.setIndicatorColor(accent)
+                    bar.trackColor = DjPalette.tint(context, 0.16f)
+                    val value = ((energyOf?.invoke(row.song) ?: 0f) * 100).toInt().coerceIn(4, 100)
+                    bar.setProgressCompat(value, animatePositions.contains(position))
+                }
+                holder.itemView.contentDescription = context.getString(
+                    R.string.dj_ui_track_play_from_here,
+                    row.song.title
+                ) + ". " + row.song.artistName
+                holder.itemView.setOnClickListener { onTrackClick?.invoke(row.queueIndex) }
+                holder.itemView.installPressSpring(0.98f)
+                bindNowPlaying(holder, row)
             }
         }
         if (animatePositions.remove(position)) {
             holder.itemView.fadeSlideIn(
-                delayMs = position.coerceAtMost(8) * 35L,
-                fromDp = 12f,
-                duration = 300L
+                delayMs = position.coerceAtMost(10) * 30L,
+                fromDp = 10f,
+                duration = 280L
             )
         }
+    }
+
+    private fun bindNowPlaying(holder: ViewHolder, row: Row.Track) {
+        val context = holder.itemView.context
+        val playing = row.song.id == nowPlayingId
+        val accent = DjPalette.accent(context)
+        holder.title.setTextColor(if (playing) accent else DjPalette.onSurface(context))
+        holder.index?.setTextColor(if (playing) accent else DjPalette.onSurfaceVariant(context))
+        holder.play?.setColorFilter(if (playing) accent else DjPalette.onSurfaceVariant(context))
+        holder.play?.setImageResource(
+            if (playing) R.drawable.ic_equalizer else R.drawable.ic_play_arrow
+        )
+        holder.itemView.background = if (playing) {
+            context.roundedBg(DjPalette.tint(context, 0.10f), context.dpToPx(14).toFloat())
+        } else {
+            androidx.core.content.ContextCompat.getDrawable(
+                context,
+                context.selectableItemBackgroundRes()
+            )
+        }
+    }
+
+    private fun Context.selectableItemBackgroundRes(): Int {
+        val value = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+        return value.resourceId
     }
 
     class ViewHolder(view: View, isHeader: Boolean) : RecyclerView.ViewHolder(view) {
@@ -2237,10 +2459,21 @@ private class DjSessionAdapter :
             if (isHeader) null else view.findViewById(R.id.dj_track_detail)
         val cover: ImageView? =
             if (isHeader) null else view.findViewById(R.id.iv_dj_track_cover)
+        val index: TextView? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_index)
+        val energy: com.google.android.material.progressindicator.LinearProgressIndicator? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_energy)
+        val play: ImageView? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_play)
+        val subtitle: TextView? =
+            if (isHeader) view.findViewById(R.id.dj_header_subtitle) else null
+        val meta: TextView? =
+            if (isHeader) view.findViewById(R.id.dj_header_meta) else null
     }
 
     private companion object {
         const val TYPE_HEADER = 0
         const val TYPE_TRACK = 1
+        const val PAYLOAD_NOW_PLAYING = "now_playing"
     }
 }
