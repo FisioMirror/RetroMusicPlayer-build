@@ -5,6 +5,7 @@
  */
 package code.name.monkey.retromusic.activities.djia
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -50,6 +51,7 @@ import code.name.monkey.retromusic.repository.PendingTagQueueRepository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.service.djia.OnlineRecommendation
+import code.name.monkey.retromusic.service.djia.RecommendationDownloadContract
 import code.name.monkey.retromusic.service.djia.OnlineRecommendationPlanner
 import code.name.monkey.retromusic.service.djia.RecommendationEngine
 import code.name.monkey.retromusic.service.djia.RecommendationEngine.RecCandidate
@@ -129,6 +131,7 @@ class RecommendationsActivity : AppCompatActivity() {
         }
         adapter.onEdit = ::openTagEditor
         onlineAdapter.onPlay = ::playOnlinePreview
+        onlineAdapter.onDownload = ::openOnlineDownload
 
         binding.btnOnline.setOnClickListener { loadOnlineRecommendations() }
         binding.btnCancelRecommendations.setOnClickListener { recommendationHandle?.cancel() }
@@ -483,6 +486,21 @@ class RecommendationsActivity : AppCompatActivity() {
         )
     }
 
+    private fun openOnlineDownload(candidate: OnlineTrackCandidate) {
+        val query = RecommendationDownloadContract.query(candidate.title.orEmpty(), candidate.artist.orEmpty())
+        if (query.isBlank()) {
+            Toast.makeText(this, R.string.dj_rec_preview_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(
+                RecommendationDownloadContract.searchIntent(this, candidate.title.orEmpty(), candidate.artist.orEmpty())
+            )
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.dj_rec_download_unavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onDestroy() {
         recommendationHandle?.cancel()
         PreviewPlayer.stop()
@@ -520,6 +538,7 @@ class RecommendationsActivity : AppCompatActivity() {
         private val items = mutableListOf<OnlineRecommendation>()
         private val animatePositions = HashSet<Int>()
         var onPlay: ((OnlineTrackCandidate) -> Unit)? = null
+        var onDownload: ((OnlineTrackCandidate) -> Unit)? = null
 
         fun submit(newItems: List<OnlineRecommendation>) {
             items.clear()
@@ -556,8 +575,11 @@ class RecommendationsActivity : AppCompatActivity() {
                 .into(holder.cover)
             holder.btnPlay.setText(R.string.dj_rec_preview)
             holder.btnPlay.setOnClickListener { onPlay?.invoke(candidate) }
-            holder.btnEdit.visibility = View.GONE
+            holder.btnEdit.visibility = View.VISIBLE
+            holder.btnEdit.setText(R.string.dj_rec_download)
+            holder.btnEdit.setOnClickListener { onDownload?.invoke(candidate) }
             holder.btnPlay.installPressSpring()
+            holder.btnEdit.installPressSpring()
             if (animatePositions.remove(position)) {
                 holder.itemView.fadeSlideIn(
                     delayMs = position.coerceAtMost(8) * 40L,
