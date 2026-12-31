@@ -19,6 +19,8 @@
 
 **Iteración 30-dic-2026:** se agregó el análisis de salud de biblioteca como tarea central con progreso, cancelación y notificaciones, y se cablearon las tarjetas para compartir versos y la comparación inline de traducciones sin sobrescribir el LRC original. Se completaron además la transferencia manual del Plan B al POC, la restauración del contexto DJ al arrancar y la validación de integridad de YAMNet/GGUF. Los checkpoints posteriores corrigen el permiso de audio de escena, la navegación, compatibilidad con APIs legacy, la serialización `Parcelable` de `VaultSong` y las reglas de backup/formato detectadas por lint. La verificación por commit está centralizada en `docs/RECONCILIACION_DOCUMENTAL.md`; no se heredan conteos de tests/lint como estado del HEAD actual. El catálogo oficial de NVIDIA confirma los modelos actuales, pero la latencia con clave válida permanece como bloqueo externo.
 
+**Iteración 31-dic-2026:** se agregaron comandos DJ contextuales compartidos por sesión y asistente, acceso a búsqueda/descarga desde recomendaciones online, mejoras de fatiga/duplicados y personalización de tarjetas de versos. El mapeo de Drive, Jam/transferencia, strengths de streaming, EQ y visualizador quedó en `docs/research/14-mapeo-funciones-2026.md`; son investigaciones, no validaciones de funciones externas.
+
 ---
 
 ## A. Tag editor y metadatos
