@@ -159,16 +159,18 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             try {
                 val prepared = withContext(Dispatchers.IO) { assistant.prepareUris(uris) }
                 val duplicates = withContext(Dispatchers.IO) {
-                    val vault = mutableSetOf<String>()
+                    val hashes = prepared
+                        .filter { !it.validationFailed && it.sha256.isNotBlank() }
+                        .map { it.sha256 }
+                        .distinct()
+                    val vault = vaultRepository.findBySha256In(hashes)
+                        .mapTo(mutableSetOf()) { it.sha256 }
                     val library = mutableSetOf<String>()
                     prepared.forEach { draft ->
-                        if (!draft.validationFailed && draft.sha256.isNotBlank()) {
-                            if (vaultRepository.findBySha256(draft.sha256) != null) {
-                                vault += draft.sha256
-                            }
-                            if (libraryImportRepository.findDuplicate(draft) != null) {
-                                library += draft.sha256
-                            }
+                        if (!draft.validationFailed && draft.sha256.isNotBlank() &&
+                            libraryImportRepository.findDuplicate(draft) != null
+                        ) {
+                            library += draft.sha256
                         }
                     }
                     vault to library
@@ -302,8 +304,15 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                             }
                         } else {
                             val item = vaultRepository.addToVault(
-                                Uri.parse(draft.sourceUri),
-                                deleteOriginal = deleteOriginal
+                                uri = Uri.parse(draft.sourceUri),
+                                deleteOriginal = deleteOriginal,
+                                metadata = VaultImportMetadata(
+                                    sha256 = draft.sha256,
+                                    sizeBytes = draft.sizeBytes,
+                                    durationMs = draft.durationMs,
+                                    mimeType = draft.mimeType,
+                                    displayName = draft.rawTitle
+                                )
                             )
                             when {
                                 item == null -> failed++

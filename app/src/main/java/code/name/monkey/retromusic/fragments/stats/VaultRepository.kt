@@ -36,6 +36,14 @@ data class VaultRestoreResult(
     val usedFallback: Boolean = false
 )
 
+data class VaultImportMetadata(
+    val sha256: String,
+    val sizeBytes: Long,
+    val durationMs: Long,
+    val mimeType: String?,
+    val displayName: String?
+)
+
 /**
  * Repositorio de uso del baúl privado.
  *
@@ -72,6 +80,9 @@ class VaultRepository(
 
     suspend fun findBySha256(sha256: String): VaultItemEntity? = vaultItemDao.findBySha256(sha256)
 
+    suspend fun findBySha256In(hashes: List<String>): List<VaultItemEntity> =
+        if (hashes.isEmpty()) emptyList() else vaultItemDao.findBySha256In(hashes)
+
     suspend fun findById(id: Long): VaultItemEntity? = vaultItemDao.findById(id)
 
     suspend fun listByIds(ids: List<Long>): List<VaultItemEntity> =
@@ -89,10 +100,10 @@ class VaultRepository(
         album: String?
     ): VaultItemEntity? = withContext(Dispatchers.IO) {
         vaultItemDao.updateCustomMetadata(
-            id,
-            title.cleanMetadata(),
-            artist.cleanMetadata(),
-            album.cleanMetadata()
+        id,
+        title.cleanMetadata(),
+        artist.cleanMetadata(),
+        album.cleanMetadata()
         )
         vaultItemDao.findById(id)
     }
@@ -113,7 +124,7 @@ class VaultRepository(
         val item = vaultItemDao.findById(id) ?: return null
         val blob = File(item.blobPath)
         if (blob.exists() && !VaultStore.deleteVaultFile(context, item.blobPath)) {
-            throw IOException("Could not securely delete the vault audio file")
+        throw IOException("Could not securely delete the vault audio file")
         }
         vaultItemDao.deleteById(id)
         return item
@@ -147,18 +158,27 @@ class VaultRepository(
      * @return [VaultItemEntity] persistido, o null si no se pudo abrir la fuente o su tamaño no coincide.
      * @throws IOException si falla el cifrado, la verificación o la persistencia del archivo.
      */
-    suspend fun addToVault(uri: Uri, deleteOriginal: Boolean = false): VaultItemEntity? =
+    suspend fun addToVault(
+        uri: Uri,
+        deleteOriginal: Boolean = false,
+        metadata: VaultImportMetadata? = null
+    ): VaultItemEntity? =
         withContext(Dispatchers.IO) {
             crypto.migrateLegacyFiles(context)
             val sourceStream = context.contentResolver.openInputStream(uri) ?: return@withContext null
             val destFile = File(vaultDir, uniqueFileName())
             var persisted = false
             try {
-                val sourceName = getDisplayName(uri)
-                val sourceSize = getSize(uri)
-                val duration = getDuration(uri)
-                val mime = context.contentResolver.getType(uri) ?: "audio/*"
+                val sourceName = metadata?.displayName?.takeIf { it.isNotBlank() } ?: getDisplayName(uri)
+                val sourceSize = metadata?.sizeBytes ?: getSize(uri)
+                val duration = metadata?.durationMs ?: getDuration(uri)
+                val mime = metadata?.mimeType?.takeIf { it.isNotBlank() }
+                    ?: context.contentResolver.getType(uri)
+                    ?: "audio/*"
                 val copied = crypto.encrypt(sourceStream, destFile, context)
+                if (metadata?.sha256?.isNotBlank() == true && copied.sha256 != metadata.sha256) {
+                    throw IOException("Source content changed during vault import")
+                }
                 if (copied.bytes != sourceSize && sourceSize >= 0L) {
                     return@withContext null
                 }
@@ -177,7 +197,7 @@ class VaultRepository(
                 val existing = vaultItemDao.findBySha256(copied.sha256)
                 if (existing != null) {
                     discardStagedBlob(destFile)
-                    if (deleteOriginal && verifyAndDeleteOriginal(existing, uri)) {
+                    if (deleteOriginal && verifyAndDeleteOriginal(existing, uri, copied.sha256)) {
                         vaultItemDao.setOriginalDeleted(existing.id, true)
                         return@withContext existing.copy(originalDeleted = true)
                     }
@@ -399,16 +419,11 @@ class VaultRepository(
         return UUID.randomUUID().toString() + ".vault"
     }
 
-    private fun verifyAndDeleteOriginal(item: VaultItemEntity, uri: Uri): Boolean {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val verified = crypto.copyDecrypted(
-            context,
-            File(item.blobPath),
-            DISCARD_OUTPUT,
-            digest
-        )
-        return verified.sha256 == item.sha256 && deleteOriginalUri(uri)
-    }
+    private fun verifyAndDeleteOriginal(
+        item: VaultItemEntity,
+        uri: Uri,
+        sourceSha256: String
+    ): Boolean = sourceSha256 == item.sha256 && deleteOriginalUri(uri)
 
     private fun discardStagedBlob(file: File) {
         if (file.exists() && !VaultStore.deleteVaultFile(context, file.absolutePath)) {
