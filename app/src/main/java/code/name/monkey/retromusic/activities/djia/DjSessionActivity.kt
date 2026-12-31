@@ -744,7 +744,7 @@ class DjSessionActivity : AppCompatActivity() {
             it.copy(
                 surface = DjSurface.DJ_SESSION,
                 mood = currentRules.targetMood.name,
-                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd(),
+                audioUploadAuthorized = identifyKeys.canUploadAudioForIdentification(),
                 networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
             )
         }

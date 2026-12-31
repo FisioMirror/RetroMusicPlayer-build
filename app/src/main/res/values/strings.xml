@@ -698,13 +698,14 @@
     <string name="identify_title">Identificar canción</string>
     <string name="identify_working">Buscando coincidencias…</string>
     <string name="identify_configure_title">Proveedor de identificación</string>
-    <string name="identify_configure_note">AudD requiere tu token y autorización para enviar una copia del audio a su servicio. Según su política, el audio puede conservarse hasta 72 horas y la huella por más tiempo. Sin token y consentimiento no se sube audio; se usan metadatos locales y catálogos texteuales. Las credenciales se guardan solo en este dispositivo.</string>
+    <string name="identify_configure_note">AudD requiere tu token y autorización para enviar una copia del audio a su servicio. Según su política, el audio puede conservarse hasta 72 horas y la huella por más tiempo. El respaldo es opt-in y sólo usa el otro proveedor de audio con sus credenciales y consentimiento; la búsqueda textual queda como acción separada. Las credenciales se guardan solo en este dispositivo.</string>
     <string name="identify_audd_token">Token de AudD</string>
     <string name="identify_audd_consent">Autorizo enviar este audio a AudD para identificarlo. No se guardan cambios en las etiquetas automáticamente.</string>
     <string name="identify_legacy_acoustid">Usar AcoustID como proveedor legado (solo huellas, sin subir audio)</string>
+    <string name="identify_fallback_consent">Usar el otro proveedor de audio como respaldo (requiere sus credenciales y consentimiento)</string>
     <string name="identify_app_key">Clave legada de aplicación AcoustID</string>
     <string name="identify_user_key">Clave legada de usuario AcoustID</string>
-    <string name="identify_not_configured">Identificación remota no configurada; se usará Deezer/iTunes con los metadatos locales como alternativa.</string>
+    <string name="identify_not_configured">Identificación por audio no configurada. Configurá un proveedor o activá el respaldo; la búsqueda textual está en herramientas de metadatos.</string>
     <string name="identify_keys_saved">Configuración guardada en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
     <string name="identify_no_match">No se encontró coincidencia.</string>
     <string name="identify_result"> coincidence: %1$s — %2$s (%3$d%%) </string>

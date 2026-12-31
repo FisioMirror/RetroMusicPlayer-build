@@ -20,7 +20,7 @@ import code.name.monkey.retromusic.BuildConfig
 /**
  * C1 — Guarda el proveedor y las credenciales del usuario en SharedPreferences privadas.
  * AudD requiere token y consentimiento explícito antes de enviar audio; AcoustID queda
- * disponible únicamente como proveedor legado seleccionado manualmente.
+ * disponible como proveedor legado seleccionado manualmente o como fallback opt-in.
  *
  * Si el usuario nunca guardó un valor en la app, se usa el valor compilado desde los
  * secrets de CI ([BuildConfig]); en cuanto el usuario guarda algo (aunque sea vacío)
@@ -44,6 +44,10 @@ class IdentifyKeyProvider(context: Context) {
     var auddAudioConsent: Boolean
         get() = prefs.getBoolean(KEY_AUDD_AUDIO_CONSENT, false)
         set(value) = prefs.edit().putBoolean(KEY_AUDD_AUDIO_CONSENT, value).apply()
+
+    var fallbackEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FALLBACK_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_FALLBACK_ENABLED, value).apply()
 
     /** Credenciales legadas; solo se usan si el usuario elige expresamente AcoustID. */
     var appKey: String
@@ -70,6 +74,20 @@ class IdentifyKeyProvider(context: Context) {
     fun canIdentifyWithAcoustid(): Boolean =
         provider == IdentifyProvider.ACOUSTID && hasAppKey()
 
+    fun canUploadAuddAudio(): Boolean = hasAuddToken() && auddAudioConsent
+
+    fun canUseAuddAsFallback(): Boolean = fallbackEnabled && canUploadAuddAudio()
+
+    fun canUseAcoustidAsFallback(): Boolean = fallbackEnabled && hasAppKey()
+
+    fun canUploadAudioForIdentification(): Boolean =
+        canIdentifyWithAudd() || canUseAuddAsFallback()
+
+    fun hasIdentificationConfiguration(): Boolean = when (provider) {
+        IdentifyProvider.AUDD -> canIdentifyWithAudd() || canUseAcoustidAsFallback()
+        IdentifyProvider.ACOUSTID -> canIdentifyWithAcoustid() || canUseAuddAsFallback()
+    }
+
     fun clear() = prefs.edit().clear().apply()
 
     private companion object {
@@ -77,6 +95,7 @@ class IdentifyKeyProvider(context: Context) {
         const val KEY_PROVIDER = "identify_provider"
         const val KEY_AUDD_TOKEN = "audd_token"
         const val KEY_AUDD_AUDIO_CONSENT = "audd_audio_consent"
+        const val KEY_FALLBACK_ENABLED = "identify_fallback_enabled"
         const val KEY_APP = "acoustid_app_key"
         const val KEY_USER = "acoustid_user_key"
     }

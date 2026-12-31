@@ -632,6 +632,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
             text = getString(R.string.identify_legacy_acoustid)
             isChecked = identifyKeys.provider == IdentifyProvider.ACOUSTID
         }
+        val fallbackInput = CheckBox(this).apply {
+            text = getString(R.string.identify_fallback_consent)
+            isChecked = identifyKeys.fallbackEnabled
+        }
         val appInput = EditText(this).apply {
             hint = getString(R.string.identify_app_key)
             setText(identifyKeys.appKey)
@@ -650,6 +654,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         container.addView(tokenInput)
         container.addView(consentInput)
         container.addView(legacyInput)
+        container.addView(fallbackInput)
         container.addView(appInput)
         container.addView(userInput)
         MaterialAlertDialogBuilder(this)
@@ -665,6 +670,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                 }
                 identifyKeys.auddToken = tokenInput.text.toString()
                 identifyKeys.auddAudioConsent = consentInput.isChecked
+                identifyKeys.fallbackEnabled = fallbackInput.isChecked
                 identifyKeys.appKey = appInput.text.toString()
                 identifyKeys.userKey = userInput.text.toString()
                 showToast(R.string.identify_keys_saved, Toast.LENGTH_LONG)

@@ -28,6 +28,7 @@ import code.name.monkey.retromusic.service.identify.FingerprintService
 import code.name.monkey.retromusic.service.metadata.ReleaseGroupSelector
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.IdentifyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,18 @@ data class IdentifyCandidatesResult(
     val candidates: List<IdentifiedTrack> = emptyList(),
     val error: String? = null
 )
+
+internal suspend fun <T> withIdentificationFallback(
+    primary: suspend () -> T,
+    fallback: (suspend () -> T)?,
+    isSuccess: (T) -> Boolean,
+    onBothFailed: (T, T) -> T
+): T {
+    val primaryResult = primary()
+    if (isSuccess(primaryResult) || fallback == null) return primaryResult
+    val fallbackResult = fallback()
+    return if (isSuccess(fallbackResult)) fallbackResult else onBothFailed(primaryResult, fallbackResult)
+}
 
 data class IdentifiedTrack(
     val acoustId: String?,
@@ -146,14 +159,30 @@ class IdentifyRepository(
         return@withContext identifyPrimary(file)
     }
 
-    private suspend fun identifyPrimary(file: File): IdentifyResult = when {
-        keys.canIdentifyWithAudd() -> identifyAudd(file)
-        keys.canIdentifyWithAcoustid() -> identifyAcoustid(file)
-        else -> IdentifyResult(
-            ok = false,
-            error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+    private suspend fun identifyPrimary(file: File): IdentifyResult =
+        withIdentificationFallback(
+            primary = {
+                when {
+                    keys.canIdentifyWithAudd() -> identifyAudd(file)
+                    keys.canIdentifyWithAcoustid() -> identifyAcoustid(file)
+                    else -> IdentifyResult(
+                        ok = false,
+                        error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+                    )
+                }
+            },
+            fallback = when {
+                keys.provider == IdentifyProvider.AUDD && keys.canUseAcoustidAsFallback() ->
+                    ({ identifyAcoustid(file) })
+                keys.provider == IdentifyProvider.ACOUSTID && keys.canUseAuddAsFallback() ->
+                    ({ identifyAudd(file) })
+                else -> null
+            },
+            isSuccess = { it.ok },
+            onBothFailed = { primary, fallback ->
+                IdentifyResult(ok = false, error = mergeIdentificationErrors(primary.error, fallback.error))
+            }
         )
-    }
 
     private suspend fun identifyAudd(file: File): IdentifyResult = withContext(Dispatchers.IO) {
         if (file.length() > AuddService.MAX_FILE_BYTES) {
@@ -323,20 +352,40 @@ class IdentifyRepository(
         return@withContext identifyPrimaryCandidates(file)
     }
 
-    private suspend fun identifyPrimaryCandidates(file: File): IdentifyCandidatesResult = when {
-        keys.canIdentifyWithAudd() -> {
-            val identified = identifyAudd(file)
-            val track = identified.track
-            if (identified.ok && track != null) {
-                IdentifyCandidatesResult(candidates = listOf(track))
-            } else {
-                IdentifyCandidatesResult(error = identified.error)
+    private suspend fun identifyPrimaryCandidates(file: File): IdentifyCandidatesResult =
+        withIdentificationFallback(
+            primary = {
+                when {
+                    keys.canIdentifyWithAudd() -> identifyAuddCandidates(file)
+                    keys.canIdentifyWithAcoustid() -> identifyAcoustidCandidates(file)
+                    else -> IdentifyCandidatesResult(
+                        error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+                    )
+                }
+            },
+            fallback = when {
+                keys.provider == IdentifyProvider.AUDD && keys.canUseAcoustidAsFallback() ->
+                    ({ identifyAcoustidCandidates(file) })
+                keys.provider == IdentifyProvider.ACOUSTID && keys.canUseAuddAsFallback() ->
+                    ({ identifyAuddCandidates(file) })
+                else -> null
+            },
+            isSuccess = { it.candidates.isNotEmpty() },
+            onBothFailed = { primary, fallback ->
+                IdentifyCandidatesResult(
+                    error = mergeIdentificationErrors(primary.error, fallback.error)
+                )
             }
-        }
-        keys.canIdentifyWithAcoustid() -> identifyAcoustidCandidates(file)
-        else -> IdentifyCandidatesResult(
-            error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
         )
+
+    private suspend fun identifyAuddCandidates(file: File): IdentifyCandidatesResult {
+        val identified = identifyAudd(file)
+        val track = identified.track
+        return if (identified.ok && track != null) {
+            IdentifyCandidatesResult(candidates = listOf(track))
+        } else {
+            IdentifyCandidatesResult(error = identified.error)
+        }
     }
 
     private suspend fun identifyAcoustidCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
@@ -421,6 +470,13 @@ class IdentifyRepository(
         persistentCache?.saveCandidates(file, fingerprint, result)
         result
     }
+
+    private fun mergeIdentificationErrors(primary: String?, fallback: String?): String? =
+        listOfNotNull(primary, fallback)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" | ")
+            .ifBlank { null }
 
     /**
      * C1: mensaje de error de AcoustID. El código 21 (`user_key_required`) indica que falta

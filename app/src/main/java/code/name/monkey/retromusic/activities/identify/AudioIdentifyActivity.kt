@@ -127,7 +127,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
         DjAssistantContextStore.update {
             it.copy(
                 surface = DjSurface.IDENTIFY,
-                audioUploadAuthorized = identifyKeys.canIdentifyWithAudd(),
+                audioUploadAuthorized = identifyKeys.canUploadAudioForIdentification(),
                 networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
             )
         }
@@ -578,7 +578,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
     }
 
     private fun updateStatus() {
-        if (!identifyKeys.canIdentifyWithAudd() && !identifyKeys.canIdentifyWithAcoustid()) {
+        if (!identifyKeys.hasIdentificationConfiguration()) {
             binding.tvStatus.text = getString(R.string.identify_not_configured)
         }
     }
