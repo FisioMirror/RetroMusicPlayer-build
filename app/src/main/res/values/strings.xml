@@ -816,7 +816,15 @@
     <string name="home_tools_title">Herramientas musicales</string>
     <string name="home_tools_subtitle">Accede rápido a identificación, análisis y organización.</string>
     <string name="tag_tools_title">Herramientas de tags</string>
-    <string name="tag_tools_summary">Editá, automatizá y revisá metadatos sin salir de Para Ti.</string>
+    <string name="tag_tools_summary">Editá, automatizá y revisá metadatos desde una pantalla unificada.</string>
+    <string name="tag_tools_fingerprint_note">Identificá la huella y revisá las metadatas sugeridas antes de editar. Los duplicados solo se reportan; no se borran archivos.</string>
+    <string name="tag_tool_automatic">Edición automática</string>
+    <string name="tag_tool_semi_automatic">Edición semiautomática</string>
+    <string name="tag_tool_identify">Identificar por huella</string>
+    <string name="tag_tool_duplicates">Duplicados por huella</string>
+    <string name="tag_tool_missing">Escanear metadatos faltantes</string>
+    <string name="tag_tool_covers">Escanear portadas</string>
+    <string name="tag_tool_edit_issue">Abrir editor de etiquetas para %1$s</string>
     <string name="tag_tool_single">Editor de una canción</string>
     <string name="tag_tool_batch">Editor por lotes</string>
     <string name="tag_tool_automation">Automatización y deshacer</string>

@@ -94,6 +94,12 @@
         android:name="code.name.monkey.retromusic.fragments.settings.SettingsFragment" />
 
     <fragment
+        android:id="@+id/tag_tools_fragment"
+        android:name="code.name.monkey.retromusic.fragments.stats.TagToolsFragment"
+        android:label="@string/tag_tools_title"
+        tools:layout="@layout/fragment_tag_tools" />
+
+    <fragment
         android:id="@+id/action_album"
         android:name="code.name.monkey.retromusic.fragments.albums.AlbumsFragment"
         tools:layout="@layout/fragment_main_recycler" />

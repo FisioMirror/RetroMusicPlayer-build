@@ -146,6 +146,13 @@ class TagAutomationActivity : AbsThemeActivity() {
         setupAutoWriteControls()
         updateUndoButton()
         setupUiPolish()
+        if (savedInstanceState == null) {
+            val requestedMode = intent.getStringExtra(EXTRA_START_MODE)
+                ?.let { runCatching { TagAutomationMode.valueOf(it) }.getOrNull() }
+            if (requestedMode != null) {
+                binding.root.post { startScan(requestedMode) }
+            }
+        }
     }
 
     /**
@@ -1083,8 +1090,9 @@ class TagAutomationActivity : AbsThemeActivity() {
         }
     }
 
-    private companion object {
-        const val MAX_SCAN_SONGS = 100
+    companion object {
+        const val EXTRA_START_MODE = "start_automation_mode"
+        private const val MAX_SCAN_SONGS = 100
     }
 }
 

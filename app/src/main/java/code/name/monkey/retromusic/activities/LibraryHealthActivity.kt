@@ -11,7 +11,10 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
+import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.service.djia.HealthIssueActionPlanner
+import code.name.monkey.retromusic.service.djia.filterHealthIssues
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
 import code.name.monkey.retromusic.service.tasks.LibraryHealthTaskManager
 import com.google.android.material.color.MaterialColors
@@ -22,6 +25,7 @@ import org.koin.android.ext.android.inject
 class LibraryHealthActivity : AppCompatActivity() {
 
     private val taskManager by inject<LibraryHealthTaskManager>()
+    private val coverScan: Boolean get() = intent.getBooleanExtra(EXTRA_COVER_SCAN, false)
 
     private lateinit var progressBar: ProgressBar
     private lateinit var tvStatus: TextView
@@ -33,7 +37,9 @@ class LibraryHealthActivity : AppCompatActivity() {
         setContentView(R.layout.activity_library_health)
 
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = getString(R.string.library_health_title)
+        supportActionBar?.title = getString(
+            if (coverScan) R.string.tag_tool_covers else R.string.library_health_title
+        )
 
         progressBar = findViewById(R.id.progress_health)
         tvStatus = findViewById(R.id.tv_health_status)
@@ -79,21 +85,22 @@ class LibraryHealthActivity : AppCompatActivity() {
     private fun showReport(report: LibraryHealthAnalyzer.HealthReport) {
         progressBar.visibility = View.GONE
         tvStatus.text = getString(R.string.library_health_done)
+        val filteredIssues = filterHealthIssues(report.issues, coverScan)
         tvSummary.text = getString(
             R.string.library_health_summary,
             report.totalSongs,
-            report.criticalCount,
-            report.warningCount,
-            report.infoCount
+            filteredIssues.count { it.severity == LibraryHealthAnalyzer.Severity.CRITICAL },
+            filteredIssues.count { it.severity == LibraryHealthAnalyzer.Severity.WARNING },
+            filteredIssues.count { it.severity == LibraryHealthAnalyzer.Severity.INFO }
         ) + "\n" + getString(
             R.string.library_health_score,
             report.healthScore,
             report.flags.songsWithIssues
         )
         containerIssues.removeAllViews()
-        val visibleIssues = report.issues.take(MAX_VISIBLE_ISSUES)
+        val visibleIssues = filteredIssues.take(MAX_VISIBLE_ISSUES)
         showIssues(visibleIssues)
-        if (visibleIssues.size < report.issues.size) {
+        if (visibleIssues.size < filteredIssues.size) {
             containerIssues.addView(
                 TextView(this@LibraryHealthActivity).apply {
                     text = getString(R.string.library_health_limited, MAX_VISIBLE_ISSUES)
@@ -189,6 +196,16 @@ class LibraryHealthActivity : AppCompatActivity() {
                 )
             }
 
+            if (coverScan) {
+                card.contentDescription = getString(R.string.tag_tool_edit_issue, issue.title)
+                card.setOnClickListener {
+                    startActivity(
+                        Intent(this@LibraryHealthActivity, SongTagEditorActivity::class.java).apply {
+                            putExtra(AbsTagEditorActivity.EXTRA_ID, issue.songId)
+                        }
+                    )
+                }
+            }
             containerIssues.addView(card)
         }
     }
@@ -196,9 +213,10 @@ class LibraryHealthActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        const val EXTRA_COVER_SCAN = "cover_scan"
         private const val MAX_VISIBLE_ISSUES = 200
 
-        fun intent(context: Context): Intent =
-            Intent(context, LibraryHealthActivity::class.java)
+        fun intent(context: Context, coverScan: Boolean = false): Intent =
+            Intent(context, LibraryHealthActivity::class.java).putExtra(EXTRA_COVER_SCAN, coverScan)
     }
 }

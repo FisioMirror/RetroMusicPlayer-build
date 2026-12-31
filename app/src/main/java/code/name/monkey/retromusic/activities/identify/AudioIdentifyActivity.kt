@@ -120,6 +120,9 @@ class AudioIdentifyActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         updateStatus()
         updatePendingButton()
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SCAN_MISSING, false)) {
+            binding.btnScanMissing.post { startMissingMetadataScan() }
+        }
     }
 
     override fun onResume() {
@@ -597,6 +600,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_SCAN_MISSING = "scan_missing_metadata"
         private const val MAX_SCAN_SONGS = 100
     }
 }

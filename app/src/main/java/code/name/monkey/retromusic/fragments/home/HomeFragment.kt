@@ -42,7 +42,6 @@ import code.name.monkey.retromusic.extensions.elevatedAccentColor
 import code.name.monkey.retromusic.extensions.setUpMediaRouteButton
 import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
-import code.name.monkey.retromusic.fragments.stats.TagToolsDialogFragment
 import code.name.monkey.retromusic.fragments.stats.VaultUnlockDialogFragment
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.profileBannerOptions
@@ -159,7 +158,7 @@ class HomeFragment :
             VaultUnlockDialogFragment.show(this)
         }
         binding.quickTagTools.setOnClickListener {
-            TagToolsDialogFragment.show(this)
+            findNavController().navigate(R.id.tag_tools_fragment)
         }
 
         binding.topPlayed.setOnClickListener {
