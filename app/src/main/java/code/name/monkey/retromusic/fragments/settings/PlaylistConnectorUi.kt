@@ -52,25 +52,31 @@ object PlaylistConnectorUi {
     fun sendPlaylist(fragment: Fragment, playlistName: String, songs: List<Song>) {
         val context = fragment.requireContext()
         if (songs.isEmpty()) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.connector_sync_menu)
-                .setMessage(R.string.connector_sync_empty)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            TransferDialogs.showMessage(
+                context = context,
+                title = context.getString(R.string.connector_sync_menu),
+                message = context.getString(R.string.connector_sync_empty),
+                iconRes = R.drawable.ic_playlist_play
+            )
             return
         }
         val kinds = ConnectorAuthServices.connectableKinds
-        val labels = kinds.map { kind ->
+        val options = kinds.map { kind ->
             val auth = ConnectorAuthServices.forKind(context, kind)
-            "${kind.displayName} — ${auth?.statusLabel().orEmpty()}"
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.connector_choose_title)
-            .setItems(labels) { _, which ->
-                chooseConnector(fragment, playlistName, songs, kinds[which])
-            }
-            .setNegativeButton(R.string.spotify_oauth_cancel, null)
-            .show()
+            TransferDialogs.Option(
+                title = kind.displayName,
+                subtitle = auth?.statusLabel().orEmpty(),
+                iconRes = TransferDialogs.connectorIcon(kind)
+            )
+        }
+        TransferDialogs.showOptions(
+            context = context,
+            title = context.getString(R.string.connector_choose_title),
+            iconRes = R.drawable.ic_playlist_play,
+            options = options
+        ) { which ->
+            chooseConnector(fragment, playlistName, songs, kinds[which])
+        }
     }
 
     private fun chooseConnector(
@@ -82,49 +88,57 @@ object PlaylistConnectorUi {
         val context = fragment.requireContext()
         val auth = ConnectorAuthServices.forKind(context, kind) ?: return
         if (!auth.isConfigured) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(context.getString(R.string.connector_not_configured_title, kind.displayName))
-                .setMessage(
-                    context.getString(
-                        R.string.connector_not_configured_message,
-                        kind.displayName,
-                        ConnectorAuthServices.configHint(kind)
-                    )
-                )
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            TransferDialogs.showMessage(
+                context = context,
+                title = context.getString(R.string.connector_not_configured_title, kind.displayName),
+                message = context.getString(
+                    R.string.connector_not_configured_message,
+                    kind.displayName,
+                    ConnectorAuthServices.configHint(kind)
+                ),
+                iconRes = R.drawable.ic_info_outline
+            )
             return
         }
         if (!auth.isConnected) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(kind.displayName)
-                .setMessage(context.getString(R.string.connector_connect_message, kind.displayName))
-                .setNegativeButton(R.string.spotify_oauth_cancel, null)
-                .setPositiveButton(R.string.connector_connect) { _, _ ->
-                    ConnectorAuthUi.startAuthorization(fragment, kind)
-                }
-                .show()
+            TransferDialogs.showMessage(
+                context = context,
+                title = kind.displayName,
+                message = context.getString(R.string.connector_connect_message, kind.displayName),
+                iconRes = TransferDialogs.connectorIcon(kind),
+                positiveLabel = R.string.connector_connect,
+                negativeLabel = R.string.spotify_oauth_cancel,
+                onPositive = { ConnectorAuthUi.startAuthorization(fragment, kind) }
+            )
             return
         }
         val actions = Action.entries.toTypedArray()
-        val labels = actions.map { action ->
-            context.getString(
-                when (action) {
-                    Action.DRY_CREATE -> R.string.connector_sync_action_dry_create
-                    Action.CREATE -> R.string.connector_sync_action_create
-                    Action.DRY_UPDATE -> R.string.connector_sync_action_dry_update
-                    Action.UPDATE -> R.string.connector_sync_action_update
+        val options = actions.map { action ->
+            TransferDialogs.Option(
+                title = context.getString(
+                    when (action) {
+                        Action.DRY_CREATE -> R.string.connector_sync_action_dry_create
+                        Action.CREATE -> R.string.connector_sync_action_create
+                        Action.DRY_UPDATE -> R.string.connector_sync_action_dry_update
+                        Action.UPDATE -> R.string.connector_sync_action_update
+                    }
+                ),
+                iconRes = when (action) {
+                    Action.DRY_CREATE, Action.DRY_UPDATE -> R.drawable.ic_search
+                    Action.CREATE -> R.drawable.ic_playlist_add
+                    Action.UPDATE -> R.drawable.ic_refresh
                 }
             )
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(context)
-            .setTitle(context.getString(R.string.connector_sync_choose_title, playlistName, kind.displayName))
-            .setMessage(context.getString(R.string.connector_sync_choose_message, songs.size))
-            .setItems(labels) { _, which ->
-                runSync(fragment, playlistName, songs, kind, actions[which])
-            }
-            .setNegativeButton(R.string.spotify_oauth_cancel, null)
-            .show()
+        }
+        TransferDialogs.showOptions(
+            context = context,
+            title = context.getString(R.string.connector_sync_choose_title, playlistName, kind.displayName),
+            message = context.getString(R.string.connector_sync_choose_message, songs.size),
+            iconRes = TransferDialogs.connectorIcon(kind),
+            options = options
+        ) { which ->
+            runSync(fragment, playlistName, songs, kind, actions[which])
+        }
     }
 
     private fun runSync(
@@ -136,15 +150,12 @@ object PlaylistConnectorUi {
     ) {
         val context = fragment.requireContext()
         val cancelled = AtomicBoolean(false)
-        val progress = MaterialAlertDialogBuilder(context)
-            .setTitle(context.getString(R.string.connector_sync_progress_title, kind.displayName))
-            .setMessage(R.string.connector_sync_progress_message)
-            .setCancelable(false)
-            .setNegativeButton(R.string.spotify_oauth_cancel) { dialog, _ ->
-                cancelled.set(true)
-                dialog.dismiss()
-            }
-            .show()
+        val progress = TransferDialogs.showProgress(
+            context = context,
+            title = context.getString(R.string.connector_sync_progress_title, kind.displayName),
+            message = context.getString(R.string.connector_sync_progress_message),
+            onCancel = { cancelled.set(true) }
+        )
 
         val localTracks = songs.map { song ->
             ConnectorLocalTrack(title = song.title, artist = song.artistName, album = song.albumName)
@@ -223,7 +234,8 @@ object PlaylistConnectorUi {
                     showResult(
                         fragment,
                         context.getString(R.string.connector_sync_done_title),
-                        body
+                        body,
+                        success = true
                     )
                 },
                 onFailure = { error ->
@@ -243,20 +255,22 @@ object PlaylistConnectorUi {
                     showResult(
                         fragment,
                         context.getString(R.string.connector_sync_done_title),
-                        message
+                        message,
+                        success = false
                     )
                 }
             )
         }
     }
 
-    private fun showResult(fragment: Fragment, title: String, message: String) {
+    private fun showResult(fragment: Fragment, title: String, message: String, success: Boolean) {
         if (!fragment.isAdded) return
-        MaterialAlertDialogBuilder(fragment.requireContext())
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(R.string.spotify_sync_close, null)
-            .show()
+        TransferDialogs.showResult(
+            context = fragment.requireContext(),
+            title = title,
+            message = message,
+            success = success
+        )
     }
 }
 
@@ -265,42 +279,51 @@ object ConnectorAuthUi {
     fun show(fragment: Fragment) {
         val context = fragment.requireContext()
         val kinds = ConnectorAuthServices.connectableKinds
-        val labels = kinds.map { kind ->
+        val options = kinds.map { kind ->
             val auth = ConnectorAuthServices.forKind(context, kind)
-            "${kind.displayName} — ${auth?.statusLabel().orEmpty()}"
-        }.toTypedArray()
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.connector_pref_title)
-            .setItems(labels) { _, which ->
-                handleConnectorClick(fragment, kinds[which])
-            }
-            .setNegativeButton(R.string.spotify_sync_close, null)
-            .show()
+            TransferDialogs.Option(
+                title = kind.displayName,
+                subtitle = auth?.statusLabel().orEmpty(),
+                iconRes = TransferDialogs.connectorIcon(kind)
+            )
+        }
+        TransferDialogs.showOptions(
+            context = context,
+            title = context.getString(R.string.connector_pref_title),
+            message = context.getString(R.string.connector_pref_summary),
+            iconRes = R.drawable.ic_playlist_play,
+            options = options,
+            negativeLabel = R.string.spotify_sync_close
+        ) { which ->
+            handleConnectorClick(fragment, kinds[which])
+        }
     }
 
     private fun handleConnectorClick(fragment: Fragment, kind: ConnectorKind) {
         val context = fragment.requireContext()
         val auth = ConnectorAuthServices.forKind(context, kind) ?: return
         if (!auth.isConfigured) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(context.getString(R.string.connector_not_configured_title, kind.displayName))
-                .setMessage(
-                    context.getString(
-                        R.string.connector_not_configured_message,
-                        kind.displayName,
-                        ConnectorAuthServices.configHint(kind)
-                    )
-                )
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            TransferDialogs.showMessage(
+                context = context,
+                title = context.getString(R.string.connector_not_configured_title, kind.displayName),
+                message = context.getString(
+                    R.string.connector_not_configured_message,
+                    kind.displayName,
+                    ConnectorAuthServices.configHint(kind)
+                ),
+                iconRes = R.drawable.ic_info_outline
+            )
             return
         }
         if (auth.isConnected) {
-            MaterialAlertDialogBuilder(context)
-                .setTitle(context.getString(R.string.connector_disconnect_title, kind.displayName))
-                .setMessage(context.getString(R.string.connector_disconnect_message, kind.displayName))
-                .setNegativeButton(R.string.spotify_oauth_cancel, null)
-                .setPositiveButton(R.string.connector_disconnect) { _, _ ->
+            TransferDialogs.showMessage(
+                context = context,
+                title = context.getString(R.string.connector_disconnect_title, kind.displayName),
+                message = context.getString(R.string.connector_disconnect_message, kind.displayName),
+                iconRes = TransferDialogs.connectorIcon(kind),
+                positiveLabel = R.string.connector_disconnect,
+                negativeLabel = R.string.spotify_oauth_cancel,
+                onPositive = {
                     runCatching { auth.logout() }
                     fragment.view?.let {
                         android.widget.Toast.makeText(
@@ -311,7 +334,7 @@ object ConnectorAuthUi {
                     }
                     refreshSettingsSummary(fragment)
                 }
-                .show()
+            )
             return
         }
         startAuthorization(fragment, kind)

@@ -5,7 +5,6 @@
  */
 package code.name.monkey.retromusic.activities.djia
 
-import android.graphics.Typeface
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -42,7 +41,11 @@ import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.SongEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
+import code.name.monkey.retromusic.extensions.applyHeroGradient
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
@@ -254,11 +257,26 @@ class DjSessionActivity : AppCompatActivity() {
         binding.chipModes.setOnCheckedStateChangeListener { _, checkedIds ->
             if (checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             when (checkedIds.first()) {
-                R.id.chipEnergy -> setRules(DjIaEngine.Mood.ENERGETIC, 0.85f)
-                R.id.chipCalm -> setRules(DjIaEngine.Mood.CALM, 0.25f)
-                R.id.chipHappy -> setRules(DjIaEngine.Mood.HAPPY, 0.65f)
-                R.id.chipRomantic -> setRules(DjIaEngine.Mood.ROMANTIC, 0.65f)
-                R.id.chipAggressive -> setRules(DjIaEngine.Mood.AGGRESSIVE, 0.9f)
+                R.id.chipEnergy -> {
+                    setRules(DjIaEngine.Mood.ENERGETIC, 0.85f)
+                    updateEnergyArc(0.85f, animate = true)
+                }
+                R.id.chipCalm -> {
+                    setRules(DjIaEngine.Mood.CALM, 0.25f)
+                    updateEnergyArc(0.25f, animate = true)
+                }
+                R.id.chipHappy -> {
+                    setRules(DjIaEngine.Mood.HAPPY, 0.65f)
+                    updateEnergyArc(0.65f, animate = true)
+                }
+                R.id.chipRomantic -> {
+                    setRules(DjIaEngine.Mood.ROMANTIC, 0.65f)
+                    updateEnergyArc(0.65f, animate = true)
+                }
+                R.id.chipAggressive -> {
+                    setRules(DjIaEngine.Mood.AGGRESSIVE, 0.9f)
+                    updateEnergyArc(0.9f, animate = true)
+                }
             }
         }
         binding.btnMoreEnergy.setOnClickListener {
@@ -296,8 +314,56 @@ class DjSessionActivity : AppCompatActivity() {
         binding.btnAdjustLearnedWeights.setOnClickListener { showLearnedWeightEditor() }
         binding.btnResetLearnedWeights.setOnClickListener { confirmResetLearnedWeights() }
         learnedWeights = loadLearnedWeights()
+        setupUiPolish()
         rebuild()
         refreshAudioFeaturesIfNeeded()
+    }
+
+    /**
+     * Rediseño UI/UX del DJ: hero con gradiente del tema, arco de energía animado que sigue
+     * al ánimo elegido, entrada escalonada y feedback táctil tipo Apple Music / TIDAL.
+     */
+    private fun setupUiPolish() {
+        binding.djHero.applyHeroGradient(24)
+        binding.djEnergyArc.popIn(80L)
+        binding.djHeroBars.popIn(140L)
+        updateEnergyArc(0.85f, animate = true)
+        listOf(
+            binding.chipModes,
+            binding.btnPlay,
+            binding.btnSavePlaylist,
+            binding.btnOpenAssistant,
+            binding.djToolsCard,
+            binding.djAdjustCard,
+            binding.djVoiceCard
+        ).forEachIndexed { index, view ->
+            view.fadeSlideIn(110L + index * 50L, 14f)
+        }
+        listOf(
+            binding.btnPlay,
+            binding.btnSavePlaylist,
+            binding.btnOpenAssistant,
+            binding.btnAnalyzeTags,
+            binding.btnAnalyzeSilence,
+            binding.btnProfiles,
+            binding.btnFilters,
+            binding.btnEnrichMetadata,
+            binding.btnLibraryHealth,
+            binding.btnSimilarCurrent,
+            binding.btnMoreEnergy,
+            binding.btnLowerPace,
+            binding.btnChangeVibe,
+            binding.btnNextBlock,
+            binding.btnAdjustLearnedWeights,
+            binding.btnResetLearnedWeights,
+            binding.btnDjMic,
+            binding.btnDjVoiceSend,
+            binding.btnOpenTagEditor
+        ).forEach { it.installPressSpring() }
+    }
+
+    private fun updateEnergyArc(target: Float, animate: Boolean) {
+        binding.djEnergyArc.setEnergy(target, animate)
     }
 
 
@@ -2101,6 +2167,7 @@ private class DjSessionAdapter :
     }
 
     private val rows = mutableListOf<Row>()
+    private val animatePositions = HashSet<Int>()
 
     fun submit(
         blocks: List<DjIaEngine.MixBlock>,
@@ -2111,6 +2178,8 @@ private class DjSessionAdapter :
             rows += Row.Header(blockTitle(block, index))
             block.songs.forEach { rows += Row.Track(it) }
         }
+        animatePositions.clear()
+        rows.indices.forEach { animatePositions.add(it) }
         notifyDataSetChanged()
     }
 
@@ -2123,7 +2192,7 @@ private class DjSessionAdapter :
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val layout = if (viewType == TYPE_HEADER) {
-            android.R.layout.simple_list_item_1
+            R.layout.item_dj_session_header
         } else {
             R.layout.item_dj_session_track
         }
@@ -2137,12 +2206,9 @@ private class DjSessionAdapter :
         when (val row = rows[position]) {
             is Row.Header -> {
                 holder.title.text = row.title
-                holder.title.setTypeface(null, Typeface.BOLD)
-                holder.detail?.text = null
             }
             is Row.Track -> {
                 holder.title.text = row.song.title
-                holder.title.setTypeface(null, Typeface.NORMAL)
                 holder.detail?.text = "${row.song.artistName} · ${row.song.albumName}"
                 holder.cover?.let { cover ->
                     Glide.with(holder.itemView)
@@ -2152,11 +2218,18 @@ private class DjSessionAdapter :
                 }
             }
         }
+        if (animatePositions.remove(position)) {
+            holder.itemView.fadeSlideIn(
+                delayMs = position.coerceAtMost(8) * 35L,
+                fromDp = 12f,
+                duration = 300L
+            )
+        }
     }
 
     class ViewHolder(view: View, isHeader: Boolean) : RecyclerView.ViewHolder(view) {
         val title: TextView = if (isHeader) {
-            view.findViewById(android.R.id.text1)
+            view.findViewById(R.id.dj_header_title)
         } else {
             view.findViewById(R.id.dj_track_title)
         }

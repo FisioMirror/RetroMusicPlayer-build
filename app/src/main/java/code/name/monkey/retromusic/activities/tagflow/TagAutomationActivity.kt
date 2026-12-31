@@ -27,7 +27,11 @@ import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityTagAutomationBinding
+import code.name.monkey.retromusic.extensions.applyHeroGradient
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
@@ -129,6 +133,27 @@ class TagAutomationActivity : AppCompatActivity() {
         autoWriteStore = TagAutoWriteSettingsStore(applicationContext)
         setupAutoWriteControls()
         updateUndoButton()
+        setupUiPolish()
+    }
+
+    /** Rediseño UI/UX: gradiente editorial, entrada escalonada y feedback táctil. */
+    private fun setupUiPolish() {
+        binding.tagHero.applyHeroGradient(24)
+        binding.tagHeroIcon.popIn(90L)
+        listOf(
+            binding.tagSettingsCard,
+            binding.btnAutomatic,
+            binding.btnSemiAutomatic
+        ).forEachIndexed { index, view ->
+            view.fadeSlideIn(120L + index * 55L, 14f)
+        }
+        listOf(
+            binding.btnAutomatic,
+            binding.btnSemiAutomatic,
+            binding.btnPending,
+            binding.btnUndo,
+            binding.btnCancel
+        ).forEach { it.installPressSpring() }
     }
 
     override fun onResume() {
@@ -948,12 +973,15 @@ class TagAutomationActivity : AppCompatActivity() {
 
     private inner class AutomationAdapter : RecyclerView.Adapter<AutomationAdapter.ViewHolder>() {
         private val items = mutableListOf<AutomationRow>()
+        private val animateIds = HashSet<Long>()
         var onChoose: ((AutomationRow) -> Unit)? = null
         var onAi: ((AutomationRow) -> Unit)? = null
 
         fun submit(newItems: List<AutomationRow>) {
             items.clear()
             items.addAll(newItems)
+            animateIds.clear()
+            animateIds.addAll(newItems.map { it.song.id })
             notifyDataSetChanged()
         }
 
@@ -989,6 +1017,15 @@ class TagAutomationActivity : AppCompatActivity() {
             holder.btnChoose.setOnClickListener { onChoose?.invoke(row) }
             holder.btnAi.visibility = View.VISIBLE
             holder.btnAi.setOnClickListener { onAi?.invoke(row) }
+            holder.btnChoose.installPressSpring()
+            holder.btnAi.installPressSpring()
+            if (animateIds.remove(row.song.id)) {
+                holder.itemView.fadeSlideIn(
+                    delayMs = position.coerceAtMost(8) * 40L,
+                    fromDp = 14f,
+                    duration = 320L
+                )
+            }
         }
 
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {

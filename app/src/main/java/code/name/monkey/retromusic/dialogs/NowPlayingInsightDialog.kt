@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.dialogs
 import android.app.Dialog
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -10,9 +11,17 @@ import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.DialogNowPlayingInsightBinding
+import code.name.monkey.retromusic.databinding.ItemInsightSectionBinding
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.materialDialog
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import com.bumptech.glide.Glide
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.SongRepository
@@ -61,6 +70,9 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogNowPlayingInsightBinding.inflate(layoutInflater)
+        binding.insightHero.applyHeroGradient(24)
+        binding.insightCoverCard.popIn(80L)
+        binding.btnDismiss.installPressSpring()
         val queue = MusicPlayerRemote.playingQueue
         val requestedId = arguments?.getLong(EXTRA_SONG_ID, -1L) ?: -1L
         val requestedIndex = if (requestedId > 0L) queue.indexOfFirst { it.id == requestedId } else -1
@@ -85,9 +97,14 @@ class NowPlayingInsightDialog : DialogFragment() {
         }
         if (song == Song.emptySong || song.id <= 0L) {
             binding.progress.isVisible = false
+            binding.insightCoverCard.visibility = View.GONE
             binding.headline.setText(R.string.why_playing_nothing)
         } else {
             binding.headline.text = getString(R.string.why_song_line, song.title, song.artistName)
+            Glide.with(this)
+                .load(RetroGlideExtension.getSongModel(song))
+                .songCoverOptions(song)
+                .into(binding.insightCover)
             setupDismissButton()
             load()
         }
@@ -209,31 +226,41 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     private fun render(insight: NowPlayingExplainer.Insight) {
         insight.headline?.let { binding.headline.text = text(it) }
+        binding.sections.removeAllViews()
         val sections = listOf(
             Section.HISTORY to R.string.why_playing_section_history,
             Section.TASTE to R.string.why_playing_section_taste,
             Section.TRANSITION to R.string.why_playing_section_transition,
             Section.SOUND to R.string.why_playing_section_sound,
         )
+        var cardIndex = 0
         for ((section, title) in sections) {
             val lines = insight.section(section).map(::text).toMutableList()
             if (section == Section.SOUND) loudnessLine()?.let(lines::add)
             if (lines.isEmpty()) continue
-            addText(getString(title), R.style.TextViewOverline, topMargin = 16)
-            lines.forEach { addText("• $it", R.style.TextViewBody2, topMargin = 4) }
+            addSection(getString(title), lines, cardIndex)
+            cardIndex++
         }
     }
 
-    private fun addText(value: String, style: Int, topMargin: Int) {
-        val tv = MaterialTextView(requireContext())
-        tv.setTextAppearance(style)
-        tv.text = value
-        val lp = android.widget.LinearLayout.LayoutParams(
-            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        lp.topMargin = (topMargin * resources.displayMetrics.density).toInt()
-        binding.sections.addView(tv, lp)
+    /** Cada sección de la explicación es una tarjeta con título en color primario y viñetas. */
+    private fun addSection(title: String, lines: List<String>, index: Int) {
+        val card = ItemInsightSectionBinding.inflate(layoutInflater, binding.sections, false)
+        card.sectionTitle.text = title
+        lines.forEach { line ->
+            val tv = MaterialTextView(requireContext())
+            tv.setTextAppearance(R.style.TextViewBody2)
+            tv.text = "• $line"
+            tv.setLineSpacing(0f, 1.15f)
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = (4 * resources.displayMetrics.density).toInt()
+            card.sectionLines.addView(tv, lp)
+        }
+        binding.sections.addView(card.root)
+        card.root.fadeSlideIn(60L + index * 55L, 12f, 300L)
     }
 
     private fun loudnessLine(): String? {

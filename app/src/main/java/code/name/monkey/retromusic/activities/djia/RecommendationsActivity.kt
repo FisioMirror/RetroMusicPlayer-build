@@ -24,6 +24,11 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.databinding.ActivityRecommendationsBinding
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.views.ScoreRingView
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.glide.RetroGlideExtension
@@ -62,7 +67,6 @@ import com.bumptech.glide.Glide
 import org.koin.android.ext.android.inject
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
 
 /**
  * DJ-B3 — Recomendaciones locales y candidatos online con previews de 30 segundos.
@@ -127,8 +131,22 @@ class RecommendationsActivity : AppCompatActivity() {
             if (songs.isEmpty()) return@setOnClickListener
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
-
+        setupUiPolish()
         load()
+    }
+
+    /** Rediseño UI/UX: hero con anillo de afinidad animado, gradiente del tema y press spring. */
+    private fun setupUiPolish() {
+        binding.recHero.applyHeroGradient(24)
+        binding.recTopScore.popIn(80L)
+        binding.recTopScore.setScore(0f, animate = false)
+        binding.btnPlayAll.fadeSlideIn(120L, 12f)
+        binding.btnOnline.fadeSlideIn(160L, 12f)
+        listOf(
+            binding.btnPlayAll,
+            binding.btnOnline,
+            binding.btnCancelRecommendations
+        ).forEach { it.installPressSpring() }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -162,6 +180,7 @@ class RecommendationsActivity : AppCompatActivity() {
         binding.empty.visibility = View.GONE
         binding.btnOnline.isEnabled = false
         binding.btnCancelRecommendations.visibility = View.VISIBLE
+        binding.recTopScore.setScore(0f, animate = false)
         val title = getString(R.string.dj_rec_local_title)
         val started = getString(R.string.dj_rec_local_started)
         val handle = taskCenter.start(
@@ -307,11 +326,13 @@ class RecommendationsActivity : AppCompatActivity() {
             } else {
                 getString(R.string.dj_rec_empty_seed)
             }
+            binding.recTopScore.setScore(0f, animate = true)
             adapter.submit(emptyList())
         } else {
             binding.empty.visibility = View.GONE
             binding.recycler.visibility = View.VISIBLE
             binding.btnPlayAll.visibility = View.VISIBLE
+            binding.recTopScore.setScore(displayable.maxOf { it.first.score }, animate = true)
             adapter.submit(displayable)
         }
     }
@@ -339,6 +360,7 @@ class RecommendationsActivity : AppCompatActivity() {
         binding.empty.visibility = View.GONE
         binding.btnOnline.isEnabled = false
         binding.btnCancelRecommendations.visibility = View.VISIBLE
+        binding.recTopScore.setScore(0f, animate = false)
         val title = getString(R.string.dj_rec_online)
         val handle = taskCenter.start(
             kind = TaskKind.RECOMMENDATION,
@@ -365,6 +387,7 @@ class RecommendationsActivity : AppCompatActivity() {
                         } else {
                             binding.empty.visibility = View.GONE
                             binding.recycler.visibility = View.VISIBLE
+                            binding.recTopScore.setScore(ranked.maxOf { it.score }, animate = true)
                             onlineAdapter.submit(ranked)
                         }
                     }
@@ -465,11 +488,14 @@ class RecommendationsActivity : AppCompatActivity() {
         RecyclerView.Adapter<OnlineRecommendationsAdapter.ViewHolder>() {
 
         private val items = mutableListOf<OnlineRecommendation>()
+        private val animatePositions = HashSet<Int>()
         var onPlay: ((OnlineTrackCandidate) -> Unit)? = null
 
         fun submit(newItems: List<OnlineRecommendation>) {
             items.clear()
             items.addAll(newItems)
+            animatePositions.clear()
+            animatePositions.addAll(newItems.indices)
             notifyDataSetChanged()
         }
 
@@ -490,11 +516,8 @@ class RecommendationsActivity : AppCompatActivity() {
             val context = holder.itemView.context
             holder.title.text = candidate.title
             holder.artist.text = candidate.artist
-            holder.detail.text = context.getString(
-                R.string.dj_rec_score_reason,
-                (recommendation.score * 100).roundToInt(),
-                recommendation.reason
-            ) + " · " + candidate.source
+            holder.detail.text = "${recommendation.reason} · ${candidate.source}"
+            holder.scoreRing.setScore(recommendation.score, animate = true)
             Glide.with(context)
                 .load(candidate.coverUrl)
                 .placeholder(R.drawable.default_album_art)
@@ -503,6 +526,14 @@ class RecommendationsActivity : AppCompatActivity() {
             holder.btnPlay.setText(R.string.dj_rec_preview)
             holder.btnPlay.setOnClickListener { onPlay?.invoke(candidate) }
             holder.btnEdit.visibility = View.GONE
+            holder.btnPlay.installPressSpring()
+            if (animatePositions.remove(position)) {
+                holder.itemView.fadeSlideIn(
+                    delayMs = position.coerceAtMost(8) * 40L,
+                    fromDp = 14f,
+                    duration = 320L
+                )
+            }
         }
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -510,6 +541,7 @@ class RecommendationsActivity : AppCompatActivity() {
             val title: TextView = view.findViewById(R.id.title)
             val artist: TextView = view.findViewById(R.id.artist)
             val detail: TextView = view.findViewById(R.id.detail)
+            val scoreRing: ScoreRingView = view.findViewById(R.id.scoreRing)
             val btnPlay: MaterialButton = view.findViewById(R.id.btnPlay)
             val btnEdit: MaterialButton = view.findViewById(R.id.btnEdit)
         }
@@ -524,12 +556,15 @@ class RecommendationsActivity : AppCompatActivity() {
     private class RecommendationsAdapter : RecyclerView.Adapter<RecommendationsAdapter.ViewHolder>() {
 
         private val items = mutableListOf<Pair<RecommendationEngine.Recommendation, Song>>()
+        private val animatePositions = HashSet<Int>()
         var onPlay: ((Song) -> Unit)? = null
         var onEdit: ((Song) -> Unit)? = null
 
         fun submit(newItems: List<Pair<RecommendationEngine.Recommendation, Song>>) {
             items.clear()
             items.addAll(newItems)
+            animatePositions.clear()
+            animatePositions.addAll(newItems.indices)
             notifyDataSetChanged()
         }
 
@@ -549,17 +584,23 @@ class RecommendationsActivity : AppCompatActivity() {
             val context = holder.itemView.context
             holder.title.text = song.title
             holder.artist.text = song.artistName
-            holder.detail.text = context.getString(
-                R.string.dj_rec_score_reason,
-                (rec.score * 100).roundToInt(),
-                rec.reason
-            )
+            holder.detail.text = rec.reason
+            holder.scoreRing.setScore(rec.score, animate = true)
             Glide.with(context)
                 .load(RetroGlideExtension.getSongModel(song))
                 .songCoverOptions(song)
                 .into(holder.cover)
             holder.btnPlay.setOnClickListener { onPlay?.invoke(song) }
             holder.btnEdit.setOnClickListener { onEdit?.invoke(song) }
+            holder.btnPlay.installPressSpring()
+            holder.btnEdit.installPressSpring()
+            if (animatePositions.remove(position)) {
+                holder.itemView.fadeSlideIn(
+                    delayMs = position.coerceAtMost(8) * 40L,
+                    fromDp = 14f,
+                    duration = 320L
+                )
+            }
         }
 
         class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -567,6 +608,7 @@ class RecommendationsActivity : AppCompatActivity() {
             val title: TextView = view.findViewById(R.id.title)
             val artist: TextView = view.findViewById(R.id.artist)
             val detail: TextView = view.findViewById(R.id.detail)
+            val scoreRing: ScoreRingView = view.findViewById(R.id.scoreRing)
             val btnPlay: MaterialButton = view.findViewById(R.id.btnPlay)
             val btnEdit: MaterialButton = view.findViewById(R.id.btnEdit)
         }

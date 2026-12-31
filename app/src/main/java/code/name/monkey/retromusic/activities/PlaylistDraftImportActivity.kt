@@ -17,7 +17,11 @@ import code.name.monkey.retromusic.adapter.playlist.PlaylistDraftTrackAdapter
 import code.name.monkey.retromusic.databinding.ActivityPlaylistDraftImportBinding
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.launchYouTubeDownload
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
@@ -83,7 +87,27 @@ class PlaylistDraftImportActivity : AppCompatActivity() {
                 showToast(R.string.transfer_youtube_unavailable)
             }
         }
+        setupUiPolish()
         updateView()
+    }
+
+    /** Rediseño UI/UX: cabecera con gradiente del tema, entrada escalonada y press spring. */
+    private fun setupUiPolish() {
+        binding.playlistHero.applyHeroGradient(24)
+        binding.playlistHeroIcon.popIn(80L)
+        listOf(binding.planACard, binding.statusCard, binding.planBCard)
+            .forEachIndexed { index, card ->
+                card.fadeSlideIn(110L + index * 60L, 14f)
+            }
+        listOf(
+            binding.btnParse,
+            binding.btnMatch,
+            binding.btnAddTrack,
+            binding.btnConfirm,
+            findViewById<Button>(R.id.btnTransferTuneMyMusic),
+            findViewById<Button>(R.id.btnTransferSoundiiz),
+            findViewById<Button>(R.id.btnTransferYouTubePoc)
+        ).forEach { it.installPressSpring() }
     }
 
     private fun parseDraft() {

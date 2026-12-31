@@ -18,6 +18,10 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityDjAssistantBinding
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
@@ -127,7 +131,25 @@ class DjAssistantActivity : AppCompatActivity() {
         binding.btnPlaylist.setOnClickListener { showPlaylistPrompt() }
         binding.btnClearHistory.setOnClickListener { confirmClearHistory() }
         binding.btnCancelTask.setOnClickListener { activePlaylistHandle?.cancel() }
+        setupUiPolish()
         loadHistory()
+    }
+
+    /** Rediseño UI/UX del asistente: hero con gradiente, ecualizador animado y press spring. */
+    private fun setupUiPolish() {
+        binding.assistantHero.applyHeroGradient(22)
+        binding.assistantBars.popIn(70L)
+        binding.empty.fadeSlideIn(120L, 10f, 320L)
+        listOf(
+            binding.btnStats,
+            binding.btnPlaylist,
+            binding.btnComment,
+            binding.btnClearHistory,
+            binding.btnSpeak,
+            binding.btnMic,
+            binding.btnSend,
+            binding.btnCancelTask
+        ).forEach { it.installPressSpring() }
     }
 
     private fun updateSpeakButton() {
@@ -498,6 +520,7 @@ class DjAssistantActivity : AppCompatActivity() {
         )
         activePlaylistHandle = handle
         binding.btnCancelTask.visibility = View.VISIBLE
+        binding.tvAssistantStatus.setText(R.string.dj_assistant_thinking)
         taskNotifications.showProgress(
             handle.id,
             title,
@@ -570,6 +593,7 @@ class DjAssistantActivity : AppCompatActivity() {
                 if (isDestroyed) return@withContext
                 activePlaylistHandle = null
                 binding.btnCancelTask.visibility = View.GONE
+                binding.tvAssistantStatus.setText(R.string.dj_assistant_ready)
             }
         }
     }

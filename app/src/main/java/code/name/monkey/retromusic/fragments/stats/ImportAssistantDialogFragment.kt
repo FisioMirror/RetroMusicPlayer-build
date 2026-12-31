@@ -28,6 +28,10 @@ import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentImportAssistantBinding
+import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.LibraryImportRepository
 import code.name.monkey.retromusic.repository.LibraryImportStatus
@@ -56,6 +60,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
     private var libraryDuplicateHashes = emptySet<String>()
     private var firstDraftIndexByHash = emptyMap<String, Int>()
     private var busy = false
+    private var polished = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = FragmentImportAssistantBinding.inflate(layoutInflater)
@@ -92,9 +97,22 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         (dialog as? AlertDialog)?.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
             importSelected()
         }
+        setupUiPolish()
         updateVaultActionVisibility()
         updatePositiveButton()
         loadDrafts()
+    }
+
+    /** Rediseño UI/UX del asistente: hero con gradiente del tema y entrada suave. */
+    private fun setupUiPolish() {
+        if (polished) return
+        polished = true
+        val b = _binding ?: return
+        b.importHero.applyHeroGradient(20)
+        b.importHeroIcon.popIn(70L)
+        b.btnSelectAll.installPressSpring()
+        b.btnDeselectAll.installPressSpring()
+        b.importInstructions.fadeSlideIn(90L, 10f, 300L)
     }
 
     private fun updateVaultActionVisibility() {
@@ -210,6 +228,11 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                 if (selectable) checkBox.isChecked = !checkBox.isChecked
             }
             b.draftsContainer.addView(row)
+            row.fadeSlideIn(
+                delayMs = index.coerceAtMost(8) * 35L,
+                fromDp = 10f,
+                duration = 280L
+            )
         }
         updatePositiveButton()
     }
