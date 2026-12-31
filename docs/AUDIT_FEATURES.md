@@ -1,5 +1,7 @@
 # Auditoría funcional del inventario — 21-dic-2026
 
+> Auditoría histórica. Las reglas vigentes están en `PROJECT_RULES.md` y las contradicciones resueltas en `docs/RECONCILIACION_DOCUMENTAL.md`; no usar esta auditoría como estado actual de Piper, build local o tests.
+
 **Base auditada:** rama `dev`, commit `5fb4530` (mapa e implementación hasta esa fecha).
 **Fixes de esta auditoría:** `cb7681f` (menú/duplicados + selección múltiple), `9ca7086` (limpieza de títulos A1), `4211ba0` (rate limiter I4), `af5e7d2` (género y duración en `play_events` D2/D3), `fac9984` (cancelación de duplicados C4), `bda15bf` (deshacer por archivo A7) + commits de documentación.
 **Alcance:** todas las filas de `FEATURE_INVENTORY.md` (secciones A–J, incluida la sección DJ IA).
@@ -11,7 +13,7 @@
 
 - **4 auditorías en paralelo** con subagentes de solo lectura, agrupadas por bloques: A+B+H, C+D+J1–J8, E+F+I, y G+DJ IA+coherencia documental. Cada una devolvió veredicto + evidencia `archivo:línea` por ID.
 - **El orquestador** revisó el cableado global (manifest, Koin `MainModule.kt`, navegación, menús, strings, migraciones Room 23→27, FileProvider) y **re-ejecutó greps/lecturas** de cada hallazgo antes de tocarlo: no se aceptó ningún "está listo" sin verlo en el árbol.
-- **Sin build local** (I2: faltan SDK 36 / `aapt2` x86-64); la verificación de compilación se hizo en GitHub Actions sobre el espejo `FisioMirror/RetroMusicPlayer-build` (`build-apk.yml` → `assembleNormalDebug`).
+- En la auditoría original no había build local disponible; actualmente build local o CI depende del entorno (JDK 21/SDK), según `PROJECT_RULES.md`.
 
 ---
 
@@ -93,7 +95,7 @@
 | G2 Notificación/lockscreen/Auto/widgets | ✅ | `startForeground`, `CastPlayer`; sin cambios. **Estilo compacto opt-in**: `NOTIFICATION_COMPACT_STYLE` en `Constants.kt`, switch en `res/xml/pref_ui.xml`, `PreferenceUtil.notificationCompactStyle` (default `false`); `PlayingNotification.kt` en modo compacto oculta `largeIcon` y salta la carga de Glide. Los layouts custom `layout_notification_collapsed/expanded.xml` existen en `res/layout` pero PlayingNotification no los infla (no están cableados) |
 | G3 Temas (26 estilos) | ✅ | Sin cambios. |
 | G4 Playlists/favoritos/historial/play counts | ✅ | DAOs Room y `PlaylistsUtil`. |
-| G5 Ecualizador | ⛔ | **Descartado por el usuario (23-dic)**: no se implementa EQ interno. Delega en el panel del sistema (`NavigationUtil.stockEqualizer`). |
+| G5 Ecualizador | 🟡 Reabierto | La decisión de 23-dic de no implementar EQ interno queda reabierta el 31-dic; se puede implementar con las reglas técnicas y de privacidad aplicables. |
 | G6 Búsqueda por voz | ✅ | `RecognizerIntent` en `SearchFragment`. |
 | G7 Backup/restore | ✅ | `BackupFragment`/`RestoreActivity`. |
 | G8 Blacklist | ✅ | `providers/BlacklistStore.java` activo; `db/BlackListStoreEntity` quedó obsoleta (la migración 23→24 la dropea). |
@@ -156,7 +158,7 @@
 | DJ-D2 Radar de salud | ✅ (base) | `Estado de biblioteca` en `DjSessionActivity` y panel «Salud de la biblioteca» en Stats (`LibraryHealthScanner.kt`, análisis manual a pedido, solo lectura, excluye el baúl): total, sin año, duplicados, sin metadatos completos, sin género, sin BPM, sin letra, sin portada, no legibles, títulos sucios (`TitleCleaner`), duplicados por título limpio y posibles versiones (`DjIaEngine.detectVersion`). Métricas de tags verificadas en CI run `51233536002` (commit `ac351f7a`), 107 tests; las 3 métricas extra (títulos sucios/duplicados limpios/versiones) verificadas en CI run `51234341406` (commit `b786b9d4`), 107 tests. Ejemplos concretos (hasta 10 por categoría, botón «Ver ejemplos» con diálogo) verificados en CI run `51237080818` (commit `1d1b833c`), 107 tests. **Score priorizado 23-dic**: `util/LibraryHealthPriority.kt` (índice 0–100 con pesos normalizados y prioridades por impacto; 11 tests en `LibraryHealthPriorityTest.kt`), línea «Índice de salud» en el resultado de Stats y sección «Prioridades» en el diálogo (strings en `strings_stats_priority.xml`). Score priorizado verificado en CI run `51241222394` (166 tests, 0 fallos). |
 | DJ-D3 Sesión de rescate | ✅ | `RescueSessionPlanner.kt` (19 tests) + diálogo de oferta explícita en `DjSessionActivity`. Verificado run `51254624956` (239 tests). |
 | DJ-D4 Modo Cápsula | ✅ | Implementado 23-dic (opción C, JSON mínimo local, sin nube, sin ZIP): `service/djia/CapsuleModel.kt` (`CapsuleExport` versionado: `app="RetroMusicPlayer"`, `schema=1`, `includesVault=false` siempre; `buildCapsule`, `sanitizeLastPattern`), `service/djia/CapsuleExportImport.kt` (`encode` Gson determinista; `decode` estricto sin excepciones con motivos `NOT_JSON`/`WRONG_APP`/`UNSUPPORTED_SCHEMA`/`VAULT_FORBIDDEN`/`MISSING_FIELDS`; export/import por SAF; `mergeLastPattern`), 20 tests en `CapsuleTest.kt`, 17 strings en `strings_dj_capsula.xml`, categoría «Modo Cápsula DJ» en Ajustes → DJ IA, y `PreferenceUtil.renameLastPattern` (precarga segura en `RenameFilesActivity`). `playlists` y `beforeAfter` vacíos en esta versión; el perfil importado es derivado/informativo y no recrea `play_events` ni toca el baúl (Regla 8). **Verificado en CI run `51243138633`** (186 tests, 0 fallos; fixes de compilación `JsonNull.INSTANCE`/`requireInt`/null-safety). |
-| DJ-V-A…E y DJ-V-STT | 🚧 | Campo y STT push-to-talk visibles; TTS del sistema opt-in apagado por defecto. **LIMITACIÓN conocida (voz neuronal local)**: `piper-jni 1.4.1` no trae binarios Android (solo debian/macos/windows, sin AAR) y no hay NDK/fork viable; se mantiene el TTS del sistema + voz DJ existente, selector en **Apagado por defecto**. Falta validación de dispositivo. |
+| DJ-V-A…E y DJ-V-STT | 🚧 | Campo y STT push-to-talk visibles; TTS del sistema opt-in apagado por defecto. Piper/sherpa-onnx 2.0.4 y assets están empaquetados; falta validar síntesis neuronal real en dispositivo. |
 
 ---
 
@@ -263,7 +265,7 @@ Esta sección registra trabajo posterior a la base auditada arriba; no sustituye
 
 ## 10. Limitaciones conocidas
 
-- **Voz neuronal local (TTS)**: `piper-jni 1.4.1` no publica binarios para Android (solo paquetes debian/macos/windows y no hay AAR), y no hay un fork con NDK viable en el proyecto. Por eso se mantiene el **TTS del sistema** + la **voz DJ existente** (`DjSessionActivity`), con el selector en **Apagado por defecto** y fallback seguro a subtítulo/silencio. Cualquier intento de integrar Piper/Kokoro requeriría compilar nativo para arm64-v8a/armeabi-v7a y está descartado mientras no haya un AAR o fork mantenido.
+- **Voz neuronal local (TTS)**: Piper/sherpa-onnx 2.0.4 y los assets ya están empaquetados; `PiperTtsManager` usa `OfflineTts` y mantiene el TTS del sistema como fallback. Falta validar la síntesis real en dispositivo. Kokoro no está implementado.
 
 ## 11. YouTube (descarga de música) — actualizado 28-dic-2026
 

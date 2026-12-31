@@ -1,5 +1,7 @@
 # Matriz extendida de interconexión y alianza entre funciones (A–K + DJ-IA)
 
+> Investigación histórica. Las reglas vigentes están en `PROJECT_RULES.md`; G5 EQ interno está reabierto el 31-dic-2026.
+
 **Fecha:** 26 de diciembre de 2026 · **Fuente:** matriz propia del usuario (26-dic-2026) · **Integración y verificación contra el código:** este documento · **Relacionados:** `docs/research/08-inventario-ampliado-usuario.md`, `FEATURE_INVENTORY.md`, `docs/IMPLEMENTATION_MAP.md`.
 
 > **Qué es:** las 10 “alianzas” entre dominios del inventario (ingesta, letras, DJ, radar, dedup, baúl, identificación, perfil, audio, infraestructura), con su valor de UX, su contrato de datos y sus riesgos. Acá se conserva la matriz del usuario y se agrega, por cada alianza, la **verificación contra el código real** (qué existe, qué es nuevo y qué hay que crear) y los **patrones transversales**.
@@ -22,7 +24,7 @@
 | **`PipelineEventBus`** | ❌ No existe un bus de eventos; hay llamadas directas entre repositorios/servicios | Crear bus tipado, idempotente y con cancelación cooperativa (patrón transversal 1). |
 | **`K1–K3`** | ❌ El inventario actual usa **Y1** (PoC YouTube) y la investigación ampliada usa **N2–N4**; no hay bloque K | Se registran **K1–K3** como sub-flujo de ingesta PoC dentro del bloque Y: K1 = enlace → staging; K2 = análisis/limpieza/match previo; K3 = confirmar, guardar y reproducir. Equivalen a Y1 + N2 + N3. |
 | **`B5` (traducción)** | ⚠️ En el repo B5 = letras remotas (`B5SettingsFragment`); la matriz e investigación usan B5 = traducción | Se mantiene B5 = letras remotas y **B6 = traducción de letras** (alias B5-T). |
-| **`G5` (ecualizador interno)** | ⛔ Descartado por decisión del usuario (23-dic); la matriz y la investigación ampliada lo asumen activo (presets/AutoEq) | **Decisión pendiente.** La alianza 9 se puede hacer sin EQ interno (normalización + silencios + perfiles); el EQ interno queda condicionado. |
+| **`G5` (ecualizador interno)** | 🟡 Reabierto el 31-dic | La decisión de 23-dic quedó sin efecto; se puede implementar con las reglas técnicas y de privacidad. La alianza 9 puede usar EQ interno o panel del sistema. |
 | **`JSON estricto` para traducción** | ✅ Coherente con `LlmDjAdapter`/`BlockNarratorLlm` (parseo y validación) y con `06-traduccion-letras.md` | Mantener validación + fallback ocultar capa. |
 | **`TrackAssetId`→`CanonicalWorkId` en Wrapped** | ❌ `StatsRepository` agrupa por `song_id`/metadatos; no hay agrupación por obra canónica | Requiere la tabla/mapeo de obras (fase de análisis) y toggle en `StatsRepository`. |
 
@@ -113,7 +115,7 @@
   - Perfil de salida por contexto (`Music`, `DjMix`, `Vault`) con marcadores intro/outro no destructivos y fallback al ecualizador del sistema si el DSP interno no está activo.
   - N6: aplicar ReplayGain/R128 al reproducir (hoy solo se lee/escribe en tags); limitador suave para evitar clipping.
 - **Riesgos y mitigación:** clipping o incompatibilidad con Bluetooth/Android Auto → limitador suave, validar en hardware real, fallback al panel del sistema.
-- **Estado real:** ReplayGain como tag ✅; normalización al reproducir ❌ (N6); DSP de silencios y crossfade adaptativo existen sin cableado; **G5 está ⛔ descartado** → alianza 9 se hace primero sin EQ interno.
+- **Estado real:** ReplayGain como tag ✅; normalización al reproducir ❌ (N6); DSP de silencios y crossfade adaptativo existen sin cableado; **G5 está reabierto el 31-dic** → la alianza 9 puede usar EQ interno o panel del sistema según la implementación.
 
 ### Alianza 10 — Infraestructura CI/CD, caché y cápsula → reproducibilidad total
 - **Dominio:** I1–I6, G7, F6 → A7, D5, DJ-PACK.

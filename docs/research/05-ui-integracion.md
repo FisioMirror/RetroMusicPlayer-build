@@ -1,5 +1,7 @@
 # 05 — Integración de UI de las funciones nuevas (inventario) en RetroMusicPlayer
 
+> Investigación histórica. Las reglas vigentes están en `PROJECT_RULES.md`.
+
 **Fecha:** 26-dic-2026 · **Autor:** investigador de diseño y producto (subagente) · **Entregable:** solo informe, sin modificar código.  
 **Repo:** `/public/projects/RetroMusicPlayer` (fork RetroMusicPlayer, Kotlin/Android, Material 3, ViewBinding/XML, 26 temas, `appthemehelper`).  
 **Contexto funcional:** `FEATURE_INVENTORY.md` (secciones A–K, DJ IA, Wrapped/stats `J1–J8`, baúl `F1–F6`, identificación `C1–C6`), `docs/DJ_IA_PLAN.md`, `docs/IMPLEMENTATION_MAP.md`, `docs/AUDIT_FEATURES.md`.
@@ -344,7 +346,7 @@ Apps comerciales (patrones de producto, sin vínculo de código):
 - No se modificó ningún archivo del repo; este documento es solo investigación y propuesta de diseño.
 - Los links se verificaron con `curl` al momento de redactar; las páginas comerciales pueden cambiar.
 - No se consultó el código fuente de apps cerradas (Spotify, Apple Music, Plexamp, djay, Rekordbox); los patrones se infieren de su producto público y de documentación de diseño.
-- La implementación real debe validarse en CI de GitHub (no hay build local aarch64; `aapt2` x86-64, JDK 21 y SDK 36 ausentes — ver `IMPLEMENTATION_MAP.md` I2).
+- La implementación real se valida en CI o localmente según el entorno; build local o GitHub Actions depende de disponibilidad de JDK 21/SDK (ver `PROJECT_RULES.md`).
 - El entorno de ejecución es proot Alpine sobre Android (Poco X4 Pro); priorizar comandos ligeros y no lanzar builds pesados en paralelo.
 
 ---

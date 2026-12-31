@@ -1,5 +1,7 @@
 # Guía de Recursos Externos — Cómo resolver los bloqueos
 
+> Guía histórica revisada el 31-dic-2026. Las reglas generales vigentes están en `PROJECT_RULES.md`.
+
 **Fecha:** 28-dic-2026
 **Autor:** Vibe Agent
 **Propósito:** Guía paso a paso para obtener las keys/tokens/OAuth necesarios y configurarlos de forma segura en la app.
@@ -205,38 +207,24 @@ Cada vez que la app usa NVIDIA AI:
 
 ---
 
-## 6. TTS neuronal (Piper/Kokoro)
+## 6. TTS neuronal (Piper/sherpa-onnx)
 
 **Para qué:** Voz del DJ entre bloques (N9, DJ-V-B).
-**Estado actual:** Bloqueado externamente. `piper-jni 1.4.1` no trae binarios Android y no hay builds oficiales de Piper/Kokoro/Chromaprint para Android sin compilar con NDK. La app usa el TTS del sistema como fallback (stingers DJ-V-A y voz neuronal DJ-V-B quedan bloqueados hasta que existan binarios).
+**Estado actual:** Piper/sherpa-onnx está empaquetado. `app/libs/sherpa-onnx-2.0.4.aar` y `app/src/main/assets/piper/` incluyen el modelo `es_ES-davefx-medium`, tokens y `espeak-ng-data`. `PiperTtsManager` usa `OfflineTts` y mantiene el TTS del sistema como fallback.
 
 ### Opciones
 
 | Opción | Estado | Notas |
 |--------|--------|-------|
-| TTS del sistema | ✅ Disponible | Ya implementado como fallback |
-| Piper (ONNX) | ❌ Sin binarios Android | Requiere NDK/fork |
-| Kokoro (ONNX) | ❌ Sin binarios Android | Requiere NDK/fork |
-| sherpa-onnx | ⚠️ Posible | Requiere compilación |
+| TTS del sistema | ✅ Disponible | Fallback implementado |
+| Piper/sherpa-onnx | 🚧 Empaquetado | Falta validar síntesis real en dispositivo |
+| Kokoro (ONNX) | ❌ No implementado | No hay integración actual |
 
-### Alternativa: TTS del sistema
+### Verificación pendiente
 
-La app ya usa el TTS del sistema Android como fallback. Es:
-- Offline
-- Sin licenses adicionales
-- Disponible en todos los dispositivos
-
-### Si querés TTS neuronal:
-
-1. Compilar binarios ONNX para Android (requiere NDK)
-2. O usar un servicio TTS en la nube (requiere API key)
-3. O waiting for official Android support
-
-### Verificación
-
-- [ ] TTS del sistema funciona (ya implementado)
-- [ ] Selector de voz DJ configurado
-- [ ] Notas entre bloques se reproducen
+- [ ] Confirmar que la voz offline real es Piper/sherpa-onnx, no el TTS del sistema
+- [ ] Probar reintento tras falla de copia/inicialización
+- [ ] Mantener selector de voz DJ apagado por defecto
 
 ---
 

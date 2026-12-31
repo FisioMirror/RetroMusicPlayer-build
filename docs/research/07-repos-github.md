@@ -1,5 +1,7 @@
 # Investigación: catálogo de repositorios GitHub existentes para las funciones de RetroMusicPlayer + TagFlow
 
+> Investigación histórica del 26-dic-2026. Las reglas vigentes están en `PROJECT_RULES.md`; el estado actual de Piper/YouTube está en `docs/RECONCILIACION_DOCUMENTAL.md`.
+
 **Fecha:** 26 de diciembre de 2026 · **Repo:** `/public/projects/RetroMusicPlayer` · **Método:** búsqueda en la API de GitHub (más de 95 consultas: `search/repositories` y `/repos` individuales), verificación de metadatos de **183 repos** (estrellas, licencia, lenguaje, último push, archivado/fork) y lectura de los README de unos 60 candidatos. Los datos de estrellas y actividad son los devueltos por la API el 26-dic-2026.
 
 > **Regla del informe:** no se modifica código. Los enlaces son reales y fueron consultados; los repos están ordenados dentro de cada bloque por utilidad para el inventario, no solo por estrellas.
@@ -275,7 +277,7 @@ Cada tabla corresponde a un bloque del inventario (`FEATURE_INVENTORY.md`): **A*
 
 **Lectura del bloque J.LLM/J.V:**
 - **DJ-LLM:** Retro ya funciona con `llama-android` + Qwen 0.5B/1.5B. **Llamatik** y **SmolChat** son las mejores referencias si se quiere migrar a un SDK mantenido con Whisper y medición de rendimiento en Maven.
-- **DJ-V-B (TTS neuronal):** este bloque sí trae **solución real** al bloqueo de `piper-jni`: **sherpa-onnx** (Apache-2.0) + **HayaiTTS** (referencia) / **VoxSherpa-TTS** (GPL-3.0). Retro ya tiene el selector y el fallback del sistema; faltaría empaquetar o descargar un `.so` arm64 de sherpa-onnx y una voz en español.
+- **DJ-V-B (TTS neuronal):** Retro ya empaqueta **sherpa-onnx 2.0.4** y assets Piper en español; falta validar la síntesis real en dispositivo. Las referencias HayaiTTS/VoxSherpa-TTS siguen siendo opciones de investigación, no estado actual.
 - **STT:** el del sistema ya alcanza para los comandos push-to-talk; Vosk/Whisper son para ir más allá (manos libres, offline total).
 
 ---

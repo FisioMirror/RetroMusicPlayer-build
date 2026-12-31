@@ -1,9 +1,11 @@
 # Pendientes para el 100 % — estado reauditado
 
+> Las reglas generales vigentes están en `PROJECT_RULES.md`; las contradicciones documentales resueltas están en `docs/RECONCILIACION_DOCUMENTAL.md`.
+
 - **Rama de trabajo:** `vibe/dj-features-0cc467`.
 - **Alcance:** auditoría contra el árbol real de `app/src`, `app/src/normal`, `app/src/fdroid`, tests y Gradle.
-- **Verificación local (30-dic-2026):** la línea base `b539504` quedó con **1.160 pruebas normal / 1.088 fdroid, 0 fallos**, `assembleNormalDebug`/`assembleFdroidDebug` en verde y lint con **0 errores** (2.614 y 2.509 warnings). Para la tanda actual sobre `51dc3ea`: `:app:compileNormalDebugKotlin` + `:app:compileNormalDebugUnitTestKotlin` terminaron con **BUILD SUCCESSFUL** (15m 57s) y los tests focalizados de los arreglos pasaron (`WrappedMetricsCalculatorTest` 6/6, `TagAutoWritePolicyTest` 12/12, `TagAutoWriteSettingsStoreTest` 4/4, `PlaylistTransferProtocolTest` 8/8, `PlayEventRecorderTest` 7/7, `MoodConfidenceTest` 13/13, `ImportAssistantTest` 9/9). La suite normal local (1.311 pruebas, 4 clases Room excluidas por el runtime Robolectric nativo aarch64) dejó 37 fallos de entorno y 6 fallos reales ya corregidos; la corrida completa con SQLite nativo y la variante fdroid quedan para el CI x86_64 (disparado tras el push; resultado en la sección 4).
-- **Límites:** ADB está disponible pero no hay dispositivos conectados; no se afirma validación en dispositivo. El CI de GitHub de la rama `vibe/dj-features-0cc467` quedó verde (run `52868287409`, commit `8eb6867`). El dispatch manual anterior de Actions fue rechazado con HTTP 403, pero el push disparó el workflow.
+- **Verificación:** la evidencia por commit y runs está centralizada en `docs/RECONCILIACION_DOCUMENTAL.md`; no se heredan conteos de tests/lint como estado del HEAD actual.
+- **Límites:** no hay dispositivo ADB confirmado. El CI del HEAD actual se consulta en los checks del PR #1; runs anteriores no se marcan como verificación del HEAD.
 
 Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloqueado externamente · 📱 requiere validación en dispositivo · ⛔ descartado por decisión.
 
@@ -38,7 +40,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 | ID | Cambio implementado | Verificación que todavía falta |
 |----|---------------------|--------------------------------|
-| N19/N20 | La importación de playlists conserva el parser/planner local y agrega botones explícitos hacia Tune My Music y Soundiiz, más acceso al POC de YouTube. No se automatizan las webs externas. | Probar los intents externos y el reingreso manual de una playlist de YouTube. |
+| N19/N20 | La importación de playlists conserva el parser/planner local y agrega botones explícitos hacia Tune My Music y Soundiiz, más acceso al POC de YouTube. La automatización de las webs externas requiere consentimiento explícito y no comparte datos del baúl. | Probar los intents externos y el reingreso manual de una playlist de YouTube. |
 | N21 | El POC resuelve playlists de YouTube con paginación, permite selección múltiple y encola por lotes. El manifiesto también acepta `Artista - Canción`, IDs y URLs; las búsquedas de texto son secuenciales, limitadas a 50 y quedan en revisión. | Validar una playlist real, coincidencias ambiguas, cancelación y ausencia de descargas automáticas al importar el texto. |
 | UI-COVERS | Recomendaciones, estadísticas, identificación, duplicados y sesiones DJ muestran carátulas con fallback al arte predeterminado. | Revisar carga asíncrona, imágenes ausentes y privacidad del baúl en dispositivo. |
 | B6-COVERS | El post-procesado de YouTube descarga la mejor portada disponible, usa la miniatura como fallback y la incrusta junto con los tags. Si la portada falla, el audio y los metadatos se conservan. | Verificar MP3/M4A/Opus reales, formatos de imagen y ausencia de portada incrustada cuando falla la red. |
@@ -66,7 +68,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | UI-ASSISTANT | Tarjetas Material para mensajes, recomendaciones y resultados YouTube, con portadas/miniaturas y fallback. | Revisión visual y TalkBack en dispositivo. |
 | UI-REPLAY | `WrappedReplayActivity` con tarjetas secuenciales de resumen, artistas, canciones, géneros/emociones y comparación, usando el mismo `StatsViewModel` y `includeVault`. | Navegación, compartir y privacidad pública/privada en dispositivo. |
 | DJ-TRANSITIONS | `AlbumTransitionDetector` distingue álbum continuo, opening, ending (cuando se conoce la cantidad de tracks) y mixes especiales; se conectó a la protección del crossfade. Las pruebas de silencio, marcas y crossfade existentes siguen vigentes. | Validar transiciones reales entre álbumes y tracks con/sin tags de track number. |
-| N19/N20-GUIDE | Guía dentro del POC para Plan A/Plan B, con enlaces manuales a Tune My Music y Soundiiz y campo para pegar el enlace convertido. El botón transfiere ese texto al POC para revisión; las playlists válidas se resuelven y el texto libre no inicia búsquedas automáticas. No automatiza los sitios externos. | Probar los intents externos y el flujo manual completo en dispositivo. |
+| N19/N20-GUIDE | Guía dentro del POC para Plan A/Plan B, con enlaces manuales a Tune My Music y Soundiiz y campo para pegar el enlace convertido. El botón transfiere ese texto al POC para revisión; las playlists válidas se resuelven y el texto libre no inicia búsquedas automáticas. La automatización de los sitios externos requiere consentimiento explícito. | Probar los intents externos y el flujo manual completo en dispositivo. |
 
 ### A5. Validación de modelos y accesibilidad — 30-dic-2026
 
@@ -118,7 +120,9 @@ La verificación completa sobre el código `b539504` quedó en **1.160 pruebas n
 - **Accesibilidad integral:** falta auditoría visual/TalkBack completa, alternativas para gestos ocultos y revisión de targets; el arreglo del toolbar no cierra ese punto.
 - **Scrobbling C12:** el switch y el permiso de Notification Listener deben verificarse en el dispositivo; no se asume un cambio de código sin reproducirlo.
 
-### D. Features grandes que requieren plan y aprobación
+### D. Features grandes: investigación + plan completo + implementación directa
+
+Regla acordada 31-dic-2026: contexto y preferencias del usuario + investigación profunda en GitHub/web/herramientas + plan completo y expandido + implementación directa, completa y total. No pedir confirmación previa salvo riesgo irreversible o de seguridad.
 
 - **DJ integrado tipo Spotify:** la base offline ya está cableada en `DjAssistantActivity` (chat texto/voz, comentarios e historial, cambios revisables, playlists prompt y estadísticas locales). La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). Falta validación en dispositivo y de inferencia GGUF real; el baúl no se envía a la nube.
 - **Notificaciones y procesos transversales:** escaneos, recomendaciones locales/online y tareas DJ comparten `TaskCenter`, progreso/cancelación, notificaciones, resultado en actividad y snapshots persistentes. YouTube ya tiene las suyas; falta validación en dispositivo.
@@ -205,7 +209,7 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 ### Reproductor, accesibilidad y Room
 
 - **G4/G7/G8:** playlists por reglas y backup ampliado compilan y tienen tests.
-- **G5:** ecualizador interno permanece descartado por decisión del usuario.
+- **G5:** ecualizador interno reabierto el 31-dic; se puede implementar con las reglas técnicas y de privacidad aplicables. El panel del sistema sigue como alternativa.
 - **N6/N7:** normalización, sleep timer, velocidad y tono están cableados; validación de oído/dispositivo sigue pendiente.
 - **Accesibilidad:** se agregaron descripciones en notification v31 y controles sueltos, targets de 48 dp en notificaciones y `MotionPreferences` central para reducir movimiento. `AudioFader` ya no divide por una escala cero y completa el fundido inmediatamente cuando el sistema lo requiere.
 - **Room:** versión 32, migraciones reales 23→32 y exportación del esquema v32 mediante KSP (`app/schemas/.../32.json`). Se añadieron los JSON históricos reales 27–31 y `RoomSchemaHistoryTest` compara cada migración con el esquema siguiente; las pruebas pasan. Los esquemas 23–26 no existen en el historial del repo y no se fabricaron.
@@ -219,7 +223,7 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 
 ## 2. Pendientes locales que todavía no se pueden dar por terminados
 
-- **C3 — AudioPlaybackCapture:** el código y el consentimiento están implementados; falta probar en dispositivo la captura real de `USAGE_MEDIA`, la revocación de `MediaProjection` y la interacción con micrófono. No se sustituye el playback por micrófono.
+- **C3 — AudioPlaybackCapture:** el código y el consentimiento están implementados; falta probar en dispositivo la captura real de `USAGE_MEDIA`, la revocación de `MediaProjection` y la interacción con micrófono. Elegir micrófono o `AudioPlaybackCapture` según el caso, con consentimiento cuando corresponda; no hay una sustitución universal.
 - **Accesibilidad integral:** la auditoría estática actual encuentra 260 imágenes sin `contentDescription` faltantes, 109 `ImageButton` completos, 11 decorativas excluidas y 0 targets clickeables pequeños positivos. Falta auditoría visual y de movimiento en dispositivo; no se afirma accesibilidad integral verificada.
 - **DJ-LLM / modelos:** el pack 1.5B predeterminado y el alternativo 0.5B tienen tamaño/SHA-256 verificados; falta ejecutar inferencia nativa con un GGUF real en dispositivo.
 - **T10:** validación en dispositivo de todo lo marcado ✅/📱, incluidos SAF, MP4/WAV, Auto/Asistente, widgets, TTS neuronal y reproducción real.

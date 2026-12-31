@@ -1,5 +1,7 @@
 # Investigación DJ IA — RetroMusicPlayer
 
+> Investigación histórica. Las reglas vigentes están en `PROJECT_RULES.md`; Piper/sherpa-onnx ya está empaquetado y la decisión de EQ interno está reabierta.
+
 **Fecha:** 26-dic-2026 · **Autor:** investigador técnico (subagente) · **Alcance:** solo informe, sin modificar código.
 **Base de diseño:** `docs/DJ_IA_PLAN.md` y `docs/AUDIT_FEATURES.md` (auditoría 21-dic-2026, rama `dev`).
 **Hardware objetivo:** Poco X4 Pro, 8 GB de RAM **física** (el swap no cuenta como RAM de cómputo), CPU/NEON sin Vulkan, solo `arm64-v8a` para el motor nativo actual.

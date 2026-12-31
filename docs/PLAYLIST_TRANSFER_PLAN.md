@@ -1,5 +1,7 @@
 # Plan de transferencia de playlists y descarga por lote
 
+> Plan histórico revisado el 31-dic-2026. Las reglas generales vigentes están en `PROJECT_RULES.md`.
+
 ## Alcance
 
 Esta función separa dos operaciones que suelen confundirse:
@@ -7,7 +9,7 @@ Esta función separa dos operaciones que suelen confundirse:
 1. **Transferencia de metadatos:** leer una lista, normalizarla, resolver coincidencias y crear o actualizar una playlist en un servicio.
 2. **Descarga de audio:** resolver videos de YouTube y ponerlos en la cola del POC de descarga.
 
-La primera operación puede apoyarse en APIs oficiales con OAuth. La segunda es independiente y está sujeta a la disponibilidad de streams, los términos de YouTube y las restricciones del POC. No se automatizan las webs de convertidores, no se guardan cookies y no se eluden controles anti-bot, PoToken o cuotas.
+La primera operación puede apoyarse en APIs oficiales con OAuth. La segunda es independiente y está sujeta a la disponibilidad de streams, los términos de YouTube y las restricciones del POC. La automatización de convertidores requiere consentimiento explícito; no se guardan cookies no autorizadas ni se eluden controles anti-bot, PoToken o cuotas.
 
 ## Plan A — APIs oficiales y resolución local
 
@@ -33,7 +35,7 @@ La primera operación puede apoyarse en APIs oficiales con OAuth. La segunda es 
 ### Estado de implementación actual
 
 - Parser, planner, revisión local y guardado de playlist local: implementados y conservados.
-- Plan B: botones explícitos hacia Tune My Music y Soundiiz, campo de enlace convertido y transferencia segura al POC de YouTube; no automatizan las webs externas.
+- Plan B: botones explícitos hacia Tune My Music y Soundiiz, campo de enlace convertido y transferencia segura al POC de YouTube; la automatización de las webs externas requiere consentimiento explícito.
 - POC de YouTube: resolución de playlists con paginación, selección múltiple y cola por lotes. El manifiesto acepta URLs, IDs y líneas `Artista - Canción`; las búsquedas de texto se revisan antes de encolar y están limitadas a 50 por lote.
 - Post-procesado: metadatos, letras y portada se aplican best-effort; la portada se incrusta y la miniatura de YouTube sirve como fallback.
 - Plan A implementado en código y cableado en la UI (menú detalle de playlist, `PlaylistDetailsFragment`, `SpotifySyncUi` y `PlaylistConnectorUi`):
@@ -60,7 +62,7 @@ El flujo manual es:
 4. El botón «Cargar en el descargador POC» transfiere el texto sin compartir metadatos del baúl. El POC precarga el enlace para revisión; una playlist YouTube válida se resuelve y el texto libre no inicia búsquedas automáticas.
 5. La app resuelve los videos de la playlist, muestra el lote para revisión y lo encola con calidad elegida.
 
-Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas del baúl ni metadatos privados. Las herramientas externas no se automatizan desde la app.
+Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas del baúl ni metadatos privados. La automatización desde la app requiere consentimiento explícito del usuario.
 
 ## Interfaz y experiencia
 
@@ -78,7 +80,7 @@ Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas
 - Los tokens permanecen en Android Keystore; nunca se escriben en logs, JSON de exportación o manifests.
 - Toda escritura remota requiere confirmación explícita y dry-run.
 - Las descargas respetan opt-in, red, rate limits y controles externos.
-- No se implementan bypass, cookies no autorizadas ni automatización de sitios terceros.
+- No se implementan bypass ni cookies no autorizadas; la automatización de sitios terceros requiere consentimiento explícito y no comparte datos del baúl.
 
 ## Etapas de entrega
 
@@ -91,13 +93,9 @@ Los enlaces se abren con consentimiento del usuario y no comparten tokens, rutas
 7. Features avanzadas como investigación o conectores condicionados, nunca marcados como terminados sin validación.
 8. Tests, build de ambas variantes, lint y entrega en la PR existente.
 
-## Verificación local de esta tanda
+## Verificación
 
-- `testNormalDebugUnitTest` (código `b539504`): 1.160 pruebas, 0 fallos, 0 errores, 0 skipped.
-- `testFdroidDebugUnitTest` (código `b539504`): 1.088 pruebas, 0 fallos, 0 errores, 0 skipped.
-- `assembleNormalDebug` y `assembleFdroidDebug`: `BUILD SUCCESSFUL`.
-- `lintNormalDebug` y `lintFdroidDebug`: `BUILD SUCCESSFUL`, 0 errores; conservan 2.614 y 2.509 warnings, respectivamente.
-- Falta validación en dispositivo y CI; no hay ADB conectado ni un dispatch de Actions disponible en esta sesión.
+La evidencia por commit y runs está centralizada en `docs/RECONCILIACION_DOCUMENTAL.md`. No se presentan conteos históricos como verificación del HEAD actual; falta validación en dispositivo.
 
 ## Referencias
 
