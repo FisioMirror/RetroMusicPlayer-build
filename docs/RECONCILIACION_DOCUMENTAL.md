@@ -9,6 +9,10 @@ Cada afirmación se contrastó con dos factores:
 
 Las bitácoras y auditorías históricas no se reescriben: registran lo que se creyó en su momento. Los documentos vivos se corrigen acá y las notas históricas quedan marcadas como referencia punto-en-el-tiempo.
 
+## Actualización de verificación — 31-dic-2026
+
+El código `d8a68b3` pasó localmente **1.362 pruebas normal / 1.287 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. No existe un run de Actions para ese SHA ni validación en dispositivo; los conteos anteriores pertenecen a sus commits históricos.
+
 ## Veredictos
 
 | Punto | Afirmación histórica | Veredicto | Evidencia en código | Estado real |

@@ -98,7 +98,15 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | `3883cbd` | Parser DJ normaliza keywords acentuados y rangos BPM con guiones. | `DjFreeTextParserTest` y suites completas. |
 | `b539504` | Romanización aplicada también a letras simples, con alineación por líneas y timestamps. | `RomanizationHelperTest`, compilación fdroid y suites completas. |
 
-La verificación completa sobre el código `b539504` quedó en **1.160 pruebas normal / 1.088 fdroid**, ambas sin fallos, `assembleNormalDebug` + `assembleFdroidDebug` con `BUILD SUCCESSFUL` y lint con **0 errores** en ambas variantes.
+| `dd88f6d` | Comandos contextuales de artistas, cantidades, sesiones y playlists por género/vibra compartidos por DJ y asistente. | 12 pruebas focales y compilación normal. |
+| `f200fde` | Recomendaciones online abren la búsqueda del POC con metadatos del candidato; fdroid muestra un aviso sin referenciar YouTube. | `RecommendationDownloadContractTest` y compilación fdroid. |
+| `cfd93fd` | Tarjetas de versos con selector/edición de versos, estilos, temas y colores. | `LyricVerseShareOptionsTest` y compilación normal. |
+| `8283c93` | Penalización suave de artistas recientes y deduplicación online. | `RecommendationEngineTest` y `OnlineMusicPlannerTest`. |
+| `a7bfa4b` | Mapeo de Drive, Jam/transferencia, streaming, EQ y visualizador. | Documento de investigación, sin claim de implementación externa. |
+| `6c9804e` | `accessibilityHeading` marcado como API 28 para minSdk 24. | Lint normal/fdroid sin errores. |
+| `d8a68b3` | Asistente unifica búsqueda local y apertura del baúl con guards. | Pruebas focales de parser y compilación fdroid. |
+
+La verificación completa sobre el código `d8a68b3` quedó en **1.362 pruebas normal / 1.287 fdroid**, ambas sin fallos, errores ni skipped; `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y **0 errores de lint**. Quedan warnings no bloqueantes. No hay run de Actions para este SHA ni validación en dispositivo; no se afirma CI verde, descargas reales, GGUF real, Piper real ni identificación externa real.
 
 ### B. P0 — validaciones obligatorias en dispositivo
 
