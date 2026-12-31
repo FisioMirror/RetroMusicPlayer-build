@@ -27,13 +27,13 @@
             android:layout_marginEnd="4dp" />
 
         <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginEnd="8dp"
+            android:id="@+id/item_icon"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="10dp"
             android:contentDescription="@null"
-            android:padding="5dp"
-            android:src="@drawable/ic_audiotrack"
-            app:tint="?attr/colorPrimary" />
+            android:padding="8dp"
+            android:src="@drawable/ic_audiotrack" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -59,5 +59,13 @@
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/item_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textStyle="bold" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

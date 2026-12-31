@@ -28,6 +28,17 @@ import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityTagAutomationBinding
 import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
+import code.name.monkey.retromusic.activities.base.AbsThemeActivity
+import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.applyStatusChip
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.withAlphaF
+import android.content.res.ColorStateList
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
@@ -75,7 +86,7 @@ import org.jaudiotagger.tag.FieldKey
 import org.koin.android.ext.android.inject
 import java.io.File
 
-class TagAutomationActivity : AppCompatActivity() {
+class TagAutomationActivity : AbsThemeActivity() {
 
     private lateinit var binding: ActivityTagAutomationBinding
     private val identifyRepository by inject<IdentifyRepository>()
@@ -106,6 +117,7 @@ class TagAutomationActivity : AppCompatActivity() {
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        ToolbarContentTintHelper.colorBackButton(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
@@ -136,9 +148,21 @@ class TagAutomationActivity : AppCompatActivity() {
         setupUiPolish()
     }
 
-    /** Rediseño UI/UX: gradiente editorial, entrada escalonada y feedback táctil. */
+    /**
+     * Rediseño UI Parte 2: cabecera plana con el acento de Retro (sin degradados), tarjeta de
+     * ajustes plana, colores del tema en lugar del primario Material, ecualizador durante el
+     * escaneo, entrada escalonada y feedback táctil.
+     */
     private fun setupUiPolish() {
+        val p = uiPalette()
         binding.tagHero.applyHeroGradient(24)
+        binding.tagSettingsCard.applyTileSurface(22)
+        binding.root.retintPrimaryToAccent()
+        binding.tagHeroIcon.background = roundedBg(p.accent, dpToPx(22).toFloat())
+        binding.tagHeroIcon.setColorFilter(p.onAccent)
+        binding.progress.progressTintList = ColorStateList.valueOf(p.accent)
+        binding.progress.progressBackgroundTintList = ColorStateList.valueOf(p.accent.withAlphaF(0.18f))
+        binding.scanEq.setColors(p.accent.withAlphaF(0.55f), p.accent)
         binding.tagHeroIcon.popIn(90L)
         listOf(
             binding.tagSettingsCard,
@@ -902,6 +926,8 @@ class TagAutomationActivity : AppCompatActivity() {
 
     private fun setScanning(value: Boolean) {
         binding.progress.visibility = if (value) View.VISIBLE else View.GONE
+        binding.scanEq.visibility = if (value) View.VISIBLE else View.GONE
+        binding.scanEq.setActive(value)
         binding.btnAutomatic.isEnabled = !value
         binding.btnSemiAutomatic.isEnabled = !value
         binding.btnCancel.isEnabled = value
@@ -1014,6 +1040,7 @@ class TagAutomationActivity : AppCompatActivity() {
             } else {
                 View.GONE
             }
+            bindRowStatus(holder, row, best)
             holder.btnChoose.setOnClickListener { onChoose?.invoke(row) }
             holder.btnAi.visibility = View.VISIBLE
             holder.btnAi.setOnClickListener { onAi?.invoke(row) }
@@ -1028,7 +1055,27 @@ class TagAutomationActivity : AppCompatActivity() {
             }
         }
 
+        /** Chip de estado con la confianza del mejor candidato y carril de color semántico. */
+        private fun bindRowStatus(holder: ViewHolder, row: AutomationRow, best: IdentifiedTrack?) {
+            val p = uiPalette()
+            holder.itemView.applyTileSurface(18)
+            val pct = best?.let { (if (it.score <= 1f) it.score * 100f else it.score).toInt().coerceIn(0, 100) }
+            val (text, tone) = when {
+                row.error != null && best == null -> getString(R.string.ui2_tag_row_error) to UiTones.ERROR
+                best == null -> getString(R.string.ui2_tag_row_none) to p.textSecondary
+                pct != null && pct >= 85 -> getString(R.string.ui2_tag_row_strong, pct, row.candidates.size) to UiTones.OK
+                pct != null && pct >= 60 -> getString(R.string.ui2_tag_row_review, pct, row.candidates.size) to UiTones.WARN
+                else -> getString(R.string.ui2_tag_row_weak, pct ?: 0, row.candidates.size) to UiTones.ERROR
+            }
+            holder.status.text = text
+            holder.status.applyStatusChip(tone)
+            holder.btnChoose.iconTint = ColorStateList.valueOf(p.accent)
+            holder.btnAi.iconTint = ColorStateList.valueOf(p.textSecondary)
+            holder.itemView.contentDescription = "${row.song.title}. ${holder.detail.text}. $text"
+        }
+
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val status: TextView = view.findViewById(R.id.rowStatus)
             val title: TextView = view.findViewById(R.id.title)
             val detail: TextView = view.findViewById(R.id.detail)
             val btnChoose: MaterialButton = view.findViewById(R.id.btnChoose)

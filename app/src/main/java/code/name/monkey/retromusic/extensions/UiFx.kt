@@ -5,12 +5,14 @@ import android.animation.ValueAnimator
 import android.view.HapticFeedbackConstants
 import android.widget.TextView
 import code.name.monkey.appthemehelper.ThemeStore
+import com.google.android.material.card.MaterialCardView
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ProgressBar
@@ -136,13 +138,28 @@ fun Int.calmed(maxSaturation: Float = 0.72f, maxValue: Float = 0.90f): Int {
  */
 fun View.applyHeroSurface(cornerDp: Int = 28, strong: Boolean = false) {
     val p = context.uiPalette()
-    background = context.roundedBg(
-        if (strong) p.tintStrong else p.tint,
-        context.dpToPx(cornerDp).toFloat(),
-        context.dpToPx(1).coerceAtLeast(1),
-        p.accent.withAlphaF(if (p.isDark) 0.22f else 0.16f)
-    )
-    clipToOutline = true
+    val fill = if (strong) p.tintStrong else p.tint
+    val stroke = p.accent.withAlphaF(if (p.isDark) 0.22f else 0.16f)
+    applyFlatSurface(fill, cornerDp, stroke)
+}
+
+/**
+ * Aplica un fondo plano redondeado. Con MaterialCardView usa su API (no admite background
+ * propio); con cualquier otra vista usa un GradientDrawable de un solo color.
+ */
+fun View.applyFlatSurface(fill: Int, cornerDp: Int, strokeColor: Int = Color.TRANSPARENT) {
+    val radius = context.dpToPx(cornerDp).toFloat()
+    val strokeW = if (Color.alpha(strokeColor) == 0) 0 else context.dpToPx(1).coerceAtLeast(1)
+    if (this is MaterialCardView) {
+        setCardBackgroundColor(fill)
+        this.radius = radius
+        this.strokeWidth = strokeW
+        this.strokeColor = strokeColor
+        cardElevation = 0f
+    } else {
+        background = context.roundedBg(fill, radius, strokeW, strokeColor)
+        clipToOutline = true
+    }
 }
 
 /** Compatibilidad: las pantallas que pedían el gradiente ahora reciben la superficie plana. */
@@ -155,12 +172,45 @@ fun View.applyHeroGradient(
 /** Tarjeta secundaria plana (tiles, filas destacadas). */
 fun View.applyTileSurface(cornerDp: Int = 18) {
     val p = context.uiPalette()
-    background = context.roundedBg(
-        p.surface.blendToward(p.textPrimary, if (p.isDark) 0.06f else 0.035f),
-        context.dpToPx(cornerDp).toFloat(),
-        context.dpToPx(1).coerceAtLeast(1),
-        p.hairline
-    )
+    applyFlatSurface(p.surface.blendToward(p.textPrimary, if (p.isDark) 0.06f else 0.035f), cornerDp, p.hairline)
+}
+
+/**
+ * Recorre la jerarquía y reemplaza el `colorPrimary` del tema Material (que en Retro puede ser
+ * el violeta base de M3) por el acento elegido en Retro Music: textos, íconos, botones e
+ * indicadores de progreso. Así los layouts existentes armonizan sin reescribirlos.
+ */
+fun View.retintPrimaryToAccent() {
+    val primary = context.themeColorAttr(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
+    val p = context.uiPalette()
+    fun walk(v: View) {
+        when (v) {
+            is com.google.android.material.button.MaterialButton -> {
+                val bg = v.backgroundTintList?.defaultColor
+                if (bg == primary) {
+                    v.backgroundTintList = android.content.res.ColorStateList.valueOf(p.accent)
+                    v.setTextColor(p.onAccent)
+                    v.iconTint = android.content.res.ColorStateList.valueOf(p.onAccent)
+                } else if (v.currentTextColor == primary) {
+                    v.setTextColor(p.accent)
+                    v.iconTint = android.content.res.ColorStateList.valueOf(p.accent)
+                    if (v.strokeColor?.defaultColor == primary) {
+                        v.strokeColor = android.content.res.ColorStateList.valueOf(p.accent)
+                    }
+                }
+            }
+            is TextView -> if (v.currentTextColor == primary) v.setTextColor(p.accent)
+            is android.widget.ImageView -> if (v.imageTintList?.defaultColor == primary) {
+                v.imageTintList = android.content.res.ColorStateList.valueOf(p.accent)
+            }
+            is com.google.android.material.progressindicator.BaseProgressIndicator<*> -> v.setIndicatorColor(p.accent)
+        }
+        if (v is android.widget.CompoundButton && v.buttonTintList?.defaultColor == primary) {
+            v.buttonTintList = android.content.res.ColorStateList.valueOf(p.accent)
+        }
+        if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+    }
+    walk(this)
 }
 
 /** Chip de estado plano: fondo del color al 14 % y texto del color pleno. */

@@ -19,8 +19,18 @@ import code.name.monkey.retromusic.extensions.applyHeroGradient
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.popIn
-import code.name.monkey.retromusic.extensions.themeColorAttr
-import com.google.android.material.R as MaterialR
+import android.content.res.ColorStateList
+import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.hapticConfirm
+import code.name.monkey.retromusic.extensions.hapticTick
+import code.name.monkey.retromusic.extensions.pulseOnce
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.shakeNo
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.withAlphaF
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
@@ -29,6 +39,30 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * animación de entrada, manteniendo exactamente las mismas acciones y callbacks.
  */
 object TransferDialogs {
+
+    /** Ícono de cabecera en "ficha" plana con el acento de Retro (sin degradados ni morado). */
+    private fun ImageView.styleHeroIcon(tone: Int? = null) {
+        val p = context.uiPalette()
+        val fill = tone ?: p.accent
+        background = context.roundedBg(fill, context.dpToPx(18).toFloat())
+        imageTintList = ColorStateList.valueOf(
+            if (tone == null) p.onAccent else android.graphics.Color.WHITE
+        )
+    }
+
+    /** Ícono de servicio: ficha tonal suave y glifo con el acento. */
+    private fun ImageView.styleServiceIcon() {
+        val p = context.uiPalette()
+        background = context.roundedBg(p.accent.withAlphaF(0.14f), context.dpToPx(12).toFloat())
+        imageTintList = ColorStateList.valueOf(p.accent)
+    }
+
+    /** Tiñe los botones del diálogo con el acento una vez mostrado. */
+    private fun AlertDialog.tintButtons() {
+        val p = context.uiPalette()
+        getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(p.accent)
+        getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(p.textSecondary)
+    }
 
     data class Option(
         val title: String,
@@ -47,7 +81,9 @@ object TransferDialogs {
     ): AlertDialog {
         val binding = DialogTransferOptionsBinding.inflate(LayoutInflater.from(context))
         binding.transferHero.applyHeroGradient(22)
+        binding.root.retintPrimaryToAccent()
         binding.transferIcon.setImageResource(iconRes)
+        binding.transferIcon.styleHeroIcon()
         binding.transferIcon.popIn(70L)
         binding.transferTitle.text = title
         binding.transferMessage.text = message.orEmpty()
@@ -58,11 +94,15 @@ object TransferDialogs {
         options.forEachIndexed { index, option ->
             val row = ItemTransferOptionBinding.inflate(inflater, binding.transferOptions, false)
             row.optionIcon.setImageResource(option.iconRes)
+            row.optionIcon.styleServiceIcon()
+            row.root.applyTileSurface(16)
             row.optionTitle.text = option.title
             row.optionSubtitle.text = option.subtitle.orEmpty()
             row.optionSubtitle.visibility = if (option.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
             row.root.installPressSpring(0.97f)
+            row.root.contentDescription = listOfNotNull(option.title, option.subtitle).joinToString(". ")
             row.root.setOnClickListener {
+                it.hapticTick()
                 dialogRef[0]?.dismiss()
                 onSelect(index)
             }
@@ -73,6 +113,7 @@ object TransferDialogs {
             .setView(binding.root)
             .setNegativeButton(negativeLabel, null)
             .show()
+        dialog.tintButtons()
         dialogRef[0] = dialog
         return dialog
     }
@@ -88,7 +129,9 @@ object TransferDialogs {
     ): AlertDialog {
         val binding = DialogTransferResultBinding.inflate(LayoutInflater.from(context))
         binding.transferResultHero.applyHeroGradient(22)
+        binding.root.retintPrimaryToAccent()
         binding.transferResultIcon.setImageResource(iconRes)
+        binding.transferResultIcon.styleHeroIcon()
         binding.transferResultIcon.popIn(70L)
         binding.transferResultTitle.text = title
         binding.transferResultMessage.text = message
@@ -96,7 +139,7 @@ object TransferDialogs {
             .setView(binding.root)
             .setPositiveButton(positiveLabel) { _, _ -> onPositive?.invoke() }
         if (negativeLabel != null) builder.setNegativeButton(negativeLabel, null)
-        return builder.show()
+        return builder.show().also { it.tintButtons() }
     }
 
     fun showProgress(
@@ -109,10 +152,10 @@ object TransferDialogs {
         binding.transferProgressHero.applyHeroGradient(22)
         binding.transferProgressTitle.text = title
         binding.transferProgressMessage.text = message
-        binding.transferProgressBars.setColors(
-            context.themeColorAttr(MaterialR.attr.colorOnPrimaryContainer, MaterialR.attr.colorOnSurface),
-            context.themeColorAttr(MaterialR.attr.colorPrimary, MaterialR.attr.colorOnSurface)
-        )
+        binding.root.retintPrimaryToAccent()
+        val p = context.uiPalette()
+        binding.transferProgressBars.setColors(p.accent.withAlphaF(0.55f), p.accent)
+        binding.transferProgressMessage.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         binding.transferProgressBars.popIn(70L)
         return MaterialAlertDialogBuilder(context)
             .setView(binding.root)
@@ -122,6 +165,7 @@ object TransferDialogs {
                 dialog.dismiss()
             }
             .show()
+            .also { it.tintButtons() }
     }
 
     fun showResult(
@@ -132,16 +176,28 @@ object TransferDialogs {
     ): AlertDialog {
         val binding = DialogTransferResultBinding.inflate(LayoutInflater.from(context))
         binding.transferResultHero.applyHeroGradient(22)
+        binding.root.retintPrimaryToAccent()
         binding.transferResultIcon.setImageResource(
             if (success) R.drawable.ic_check_circle else R.drawable.ic_info_outline
         )
+        // Éxito en verde sobrio con un latido; fallo en rojo apagado con una sacudida corta.
+        binding.transferResultIcon.styleHeroIcon(if (success) UiTones.OK else UiTones.ERROR)
         binding.transferResultIcon.popIn(70L)
+        binding.transferResultIcon.postDelayed({
+            if (success) {
+                binding.transferResultIcon.pulseOnce(1.12f)
+                binding.transferResultIcon.hapticConfirm()
+            } else {
+                binding.transferResultIcon.shakeNo()
+            }
+        }, 260L)
         binding.transferResultTitle.text = title
         binding.transferResultMessage.text = message
         return MaterialAlertDialogBuilder(context)
             .setView(binding.root)
             .setPositiveButton(R.string.spotify_sync_close, null)
             .show()
+            .also { it.tintButtons() }
     }
 
     /** Icono abstracto por servicio (sin logos de marca registrada). */
