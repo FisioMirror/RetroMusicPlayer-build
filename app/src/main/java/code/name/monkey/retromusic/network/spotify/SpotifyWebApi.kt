@@ -140,6 +140,34 @@ class SpotifyApiClient(
         return result
     }
 
+    /**
+     * Tracks de una playlist remota con metadatos (para importarla a la biblioteca local).
+     * Página como [playlistTrackUris] pero devuelve [SpotifyRemoteTrack] completo.
+     */
+    fun playlistTracks(accessToken: String, playlistId: String): List<SpotifyRemoteTrack> {
+        val result = mutableListOf<SpotifyRemoteTrack>()
+        var offset = 0
+        var pages = 0
+        while (pages < 50) {
+            val url = "$API_BASE/v1/playlists/${encodePath(playlistId)}/items?limit=100&offset=$offset"
+            val json = parseObject(request("GET", url, accessToken))
+            val items = json.array("items") ?: break
+            if (items.size() == 0) break
+            items.forEach { element ->
+                val obj = element.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return@forEach
+                if (obj.stringOrNull("is_local") == "true" || obj.boolOrNull("is_local") == true) {
+                    return@forEach
+                }
+                val track = obj.obj("track") ?: obj.obj("item") ?: return@forEach
+                result += parseTrack(track) ?: return@forEach
+            }
+            pages++
+            offset += items.size()
+            if (items.size() < 100) break
+        }
+        return result
+    }
+
     fun playlistTrackUris(accessToken: String, playlistId: String): List<String> {
         val result = mutableListOf<String>()
         var offset = 0
