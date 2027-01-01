@@ -97,9 +97,10 @@ object JamProtocol {
     }
 
     fun readFrame(input: InputStream): ByteArray {
-        val size = DataInputStream(input).readInt()
+        val data = DataInputStream(input)
+        val size = data.readInt()
         require(size in 1..MAX_FRAME_BYTES) { "Frame de Jam inválido" }
-        return ByteArray(size).also { DataInputStream(input).readFully(it) }
+        return ByteArray(size).also { data.readFully(it) }
     }
 
     fun matchingSongs(local: List<Song>, incoming: List<Track>): List<Song> {

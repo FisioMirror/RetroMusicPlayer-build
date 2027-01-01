@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.network.transfer
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import androidx.documentfile.provider.DocumentFile
+import code.name.monkey.retromusic.model.Song
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
@@ -11,17 +12,19 @@ import java.security.MessageDigest
 class JamTransferRepository {
     fun send(
         socket: BluetoothSocket,
-        files: List<File>,
+        songs: List<Song>,
         shouldCancel: () -> Boolean = { false },
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }
     ): JamProtocol.Manifest {
         val session = JamProtocol.newSession()
-        val tracks = files.map { file ->
+        val files = songs.map { File(it.data) }
+        val tracks = songs.map { song ->
+            val file = File(song.data)
             require(file.isFile) { "Archivo no disponible" }
             JamProtocol.Track(
                 name = file.name,
-                title = file.name.substringBeforeLast('.'),
-                artist = "",
+                title = song.title,
+                artist = song.artistName,
                 sizeBytes = file.length(),
                 sha256 = sha256(file)
             )

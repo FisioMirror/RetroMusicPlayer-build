@@ -134,7 +134,7 @@ class JamActivity : AppCompatActivity() {
                 val count = withContext(Dispatchers.IO) {
                     jamRepository.send(
                         socket = socket,
-                        files = songs.map { File(it.data) },
+                        songs = songs,
                         shouldCancel = { cancelled.get() },
                         onProgress = { done, total -> updateProgress(done, total, R.string.jam_sending) }
                     ).tracks.size
