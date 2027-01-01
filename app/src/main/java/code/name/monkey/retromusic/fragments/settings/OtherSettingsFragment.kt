@@ -48,6 +48,7 @@ import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
 import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.network.spotify.SpotifyOAuthService
 import code.name.monkey.retromusic.util.PreferenceUtil
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
@@ -73,6 +74,7 @@ import java.io.File
 class OtherSettingsFragment : AbsSettingsFragment() {
     private val libraryViewModel by activityViewModel<LibraryViewModel>()
     private val repository: Repository by inject()
+    private val songRepository: SongRepository by inject()
 
     private val tagBackupRepository: TagBackupRepository by inject()
 
@@ -242,15 +244,15 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             return
         }
         if (service.isConnected) {
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.spotify_oauth_pref_title)
-                .setNegativeButton(R.string.spotify_oauth_cancel, null)
-                .setPositiveButton(R.string.spotify_oauth_disconnect) { _, _ ->
-                    service.logout()
+            SpotifyAccountUi.showConnectedMenu(
+                fragment = this,
+                repository = repository,
+                songRepository = songRepository,
+                onDisconnect = {
                     actualizarEstadoSpotify()
                     showToast(getString(R.string.spotify_oauth_disconnected))
                 }
-                .show()
+            )
             return
         }
         try {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_import_menu_title">Cuenta de Spotify</string>
+    <string name="spotify_import_profile_loading">Cargando perfil…</string>
+    <string name="spotify_import_profile">Conectado como %1$s</string>
+    <string name="spotify_import_view_playlists">Ver playlists de Spotify e importar</string>
+    <string name="spotify_import_remote_playlists_title">Playlists de Spotify</string>
+    <string name="spotify_import_no_remote_playlists">No hay playlists en tu cuenta de Spotify.</string>
+    <string name="spotify_import_progress">Buscando coincidencias en tu biblioteca…</string>
+    <string name="spotify_import_result">Playlist “%1$s” importada: %2$d de %3$d canciones coincidieron con tu biblioteca.</string>
+    <string name="spotify_import_no_matches">Ninguna canción de “%1$s” coincidió con tu biblioteca local.</string>
+    <string name="spotify_import_error">No se pudo importar: %1$s</string>
+    <string name="spotify_import_confirm_title">Importar playlist</string>
+    <string name="spotify_import_confirm_message">Se creará una playlist local “%1$s” con %2$d canciones que coinciden con tu biblioteca. Las que no coincidan no se agregarán.</string>
+    <string name="spotify_import_create">Importar</string>
+</resources>
