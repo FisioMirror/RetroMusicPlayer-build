@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tag_tool_rename">Renombrar archivos</string>
+    <string name="ui2_tag_rename_desc">Renombrá archivos de audio por patrón, con vista previa y deshacer.</string>
+    <string name="tag_tool_playlist_import">Importar playlist desde texto</string>
+    <string name="ui2_tag_playlist_import_desc">Pegá una lista de canciones en texto, CSV o JSON y creá la playlist local.</string>
+</resources>

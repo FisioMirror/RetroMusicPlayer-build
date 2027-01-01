@@ -225,6 +225,11 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             true
         }
 
+        findPreference<Preference>("open_saf_guide")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), code.name.monkey.retromusic.activities.saf.SAFGuideActivity::class.java))
+            true
+        }
+
         // N14: pantalla «Qué sale del teléfono» (hosts contactados + corte de conexiones).
         findPreference<Preference>("open_network_outgoing")?.setOnPreferenceClickListener {
             startActivity(Intent(requireContext(), NetworkOutgoingActivity::class.java))
