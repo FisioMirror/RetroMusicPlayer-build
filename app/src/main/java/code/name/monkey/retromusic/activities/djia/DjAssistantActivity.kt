@@ -62,6 +62,7 @@ import code.name.monkey.retromusic.service.djia.DjConversationStore
 import code.name.monkey.retromusic.service.djia.DjSessionStateStore
 import code.name.monkey.retromusic.service.djia.DjFreeTextParser
 import code.name.monkey.retromusic.service.djia.DjIaEngine
+import code.name.monkey.retromusic.service.djia.DjIntentProtocol
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.SmartMixPlaylistBuilder
@@ -397,7 +398,12 @@ class DjAssistantActivity : AppCompatActivity() {
         if (text.isEmpty()) return
         binding.etCommand.setText("")
         appendMessage(DjAssistantMessageKind.USER, text)
-        when (val command = DjAssistantCommandParser.parse(text)) {
+        executeCommand(DjAssistantCommandParser.parse(text), text)
+    }
+
+    /** Ejecuta un comando tipificado; reutilizado por el parser determinístico y por el puente LLM. */
+    private fun executeCommand(command: DjAssistantCommand, raw: String) {
+        when (command) {
             is DjAssistantCommand.Comment -> saveComment(command.text)
             is DjAssistantCommand.Playlist -> startPlaylist(command.prompt)
             is DjAssistantCommand.Contextual -> executeContextualCommand(command.command)
@@ -406,7 +412,7 @@ class DjAssistantActivity : AppCompatActivity() {
             is DjAssistantCommand.MetadataChange -> confirmMetadataChange(command.field, command.value)
             is DjAssistantCommand.SessionState -> updateSessionState(command.field, command.value)
             is DjAssistantCommand.Rules -> applyRules(command.result)
-            is DjAssistantCommand.Voice -> executeVoice(command.command, text)
+            is DjAssistantCommand.Voice -> executeVoice(command.command, raw)
             is DjAssistantCommand.Search -> searchAndPlay(command.query)
             is DjAssistantCommand.PlayArtist -> playArtistCommand(command.artist, command.limit)
             DjAssistantCommand.ListPlaylists -> listUserPlaylists()
@@ -423,8 +429,60 @@ class DjAssistantActivity : AppCompatActivity() {
             DjAssistantCommand.Help -> showHelp()
             is DjAssistantCommand.ShuffleMode -> setShuffle(command.enabled)
             is DjAssistantCommand.RepeatMode -> setRepeat(command.mode)
-            is DjAssistantCommand.Text -> chatLocally(command.raw)
+            is DjAssistantCommand.Text -> interpretWithLocalLlm(command.raw)
             DjAssistantCommand.Unknown -> appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_unknown))
+        }
+    }
+
+    /**
+     * Puente LLM → acción: cuando el mensaje es chat libre y no matchea los parsers
+     * determinísticos, se le pide al modelo local que clasifique la intención entre
+     * las acciones ejecutables ([DjIntentProtocol]). Si devuelve una acción válida se
+     * ejecuta; si no, se muestra la respuesta del modelo como chat o se hace fallback
+     * al chat local tradicional. Si el modelo no está disponible, fallback directo.
+     */
+    private fun interpretWithLocalLlm(raw: String) {
+        lifecycleScope.launch {
+            val contextText = currentAssistantContextText()
+            val response = withContext(Dispatchers.IO) {
+                llmAdapter.generateRaw(
+                    prompt = DjIntentProtocol.buildPrompt(raw, contextText),
+                    maxTokens = 150,
+                    systemPrompt = "Sos un asistente DJ local de un reproductor musical. " +
+                        "Clasificá la intención del usuario en una acción de la app o chat libre. " +
+                        "Respondé ONLY en el formato ACTION/ARG pedido, en español."
+                )
+            }
+            val intent = DjIntentProtocol.parseIntent(response)
+            if (intent != null) {
+                executeCommand(intent, raw)
+                return@launch
+            }
+            val chatText = response
+                ?.lines()
+                ?.filterNot {
+                    val t = it.trim()
+                    t.startsWith("ACTION:") || t.startsWith("ARG:") || t.equals("none", ignoreCase = true)
+                }
+                ?.joinToString("\n")
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+            if (chatText != null) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, chatText.take(2_000))
+            } else {
+                chatLocally(raw)
+            }
+        }
+    }
+
+    private fun currentAssistantContextText(): String {
+        val current = currentSong()?.takeIf { !it.isVaultContent(this) }
+        val context = DjAssistantContextStore.snapshot()
+        return buildString {
+            current?.let { append("Canción actual: ${it.title} — ${it.artistName}\n") }
+            context.mood?.let { append("Estado de sesión: $it\n") }
+            context.status?.let { append("Estado: $it\n") }
+            context.activity?.let { append("Actividad: $it\n") }
         }
     }
 
@@ -584,14 +642,7 @@ class DjAssistantActivity : AppCompatActivity() {
     private fun chatLocally(raw: String) {
         lifecycleScope.launch {
             val response = withContext(Dispatchers.IO) {
-                val current = currentSong()?.takeIf { !it.isVaultContent(this@DjAssistantActivity) }
-                val context = DjAssistantContextStore.snapshot()
-                val contextText = buildString {
-                    current?.let { append("Canción actual: ${it.title} — ${it.artistName}\n") }
-                    context.mood?.let { append("Estado de sesión: $it\n") }
-                    context.status?.let { append("Estado: $it\n") }
-                    context.activity?.let { append("Actividad: $it\n") }
-                }
+                val contextText = currentAssistantContextText()
                 val prompt = "Contexto local:\n$contextText\nPedido del usuario: $raw\nRespondé en español, breve y accionable. No uses red."
                 llmAdapter.generateRaw(
                     prompt = prompt,
