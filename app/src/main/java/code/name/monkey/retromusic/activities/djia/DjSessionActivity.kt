@@ -1714,6 +1714,8 @@ class DjSessionActivity : AppCompatActivity() {
                     speakDjNote(feedback.second)
                     return
                 }
+                forwardToAssistant(command)
+                return
             }
             is DjAssistantCommand.Rules -> {
                 currentRules = parsed.result.rules
@@ -1728,23 +1730,13 @@ class DjSessionActivity : AppCompatActivity() {
             is DjAssistantCommand.MetadataChange,
             is DjAssistantCommand.SessionState,
             DjAssistantCommand.Stats,
-            is DjAssistantCommand.Comment -> {
+            is DjAssistantCommand.Comment,
+            is DjAssistantCommand.Text,
+            DjAssistantCommand.Unknown -> {
                 forwardToAssistant(command)
                 return
             }
-            else -> Unit
         }
-        val freeTextResult = DjFreeTextParser.parse(command)
-        if (freeTextResult != null) {
-            currentRules = freeTextResult.rules
-            rebuild()
-            binding.etDjCommand.setText("")
-            val summary = getString(R.string.dj_session_freetext_applied, freeTextResult.summary)
-            binding.tvAnalysisStatus.text = summary
-            speakDjNote("Sesión ajustada: $summary")
-            return
-        }
-        binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
     }
 
     private fun forwardToAssistant(raw: String) {
