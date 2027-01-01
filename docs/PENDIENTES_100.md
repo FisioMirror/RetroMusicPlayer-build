@@ -391,3 +391,41 @@ Base: `d344790` (UI pase 5). Commit de código: `47b5493`. Se trabajó sólo en 
 - **CI Build APK (run `53103208965`, SHA `47b5493`):** **success** (8m 46s): build debug `normal` (323 s), build debug `fdroid` (95 s), pruebas unitarias `normal debug` (70 s) y carga del artifact `retro-debug-apk` OK.
 - **APK normal debug:** artifact `retro-debug-apk` (id `18387622114`, 535.474.573 bytes) validado con `unzip -t`; APK copiado a `/storage/emulated/0/Download/RetroMusic-uiux-47b5493-debug.apk` (341.393.698 bytes, sha256 `d59260902e9d4896110c27d659c7ddcde3a32639a9913ae01df744646b864d07`).
 - **No validado en dispositivo:** sin ADB conectado, no hay capturas ni prueba táctil/visual real de temas, acentos, contraste ni movimiento reducido; la afirmación se limita a compilación y CI.
+
+---
+
+## 9. Tanda 1-ene-2027 — Pase UI/UX 8 sobre `vibe/ui-ux-polish`
+
+Base: `da77847` + `d52b2ac` (accesos del otro agente). Commits del pase: `2bba3a8` y `2dd4559`. Se trabajó sólo en el worktree `/public/projects/RetroMusicPlayer-uiux`; `vibe/dj-features-0cc467` quedó intacta.
+
+### Tema, paleta y barras
+- **Paleta propia `ui8_*` (`values/colors_uiux8.xml`):** escala teal calma y neutros fríos para claro, oscuro y negro AMOLED; acento por defecto `#00897B` (`#80CBC4` en oscuro/negro); guía SAF en teal; apoyo para modo coche. 73 colores nuevos con prefijo propio para no chocar con upstream.
+- **Temas base (`styles*.xml` en values, values-v27, values-night, values-night-v27, values-v31 y values-night-v31 + `values-v31/colors.xml` y `bools.xml`):** todos los attrs M3 (`colorPrimary/Container`, `colorSecondary`, `colorTertiary`, `colorSurface*`, `colorOutline*`, `colorOnBackground`, `colorAccent`) usan `ui8_*`; `md3_enabled=false`, `md3_available=true`; `Theme.RetroMusic.Dialog` claro/oscuro, `CarTheme`, `Theme.AppWidget` y Splash v31 alineados. Corregido un `T` sobrante en `styles_parents.xml`.
+- **Material You opt-in OFF:** `PreferenceUtil.materialYou` y `ThemeStore.isMD3Enabled` ahora son `false` por defecto (antes `true` en Android 12+); el switch de Ajustes se mantiene para S+.
+- **Migración de acento (`App.kt`, `ThemeStore.rawAccentColor`):** configuración v3→v4; sólo se cambia el acento guardado al teal si era el morado por defecto `#7C4DFF`; un acento elegido a mano se respeta.
+- **Barra inferior y mini player (`AbsSlidingMusicPanelActivity`, `TintedBottomNavigationView`, `TintedNavigationRailView`):** tinte suave siempre activo derivado del acento (`darkAccentColor()` mezclado con la superficie), ítems/ripple/indicador con el acento elegido; se elimina la dependencia de `materialYou` y la barra ya no queda como bloque morado/saturado.
+- **Sin degradados:** `progress_drawable_vertical.xml`, `shadow_pro.xml` y `shadow_up_down.xml` pasan a colores sólidos/attrs del tema.
+- **SAF (`SAFGuideActivity.java`):** fondos teal en vez de `md_deep_purple_*`; **Ajustes:** ícono de Audio en teal.
+
+### Pantallas olvidadas pulidas
+- **Centro de tareas (`activity_task_center.xml`, `item_task.xml`, `TaskCenterActivity.kt`):** toolbar/superficie del tema, resumen con botón outlined de 48dp, estado vacío centrado, tarjetas M3 con borde y `LinearProgressIndicator` con acento y track del tema; `retintPrimaryToAccent()` en pantalla y filas; IDs intactos.
+- **Apoyar el desarrollo (`activity_donation.xml`, `SupportDevelopmentActivity.kt`):** layout vertical con tarjeta Ko-fi ancho completo, ícono 72dp, textos `ui8_*` y botón `kofiButton` cableado a `openUrl(KOFI_URL)`.
+- **Restaurar copia (`activity_restore.xml`):** título `restoreTitle`, subtítulo `ui8_restore_subtitle`, `TextInputLayout` outlined, checkboxes de 48dp y botones jerarquizados.
+- **Renombrar archivos (`activity_rename_files.xml`, `item_rename_preview.xml`, `empty_rename.xml`, `RenameFilesActivity.kt`):** toolbar/superficie, campo outlined con `startIcon`, botones outlined/primario, preview con divider y colores M3, vacío legible; `<include>` de `emptyGroup` envuelto en `FrameLayout` con constraints para conservar `binding.emptyGroup.root`; `retintPrimaryToAccent()`.
+- **Editor de reglas (`activity_rule_playlist_editor.xml`, `RulePlaylistEditorActivity.kt`):** toolbar/superficie, campo y spinner con `applyFieldStyle()` + adaptadores `item_ui2_spinner_*`; `retintPrimaryToAccent()`. Se corrigió el bug preexistente de edición (`ruleId >= 0L && store.get(ruleId) != null`).
+- **Novedades (`fragment_whats_new.xml`):** `paddingBottom 88dp`, FAB con colores coherentes.
+- **Bloqueo (`activity_lock_screen.xml`, `fragment_lock_screen_playback_controls.xml`):** fondo negro, texto con padding y `TextViewBody2`, controles con tinte blanco (`app:tint="@color/md_white_1000"`), sin `roundSelector` en el FAB.
+- **Modo coche (`activity_drive_mode.xml`, `layout-land/activity_drive_mode.xml`, `ui8_circle_bg.xml`):** fondo negro/superficie, botones circulares con `ui8_circle_bg`, íconos blancos (portada sin tinte), slider con thumb/activo blancos y track inactivo `ui8_drive_slider_inactive`.
+- **Permisos (`activity_permission.xml`, `PermissionItem.kt`):** raíz con `?attr/colorSurface`; badge numérico con fondo del acento al 22 % y texto `palette.accentText` (contraste ≥ 4.5:1).
+- **Recursos nuevos:** `values/colors_uiux8.xml`, `values/strings_uiux8.xml`, `drawable/ui8_circle_bg.xml`.
+
+### Integración con el otro agente
+- `d52b2ac` (Vibe Agent) suma accesos en Home (Asistente DJ, Jam, Ecualizador/visualizador, Drive), Ajustes → Avanzado y Tag Tools (Renombrar, Importar playlist). El rebase de este pase encima fue limpio; se revisó su UI y respeta la agrupación y las reglas de diseño.
+- **Pulido de las tarjetas nuevas de Tag Tools (`2dd4559`):** se reemplazó el encabezado repetido por `ui8_tags_section_files` ("Archivos y playlists"), se separó la segunda tarjeta 10dp, se les asignaron IDs (`icTagRename`, `icTagRenameChevron`, `icTagPlaylistImport`, `icTagPlaylistImportChevron`) y se sumaron a `setupUiPolish()` para recibir `applySectionCard`, badge de ícono con acento, tinte de chevron, press spring y entrada escalonada como el resto del tablero.
+
+### Verificación
+- **Compilación local (1-ene-2027):** `:app:compileNormalDebugKotlin` → `BUILD SUCCESSFUL in 19m 17s` (EXIT=0). Sin errores; sólo warnings preexistentes.
+- **Chequeos estáticos:** todos los XML de recursos se parsean; 73 colores `ui8_*` definidos y referenciados correctamente; IDs originales conservados en los layouts tocados; `git diff --check` limpio; sin morados ni degradados nuevos en layouts/drawables/temas.
+- **CI Build APK:** run `53142579172` sobre `2dd4559` → **success** (7m 39s): build debug `normal` (271 s), build debug `fdroid` (84 s), pruebas unitarias `normal debug` (70 s) y artifact `retro-debug-apk` OK. El run `53142328985` sobre `2bba3a8` también fue **success** (376 s).
+- **APK normal debug:** artifact `retro-debug-apk` (id `18402478213`, 535.490.056 bytes) validado con `unzip -t`; copiado a `/storage/emulated/0/Download/RetroMusic-uiux-2dd4559-debug.apk` (341.415.970 bytes, sha256 `98669d7025cef417b6749623eb7dd401be3ba072460ff4aed226a608c0366110`).
+- **No validado en dispositivo:** sin ADB conectado, no hay capturas ni prueba táctil/visual real de temas, acentos, contraste ni movimiento reducido; la afirmación se limita a compilación y CI.
