@@ -5,7 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDriveCloudBinding
@@ -28,8 +30,12 @@ class DriveCloudActivity : AppCompatActivity() {
     private val songRepository by inject<SongRepository>()
     private val auth by lazy { GoogleDriveOAuthService(this) }
     private val repository by lazy { DriveCloudRepository() }
-    private var uploading = false
+    private var working = false
     private var cancelled = AtomicBoolean(false)
+
+    private val directoryLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) startDownload(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +46,7 @@ class DriveCloudActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.btnDriveConnect.setOnClickListener { toggleConnection() }
         binding.btnDriveUpload.setOnClickListener { confirmUpload() }
+        binding.btnDriveDownload.setOnClickListener { confirmDownload() }
         binding.btnDriveCancel.setOnClickListener { cancelled.set(true) }
         refreshStatus()
     }
@@ -51,8 +58,8 @@ class DriveCloudActivity : AppCompatActivity() {
         }
         if (auth.isConnected) {
             auth.logout()
-            binding.tvDriveStatus.setText(R.string.drive_cloud_disconnected)
             refreshStatus()
+            binding.tvDriveStatus.setText(R.string.drive_cloud_disconnected)
             return
         }
         try {
@@ -63,7 +70,7 @@ class DriveCloudActivity : AppCompatActivity() {
     }
 
     private fun confirmUpload() {
-        if (uploading) return
+        if (working) return
         if (!auth.isConnected) {
             binding.tvDriveStatus.setText(R.string.drive_cloud_not_connected)
             return
@@ -88,18 +95,11 @@ class DriveCloudActivity : AppCompatActivity() {
     }
 
     private fun startUpload(songs: List<Song>) {
-        val token = auth.validAccessToken()
-        if (token == null) {
+        val token = auth.validAccessToken() ?: run {
             binding.tvDriveStatus.setText(R.string.drive_cloud_not_connected)
             return
         }
-        uploading = true
-        cancelled = AtomicBoolean(false)
-        binding.driveProgress.visibility = View.VISIBLE
-        binding.driveProgress.max = songs.size
-        binding.driveProgress.progress = 0
-        binding.btnDriveCancel.visibility = View.VISIBLE
-        refreshStatus()
+        beginOperation(songs.size)
         lifecycleScope.launch {
             try {
                 val count = withContext(Dispatchers.IO) {
@@ -107,38 +107,99 @@ class DriveCloudActivity : AppCompatActivity() {
                         accessToken = token,
                         files = songs.map { File(it.data) },
                         shouldCancel = { cancelled.get() },
-                        onProgress = { done, total ->
-                            runOnUiThread {
-                                binding.driveProgress.progress = done
-                                binding.tvDriveStatus.setText(
-                                    getString(R.string.drive_cloud_uploading, done, total)
-                                )
-                            }
-                        }
+                        onProgress = { done, total -> updateProgress(done, total, R.string.drive_cloud_uploading) }
                     )
                 }
                 binding.tvDriveStatus.setText(getString(R.string.drive_cloud_uploaded, count))
             } catch (_: TransferCancelledException) {
                 binding.tvDriveStatus.setText(R.string.drive_cloud_cancelled)
             } catch (_: Exception) {
-                binding.tvDriveStatus.setText(
-                    getString(R.string.drive_cloud_error, getString(R.string.dj_contextual_error))
-                )
+                showOperationError()
             } finally {
-                uploading = false
-                binding.driveProgress.visibility = View.GONE
-                binding.btnDriveCancel.visibility = View.GONE
-                binding.btnDriveUpload.isEnabled = auth.isConnected
+                finishOperation()
             }
         }
+    }
+
+    private fun confirmDownload() {
+        if (working) return
+        if (!auth.isConnected) {
+            binding.tvDriveStatus.setText(R.string.drive_cloud_not_connected)
+            return
+        }
+        directoryLauncher.launch(null)
+    }
+
+    private fun startDownload(uri: Uri) {
+        val token = auth.validAccessToken() ?: run {
+            binding.tvDriveStatus.setText(R.string.drive_cloud_not_connected)
+            return
+        }
+        val directory = DocumentFile.fromTreeUri(this, uri) ?: return
+        beginOperation(0)
+        lifecycleScope.launch {
+            try {
+                val count = withContext(Dispatchers.IO) {
+                    val folderId = repository.ensureFolder(token)
+                    repository.downloadFiles(
+                        context = this@DriveCloudActivity,
+                        accessToken = token,
+                        folderId = folderId,
+                        directory = directory,
+                        shouldCancel = { cancelled.get() },
+                        onProgress = { done, total -> updateProgress(done, total, R.string.drive_cloud_downloading) }
+                    )
+                }
+                binding.tvDriveStatus.setText(getString(R.string.drive_cloud_downloaded, count))
+            } catch (_: TransferCancelledException) {
+                binding.tvDriveStatus.setText(R.string.drive_cloud_cancelled)
+            } catch (_: Exception) {
+                showOperationError()
+            } finally {
+                finishOperation()
+            }
+        }
+    }
+
+    private fun beginOperation(total: Int) {
+        working = true
+        cancelled = AtomicBoolean(false)
+        binding.driveProgress.visibility = View.VISIBLE
+        binding.driveProgress.max = total
+        binding.driveProgress.progress = 0
+        binding.btnDriveCancel.visibility = View.VISIBLE
+        refreshStatus()
+    }
+
+    private fun finishOperation() {
+        working = false
+        binding.driveProgress.visibility = View.GONE
+        binding.btnDriveCancel.visibility = View.GONE
+        binding.btnDriveUpload.isEnabled = auth.isConnected
+        binding.btnDriveDownload.isEnabled = auth.isConnected
+    }
+
+    private fun updateProgress(done: Int, total: Int, message: Int) {
+        runOnUiThread {
+            binding.driveProgress.max = total
+            binding.driveProgress.progress = done
+            binding.tvDriveStatus.setText(getString(message, done, total))
+        }
+    }
+
+    private fun showOperationError() {
+        binding.tvDriveStatus.setText(
+            getString(R.string.drive_cloud_error, getString(R.string.dj_contextual_error))
+        )
     }
 
     private fun refreshStatus() {
         binding.btnDriveConnect.setText(
             if (auth.isConnected) R.string.drive_cloud_disconnect else R.string.drive_cloud_connect
         )
-        binding.btnDriveUpload.isEnabled = auth.isConnected && !uploading
-        if (!uploading) {
+        binding.btnDriveUpload.isEnabled = auth.isConnected && !working
+        binding.btnDriveDownload.isEnabled = auth.isConnected && !working
+        if (!working) {
             binding.tvDriveStatus.setText(
                 if (auth.isConnected) R.string.drive_cloud_connected else R.string.drive_cloud_not_connected
             )

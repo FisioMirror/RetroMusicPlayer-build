@@ -25,6 +25,18 @@ class DriveCloudProtocolTest {
     }
 
     @Test
+    fun `drive file list preserves id name size and hash`() {
+        val files = DriveCloudProtocol.parseFiles(
+            "{\"files\":[{\"id\":\"file-id\",\"name\":\"song.mp3\",\"size\":\"12\",\"appProperties\":{\"retromusic_sha256\":\"abc\"}}]}"
+        )
+        assertEquals(1, files.size)
+        assertEquals("file-id", files.first().id)
+        assertEquals("song.mp3", files.first().name)
+        assertEquals(12L, files.first().sizeBytes)
+        assertEquals("abc", files.first().sha256)
+    }
+
+    @Test
     fun `upload metadata contains hash and public folder only`() {
         val metadata = DriveCloudProtocol.uploadMetadata(
             DriveCloudProtocol.UploadItem("song.mp3", 12L, "a".repeat(64)),

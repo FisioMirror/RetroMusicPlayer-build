@@ -14,6 +14,28 @@ object DriveCloudProtocol {
         val sha256: String
     )
 
+    data class DriveFile(
+        val id: String,
+        val name: String,
+        val sizeBytes: Long,
+        val sha256: String? = null
+    )
+
+    fun parseFiles(value: String): List<DriveFile> {
+        val root = com.google.gson.JsonParser.parseString(value).asJsonObject
+        val files = root.getAsJsonArray("files") ?: return emptyList()
+        return files.map { element ->
+            val file = element.asJsonObject
+            val properties = file.getAsJsonObject("appProperties")
+            DriveFile(
+                id = file.get("id").asString,
+                name = uploadName(file.get("name").asString),
+                sizeBytes = file.get("size")?.asString?.toLongOrNull() ?: 0L,
+                sha256 = properties?.get("retromusic_sha256")?.asString
+            )
+        }
+    }
+
     fun uploadName(value: String): String {
         val name = value.replace('\\', '/').substringAfterLast('/').trim()
             .replace('/', '_')

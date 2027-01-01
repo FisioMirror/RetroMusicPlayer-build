@@ -63,6 +63,50 @@ class DriveCloudApiClient(
         return execute(request, shouldCancel)
     }
 
+    fun listFiles(accessToken: String, folderId: String): List<DriveCloudProtocol.DriveFile> {
+        val query = "'$folderId' in parents and trashed=false"
+        val url = "${DriveCloudProtocol.API_ROOT}/files?q=${URLEncoder.encode(query, Charsets.UTF_8.name())}" +
+            "&fields=files(id,name,size,appProperties)&pageSize=1000"
+        val response = execute(
+            Request.Builder().url(url).header(AUTHORIZATION, bearer(accessToken)).get().build()
+        )
+        return DriveCloudProtocol.parseFiles(response)
+    }
+
+    fun download(
+        accessToken: String,
+        fileId: String,
+        output: java.io.OutputStream,
+        shouldCancel: () -> Boolean = { false }
+    ) {
+        checkCancelled(shouldCancel)
+        val request = Request.Builder()
+            .url("${DriveCloudProtocol.API_ROOT}/files/$fileId?alt=media")
+            .header(AUTHORIZATION, bearer(accessToken))
+            .get()
+            .build()
+        val call = client.newCall(request)
+        if (shouldCancel()) call.cancel()
+        val response = call.execute()
+        response.use {
+            checkCancelled(shouldCancel)
+            if (!response.isSuccessful) {
+                throw TransferApiException(response.code, "Google Drive respondió HTTP ${response.code}")
+            }
+            val body = response.body ?: throw TransferApiException(-1, "Google Drive no devolvió contenido")
+            body.byteStream().use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    checkCancelled(shouldCancel)
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    if (read > 0) output.write(buffer, 0, read)
+                }
+            }
+            output.flush()
+        }
+    }
+
     private fun execute(request: Request, shouldCancel: () -> Boolean = { false }): String {
         checkCancelled(shouldCancel)
         val call = client.newCall(request)

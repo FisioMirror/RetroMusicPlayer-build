@@ -39,6 +39,14 @@
             android:layout_marginTop="8dp"
             android:text="@string/drive_cloud_upload" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDriveDownload"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/drive_cloud_download" />
+
         <ProgressBar
             android:id="@+id/driveProgress"
             style="?android:attr/progressBarStyleHorizontal"
