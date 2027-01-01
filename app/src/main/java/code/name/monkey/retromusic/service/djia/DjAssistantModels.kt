@@ -45,7 +45,8 @@ enum class DjUnifiedTool {
     PLAYLISTS,
     ARTISTS,
     ALBUMS,
-    GENRES
+    GENRES,
+    RELEASE_RADAR
 }
 
 sealed interface DjAssistantCommand {
@@ -178,6 +179,9 @@ object DjAssistantCommandParser {
             DjUnifiedTool.PLAYLISTS
         normalized.contains("explorar artistas") || normalized.contains("ir a artistas") ||
             normalized == "artistas" -> DjUnifiedTool.ARTISTS
+        normalized.contains("radar de lanzamientos") || normalized.contains("nuevos lanzamientos") ||
+            normalized.contains("nuevos albumes") || normalized.contains("lanzamientos recientes") ->
+            DjUnifiedTool.RELEASE_RADAR
         normalized.contains("explorar albumes") || normalized.contains("ir a albumes") ||
             normalized == "albumes" -> DjUnifiedTool.ALBUMS
         normalized.contains("explorar generos") || normalized.contains("ir a generos") ||

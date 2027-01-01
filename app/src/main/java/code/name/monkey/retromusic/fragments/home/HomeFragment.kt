@@ -168,6 +168,9 @@ class HomeFragment :
         binding.quickActivity.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ACTIVITY)
         }
+        binding.quickReleaseRadar.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.RELEASE_RADAR)
+        }
         binding.quickVault.setOnClickListener {
             VaultUnlockDialogFragment.show(this)
         }

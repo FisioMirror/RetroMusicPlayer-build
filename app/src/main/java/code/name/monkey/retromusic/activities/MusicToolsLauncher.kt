@@ -33,7 +33,8 @@ object MusicToolsLauncher {
         PLAYLISTS,
         ARTISTS,
         ALBUMS,
-        GENRES
+        GENRES,
+        RELEASE_RADAR
     }
 
     /** true si la herramienta existe en este flavor (N4: YouTube sólo en `normal`). */
@@ -71,6 +72,7 @@ object MusicToolsLauncher {
                 .putExtra(MainActivity.OPEN_SECTION, "albums")
             Tool.GENRES -> Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_SECTION, "genres")
+            Tool.RELEASE_RADAR -> Intent(context, ReleaseRadarActivity::class.java)
             Tool.YOUTUBE_DOWNLOAD -> return context.launchYouTubeDownload()
         }
         context.startActivity(intent)
@@ -95,6 +97,7 @@ object MusicToolsLauncher {
             DjUnifiedTool.ARTISTS -> Tool.ARTISTS
             DjUnifiedTool.ALBUMS -> Tool.ALBUMS
             DjUnifiedTool.GENRES -> Tool.GENRES
+            DjUnifiedTool.RELEASE_RADAR -> Tool.RELEASE_RADAR
         }
         return launch(context, destination)
     }

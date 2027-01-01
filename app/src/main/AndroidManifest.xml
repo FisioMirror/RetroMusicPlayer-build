@@ -205,6 +205,9 @@
         <activity
             android:name=".activities.JamActivity"
             android:exported="false" />
+        <activity
+            android:name=".activities.ReleaseRadarActivity"
+            android:exported="false" />
         <activity android:name=".activities.PermissionActivity" />
         <activity
             android:name=".activities.LockScreenActivity"

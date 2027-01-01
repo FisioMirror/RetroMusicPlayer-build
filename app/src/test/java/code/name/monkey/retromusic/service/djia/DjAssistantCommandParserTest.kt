@@ -93,6 +93,22 @@ class DjAssistantCommandParserTest {
     }
 
     @Test
+    fun recognizesReleaseRadarBeforeGenericAlbumSection() {
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.RELEASE_RADAR),
+            DjAssistantCommandParser.parse("nuevos álbumes")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.RELEASE_RADAR),
+            DjAssistantCommandParser.parse("radar de lanzamientos")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.ALBUMS),
+            DjAssistantCommandParser.parse("álbumes")
+        )
+    }
+
+    @Test
     fun listPlaylistsChatTakesPrecedenceOverOpenSection() {
         // "mis playlists" lista en el chat; "abrir playlists" abre la sección original.
         assertTrue(DjAssistantCommandParser.parse("mis playlists") is DjAssistantCommand.ListPlaylists)

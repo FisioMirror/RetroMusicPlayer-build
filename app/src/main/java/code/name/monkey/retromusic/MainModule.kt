@@ -43,6 +43,7 @@ import code.name.monkey.retromusic.network.AudioDbService
 import code.name.monkey.retromusic.network.FanartTvService
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
+import code.name.monkey.retromusic.network.ReleaseRadarService
 import code.name.monkey.retromusic.network.provideDefaultCache
 import code.name.monkey.retromusic.network.provideLastFmRest
 import code.name.monkey.retromusic.network.provideLastFmRetrofit
@@ -76,6 +77,7 @@ import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.ArtistImageKeyProvider
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
+import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -100,6 +102,7 @@ val networkModule = module {
     single { AcoustidService() }
     single { AuddService() }
     single { MusicBrainzService() }
+    single { ReleaseRadarService() }
     // A6 — imágenes de artista: Fanart.tv (key del usuario) y TheAudioDB (clave pública "123").
     single { FanartTvService(FanartTvService.createDefaultClient()) }
     single { AudioDbService(AudioDbService.createDefaultClient()) }
@@ -274,6 +277,10 @@ private val dataModule = module {
 
     single {
         MetadataRepository(get(), get(), get(), get(), androidContext())
+    }
+
+    single {
+        ReleaseRadarRepository(androidContext(), get(), get(), { PreferenceUtil.releaseRadarEnabled })
     }
 
     single {

@@ -213,6 +213,10 @@ object PreferenceUtil {
     /** N14: corta las conexiones HTTP de metadatos, identificación, letras, scrobbling, IA y modelos. */
     val networkMetadataEnabled get() = sharedPreferences.getBoolean("network_metadata_enabled", true)
 
+    var releaseRadarEnabled: Boolean
+        get() = sharedPreferences.getBoolean("release_radar_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("release_radar_enabled", value) }
+
     val coverArtMinResolution: Int
         get() = when (sharedPreferences.getString("cover_art_min_resolution", "500")?.toIntOrNull()) {
             1000 -> 1000

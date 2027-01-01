@@ -225,6 +225,11 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             true
         }
 
+        findPreference<Preference>("open_release_radar")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.RELEASE_RADAR)
+            true
+        }
+
         findPreference<Preference>("open_saf_guide")?.setOnPreferenceClickListener {
             startActivity(Intent(requireContext(), code.name.monkey.retromusic.activities.saf.SAFGuideActivity::class.java))
             true

@@ -171,4 +171,13 @@
         android:text="@string/app_activity_title"
         app:icon="@drawable/ic_history" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/quickReleaseRadar"
+        style="@style/HomeActionButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/release_radar_title"
+        app:icon="@drawable/ic_trending_up" />
+
 </LinearLayout>

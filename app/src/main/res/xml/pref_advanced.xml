@@ -100,6 +100,21 @@
             android:title="@string/network_metadata_title"
             app:icon="@drawable/ic_website" />
 
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="release_radar_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/release_radar_pref_summary"
+            android:title="@string/release_radar_pref_title"
+            app:icon="@drawable/ic_trending_up" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_release_radar"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/release_radar_open_pref_summary"
+            android:title="@string/release_radar_open_pref_title"
+            app:icon="@drawable/ic_trending_up" />
+
         <!-- N4/Y1: opt-in de descarga de YouTube (PoC, solo flavor normal; en fdroid se oculta). -->
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
             android:defaultValue="false"
