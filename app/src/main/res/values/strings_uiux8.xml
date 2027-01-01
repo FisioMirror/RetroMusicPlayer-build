@@ -7,6 +7,9 @@
     <string name="ui8_donation_subtitle">Retro Music es gratis y sin anuncios. Si te sirve, podés invitar un café al desarrollador para apoyar el proyecto.</string>
     <string name="ui8_donation_action">Abrir Ko-fi</string>
 
+    <!-- Herramientas de etiquetas: sección de archivos y playlists -->
+    <string name="ui8_tags_section_files">Archivos y playlists</string>
+
     <!-- Restaurar copia -->
     <string name="ui8_restore_title">Restaurar copia de seguridad</string>
     <string name="ui8_restore_subtitle">Elegí qué contenido querés recuperar del archivo.</string>

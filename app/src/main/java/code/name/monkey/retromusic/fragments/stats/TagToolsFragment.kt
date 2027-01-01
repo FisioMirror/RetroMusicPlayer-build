@@ -118,7 +118,9 @@ class TagToolsFragment : Fragment(R.layout.fragment_tag_tools) {
             binding.btnTagMissing,
             binding.btnTagCovers,
             binding.btnTagArtists,
-            binding.btnTagBackup
+            binding.btnTagBackup,
+            binding.btnTagRename,
+            binding.btnTagPlaylistImport
         )
         cards.forEach { it.applySectionCard(22, tintFraction = 0.045f) }
         val badges = listOf(
@@ -132,12 +134,19 @@ class TagToolsFragment : Fragment(R.layout.fragment_tag_tools) {
             binding.icTagCovers
         )
         badges.forEach { it.applyIconBadge(0.15f, 11) }
-        listOf(binding.icTagArtists, binding.icTagBackup).forEach {
+        listOf(
+            binding.icTagArtists,
+            binding.icTagBackup,
+            binding.icTagRename,
+            binding.icTagPlaylistImport
+        ).forEach {
             it.applyIconBadge(0.15f, 12)
         }
         val chevronTint = ColorStateList.valueOf(p.textSecondary)
         binding.icTagArtistsChevron.imageTintList = chevronTint
         binding.icTagBackupChevron.imageTintList = chevronTint
+        binding.icTagRenameChevron.imageTintList = chevronTint
+        binding.icTagPlaylistImportChevron.imageTintList = chevronTint
         cards.forEach { it.installPressSpring(0.97f) }
         binding.tagToolsHero.fadeSlideIn(0L, 14f, 320L)
         cards.staggerIn(stepMs = 42L, fromDp = 12f, startDelay = 90L)
