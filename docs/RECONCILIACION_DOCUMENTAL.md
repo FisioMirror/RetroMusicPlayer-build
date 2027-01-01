@@ -13,6 +13,10 @@ Las bitácoras y auditorías históricas no se reescriben: registran lo que se c
 
 El código `d8a68b3` pasó localmente **1.362 pruebas normal / 1.287 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. No existe un run de Actions para ese SHA ni validación en dispositivo; los conteos anteriores pertenecen a sus commits históricos.
 
+## Actualización de verificación — 1-ene-2027
+
+El código `615e84a` pasó localmente **1.376 pruebas normal / 1.301 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. Quedan 3.114 warnings en normal y 3.002 en fdroid, no bloqueantes. No existe un run de Actions para este SHA ni validación en dispositivo. EQ/visualizador, Drive y Jam tienen implementación y tests locales, pero no se marcan como validados en audio real, cuenta Drive real o dos teléfonos.
+
 ## Veredictos
 
 | Punto | Afirmación histórica | Veredicto | Evidencia en código | Estado real |
@@ -32,7 +36,8 @@ El código `d8a68b3` pasó localmente **1.362 pruebas normal / 1.287 fdroid** (0
 
 ## Validaciones que siguen abiertas
 
-- Dispositivo: baúl/SAF, C3, YouTube real, Piper real, GGUF real, NVIDIA con clave, tareas/notificaciones, Replay, transiciones, Auto/widgets y TalkBack.
+- Dispositivo: baúl/SAF, C3, YouTube real, Piper real, GGUF real, NVIDIA con clave, tareas/notificaciones, Replay, transiciones, Auto/widgets, TalkBack, EQ/visualizador real y Jam entre dos teléfonos.
+- Drive: credenciales `RETRO_DRIVE_CLIENT_ID` o cliente compatible, consentimiento y subida real a Drive.
 - Spotify: scopes y operaciones de playlists con la cuenta registrada.
 - YouTube: extracción/descarga real, PoToken/anti-bot y disponibilidad de streams, sin bypass.
 - Privacidad N12/N14: caché binaria de terceros, logs y pruebas de fuga en dispositivo.

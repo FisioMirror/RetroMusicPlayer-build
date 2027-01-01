@@ -105,8 +105,15 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | `a7bfa4b` | Mapeo de Drive, Jam/transferencia, streaming, EQ y visualizador. | Documento de investigación, sin claim de implementación externa. |
 | `6c9804e` | `accessibilityHeading` marcado como API 28 para minSdk 24. | Lint normal/fdroid sin errores. |
 | `d8a68b3` | Asistente unifica búsqueda local y apertura del baúl con guards. | Pruebas focales de parser y compilación fdroid. |
+| `4aa3188` | EQ interno con presets/bandas/persistencia y visualizador real con guards del baúl. | Tests focales de modelos y compilación normal/fdroid; validación de audio en dispositivo pendiente. |
+| `0739ef5` | Parser, launcher y accesos compartidos entre DJ y asistente. | Pruebas de parser y compilación normal/fdroid. |
+| `3280369` | Conector oficial de Drive con OAuth PKCE, scope `drive.file` y upload resumible de archivos públicos. | Tests de scope/metadatos y compilación normal/fdroid; subida real pendiente de credenciales. |
+| `ef295e0` / `538100e` | Jam Bluetooth con manifiesto, SHA-256, SAF y playlist de coincidencias públicas. | Tests de protocolo y compilación normal/fdroid; transferencia real pendiente de dos dispositivos. |
+| `615e84a` | Corrección de “Ayer” entre años detectada por la suite. | `AppActivityDisplayTest` y suite completa en verde. |
 
 La verificación completa sobre el código `d8a68b3` quedó en **1.362 pruebas normal / 1.287 fdroid**, ambas sin fallos, errores ni skipped; `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y **0 errores de lint**. Quedan warnings no bloqueantes. No hay run de Actions para este SHA ni validación en dispositivo; no se afirma CI verde, descargas reales, GGUF real, Piper real ni identificación externa real.
+
+La verificación completa sobre el código `615e84a` quedó en **1.376 pruebas normal / 1.301 fdroid**, ambas sin fallos, errores ni skipped; `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y **0 errores de lint** (3.114 / 3.002 warnings no bloqueantes). No hay run de Actions para este SHA ni validación en dispositivo; no se afirma CI verde, subidas Drive reales, transferencias Jam reales, audio EQ/visualizador real, GGUF real, Piper real ni identificación externa real.
 
 ### B. P0 — validaciones obligatorias en dispositivo
 
@@ -134,7 +141,7 @@ La verificación completa sobre el código `d8a68b3` quedó en **1.362 pruebas n
 Regla acordada 31-dic-2026: contexto y preferencias del usuario + investigación profunda en GitHub/web/herramientas + plan completo y expandido + implementación directa, completa y total. No pedir confirmación previa salvo riesgo irreversible o de seguridad.
 
 - **DJ integrado tipo Spotify:** la base offline ya está cableada en `DjAssistantActivity` (chat texto/voz, comentarios e historial, cambios revisables, playlists prompt y estadísticas locales). La referencia oficial está en [Spotify DJ](https://support.spotify.com/us/article/dj/) y [pedidos por voz y texto](https://newsroom.spotify.com/2025-10-15/dj-spanish-text-requests-update/). Los comandos contextuales de artistas, cantidades, sesiones y mezclas por género/vibra ya comparten parser y planner con la sesión; falta validación en dispositivo y de inferencia GGUF real; el baúl no se envía a la nube.
-- **Mapeo de funciones nuevas:** Drive, Jam/transferencia entre dispositivos, strengths de Spotify/TIDAL/Deezer, EQ interno y visualizador están documentados en `docs/research/14-mapeo-funciones-2026.md`. Drive y Jam requieren OAuth/protocolo y pruebas externas; EQ/visualizador requieren validación de audio en dispositivo. No se marcan como implementadas.
+- **Mapeo de funciones nuevas:** EQ interno y visualizador real ya están implementados y cableados; Drive tiene OAuth oficial y upload resumible de biblioteca pública; Jam tiene protocolo y transporte Bluetooth con SAF y playlist de coincidencias. Las referencias de Spotify/TIDAL/Deezer quedan en `docs/research/14-mapeo-funciones-2026.md`. Drive requiere credenciales y subida real; Jam requiere dos dispositivos; EQ/visualizador requieren validación de audio en dispositivo. No se afirman validaciones externas.
 - **Notificaciones y procesos transversales:** escaneos, recomendaciones locales/online y tareas DJ comparten `TaskCenter`, progreso/cancelación, notificaciones, resultado en actividad y snapshots persistentes. YouTube ya tiene las suyas; falta validación en dispositivo.
 - **Baúl modo espejo:** ⛔ descartado por decisión del usuario; se mantiene el baúl original con desbloqueo por sesiones y controles de presentación.
 - **Investigación de audio:** la detección de transiciones ya tiene implementación y tests puros. Nuevos modelos locales de reconocimiento y la inferencia GGUF real siguen requiriendo validación técnica en dispositivo; no se afirman resultados no medidos.

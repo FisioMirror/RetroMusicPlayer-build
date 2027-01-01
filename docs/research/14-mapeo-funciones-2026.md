@@ -4,23 +4,23 @@
 
 ## 1. Google Drive para música en la nube
 
-**Estado en el código:** `DriveModeActivity` es una pantalla de modo de conducción, no un conector de Google Drive. Ya existe infraestructura OAuth Google/PKCE para YouTube Data API, pero su scope no autoriza Drive. No hay subida/descarga de canciones a Drive implementada.
+**Estado en el código:** `DriveModeActivity` sigue siendo modo de conducción. El conector nuevo está en `DriveCloudActivity` + `GoogleDriveOAuthService` + `DriveCloudApiClient`: OAuth Authorization Code + PKCE con scope mínimo `drive.file`, tokens cifrados en Android Keystore, carpeta propia y upload resumible con SHA-256. Solo se suben archivos públicos elegidos; el baúl queda excluido. La subida real requiere `RETRO_DRIVE_CLIENT_ID` o un cliente Google compatible y validación con la cuenta del usuario.
 
 **Referencia oficial:** [Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [upload file data](https://developers.google.com/drive/api/guides/manage-uploads) y [OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes).
 
 **Ruta viable:** proyecto Google Cloud + OAuth Authorization Code with PKCE, scope mínimo `drive.file`, tokens en Android Keystore, consentimiento explícito y carga resumible. Primero biblioteca pública seleccionada por el usuario; el baúl queda excluido de cualquier conector, prompt o exportación remota. No solicitar scope amplio si no hace falta.
 
-**Pendiente:** registro de la app, redirect, scopes reales, pruebas de subida/descarga y revisión de cuota. No se implementa como una simple variable de entorno sin esos pasos.
+**Pendiente:** registro de la app, redirect, scopes reales, prueba de subida con cuenta y revisión de cuota. El código está cableado, pero no se marca como validación externa hasta ejecutarlo con credenciales reales.
 
 ## 2. Jam y transferencia entre dispositivos
 
-**Estado en el código:** no hay descubrimiento de pares, QR de emparejamiento, RFCOMM, Wi-Fi Direct ni transferencia de archivos entre instalaciones. Bluetooth actual se usa para detectar altavoces A2DP, no para transferir música.
+**Estado en el código:** `JamActivity` implementa emparejamiento con dispositivos Bluetooth conocidos y transferencia RFCOMM entre instalaciones. El protocolo versionado incluye token efímero, manifiesto sin rutas, frames acotados, SHA-256, consentimiento, cancelación, destino SAF y playlist de coincidencias públicas. QR y Wi-Fi Direct no están implementados en esta tanda; la validación real requiere dos teléfonos.
 
 **Referencia oficial:** [Spotify Jam](https://support.spotify.com/dj-en/article/jam/) documenta QR, enlace y proximidad Bluetooth/Wi-Fi; [Android Bluetooth](https://developer.android.com/guide/topics/connectivity/bluetooth) y [transferencia Bluetooth](https://developer.android.com/develop/connectivity/bluetooth/transfer-data) documentan sockets RFCOMM.
 
 **Diseño recomendado:** un QR sólo transporta un token efímero de emparejamiento, nunca títulos, rutas ni contenido del baúl. La transferencia de archivos requiere consentimiento de ambos lados, hashes SHA-256, límites de tamaño, cancelación y destino SAF. Wi-Fi puede ser una capa local posterior; no se abrirá un servidor público ni se expondrá un recurso del sandbox.
 
-**Pendiente:** protocolo versiónado, permisos Bluetooth cerca/dispositivo, pruebas con dos teléfonos y definición de qué estadísticas se combinan. La mezcla biblioteca/baúl desbloqueada no se comparte.
+**Pendiente:** pruebas con dos teléfonos, permisos Bluetooth cerca/dispositivo y definición de qué estadísticas se combinan. La mezcla biblioteca/baúl desbloqueada no se comparte; la playlist Jam usa sólo coincidencias públicas.
 
 ## 3. Fortalezas de servicios de streaming
 
@@ -34,23 +34,23 @@ No se copian APIs no oficiales ni se descargan streams de servicios sin autoriza
 
 ## 4. Ecualizador interno
 
-**Estado actual:** `NavigationUtil.openEqualizer` abre el ecualizador del sistema. `EqualizerBarsView` es una animación decorativa, no procesa audio. La regla 21 reabre el EQ interno.
+**Estado actual:** `NavigationUtil.openEqualizer` abre `InternalAudioEffectsActivity`, con EQ interno, 8 presets, bandas, persistencia y fallback al panel del sistema. `EqualizerBarsView` sigue siendo una animación decorativa, no procesa audio. La regla 21 queda cubierta por código; la validación de efectos reales requiere dispositivo.
 
 **Referencia oficial:** [Android Equalizer](https://developer.android.com/reference/android/media/audiofx/Equalizer) y [DynamicsProcessing](https://developer.android.com/reference/android/media/audiofx/DynamicsProcessing).
 
-**Alcance propuesto:** presets Dance/Flat/Folk/Heavy metal/Hip-hop/Jazz/Pop/Rock inspirados en las imágenes aportadas, bandas y preamp, guardado local y fallback al panel del sistema. Compresión/limitador sólo tras investigar `DynamicsProcessing` y probar en dispositivo. Requiere permiso de efecto de audio cuando corresponda, release del efecto y pruebas de no interferencia con vault playback.
+**Alcance implementado:** presets Dance/Flat/Folk/Heavy metal/Hip-hop/Jazz/Pop/Rock, bandas, guardado local y fallback al panel del sistema. Compresión/limitador queda fuera de esta tanda hasta investigar `DynamicsProcessing` y probar en dispositivo. El controller libera efectos y pausa el visualizador cuando la fuente es privada.
 
 ## 5. Visualizador de ondas
 
-**Estado actual:** existe `EqualizerBarsView` con ondas sintéticas para la UI, pero no hay `Visualizer` conectado al audio real.
+**Estado actual:** `InternalAudioEffectsController` conecta `android.media.audiofx.Visualizer` con waveform y FFT, y `WaveformVisualizerView` dibuja los datos reales. `EqualizerBarsView` sigue siendo decorativo. El visualizador real se pausa para contenido del baúl y se libera con el lifecycle.
 
 **Referencia oficial:** [Android Visualizer](https://developer.android.com/reference/android/media/audiofx/Visualizer) documenta waveform y FFT.
 
-**Alcance propuesto:** visualizador opt-in con modos onda/FFT, colores y intensidad, lifecycle seguro y release en `onDestroy`. No capturar ni publicar metadatos del baúl; si la fuente es privada, mostrar sólo una animación genérica o desactivar el visualizador real.
+**Alcance implementado:** visualizador opt-in con modos onda/FFT, lifecycle seguro y release en `onDestroy`. No captura ni publica metadatos del baúl; si la fuente es privada, desactiva el visualizador real. Falta validar la señal en dispositivo.
 
 ## 6. Orden de trabajo
 
-1. EQ y visualizador: implementación acotada con tests puros de presets/estado y validación en dispositivo.
-2. Drive: investigación y plan de OAuth antes de código remoto.
-3. Jam/transferencia: protocolo y pruebas con dos dispositivos antes de una feature PR grande.
+1. EQ y visualizador: implementados con tests puros; validación en dispositivo pendiente.
+2. Drive: código OAuth/upload implementado; prueba con credenciales y cuenta real pendiente.
+3. Jam/transferencia: protocolo y Bluetooth implementados; prueba con dos dispositivos pendiente.
 4. strengths de streaming: incorporar sólo funciones viables y licenciadas, sin copiar código ni bypass.
