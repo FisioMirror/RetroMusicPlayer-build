@@ -54,8 +54,29 @@ sealed interface DjAssistantCommand {
     data class Rules(val result: DjFreeTextParser.Result) : DjAssistantCommand
     data class Tool(val tool: DjUnifiedTool) : DjAssistantCommand
     data object Stats : DjAssistantCommand
+    // Comandos expandidos (lenguaje natural contextual):
+    data class Search(val query: String) : DjAssistantCommand
+    data class PlayArtist(val artist: String, val limit: Int) : DjAssistantCommand
+    data object ListPlaylists : DjAssistantCommand
+    data class OpenPlaylist(val name: String) : DjAssistantCommand
+    data class DeletePlaylist(val name: String) : DjAssistantCommand
+    data class RenamePlaylist(val oldName: String, val newName: String) : DjAssistantCommand
+    data object FavoriteToggle : DjAssistantCommand
+    data object QueueList : DjAssistantCommand
+    data object QueueClear : DjAssistantCommand
+    data class StatsPeriod(val period: DjStatsPeriod) : DjAssistantCommand
+    data object TopArtists : DjAssistantCommand
+    data object TopSongs : DjAssistantCommand
+    data object TopGenres : DjAssistantCommand
+    data object Help : DjAssistantCommand
+    data class ShuffleMode(val enabled: Boolean) : DjAssistantCommand
+    data class RepeatMode(val mode: DjRepeatMode) : DjAssistantCommand
     data object Unknown : DjAssistantCommand
 }
+
+enum class DjStatsPeriod { TODAY, WEEK, MONTH, YEAR, ALL }
+
+enum class DjRepeatMode { OFF, ALL, ONE }
 
 object DjAssistantCommandParser {
     private val commentPrefix = Regex("^comentario\\b\\s*[:;-]?\\s*", RegexOption.IGNORE_CASE)
@@ -108,6 +129,8 @@ object DjAssistantCommandParser {
             }
             return DjAssistantCommand.SessionState(field, match.groupValues[2].trim())
         }
+
+        DjNaturalCommandParser.parse(text)?.let { return it }
 
         val voice = DjVoiceCommands.parse(text)
         if (voice !is DjVoiceCommands.Command.Unknown) {
