@@ -1732,6 +1732,22 @@ class DjSessionActivity : AppCompatActivity() {
             DjAssistantCommand.Stats,
             is DjAssistantCommand.Comment,
             is DjAssistantCommand.Text,
+            is DjAssistantCommand.Search,
+            is DjAssistantCommand.PlayArtist,
+            DjAssistantCommand.ListPlaylists,
+            is DjAssistantCommand.OpenPlaylist,
+            is DjAssistantCommand.DeletePlaylist,
+            is DjAssistantCommand.RenamePlaylist,
+            DjAssistantCommand.FavoriteToggle,
+            DjAssistantCommand.QueueList,
+            DjAssistantCommand.QueueClear,
+            is DjAssistantCommand.StatsPeriod,
+            DjAssistantCommand.TopArtists,
+            DjAssistantCommand.TopSongs,
+            DjAssistantCommand.TopGenres,
+            DjAssistantCommand.Help,
+            is DjAssistantCommand.ShuffleMode,
+            is DjAssistantCommand.RepeatMode,
             DjAssistantCommand.Unknown -> {
                 forwardToAssistant(command)
                 return

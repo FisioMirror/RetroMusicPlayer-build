@@ -300,6 +300,14 @@ object MusicPlayerRemote : KoinComponent {
         return false
     }
 
+    fun setRepeatMode(mode: Int): Boolean {
+        if (musicService != null) {
+            musicService!!.repeatMode = mode
+            return true
+        }
+        return false
+    }
+
     fun toggleShuffleMode(): Boolean {
         if (musicService != null) {
             musicService?.toggleShuffle()

@@ -34,6 +34,8 @@ import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
+import code.name.monkey.retromusic.db.PlaylistEntity
+import code.name.monkey.retromusic.db.SongEntity
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
@@ -43,10 +45,13 @@ import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TopGenreRow
+import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.DjAssistantCommand
 import code.name.monkey.retromusic.service.djia.DjContextualCommand
 import code.name.monkey.retromusic.service.djia.DjContextualLibraryPlanner
 import code.name.monkey.retromusic.service.djia.DjAssistantCommandParser
+import code.name.monkey.retromusic.service.djia.DjRepeatMode
+import code.name.monkey.retromusic.service.djia.DjStatsPeriod
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
 import code.name.monkey.retromusic.service.djia.DjAssistantMessage
 import code.name.monkey.retromusic.service.djia.DjAssistantMessageKind
@@ -70,6 +75,7 @@ import code.name.monkey.retromusic.service.tasks.TaskCancelledException
 import code.name.monkey.retromusic.service.tts.TtsEngine
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
@@ -190,6 +196,7 @@ class DjAssistantActivity : AppCompatActivity() {
         binding.btnClearHistory.setOnClickListener { confirmClearHistory() }
         binding.btnCancelTask.setOnClickListener { activePlaylistHandle?.cancel() }
         setupUiPolish()
+        setupSuggestionChips()
         loadHistory()
         val initialCommand = intent.getStringExtra(EXTRA_INITIAL_COMMAND)
         if (!initialCommand.isNullOrBlank()) {
@@ -294,6 +301,36 @@ class DjAssistantActivity : AppCompatActivity() {
         ).forEachIndexed { index, view -> view.fadeSlideIn(160L + index * 40L, 10f, 280L) }
     }
 
+    /** Chips de sugerencias de comandos bajo el input; al tocar completan el texto. */
+    private fun setupSuggestionChips() {
+        val suggestions = listOf(
+            R.string.dj_suggest_rock_study to "quiero escuchar rock para estudiar",
+            R.string.dj_suggest_artist to "dame canciones de ",
+            R.string.dj_suggest_playlists to "mis playlists",
+            R.string.dj_suggest_nowplaying to "¿qué está sonando?",
+            R.string.dj_suggest_topartist to "mi artista favorito",
+            R.string.dj_suggest_shuffle to "activá el aleatorio",
+            R.string.dj_suggest_help to "ayuda"
+        )
+        suggestions.forEach { (labelRes, text) ->
+            val chip = com.google.android.material.button.MaterialButton(
+                this,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = getString(labelRes)
+                textSize = 12f
+                installPressSpring()
+                setOnClickListener {
+                    binding.etCommand.setText(text)
+                    binding.etCommand.requestFocus()
+                    if (!text.endsWith(" ")) submitCommand(text)
+                }
+            }
+            binding.suggestionChips.addView(chip)
+        }
+    }
+
     /** Estado "trabajando": barras vivas, avatar que respira y cancelar a la vista. */
     private fun setWorkingUi(working: Boolean) {
         binding.assistantBars.setActive(working)
@@ -370,6 +407,22 @@ class DjAssistantActivity : AppCompatActivity() {
             is DjAssistantCommand.SessionState -> updateSessionState(command.field, command.value)
             is DjAssistantCommand.Rules -> applyRules(command.result)
             is DjAssistantCommand.Voice -> executeVoice(command.command, text)
+            is DjAssistantCommand.Search -> searchAndPlay(command.query)
+            is DjAssistantCommand.PlayArtist -> playArtistCommand(command.artist, command.limit)
+            DjAssistantCommand.ListPlaylists -> listUserPlaylists()
+            is DjAssistantCommand.OpenPlaylist -> openPlaylistByName(command.name)
+            is DjAssistantCommand.DeletePlaylist -> confirmDeletePlaylist(command.name)
+            is DjAssistantCommand.RenamePlaylist -> renamePlaylist(command.oldName, command.newName)
+            DjAssistantCommand.FavoriteToggle -> toggleCurrentFavorite()
+            DjAssistantCommand.QueueList -> showQueue()
+            DjAssistantCommand.QueueClear -> confirmClearQueue()
+            is DjAssistantCommand.StatsPeriod -> showStatsPeriod(command.period)
+            DjAssistantCommand.TopArtists -> showTopArtists()
+            DjAssistantCommand.TopSongs -> showTopSongs()
+            DjAssistantCommand.TopGenres -> showTopGenres()
+            DjAssistantCommand.Help -> showHelp()
+            is DjAssistantCommand.ShuffleMode -> setShuffle(command.enabled)
+            is DjAssistantCommand.RepeatMode -> setRepeat(command.mode)
             is DjAssistantCommand.Text -> chatLocally(command.raw)
             DjAssistantCommand.Unknown -> appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_unknown))
         }
@@ -953,6 +1006,372 @@ class DjAssistantActivity : AppCompatActivity() {
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(this, R.string.dj_session_voice_not_supported, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /* ---------- Comandos expandidos: lenguaje natural ---------- */
+
+    private fun searchAndPlay(query: String) {
+        if (query.isBlank()) return
+        appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_searching, query))
+        lifecycleScope.launch {
+            try {
+                val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+                val matches = withContext(Dispatchers.IO) {
+                    songRepository.songs(query).filterNot {
+                        it.isVaultContent(this@DjAssistantActivity) && !vaultUnlocked
+                    }
+                }
+                if (matches.isEmpty()) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_not_found, query))
+                    return@launch
+                }
+                MusicPlayerRemote.openQueue(matches, 0, true)
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_session_voice_playing, matches.first().title)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
+    }
+
+    private fun playArtistCommand(artist: String, limit: Int) {
+        appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_searching_artist, artist))
+        lifecycleScope.launch {
+            try {
+                val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+                val matches = withContext(Dispatchers.IO) {
+                    songRepository.songs()
+                        .filter { song ->
+                            song.artistName.contains(artist, ignoreCase = true) ||
+                                song.albumName.contains(artist, ignoreCase = true)
+                        }
+                        .filterNot { it.isVaultContent(this@DjAssistantActivity) && !vaultUnlocked }
+                        .take(limit)
+                }
+                if (matches.isEmpty()) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_not_found))
+                    return@launch
+                }
+                MusicPlayerRemote.openQueue(matches, 0, true)
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_contextual_playing, matches.size)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
+    }
+
+    private fun listUserPlaylists() {
+        lifecycleScope.launch {
+            try {
+                val playlists = withContext(Dispatchers.IO) { repository.fetchPlaylists() }
+                val text = if (playlists.isEmpty()) {
+                    getString(R.string.dj_assistant_no_playlists)
+                } else {
+                    playlists.joinToString("\n") { "• ${it.playlistName}" }
+                        .let { getString(R.string.dj_assistant_playlist_list, it) }
+                }
+                appendMessage(DjAssistantMessageKind.ASSISTANT, text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_chat_error))
+            }
+        }
+    }
+
+    private fun openPlaylistByName(name: String) {
+        lifecycleScope.launch {
+            try {
+                val playlists = withContext(Dispatchers.IO) { repository.fetchPlaylists() }
+                val target = playlists.firstOrNull {
+                    it.playlistName.equals(name, ignoreCase = true)
+                } ?: playlists.firstOrNull {
+                    it.playlistName.contains(name, ignoreCase = true)
+                }
+                if (target == null) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_playlist_not_found, name))
+                    return@launch
+                }
+                val songs = withContext(Dispatchers.IO) {
+                    val playlist = repository.playlist(target.playListId)
+                    repository.getPlaylistSongs(playlist)
+                }
+                if (songs.isEmpty()) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_playlist_empty_name, target.playlistName))
+                    return@launch
+                }
+                MusicPlayerRemote.openQueue(songs, 0, true)
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_assistant_playlist_opened, target.playlistName, songs.size)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
+    }
+
+    private fun confirmDeletePlaylist(name: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_assistant_delete_playlist_title)
+            .setMessage(getString(R.string.dj_assistant_delete_playlist_confirm, name))
+            .setPositiveButton(R.string.dj_assistant_delete) { _, _ -> deletePlaylistByName(name) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun deletePlaylistByName(name: String) {
+        lifecycleScope.launch {
+            try {
+                val playlists = withContext(Dispatchers.IO) { repository.fetchPlaylists() }
+                val target = playlists.firstOrNull {
+                    it.playlistName.equals(name, ignoreCase = true)
+                } ?: playlists.firstOrNull {
+                    it.playlistName.contains(name, ignoreCase = true)
+                }
+                if (target == null) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_playlist_not_found, name))
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { repository.deleteRoomPlaylist(listOf(target)) }
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_assistant_playlist_deleted, target.playlistName)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
+    }
+
+    private fun renamePlaylist(oldName: String, newName: String) {
+        lifecycleScope.launch {
+            try {
+                val playlists = withContext(Dispatchers.IO) { repository.fetchPlaylists() }
+                val target = playlists.firstOrNull {
+                    it.playlistName.equals(oldName, ignoreCase = true)
+                } ?: playlists.firstOrNull {
+                    it.playlistName.contains(oldName, ignoreCase = true)
+                }
+                if (target == null) {
+                    appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_playlist_not_found, oldName))
+                    return@launch
+                }
+                withContext(Dispatchers.IO) { repository.renameRoomPlaylist(target.playListId, newName) }
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_assistant_playlist_renamed, target.playlistName, newName)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
+    }
+
+    private fun toggleCurrentFavorite() {
+        val song = currentSong()
+        if (song == null || song == Song.emptySong) {
+            appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_no_current_song))
+            return
+        }
+        if (song.isVaultContent(this)) {
+            appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_vault_blocked))
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                val wasFavorite = withContext(Dispatchers.IO) { MusicUtil.isFavorite(song) }
+                withContext(Dispatchers.IO) { MusicUtil.toggleFavorite(song) }
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(
+                        if (wasFavorite) R.string.dj_assistant_favorite_removed else R.string.dj_assistant_favorite_added,
+                        song.title
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
+            }
+        }
+    }
+
+    private fun showQueue() {
+        val queue = runCatching { MusicPlayerRemote.playingQueue }.getOrNull().orEmpty()
+        if (queue.isEmpty()) {
+            appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_queue_empty))
+            return
+        }
+        val current = runCatching { MusicPlayerRemote.currentSong }.getOrNull()
+        val lines = queue.take(10).map { song ->
+            val marker = if (current != null && song.id == current.id) "▶" else "•"
+            "$marker ${song.title} — ${song.artistName}"
+        }
+        val suffix = if (queue.size > 10) getString(R.string.dj_assistant_queue_more, queue.size - 10) else ""
+        appendMessage(
+            DjAssistantMessageKind.ASSISTANT,
+            getString(R.string.dj_assistant_queue_list, lines.joinToString("\n"), suffix)
+        )
+    }
+
+    private fun confirmClearQueue() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_assistant_clear_queue_title)
+            .setMessage(R.string.dj_assistant_clear_queue_confirm)
+            .setPositiveButton(R.string.dj_assistant_clear) { _, _ ->
+                MusicPlayerRemote.clearQueue()
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_queue_cleared))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showStatsPeriod(period: DjStatsPeriod) {
+        lifecycleScope.launch {
+            try {
+                val now = System.currentTimeMillis()
+                val (from, label) = when (period) {
+                    DjStatsPeriod.TODAY -> {
+                        val cal = java.util.Calendar.getInstance()
+                        cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                        cal.set(java.util.Calendar.MINUTE, 0)
+                        cal.set(java.util.Calendar.SECOND, 0)
+                        cal.set(java.util.Calendar.MILLISECOND, 0)
+                        cal.timeInMillis to getString(R.string.dj_stats_today)
+                    }
+                    DjStatsPeriod.WEEK -> {
+                        val cal = java.util.Calendar.getInstance()
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, -7)
+                        cal.timeInMillis to getString(R.string.dj_stats_week)
+                    }
+                    DjStatsPeriod.MONTH -> {
+                        val cal = java.util.Calendar.getInstance()
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, -30)
+                        cal.timeInMillis to getString(R.string.dj_stats_month)
+                    }
+                    DjStatsPeriod.YEAR -> {
+                        val cal = java.util.Calendar.getInstance()
+                        cal.add(java.util.Calendar.DAY_OF_YEAR, -365)
+                        cal.timeInMillis to getString(R.string.dj_stats_year)
+                    }
+                    DjStatsPeriod.ALL -> 0L to getString(R.string.dj_stats_all)
+                }
+                val result = withContext(Dispatchers.IO) {
+                    val count = statsRepository.countEvents(from, now, includeVault = false)
+                    val minutes = statsRepository.totalMinutes(from, now, includeVault = false)
+                    val songs = statsRepository.distinctSongs(from, now, includeVault = false)
+                    Triple(count, minutes, songs)
+                }
+                appendMessage(
+                    DjAssistantMessageKind.ASSISTANT,
+                    getString(R.string.dj_assistant_stats_period, label, result.first, result.second, result.third)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_chat_error))
+            }
+        }
+    }
+
+    private fun showTopArtists() {
+        showTopGeneric(topType = "artists")
+    }
+
+    private fun showTopSongs() {
+        showTopGeneric(topType = "songs")
+    }
+
+    private fun showTopGenres() {
+        showTopGeneric(topType = "genres")
+    }
+
+    private fun showTopGeneric(topType: String) {
+        lifecycleScope.launch {
+            try {
+                val now = System.currentTimeMillis()
+                val from = now - 30L * 24 * 60 * 60 * 1000
+                val text = withContext(Dispatchers.IO) {
+                    when (topType) {
+                        "genres" -> {
+                            val genres = statsRepository.topGenres(from, now, 5, includeVault = false)
+                            if (genres.isEmpty()) getString(R.string.dj_assistant_no_stats)
+                            else genres.joinToString("\n") { "${it.genre} (${it.plays})" }
+                                .let { getString(R.string.dj_assistant_top_genres, it) }
+                        }
+                        "artists" -> {
+                            val events = statsRepository.getEvents(from, now, includeVault = false)
+                            val top = events.groupingBy { it.artist }.eachCount()
+                                .toList().sortedByDescending { it.second }.take(5)
+                            if (top.isEmpty()) getString(R.string.dj_assistant_no_stats)
+                            else top.joinToString("\n") { "${it.first} (${it.second})" }
+                                .let { getString(R.string.dj_assistant_top_artists, it) }
+                        }
+                        else -> {
+                            val events = statsRepository.getEvents(from, now, includeVault = false)
+                            val top = events.groupingBy { it.title }.eachCount()
+                                .toList().sortedByDescending { it.second }.take(5)
+                            if (top.isEmpty()) getString(R.string.dj_assistant_no_stats)
+                            else top.joinToString("\n") { "${it.first} (${it.second})" }
+                                .let { getString(R.string.dj_assistant_top_songs, it) }
+                        }
+                    }
+                }
+                appendMessage(DjAssistantMessageKind.ASSISTANT, text)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_chat_error))
+            }
+        }
+    }
+
+    private fun showHelp() {
+        appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_help_text))
+    }
+
+    private fun setShuffle(enabled: Boolean) {
+        val mode = if (enabled) MusicService.SHUFFLE_MODE_SHUFFLE else MusicService.SHUFFLE_MODE_NONE
+        MusicPlayerRemote.setShuffleMode(mode)
+        appendMessage(
+            DjAssistantMessageKind.ASSISTANT,
+            getString(if (enabled) R.string.dj_assistant_shuffle_on else R.string.dj_assistant_shuffle_off)
+        )
+    }
+
+    private fun setRepeat(mode: DjRepeatMode) {
+        val serviceMode = when (mode) {
+            DjRepeatMode.OFF -> MusicService.REPEAT_MODE_NONE
+            DjRepeatMode.ALL -> MusicService.REPEAT_MODE_ALL
+            DjRepeatMode.ONE -> MusicService.REPEAT_MODE_THIS
+        }
+        MusicPlayerRemote.setRepeatMode(serviceMode)
+        appendMessage(
+            DjAssistantMessageKind.ASSISTANT,
+            getString(
+                when (mode) {
+                    DjRepeatMode.OFF -> R.string.dj_assistant_repeat_off
+                    DjRepeatMode.ALL -> R.string.dj_assistant_repeat_all
+                    DjRepeatMode.ONE -> R.string.dj_assistant_repeat_one
+                }
+            )
+        )
     }
 
     override fun onDestroy() {
