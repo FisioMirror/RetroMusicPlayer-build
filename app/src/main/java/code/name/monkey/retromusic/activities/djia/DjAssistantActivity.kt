@@ -312,7 +312,7 @@ class DjAssistantActivity : AppCompatActivity() {
             R.string.dj_suggest_shuffle to "activá el aleatorio",
             R.string.dj_suggest_help to "ayuda"
         )
-        suggestions.forEach { (labelRes, text) ->
+        suggestions.forEach { (labelRes, commandText) ->
             val chip = com.google.android.material.button.MaterialButton(
                 this,
                 null,
@@ -322,9 +322,9 @@ class DjAssistantActivity : AppCompatActivity() {
                 textSize = 12f
                 installPressSpring()
                 setOnClickListener {
-                    binding.etCommand.setText(text)
+                    binding.etCommand.setText(commandText)
                     binding.etCommand.requestFocus()
-                    if (!text.endsWith(" ")) submitCommand(text)
+                    if (!commandText.endsWith(" ")) submitCommand(commandText)
                 }
             }
             binding.suggestionChips.addView(chip)

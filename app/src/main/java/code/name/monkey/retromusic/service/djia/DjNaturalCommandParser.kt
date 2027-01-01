@@ -303,8 +303,9 @@ object DjNaturalCommandParser {
             "shuffle on", "activa shuffle", "aleatorio activado")
         val shuffleOff = listOf("desactiva el aleatorio", "desactivar aleatorio", "modo aleatorio desactivado",
             "shuffle off", "desactiva shuffle", "aleatorio desactivado", "quitar aleatorio")
-        if (shuffleOn.any { normalized.contains(it) }) return DjAssistantCommand.ShuffleMode(true)
+        // Off primero: "desactiva el aleatorio" contiene el substring "activa el aleatorio"
         if (shuffleOff.any { normalized.contains(it) }) return DjAssistantCommand.ShuffleMode(false)
+        if (shuffleOn.any { normalized.contains(it) }) return DjAssistantCommand.ShuffleMode(true)
 
         // Repeat
         if (listOf("repetir todo", "repeat all", "repetir todos", "repetir la cola").any { normalized.contains(it) }) {

@@ -487,6 +487,12 @@ class MusicService : MediaBrowserServiceCompat(),
         }
     }
 
+    fun updateRepeatMode(mode: Int) {
+        if (mode == REPEAT_MODE_NONE || mode == REPEAT_MODE_ALL || mode == REPEAT_MODE_THIS) {
+            repeatMode = mode
+        }
+    }
+
     val audioSessionId: Int
         get() = playbackManager.audioSessionId
 

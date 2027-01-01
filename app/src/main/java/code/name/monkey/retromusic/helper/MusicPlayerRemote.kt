@@ -302,7 +302,7 @@ object MusicPlayerRemote : KoinComponent {
 
     fun setRepeatMode(mode: Int): Boolean {
         if (musicService != null) {
-            musicService!!.repeatMode = mode
+            musicService!!.updateRepeatMode(mode)
             return true
         }
         return false
