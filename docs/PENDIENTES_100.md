@@ -359,3 +359,35 @@ Base: `788b26e` (sincronización fast-forward con `vibe/dj-features-0cc467`). Co
 - **CI Build APK:** run `53093359658` sobre `1b5328f` → **success** (7m 33s): build debug `normal` (276 s), build debug `fdroid` (71 s), pruebas unitarias `normal debug` (66 s) y carga del artifact `retro-debug-apk` OK.
 - **APK normal debug:** artifact `retro-debug-apk` (id `18382887766`, 534.905.635 bytes) validado con `unzip -t`; APK copiado a `/storage/emulated/0/Download/RetroMusic-uiux-1b5328f-debug.apk` (340.999.961 bytes, sha256 `c1d294d35d1ea22df6b232e9d26969d3b669c8c08e5fda38ae6def9bb1983ddc`).
 - **No validado en dispositivo:** sin ADB conectado, no hay capturas ni prueba táctil/visual real de temas claro/oscuro/acentos ni de movimiento reducido; la afirmación se limita a compilación y CI.
+
+---
+
+## 8. Tanda 1-ene-2027 — Pases UI/UX 6 y 7 sobre `vibe/ui-ux-polish`
+
+Base: `d344790` (UI pase 5). Commit de código: `47b5493`. Se trabajó sólo en el worktree `/public/projects/RetroMusicPlayer-uiux`; `vibe/dj-features-0cc467` quedó intacta.
+
+### Pase 6 — Pantallas de análisis y estadísticas
+- **Identificación (`AudioIdentifyActivity` + `activity_audio_identify.xml` + `item_identify_result.xml`):** hero + card de acciones, panel inset de estado con `setVisibleAnimated`, resultados en tarjetas con portada redondeada, superficies tonales (`applyDjTonal`/`applyDjOutlined`), press spring, `popIn`/`fadeSlideIn`, botón primario retintado al acento y `installUi2ItemAnimator`. Se conservó toda la lógica de privacidad/identificación.
+- **Duplicados (`DuplicateScanActivity` + `activity_duplicate_scan.xml` + `item_duplicate_group.xml` + nuevo `item_duplicate_secondary.xml`):** toolbar Material, hero + card de escaneo con progreso tintado, estados animados, grupos con portada redondeada y filas secundarias con íconos semánticos; adaptadores privados dentro de la activity; límites y acciones intactas.
+- **Estadísticas (`StatsFragment` + `fragment_stats.xml` + `card_stats_emotions.xml` + `item_stat_{album,genre,emotion,text}.xml`):** se quitó el emoji de reloj (reemplazado por ícono en badge), superficies planas de hero/tarjetas/paneles inset, FAB con acento, animaciones escalonadas y `installUi2ItemAnimator` en los cinco RecyclerViews, ranking en filas de texto y barras tintadas; IDs, observadores, exportador y gestos intactos. El diálogo de muestras de salud ahora ofrece "Abrir radar de salud".
+- **Salud de biblioteca (`LibraryHealthActivity` + `activity_library_health.xml`):** toolbar Material, hero, hallazgos en tarjetas con chip de severidad (`uiTones()`), estado vacío inset, entrada escalonada; tope 200 y `EXTRA_COVER_SCAN` conservados.
+- **Nombres de artista (`ArtistMismatchActivity` + `activity_artist_mismatch.xml` + `item_artist_mismatch.xml`):** hero, card de estado, chip de score y botones Material primario/outline; `score`, `btnApply` y `btnDismiss` siguen accesibles.
+- **Red saliente (`NetworkOutgoingActivity` + `activity_network_outgoing.xml`):** toolbar Material, hero, switch con acento, resumen inset, filas con host/propósito/counts/fecha y chip de bloqueados, estado vacío; se conserva `KEY_NETWORK_ENABLED = "network_metadata_enabled"` y el diálogo de limpieza.
+- Recursos nuevos: `strings_uiux6.xml`, `item_duplicate_secondary.xml`, `item_stat_text.xml`.
+
+### Pase 7 — Arquitectura de información y navegación intuitiva
+- **Inicio (`item_quick_tools.xml` + `HomeFragment.adjustPlaylistButtons`):** las 7 herramientas rápidas se agruparon por intención con encabezados (`BIBLIOTECA`: Identificar, Duplicados, Etiquetas y metadatos, Estadísticas; `DJ Y ACTIVIDAD`: Sesiones IA, Actividad reciente; `PRIVACIDAD`: Baúl a ancho completo). Se conservaron todos los IDs `quick*`, los listeners y el texto dinámico de `quickVault`.
+- **Ajustes (`fragment_main_settings.xml` + `MainSettingsFragment` + `SettingsFragment`):** secciones "Apariencia y reproducción", "Biblioteca y herramientas", "Cuentas, red y datos" e "Información". Nuevos accesos directos: "Etiquetas y metadatos" (`MusicToolsLauncher.TAG_TOOLS`), "Radar de salud de la biblioteca" (`LibraryHealthActivity`) y "Privacidad de red" (`NetworkOutgoingActivity`). "Otros" pasó a llamarse "Avanzado" y el título del destino se actualizó en `SettingsFragment`.
+- **Avanzado (`pref_advanced.xml`):** las 19 claves y listeners se conservaron; quedaron agrupadas en "Biblioteca y listas", "Comportamiento de reproducción", "Red, cuentas y conexiones", "Mantenimiento", "Respaldo de etiquetas" e "Idioma".
+- **DJ e IA (`pref_dj_ia.xml`):** el radar de salud salió de Audio IA a su propia sección "Biblioteca y diagnóstico"; sonido ambiente y crossfade adaptativo tienen secciones propias ("Sonido ambiente", "Crossfade adaptativo y transiciones"). Claves e IDs sin cambios.
+- **Menú overflow (`menu_main.xml`):** orden estable por frecuencia de uso e íconos semánticos (`ic_trending_up`, `ic_search`, `ui2_ic_copy`, `ic_equalizer`, `ic_playlist_play`, `ic_history`, `ui2_ic_cloud_download`); "Recomendaciones IA" y "Actividad reciente" con strings propias; se conservaron los IDs `action_*`.
+- **Herramientas de etiquetas (`fragment_tag_tools.xml`):** título "Etiquetas y metadatos" y fila "Revisar nombres de artista".
+- **Accesibilidad (`list_setting_item_view.xml`):** el ícono decorativo de las filas de Ajustes pasó a `contentDescription="@null"` (el título textual ya nombra la acción).
+- Recursos nuevos: `strings_uiux7_nav.xml`.
+
+### Verificación
+- **Compilación local (1-ene-2027):** `:app:compileNormalDebugKotlin` → `BUILD SUCCESSFUL in 11m 2s` (EXIT=0). Sin errores; sólo warnings preexistentes de deprecación (`onBackPressed`, `capitalize`, Bluetooth/TYPE_ANNOUNCEMENT) y avisos generales.
+- **Chequeos estáticos:** XML de layouts/preferencias/menú/strings bien formados; claves de `pref_advanced.xml` y `pref_dj_ia.xml` idénticas a `HEAD`; IDs y refs de recursos de las pantallas nuevas verificados; `git diff --check` sin observaciones.
+- **CI Build APK (run `53103208965`, SHA `47b5493`):** **success** (8m 46s): build debug `normal` (323 s), build debug `fdroid` (95 s), pruebas unitarias `normal debug` (70 s) y carga del artifact `retro-debug-apk` OK.
+- **APK normal debug:** artifact `retro-debug-apk` (id `18387622114`, 535.474.573 bytes) validado con `unzip -t`; APK copiado a `/storage/emulated/0/Download/RetroMusic-uiux-47b5493-debug.apk` (341.393.698 bytes, sha256 `d59260902e9d4896110c27d659c7ddcde3a32639a9913ae01df744646b864d07`).
+- **No validado en dispositivo:** sin ADB conectado, no hay capturas ni prueba táctil/visual real de temas, acentos, contraste ni movimiento reducido; la afirmación se limita a compilación y CI.
