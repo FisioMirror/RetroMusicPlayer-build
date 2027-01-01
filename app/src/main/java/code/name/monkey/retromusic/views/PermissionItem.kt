@@ -6,11 +6,11 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.core.content.withStyledAttributes
-import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.appthemehelper.util.ColorUtil
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ItemPermissionBinding
 import code.name.monkey.retromusic.extensions.accentOutlineColor
+import code.name.monkey.retromusic.extensions.uiPalette
 
 class PermissionItem @JvmOverloads constructor(
     context: Context,
@@ -35,9 +35,10 @@ class PermissionItem @JvmOverloads constructor(
                     R.drawable.ic_album
                 )
             )
-            val color = ThemeStore.accentColor(context)
+            val palette = context.uiPalette()
             binding.number.backgroundTintList =
-                ColorStateList.valueOf(ColorUtil.withAlpha(color, 0.22f))
+                ColorStateList.valueOf(ColorUtil.withAlpha(palette.accent, 0.22f))
+            binding.number.setTextColor(palette.accentText)
 
             if (!isInEditMode) binding.button.accentOutlineColor()
         }

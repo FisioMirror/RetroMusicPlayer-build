@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pase UI/UX 8 — tokens de color propios (prefijo ui8_ para no chocar con upstream).
+  Paleta sólida y calma: acento teal sobrio + neutros fríos. Reemplaza la paleta morada
+  base de Material 3 en los temas de Retro sin degradados ni colores neón.
+-->
+<resources>
+    <!-- Acento por defecto de Retro (manual, sin Material You) -->
+    <color name="ui8_default_accent">#00897B</color>
+    <color name="ui8_default_accent_dark">#80CBC4</color>
+
+    <!-- Tema claro -->
+    <color name="ui8_light_primary">#00695C</color>
+    <color name="ui8_light_on_primary">#FFFFFF</color>
+    <color name="ui8_light_primary_container">#B2DFDB</color>
+    <color name="ui8_light_on_primary_container">#00201C</color>
+    <color name="ui8_light_secondary">#4A6360</color>
+    <color name="ui8_light_on_secondary">#FFFFFF</color>
+    <color name="ui8_light_secondary_container">#CCE8E4</color>
+    <color name="ui8_light_on_secondary_container">#05201D</color>
+    <color name="ui8_light_tertiary">#456179</color>
+    <color name="ui8_light_on_tertiary">#FFFFFF</color>
+    <color name="ui8_light_tertiary_container">#CBE5FF</color>
+    <color name="ui8_light_on_tertiary_container">#001D33</color>
+    <color name="ui8_light_surface">#FAFAFA</color>
+    <color name="ui8_light_on_surface">#1A1C1C</color>
+    <color name="ui8_light_surface_variant">#EEF1F0</color>
+    <color name="ui8_light_on_surface_variant">#58605F</color>
+    <color name="ui8_light_outline">#8A9291</color>
+    <color name="ui8_light_outline_variant">#D5DBDA</color>
+    <color name="ui8_light_surface_dim">#DADDDC</color>
+    <color name="ui8_light_surface_bright">#FAFAFA</color>
+    <color name="ui8_light_surface_container_lowest">#FFFFFF</color>
+    <color name="ui8_light_surface_container_low">#F4F6F5</color>
+    <color name="ui8_light_surface_container">#EEF1F0</color>
+    <color name="ui8_light_surface_container_high">#E8EBEA</color>
+    <color name="ui8_light_surface_container_highest">#E2E6E5</color>
+
+    <!-- Tema oscuro -->
+    <color name="ui8_dark_primary">#80CBC4</color>
+    <color name="ui8_dark_on_primary">#003731</color>
+    <color name="ui8_dark_primary_container">#00504A</color>
+    <color name="ui8_dark_on_primary_container">#A7F2EB</color>
+    <color name="ui8_dark_secondary">#B1CCC9</color>
+    <color name="ui8_dark_on_secondary">#1C3532</color>
+    <color name="ui8_dark_secondary_container">#334B48</color>
+    <color name="ui8_dark_on_secondary_container">#CDE8E5</color>
+    <color name="ui8_dark_tertiary">#ADC9E6</color>
+    <color name="ui8_dark_on_tertiary">#123249</color>
+    <color name="ui8_dark_tertiary_container">#2E4A61</color>
+    <color name="ui8_dark_on_tertiary_container">#CBE5FF</color>
+    <color name="ui8_dark_surface">#202124</color>
+    <color name="ui8_dark_on_surface">#E8EAED</color>
+    <color name="ui8_dark_surface_variant">#2D3033</color>
+    <color name="ui8_dark_on_surface_variant">#BDC1C6</color>
+    <color name="ui8_dark_outline">#8A9096</color>
+    <color name="ui8_dark_outline_variant">#3F4348</color>
+    <color name="ui8_dark_surface_dim">#141517</color>
+    <color name="ui8_dark_surface_bright">#3A3D41</color>
+    <color name="ui8_dark_surface_container_lowest">#101113</color>
+    <color name="ui8_dark_surface_container_low">#1A1B1E</color>
+    <color name="ui8_dark_surface_container">#242629</color>
+    <color name="ui8_dark_surface_container_high">#2E3134</color>
+    <color name="ui8_dark_surface_container_highest">#393C40</color>
+
+    <!-- Tema negro (AMOLED) -->
+    <color name="ui8_black_surface">#000000</color>
+    <color name="ui8_black_on_surface">#E8EAED</color>
+    <color name="ui8_black_surface_variant">#1C1D1F</color>
+    <color name="ui8_black_on_surface_variant">#B3B8BD</color>
+    <color name="ui8_black_outline">#7F858B</color>
+    <color name="ui8_black_outline_variant">#2C2F33</color>
+    <color name="ui8_black_surface_dim">#000000</color>
+    <color name="ui8_black_surface_bright">#2A2D30</color>
+    <color name="ui8_black_surface_container_lowest">#000000</color>
+    <color name="ui8_black_surface_container_low">#0A0B0C</color>
+    <color name="ui8_black_surface_container">#121315</color>
+    <color name="ui8_black_surface_container_high">#1A1C1E</color>
+    <color name="ui8_black_surface_container_highest">#222427</color>
+
+    <!-- Pantallas sobre portada (Controlador de coche / Pantalla de bloqueo) -->
+    <color name="ui8_drive_icon_bg">#59000000</color>
+    <color name="ui8_drive_slider_inactive">#4DFFFFFF</color>
+
+    <!-- Guía SAF (Material Intro): escala teal sólida, reemplaza la escala morada -->
+    <color name="ui8_guide_1">#4DB6AC</color>
+    <color name="ui8_guide_1_dark">#26A69A</color>
+    <color name="ui8_guide_2">#009688</color>
+    <color name="ui8_guide_2_dark">#00897B</color>
+    <color name="ui8_guide_3">#00796B</color>
+    <color name="ui8_guide_3_dark">#00695C</color>
+</resources>

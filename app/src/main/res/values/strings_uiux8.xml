@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pase UI/UX 8: textos de pantallas olvidadas pulidas -->
+
+    <!-- Apoyar el desarrollo -->
+    <string name="ui8_donation_brand">Ko-fi</string>
+    <string name="ui8_donation_subtitle">Retro Music es gratis y sin anuncios. Si te sirve, podés invitar un café al desarrollador para apoyar el proyecto.</string>
+    <string name="ui8_donation_action">Abrir Ko-fi</string>
+
+    <!-- Restaurar copia -->
+    <string name="ui8_restore_title">Restaurar copia de seguridad</string>
+    <string name="ui8_restore_subtitle">Elegí qué contenido querés recuperar del archivo.</string>
+</resources>

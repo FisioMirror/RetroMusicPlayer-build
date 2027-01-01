@@ -988,7 +988,7 @@ object PreferenceUtil {
         get() = sharedPreferences.getBoolean(PROTECT_CONTINUOUS_ALBUMS, true)
 
     val materialYou
-        get() = sharedPreferences.getBoolean(MATERIAL_YOU, VersionUtils.hasS())
+        get() = sharedPreferences.getBoolean(MATERIAL_YOU, false)
 
     val isCustomFont
         get() = sharedPreferences.getBoolean(CUSTOM_FONT, false)

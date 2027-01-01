@@ -229,10 +229,11 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
         setupSlidingUpPanel()
         setupBottomSheet()
         updateColor()
-        if (!PreferenceUtil.materialYou) {
-            binding.slidingPanel.backgroundTintList = ColorStateList.valueOf(darkAccentColor())
-            navigationView.backgroundTintList = ColorStateList.valueOf(darkAccentColor())
-        }
+        // Pase UI/UX 8: el mini player/hoja y la barra inferior usan siempre un tinte suave
+        // derivado del acento (mezclado con la superficie), nunca un bloque de color pleno.
+        val barTint = ColorStateList.valueOf(darkAccentColor())
+        binding.slidingPanel.backgroundTintList = barTint
+        navigationView.backgroundTintList = barTint
 
         navigationBarColor = surfaceColor()
 

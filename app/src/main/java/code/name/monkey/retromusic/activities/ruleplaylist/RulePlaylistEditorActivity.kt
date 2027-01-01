@@ -23,6 +23,8 @@ import android.widget.ArrayAdapter
 import androidx.appcompat.app.AppCompatActivity
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityRulePlaylistEditorBinding
+import code.name.monkey.retromusic.extensions.applyFieldStyle
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.ruleplaylist.RulePlaylist
 import code.name.monkey.retromusic.model.ruleplaylist.RuleSort
@@ -40,6 +42,7 @@ class RulePlaylistEditorActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityRulePlaylistEditorBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.retintPrimaryToAccent()
         store = RulePlaylistStore(this)
         ruleId = intent.getLongExtra(EXTRA_RULE_ID, -1L)
 
@@ -47,7 +50,7 @@ class RulePlaylistEditorActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
-        val editing = ruleId < 0L && store.get(ruleId) != null
+        val editing = ruleId >= 0L && store.get(ruleId) != null
         supportActionBar?.title = getString(
             if (editing) R.string.rule_playlist_editor_edit_title
             else R.string.rule_playlist_editor_title
@@ -55,12 +58,13 @@ class RulePlaylistEditorActivity : AppCompatActivity() {
 
         val sorts = RuleSort.values().toList()
         val labels = sorts.map { getString(it.labelRes) }
+        binding.ruleSort.applyFieldStyle()
         binding.ruleSort.adapter = ArrayAdapter(
             this,
-            android.R.layout.simple_spinner_item,
+            R.layout.item_ui2_spinner_selected,
             labels
         ).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            setDropDownViewResource(R.layout.item_ui2_spinner_dropdown)
         }
         binding.ruleSort.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {

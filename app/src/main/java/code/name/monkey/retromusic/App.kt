@@ -82,12 +82,18 @@ class App : Application() {
         }
         // C5: solo consulta la cola vencida; nunca modifica tags sin revisión.
         PendingTagRetryWorker.schedule(this)
-        // default theme
-        if (!ThemeStore.isConfigured(this, 3)) {
-            ThemeStore.editTheme(this)
-                .accentColorRes(code.name.monkey.appthemehelper.R.color.md_deep_purple_A200)
+        // Tema por defecto (Pase UI/UX 8): acento teal sobrio en vez del morado base de
+        // Material 3. La migración v3→v4 solo cambia el acento si seguía siendo el morado
+        // por defecto (#7C4DFF); si el usuario eligió otro color explícito, se respeta.
+        if (!ThemeStore.isConfigured(this, 4)) {
+            val oldPurpleDefault = android.graphics.Color.parseColor("#7C4DFF")
+            val storedAccent = ThemeStore.rawAccentColor(this, oldPurpleDefault)
+            val themeEditor = ThemeStore.editTheme(this)
                 .coloredNavigationBar(true)
-                .commit()
+            if (storedAccent == oldPurpleDefault) {
+                themeEditor.accentColorRes(R.color.ui8_default_accent)
+            }
+            themeEditor.commit()
         }
         wallpaperAccentManager.init()
 

@@ -4,8 +4,11 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="10dp"
-    app:cardCornerRadius="14dp"
-    app:cardElevation="2dp">
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -17,7 +20,7 @@
             android:id="@+id/tv_task_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceSubtitle1"
+            android:textAppearance="@style/TextViewSubtitle1"
             android:textColor="?attr/colorOnSurface"
             android:textStyle="bold" />
 
@@ -26,7 +29,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textAppearance="?attr/textAppearanceCaption"
+            android:textAppearance="@style/TextViewCaption"
             android:textColor="?attr/colorPrimary" />
 
         <TextView
@@ -34,16 +37,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textAppearance="?attr/textAppearanceBody2"
+            android:textAppearance="@style/TextViewBody2"
             android:textColor="?attr/colorOnSurfaceVariant" />
 
-        <ProgressBar
+        <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/progress_task"
-            style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:max="100" />
+            android:layout_marginTop="10dp"
+            android:max="100"
+            app:indicatorColor="?attr/colorPrimary"
+            app:trackColor="?attr/colorSurfaceVariant"
+            app:trackCornerRadius="4dp"
+            app:trackThickness="6dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -52,31 +58,34 @@
             android:gravity="end"
             android:orientation="horizontal">
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_task_pause"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:minWidth="48dp"
-                android:text="@string/task_action_pause" android:minHeight="48dp" />
+                android:minHeight="48dp"
+                android:text="@string/task_action_pause" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_task_cancel"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:minWidth="48dp"
-                android:text="@string/task_action_cancel" android:minHeight="48dp" />
+                android:minHeight="48dp"
+                android:text="@string/task_action_cancel" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_task_remove"
-                style="?attr/materialButtonOutlinedStyle"
+                style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minWidth="48dp"
-                android:text="@string/task_action_remove" android:minHeight="48dp" />
+                android:minHeight="48dp"
+                android:text="@string/task_action_remove" />
         </LinearLayout>
     </LinearLayout>
 

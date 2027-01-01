@@ -16,7 +16,7 @@
         android:gravity="center"
         android:minWidth="40dp"
         android:singleLine="true"
-        android:textColor="?android:attr/textColorSecondary"
+        android:textColor="@color/md_grey_200"
         android:textSize="12sp"
         app:layout_constraintBottom_toBottomOf="@+id/progressSlider"
         app:layout_constraintStart_toStartOf="parent"
@@ -47,7 +47,7 @@
         android:gravity="center"
         android:minWidth="40dp"
         android:singleLine="true"
-        android:textColor="?android:attr/textColorSecondary"
+        android:textColor="@color/md_grey_200"
         android:textSize="12sp"
         app:layout_constraintBottom_toBottomOf="@+id/progressSlider"
         app:layout_constraintEnd_toEndOf="parent"
@@ -79,7 +79,7 @@
             android:scrollHorizontally="true"
             android:singleLine="true"
             android:textAppearance="@style/TextViewHeadline6"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="@color/md_white_1000"
             android:textStyle="bold"
             tools:text="@tools:sample/lorem/random" />
     </LinearLayout>
@@ -95,7 +95,7 @@
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:textAppearance="@style/TextViewBody1"
-        android:textColor="?android:attr/textColorSecondary"
+        android:textColor="@color/md_grey_200"
         app:layout_constraintBottom_toTopOf="@+id/playPauseButton"
         app:layout_constraintTop_toBottomOf="@+id/titleContainer"
         tools:text="@tools:sample/lorem/random" />
@@ -115,7 +115,7 @@
         app:layout_constraintTop_toTopOf="@+id/previousButton"
         app:srcCompat="@drawable/ic_repeat"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
+        app:tint="@color/md_white_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:contentDescription="@string/accessibility_previous_button"
@@ -131,13 +131,12 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_previous"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
+        app:tint="@color/md_white_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/playPauseButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="?attr/roundSelector"
         app:layout_constraintBottom_toTopOf="@+id/volumeFragmentContainer"
         app:layout_constraintEnd_toStartOf="@+id/nextButton"
         app:layout_constraintHorizontal_bias="0.5"
@@ -145,7 +144,7 @@
         app:layout_constraintTop_toBottomOf="@+id/text"
         app:srcCompat="@drawable/ic_pause_white_64dp"
         tools:layout_editor_absoluteX="178dp"
-        tools:tint="@color/md_black_1000" />
+        app:tint="@color/md_white_1000" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:contentDescription="@string/accessibility_next_button"
@@ -161,7 +160,7 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_next"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
+        app:tint="@color/md_white_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:contentDescription="@string/accessibility_shuffle_button"
@@ -177,7 +176,7 @@
         app:layout_constraintTop_toTopOf="@+id/nextButton"
         app:srcCompat="@drawable/ic_shuffle"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
+        app:tint="@color/md_white_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <FrameLayout
         android:id="@+id/volumeFragmentContainer"

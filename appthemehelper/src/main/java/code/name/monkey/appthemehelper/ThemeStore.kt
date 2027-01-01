@@ -343,9 +343,16 @@ private constructor(private val mContext: Context) : ThemeStorePrefKeys, ThemeSt
             return true
         }
 
+        @CheckResult
+        @ColorInt
+        fun rawAccentColor(context: Context, fallback: Int): Int {
+            return prefs(context).getInt(ThemeStorePrefKeys.KEY_ACCENT_COLOR, fallback)
+        }
+
         fun isMD3Enabled(context: Context): Boolean {
+            // Pase UI/UX 8: Material You es opt-in (OFF por defecto) también en Android 12+.
             return PreferenceManager.getDefaultSharedPreferences(context)
-                .getBoolean(ThemeStorePrefKeys.KEY_MATERIAL_YOU, VersionUtils.hasS())
+                .getBoolean(ThemeStorePrefKeys.KEY_MATERIAL_YOU, false)
         }
 
         private fun isWallpaperAccentEnabled(context: Context): Boolean {

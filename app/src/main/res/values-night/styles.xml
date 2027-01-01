@@ -21,10 +21,95 @@
         <item name="roundSelector">@drawable/round_selector</item>
         <item name="rectSelector">@drawable/rect_selector</item>
         <item name="android:actionOverflowButtonStyle">@style/Widget.ActionButton.Overflow</item>
-        <item name="colorPrimary">@color/darkColorPrimary</item>
-        <item name="colorSurface">@color/darkColorSurface</item>
+        <item name="colorPrimary">@color/ui8_dark_primary</item>
+        <item name="colorSurface">@color/ui8_dark_surface</item>
         <item name="materialCardViewStyle">@style/Widget.Material3.CardView.Elevated</item>
+        <item name="elevationOverlayColor">@color/elevationOverlayDark</item>
         <item name="popupMenuBackground">@drawable/popup_background</item>
         <item name="windowActionModeOverlay">true</item>
+        <!-- Pase UI/UX 8: paleta propia oscura (sin morado base de Material 3) -->
+        <item name="colorOnPrimary">@color/ui8_dark_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ui8_dark_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ui8_dark_on_primary_container</item>
+        <item name="colorSecondary">@color/ui8_dark_secondary</item>
+        <item name="colorOnSecondary">@color/ui8_dark_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/ui8_dark_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ui8_dark_on_secondary_container</item>
+        <item name="colorTertiary">@color/ui8_dark_tertiary</item>
+        <item name="colorOnTertiary">@color/ui8_dark_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/ui8_dark_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/ui8_dark_on_tertiary_container</item>
+        <item name="colorOnSurface">@color/ui8_dark_on_surface</item>
+        <item name="colorSurfaceVariant">@color/ui8_dark_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/ui8_dark_on_surface_variant</item>
+        <item name="colorOutline">@color/ui8_dark_outline</item>
+        <item name="colorOutlineVariant">@color/ui8_dark_outline_variant</item>
+        <item name="colorSurfaceDim">@color/ui8_dark_surface_dim</item>
+        <item name="colorSurfaceBright">@color/ui8_dark_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/ui8_dark_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/ui8_dark_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/ui8_dark_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ui8_dark_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ui8_dark_surface_container_highest</item>
+        <item name="colorOnBackground">@color/ui8_dark_on_surface</item>
+        <item name="android:colorBackground">@color/ui8_dark_surface</item>
+        <item name="colorAccent">@color/ui8_default_accent_dark</item>
+        <item name="android:colorAccent">@color/ui8_default_accent_dark</item>
+    </style>
+
+    <style name="Theme.RetroMusic.MD3" parent="@style/Theme.Material3.DayNight.NoActionBar">
+        <item name="roundSelector">@drawable/round_selector</item>
+        <item name="rectSelector">@drawable/rect_selector</item>
+        <item name="materialCardViewStyle">@style/Widget.Material3.CardView.Elevated</item>
+        <item name="materialButtonStyle">@style/MaterialButtonTheme</item>
+        <item name="colorPrimary">@color/ui8_dark_primary</item>
+        <item name="colorOnPrimary">@color/ui8_dark_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ui8_dark_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ui8_dark_on_primary_container</item>
+        <item name="colorSecondary">@color/ui8_dark_secondary</item>
+        <item name="colorOnSecondary">@color/ui8_dark_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/ui8_dark_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ui8_dark_on_secondary_container</item>
+        <item name="colorTertiary">@color/ui8_dark_tertiary</item>
+        <item name="colorOnTertiary">@color/ui8_dark_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/ui8_dark_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/ui8_dark_on_tertiary_container</item>
+        <item name="colorSurface">@color/ui8_dark_surface</item>
+        <item name="colorOnSurface">@color/ui8_dark_on_surface</item>
+        <item name="colorSurfaceVariant">@color/ui8_dark_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/ui8_dark_on_surface_variant</item>
+        <item name="colorOutline">@color/ui8_dark_outline</item>
+        <item name="colorOutlineVariant">@color/ui8_dark_outline_variant</item>
+        <item name="colorSurfaceDim">@color/ui8_dark_surface_dim</item>
+        <item name="colorSurfaceBright">@color/ui8_dark_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/ui8_dark_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/ui8_dark_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/ui8_dark_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ui8_dark_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ui8_dark_surface_container_highest</item>
+        <item name="colorOnBackground">@color/ui8_dark_on_surface</item>
+        <item name="android:colorBackground">@color/ui8_dark_surface</item>
+        <item name="colorAccent">@color/ui8_default_accent_dark</item>
+        <item name="android:colorAccent">@color/ui8_default_accent_dark</item>
+    </style>
+
+    <style name="Theme.RetroMusic.Dialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@drawable/rounded_drawable</item>
+        <item name="android:windowFrame">@null</item>
+        <item name="background">@color/transparent</item>
+        <item name="colorPrimary">@color/ui8_dark_primary</item>
+        <item name="colorOnPrimary">@color/ui8_dark_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ui8_dark_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ui8_dark_on_primary_container</item>
+        <item name="colorSecondary">@color/ui8_dark_secondary</item>
+        <item name="colorSecondaryContainer">@color/ui8_dark_secondary_container</item>
+        <item name="colorSurface">@color/ui8_dark_surface</item>
+        <item name="colorOnSurface">@color/ui8_dark_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/ui8_dark_on_surface_variant</item>
+        <item name="colorOutline">@color/ui8_dark_outline</item>
+        <item name="colorAccent">@color/ui8_default_accent_dark</item>
     </style>
 </resources>

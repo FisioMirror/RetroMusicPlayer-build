@@ -15,6 +15,36 @@
         <item name="rectSelector">@drawable/rect_selector</item>
         <item name="materialCardViewStyle">@style/Widget.Material3.CardView.Elevated</item>
         <item name="materialButtonStyle">@style/MaterialButtonTheme</item>
+        <!-- Pase UI/UX 8: paleta propia clara (sin morado base de Material 3) -->
+        <item name="colorPrimary">@color/ui8_light_primary</item>
+        <item name="colorOnPrimary">@color/ui8_light_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ui8_light_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ui8_light_on_primary_container</item>
+        <item name="colorSecondary">@color/ui8_light_secondary</item>
+        <item name="colorOnSecondary">@color/ui8_light_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/ui8_light_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ui8_light_on_secondary_container</item>
+        <item name="colorTertiary">@color/ui8_light_tertiary</item>
+        <item name="colorOnTertiary">@color/ui8_light_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/ui8_light_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/ui8_light_on_tertiary_container</item>
+        <item name="colorSurface">@color/ui8_light_surface</item>
+        <item name="colorOnSurface">@color/ui8_light_on_surface</item>
+        <item name="colorSurfaceVariant">@color/ui8_light_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/ui8_light_on_surface_variant</item>
+        <item name="colorOutline">@color/ui8_light_outline</item>
+        <item name="colorOutlineVariant">@color/ui8_light_outline_variant</item>
+        <item name="colorSurfaceDim">@color/ui8_light_surface_dim</item>
+        <item name="colorSurfaceBright">@color/ui8_light_surface_bright</item>
+        <item name="colorSurfaceContainerLowest">@color/ui8_light_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/ui8_light_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/ui8_light_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ui8_light_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ui8_light_surface_container_highest</item>
+        <item name="colorOnBackground">@color/ui8_light_on_surface</item>
+        <item name="android:colorBackground">@color/ui8_light_surface</item>
+        <item name="colorAccent">@color/ui8_default_accent</item>
+        <item name="android:colorAccent">@color/ui8_default_accent</item>
     </style>
 
     <style name="Theme.RetroMusic.Notification" parent="@android:style/TextAppearance.StatusBar.EventContent" />
@@ -217,9 +247,9 @@
     </style>
 
     <style name="CarTheme" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="colorPrimaryDark">@color/md_deep_purple_700</item>
-        <item name="colorAccent">@color/md_deep_purple_A400</item>
-        <item name="colorPrimary">@color/md_deep_purple_500</item>
+        <item name="colorPrimaryDark">@color/ui8_guide_3_dark</item>
+        <item name="colorAccent">@color/ui8_guide_1</item>
+        <item name="colorPrimary">@color/ui8_guide_3</item>
     </style>
 
     <style name="Theme.RetroMusic.Dialog" parent="Theme.Material3.DayNight.Dialog">
@@ -229,6 +259,17 @@
         <item name="android:windowBackground">@drawable/rounded_drawable</item>
         <item name="android:windowFrame">@null</item>
         <item name="background">@color/transparent</item>
+        <item name="colorPrimary">@color/ui8_light_primary</item>
+        <item name="colorOnPrimary">@color/ui8_light_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ui8_light_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ui8_light_on_primary_container</item>
+        <item name="colorSecondary">@color/ui8_light_secondary</item>
+        <item name="colorSecondaryContainer">@color/ui8_light_secondary_container</item>
+        <item name="colorSurface">@color/ui8_light_surface</item>
+        <item name="colorOnSurface">@color/ui8_light_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/ui8_light_on_surface_variant</item>
+        <item name="colorOutline">@color/ui8_light_outline</item>
+        <item name="colorAccent">@color/ui8_default_accent</item>
     </style>
 
     <style name="FontThemeOverlay">

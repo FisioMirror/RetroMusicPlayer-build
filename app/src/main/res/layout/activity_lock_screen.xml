@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
 
     <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
         android:id="@+id/iv_blurred_album_art"
@@ -70,8 +71,9 @@
             android:layout_weight="0"
             android:fitsSystemWindows="true"
             android:gravity="center"
-            android:padding="16dp"
+            android:padding="20dp"
             android:text="@string/swipe_to_unlock"
-            android:textColor="?android:attr/textColorPrimary" />
+            android:textAppearance="@style/TextViewBody2"
+            android:textColor="@color/md_white_1000" />
     </LinearLayout>
 </RelativeLayout>

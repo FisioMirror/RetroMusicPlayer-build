@@ -49,6 +49,10 @@ class SupportDevelopmentActivity : AbsThemeActivity() {
         binding.kofi.setOnClickListener {
             openUrl(KOFI_URL)
         }
+        // Pase UI/UX 8: el botón interno también abre Ko-fi (antes solo la tarjeta era clickeable).
+        binding.kofiButton.setOnClickListener {
+            openUrl(KOFI_URL)
+        }
     }
 
     private fun setupToolbar() {

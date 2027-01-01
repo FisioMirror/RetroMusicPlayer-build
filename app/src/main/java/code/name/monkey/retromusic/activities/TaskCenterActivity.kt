@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityTaskCenterBinding
 import code.name.monkey.retromusic.databinding.ItemTaskBinding
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
 import code.name.monkey.retromusic.service.tasks.TaskCenter
 import code.name.monkey.retromusic.service.tasks.TaskInfo
 import code.name.monkey.retromusic.service.tasks.TaskKind
@@ -37,6 +38,7 @@ class TaskCenterActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityTaskCenterBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.retintPrimaryToAccent()
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.title = getString(R.string.task_center_title)
@@ -92,6 +94,7 @@ class TaskCenterActivity : AppCompatActivity() {
 
             fun bind(task: TaskInfo) {
                 val context = binding.root.context
+                binding.root.retintPrimaryToAccent()
 
                 val status = context.getString(
                     when (task.state) {

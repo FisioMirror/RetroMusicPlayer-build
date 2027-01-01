@@ -37,6 +37,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.EXTRA_SONG
 import code.name.monkey.retromusic.adapter.rename.RenamePreviewAdapter
 import code.name.monkey.retromusic.databinding.ActivityRenameFilesBinding
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RenamePatterns
@@ -62,6 +63,7 @@ class RenameFilesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityRenameFilesBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.retintPrimaryToAccent()
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
