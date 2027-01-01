@@ -182,6 +182,12 @@ class DjAssistantActivity : AppCompatActivity() {
         binding.btnDuplicates.setOnClickListener {
             MusicToolsLauncher.launch(this, DjUnifiedTool.DUPLICATES)
         }
+        binding.btnSearch.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.SEARCH)
+        }
+        binding.btnPlaylists.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.PLAYLISTS)
+        }
         binding.btnRecommendations.setOnClickListener {
             MusicToolsLauncher.launch(this, DjUnifiedTool.RECOMMENDATIONS)
         }
@@ -234,6 +240,8 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnTagTools,
             binding.btnIdentify,
             binding.btnDuplicates,
+            binding.btnSearch,
+            binding.btnPlaylists,
             binding.btnRecommendations,
             binding.btnDriveCloud,
             binding.btnJam,
@@ -273,6 +281,8 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnTagTools,
             binding.btnIdentify,
             binding.btnDuplicates,
+            binding.btnSearch,
+            binding.btnPlaylists,
             binding.btnRecommendations,
             binding.btnDriveCloud,
             binding.btnJam,
@@ -293,6 +303,8 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnTagTools,
             binding.btnIdentify,
             binding.btnDuplicates,
+            binding.btnSearch,
+            binding.btnPlaylists,
             binding.btnRecommendations,
             binding.btnDriveCloud,
             binding.btnJam,

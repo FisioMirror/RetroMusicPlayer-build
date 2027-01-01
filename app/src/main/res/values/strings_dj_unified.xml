@@ -7,4 +7,6 @@
     <string name="dj_unified_vault">Baúl</string>
     <string name="dj_unified_dj_session">Sesión DJ</string>
     <string name="dj_unified_activity">Actividad</string>
+    <string name="dj_unified_search">Buscar</string>
+    <string name="dj_unified_playlists">Playlists</string>
 </resources>
