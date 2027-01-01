@@ -17,9 +17,13 @@
     <string name="internal_audio_band_label">Banda %1$d</string>
     <string name="internal_audio_band_value">%1$.1f dB</string>
     <string name="internal_audio_visualizer_description">Visualización de la señal de audio</string>
+    <string name="internal_audio_preset_description">Seleccioná el preset del ecualizador</string>
+    <string name="internal_audio_visualizer_color_description">Seleccioná el color del visualizador</string>
+    <string name="internal_audio_intensity_description">Intensidad del visualizador</string>
     <string name="internal_audio_dynamics">Compresor / limitador</string>
     <string name="internal_audio_reset_dynamics">Restablecer dinámica</string>
     <string name="internal_audio_dynamics_unavailable">El compresor no está disponible en esta sesión.</string>
+    <string name="internal_audio_dynamics_unsupported">El compresor / limitador requiere Android 9 o superior.</string>
     <string name="internal_audio_dynamics_threshold">Umbral</string>
     <string name="internal_audio_dynamics_ratio">Ratio</string>
     <string name="internal_audio_dynamics_attack">Attack (ms)</string>

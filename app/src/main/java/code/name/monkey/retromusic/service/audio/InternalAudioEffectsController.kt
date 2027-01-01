@@ -2,9 +2,9 @@ package code.name.monkey.retromusic.service.audio
 
 import android.content.Context
 import android.media.audiofx.AudioEffect
-import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Visualizer
+import android.os.Build
 
 class InternalAudioEffectsPrefs(context: Context) {
     private val preferences = context.getSharedPreferences("internal_audio_effects", Context.MODE_PRIVATE)
@@ -66,7 +66,7 @@ class InternalAudioEffectsPrefs(context: Context) {
 class InternalAudioEffectsController(context: Context) {
     private val prefs = InternalAudioEffectsPrefs(context)
     private var equalizer: Equalizer? = null
-    private var dynamics: DynamicsProcessing? = null
+    private var dynamics: PlatformDynamicsController? = null
     private var visualizer: Visualizer? = null
     private var sessionId = AudioEffect.ERROR_BAD_VALUE
     private var vaultActive = false
@@ -79,6 +79,7 @@ class InternalAudioEffectsController(context: Context) {
     val eqEnabled: Boolean get() = prefs.eqEnabled
     val visualizerEnabled: Boolean get() = prefs.visualizerEnabled
     val presetId: String get() = prefs.presetId
+    val dynamicsSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
     val dynamicsSettings: DynamicsSettings
         get() = DynamicsSettings(
             enabled = prefs.dynamicsEnabled,
@@ -126,10 +127,15 @@ class InternalAudioEffectsController(context: Context) {
             equalizer = null
             onUnavailable?.invoke()
         }
-        try {
-            dynamics = DynamicsProcessing(sessionId)
-            applyDynamics()
-        } catch (_: Exception) {
+        if (dynamicsSupported) {
+            try {
+                dynamics = PlatformDynamicsController(sessionId)
+                applyDynamics()
+            } catch (_: Exception) {
+                dynamics = null
+                onDynamicsUnavailable?.invoke()
+            }
+        } else {
             dynamics = null
             onDynamicsUnavailable?.invoke()
         }
@@ -202,9 +208,11 @@ class InternalAudioEffectsController(context: Context) {
 
     fun release() {
         releaseVisualizer()
-        try {
-            dynamics?.release()
-        } catch (_: Exception) {
+        if (dynamicsSupported) {
+            try {
+                dynamics?.release()
+            } catch (_: Exception) {
+            }
         }
         dynamics = null
         try {
@@ -232,19 +240,10 @@ class InternalAudioEffectsController(context: Context) {
     }
 
     private fun applyDynamics() {
+        if (!dynamicsSupported) return
         val effect = dynamics ?: return
-        val settings = dynamicsSettings
         try {
-            val channel = effect.getChannelByChannelIndex(0) ?: return
-            val limiter = channel.limiter
-            limiter.isEnabled = settings.enabled
-            limiter.threshold = settings.thresholdDb
-            limiter.ratio = settings.ratio
-            limiter.attackTime = settings.attackMs / 1000f
-            limiter.releaseTime = settings.releaseMs / 1000f
-            limiter.postGain = settings.makeupGainDb
-            effect.setAllChannelsTo(channel)
-            effect.setEnabled(settings.enabled)
+            effect.apply(dynamicsSettings)
         } catch (_: Exception) {
             onDynamicsUnavailable?.invoke()
         }

@@ -210,6 +210,10 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         refreshVisualizerStyle()
         updatingUi = true
         binding.switchEq.isChecked = controller.eqEnabled
+        binding.switchDynamics.isChecked = dynamicsValues.enabled && controller.dynamicsSupported
+        binding.switchDynamics.isEnabled = controller.dynamicsSupported
+        binding.dynamicsContainer.visibility = if (controller.dynamicsSupported) View.VISIBLE else View.GONE
+        binding.btnResetDynamics.isEnabled = controller.dynamicsSupported
         binding.switchVisualizer.isChecked = controller.visualizerEnabled
         binding.switchVisualizer.isEnabled = !vaultActive
         updatingUi = false
@@ -237,6 +241,8 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             }
             val seekBar = SeekBar(this).apply {
                 max = steps
+                contentDescription = label.text
+                minimumHeight = (48 * resources.displayMetrics.density).toInt()
                 progress = ((level - range.start) * 10f).roundToInt().coerceIn(0, steps)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -342,6 +348,8 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         val valueView = TextView(this).apply { text = format(value) }
         val seekBar = SeekBar(this).apply {
             max = steps
+            contentDescription = label
+            minimumHeight = (48 * resources.displayMetrics.density).toInt()
             progress = ((value - minimum) / step).roundToInt().coerceIn(0, steps)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -404,6 +412,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         val message = when {
             vaultActive -> R.string.internal_audio_status_vault
             effectsError || !audioSessionReady -> R.string.internal_audio_status_unavailable
+            !controller.dynamicsSupported -> R.string.internal_audio_dynamics_unsupported
             dynamicsUnavailable -> R.string.internal_audio_dynamics_unavailable
             !controller.visualizerEnabled -> R.string.internal_audio_status_visualizer_off
             else -> R.string.internal_audio_status_visualizer_on

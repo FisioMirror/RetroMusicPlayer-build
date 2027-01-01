@@ -46,6 +46,7 @@
                 android:id="@+id/spinnerPresets"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
+                android:contentDescription="@string/internal_audio_preset_description"
                 android:layout_marginTop="4dp" />
 
             <TextView
@@ -126,6 +127,7 @@
                 android:id="@+id/spinnerVisualizerColor"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
+                android:contentDescription="@string/internal_audio_visualizer_color_description"
                 android:layout_marginTop="4dp" />
 
             <TextView
@@ -139,7 +141,9 @@
                 android:id="@+id/visualizerIntensity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:max="90" />
+                android:minHeight="48dp"
+                android:max="90"
+                android:contentDescription="@string/internal_audio_intensity_description" />
 
             <code.name.monkey.retromusic.views.WaveformVisualizerView
                 android:id="@+id/visualizerView"

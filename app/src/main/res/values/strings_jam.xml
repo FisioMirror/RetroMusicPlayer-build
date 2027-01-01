@@ -4,6 +4,7 @@
     <string name="jam_status_unavailable">Bluetooth no está disponible o está desactivado.</string>
     <string name="jam_status_no_devices">No hay dispositivos emparejados.</string>
     <string name="jam_status_ready">Elegí un dispositivo emparejado.</string>
+    <string name="jam_devices_description">Dispositivos Bluetooth emparejados</string>
     <string name="jam_host">Compartir biblioteca pública</string>
     <string name="jam_join">Unirse y recibir</string>
     <string name="jam_cancel">Cancelar</string>
