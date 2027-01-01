@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholders para layouts de estadisticas; se reemplazan en runtime via ViewBinding -->
+    <string name="stats_placeholder_minutes">0 min</string>
+    <string name="stats_placeholder_songs">0 canciones</string>
+    <string name="stats_placeholder_artists">0 artistas</string>
+    <string name="stats_placeholder_days">0 días</string>
+    <string name="stats_placeholder_percent">0%</string>
+</resources>
