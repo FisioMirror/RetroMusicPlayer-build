@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="jam_title">Jam y transferencia</string>
+    <string name="jam_pref_summary">Transferir biblioteca entre dispositivos por Bluetooth.</string>
     <string name="jam_status_unavailable">Bluetooth no está disponible o está desactivado.</string>
     <string name="jam_status_no_devices">No hay dispositivos emparejados.</string>
     <string name="jam_status_ready">Elegí un dispositivo emparejado.</string>

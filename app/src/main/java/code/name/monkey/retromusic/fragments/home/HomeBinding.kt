@@ -26,4 +26,8 @@ class HomeBinding(
     val quickActivity = homeBinding.homeContent.quickTools.quickActivity
     val quickVault = homeBinding.homeContent.quickTools.quickVault
     val quickTagTools = homeBinding.homeContent.quickTools.quickTagTools
+    val quickAssistant = homeBinding.homeContent.quickTools.quickAssistant
+    val quickJam = homeBinding.homeContent.quickTools.quickJam
+    val quickDriveCloud = homeBinding.homeContent.quickTools.quickDriveCloud
+    val quickAudioEffects = homeBinding.homeContent.quickTools.quickAudioEffects
 }

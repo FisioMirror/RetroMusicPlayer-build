@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="drive_cloud_title">Google Drive</string>
+    <string name="drive_cloud_pref_summary">Conector oficial de Drive: subir y descargar biblioteca pública.</string>
     <string name="drive_cloud_connect">Conectar Drive</string>
     <string name="drive_cloud_disconnect">Desconectar</string>
     <string name="drive_cloud_not_configured">Configurá RETRO_DRIVE_CLIENT_ID con Drive API habilitada y el redirect retromusic://oauth/callback.</string>
