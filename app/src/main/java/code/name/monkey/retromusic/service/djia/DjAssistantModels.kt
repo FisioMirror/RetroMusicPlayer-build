@@ -29,6 +29,18 @@ enum class DjAssistantSessionField {
     ACTIVITY
 }
 
+enum class DjUnifiedTool {
+    TAG_TOOLS,
+    IDENTIFY,
+    DUPLICATES,
+    DJ_SESSIONS,
+    RECOMMENDATIONS,
+    ACTIVITY,
+    AUDIO_EFFECTS,
+    ASSISTANT,
+    VAULT
+}
+
 sealed interface DjAssistantCommand {
     data class Text(val raw: String) : DjAssistantCommand
     data class Voice(val command: DjVoiceCommands.Command) : DjAssistantCommand
@@ -38,6 +50,7 @@ sealed interface DjAssistantCommand {
     data class MetadataChange(val field: DjAssistantMetadataField, val value: String) : DjAssistantCommand
     data class SessionState(val field: DjAssistantSessionField, val value: String) : DjAssistantCommand
     data class Rules(val result: DjFreeTextParser.Result) : DjAssistantCommand
+    data class Tool(val tool: DjUnifiedTool) : DjAssistantCommand
     data object Stats : DjAssistantCommand
     data object Unknown : DjAssistantCommand
 }
@@ -98,10 +111,32 @@ object DjAssistantCommandParser {
         if (voice !is DjVoiceCommands.Command.Unknown) {
             return DjAssistantCommand.Voice(voice)
         }
+        unifiedTool(normalized)?.let { tool ->
+            return DjAssistantCommand.Tool(tool)
+        }
         DjFreeTextParser.parse(text)?.let { result ->
             return DjAssistantCommand.Rules(result)
         }
         return if (normalized.length < 3) DjAssistantCommand.Unknown else DjAssistantCommand.Text(text)
+    }
+
+    private fun unifiedTool(normalized: String): DjUnifiedTool? = when {
+        normalized.contains("herramientas de etiquetas") ||
+            normalized.contains("herramientas de tags") ||
+            normalized.contains("editor de etiquetas") -> DjUnifiedTool.TAG_TOOLS
+        normalized.contains("duplicado") || normalized.contains("duplicados") -> DjUnifiedTool.DUPLICATES
+        normalized.contains("identificar cancion") ||
+            normalized.contains("identificar audio") ||
+            normalized.contains("reconocer cancion") -> DjUnifiedTool.IDENTIFY
+        normalized.contains("ecualizador") ||
+            normalized.contains("visualizador") ||
+            normalized.contains("efectos de audio") -> DjUnifiedTool.AUDIO_EFFECTS
+        normalized.contains("recomendacion") || normalized.contains("recomendame") -> DjUnifiedTool.RECOMMENDATIONS
+        normalized.contains("centro de actividades") || normalized.contains("historial de tareas") -> DjUnifiedTool.ACTIVITY
+        normalized.contains("sesion dj") || normalized.contains("sesiones dj") ||
+            normalized == "abrir dj" -> DjUnifiedTool.DJ_SESSIONS
+        normalized == "abrir asistente" || normalized == "asistente dj" -> DjUnifiedTool.ASSISTANT
+        else -> null
     }
 
     private fun normalize(text: String): String {

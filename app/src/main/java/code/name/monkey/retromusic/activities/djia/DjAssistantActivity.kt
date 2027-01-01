@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.InternalAudioEffectsActivity
 import code.name.monkey.retromusic.activities.MainActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityDjAssistantBinding
 import code.name.monkey.retromusic.extensions.DjPalette
@@ -51,6 +52,7 @@ import code.name.monkey.retromusic.service.djia.DjAssistantMessage
 import code.name.monkey.retromusic.service.djia.DjAssistantMessageKind
 import code.name.monkey.retromusic.service.djia.DjAssistantMetadataField
 import code.name.monkey.retromusic.service.djia.DjAssistantSessionField
+import code.name.monkey.retromusic.service.djia.DjUnifiedTool
 import code.name.monkey.retromusic.service.djia.DjConversationStore
 import code.name.monkey.retromusic.service.djia.DjSessionStateStore
 import code.name.monkey.retromusic.service.djia.DjFreeTextParser
@@ -82,6 +84,10 @@ import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 class DjAssistantActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_INITIAL_COMMAND = "dj_initial_command"
+    }
+
     private lateinit var binding: ActivityDjAssistantBinding
     private val songRepository by inject<SongRepository>()
     private val statsRepository by inject<StatsRepository>()
@@ -157,10 +163,33 @@ class DjAssistantActivity : AppCompatActivity() {
         binding.btnAudioEffects.setOnClickListener {
             startActivity(Intent(this, InternalAudioEffectsActivity::class.java))
         }
+        binding.btnTagTools.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.TAG_TOOLS)
+        }
+        binding.btnIdentify.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.IDENTIFY)
+        }
+        binding.btnDuplicates.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.DUPLICATES)
+        }
+        binding.btnRecommendations.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.RECOMMENDATIONS)
+        }
+        binding.btnVault.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.VAULT)
+        }
+        binding.btnDjSession.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.DJ_SESSIONS)
+        }
         binding.btnClearHistory.setOnClickListener { confirmClearHistory() }
         binding.btnCancelTask.setOnClickListener { activePlaylistHandle?.cancel() }
         setupUiPolish()
         loadHistory()
+        val initialCommand = intent.getStringExtra(EXTRA_INITIAL_COMMAND)
+        if (!initialCommand.isNullOrBlank()) {
+            intent.removeExtra(EXTRA_INITIAL_COMMAND)
+            submitCommand(initialCommand)
+        }
     }
 
     /**
@@ -185,6 +214,12 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnStats,
             binding.btnPlaylist,
             binding.btnAudioEffects,
+            binding.btnTagTools,
+            binding.btnIdentify,
+            binding.btnDuplicates,
+            binding.btnRecommendations,
+            binding.btnVault,
+            binding.btnDjSession,
             binding.btnComment,
             binding.btnSpeak,
             binding.btnPiper,
@@ -216,6 +251,12 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnStats,
             binding.btnPlaylist,
             binding.btnAudioEffects,
+            binding.btnTagTools,
+            binding.btnIdentify,
+            binding.btnDuplicates,
+            binding.btnRecommendations,
+            binding.btnVault,
+            binding.btnDjSession,
             binding.btnComment,
             binding.btnClearHistory,
             binding.btnSpeak,
@@ -228,6 +269,12 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnStats,
             binding.btnPlaylist,
             binding.btnAudioEffects,
+            binding.btnTagTools,
+            binding.btnIdentify,
+            binding.btnDuplicates,
+            binding.btnRecommendations,
+            binding.btnVault,
+            binding.btnDjSession,
             binding.btnComment,
             binding.btnSpeak,
             binding.btnPiper,
@@ -305,6 +352,7 @@ class DjAssistantActivity : AppCompatActivity() {
             is DjAssistantCommand.Comment -> saveComment(command.text)
             is DjAssistantCommand.Playlist -> startPlaylist(command.prompt)
             is DjAssistantCommand.Contextual -> executeContextualCommand(command.command)
+            is DjAssistantCommand.Tool -> launchTool(command.tool)
             DjAssistantCommand.Stats -> showStats()
             is DjAssistantCommand.MetadataChange -> confirmMetadataChange(command.field, command.value)
             is DjAssistantCommand.SessionState -> updateSessionState(command.field, command.value)
@@ -313,6 +361,10 @@ class DjAssistantActivity : AppCompatActivity() {
             is DjAssistantCommand.Text -> chatLocally(command.raw)
             DjAssistantCommand.Unknown -> appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_chat_offline))
         }
+    }
+
+    private fun launchTool(tool: DjUnifiedTool) {
+        MusicToolsLauncher.launch(this, tool)
     }
 
     private fun appendMessage(

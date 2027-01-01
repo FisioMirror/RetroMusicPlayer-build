@@ -33,6 +33,26 @@ class DjAssistantCommandParserTest {
     }
 
     @Test
+    fun recognizesSharedToolsForBothDjSurfaces() {
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.TAG_TOOLS),
+            DjAssistantCommandParser.parse("abrir herramientas de etiquetas")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.AUDIO_EFFECTS),
+            DjAssistantCommandParser.parse("abrir ecualizador y visualizador")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.RECOMMENDATIONS),
+            DjAssistantCommandParser.parse("mostrar recomendaciones")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.IDENTIFY),
+            DjAssistantCommandParser.parse("identificar canción por huella")
+        )
+    }
+
+    @Test
     fun recognizesTransportCommandsWithoutTreatingThemAsChat() {
         assertTrue(DjAssistantCommandParser.parse("pausa") is DjAssistantCommand.Voice)
         assertTrue(DjAssistantCommandParser.parse("pon Bohemian Rhapsody") is DjAssistantCommand.Voice)

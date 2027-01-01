@@ -50,6 +50,7 @@ class MainActivity : AbsCastActivity() {
         const val TAG = "MainActivity"
         const val EXPAND_PANEL = "expand_panel"
         const val OPEN_VAULT = "open_vault"
+        const val OPEN_TAG_TOOLS = "open_tag_tools"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +65,10 @@ class MainActivity : AbsCastActivity() {
         if (intent?.getBooleanExtra(OPEN_VAULT, false) == true) {
             intent?.removeExtra(OPEN_VAULT)
             requestOpenVault()
+        }
+        if (intent?.getBooleanExtra(OPEN_TAG_TOOLS, false) == true) {
+            intent?.removeExtra(OPEN_TAG_TOOLS)
+            requestOpenTagTools()
         }
 
         WhatsNewFragment.showChangeLog(this)
@@ -176,6 +181,12 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
+    private fun requestOpenTagTools() {
+        runCatching {
+            findNavController(R.id.fragment_container).navigate(R.id.tag_tools_fragment)
+        }
+    }
+
     private fun saveTab(id: Int) {
         if (PreferenceUtil.libraryCategory.firstOrNull { it.category.id == id }?.visible == true) {
             PreferenceUtil.lastTab = id
@@ -187,6 +198,10 @@ class MainActivity : AbsCastActivity() {
         if (intent?.getBooleanExtra(OPEN_VAULT, false) == true) {
             intent?.removeExtra(OPEN_VAULT)
             requestOpenVault()
+        }
+        if (intent?.getBooleanExtra(OPEN_TAG_TOOLS, false) == true) {
+            intent?.removeExtra(OPEN_TAG_TOOLS)
+            requestOpenTagTools()
         }
         val expand = intent?.extra<Boolean>(EXPAND_PANEL)?.value ?: false
         if (expand && PreferenceUtil.isExpandPanel) {

@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.InternalAudioEffectsActivity
 import code.name.monkey.retromusic.activities.MainActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
@@ -75,8 +76,9 @@ import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
+import code.name.monkey.retromusic.service.djia.DjAssistantCommand
+import code.name.monkey.retromusic.service.djia.DjAssistantCommandParser
 import code.name.monkey.retromusic.service.djia.DjContextualCommand
-import code.name.monkey.retromusic.service.djia.DjContextualCommandParser
 import code.name.monkey.retromusic.service.djia.DjContextualLibraryPlanner
 import code.name.monkey.retromusic.service.djia.ArtistFatigueDecay
 import code.name.monkey.retromusic.service.djia.DjAction
@@ -1687,39 +1689,70 @@ class DjSessionActivity : AppCompatActivity() {
     private fun applyTypedDjCommand() {
         val command = binding.etDjCommand.text?.toString()?.trim().orEmpty()
         if (command.isBlank()) return
-        val contextual = DjContextualCommandParser.parse(command)
-        if (contextual != null) {
-            binding.etDjCommand.setText("")
-            executeContextualCommand(contextual)
-            return
-        }
-        val parsed = DjVoiceCommands.parse(command)
-
-        if (parsed is DjVoiceCommands.Command.PlayQuery) {
-            binding.etDjCommand.setText("")
-            playSongByQuery(parsed.query)
-            return
-        }
-
-        val feedback = executeDjVoiceCommand(parsed)
-        if (feedback == null) {
-            // N10: si no es un comando de voz, intentar parseo de texto libre (duración, mood, etc.)
-            val freeTextResult = DjFreeTextParser.parse(command)
-            if (freeTextResult != null) {
-                currentRules = freeTextResult.rules
+        when (val parsed = DjAssistantCommandParser.parse(command)) {
+            is DjAssistantCommand.Tool -> {
+                binding.etDjCommand.setText("")
+                MusicToolsLauncher.launch(this, parsed.tool)
+                return
+            }
+            is DjAssistantCommand.Contextual -> {
+                binding.etDjCommand.setText("")
+                executeContextualCommand(parsed.command)
+                return
+            }
+            is DjAssistantCommand.Voice -> {
+                val voice = parsed.command
+                if (voice is DjVoiceCommands.Command.PlayQuery) {
+                    binding.etDjCommand.setText("")
+                    playSongByQuery(voice.query)
+                    return
+                }
+                val feedback = executeDjVoiceCommand(voice)
+                if (feedback != null) {
+                    binding.etDjCommand.setText("")
+                    binding.tvAnalysisStatus.text = feedback.first
+                    speakDjNote(feedback.second)
+                    return
+                }
+            }
+            is DjAssistantCommand.Rules -> {
+                currentRules = parsed.result.rules
                 rebuild()
                 binding.etDjCommand.setText("")
-                val summary = getString(R.string.dj_session_freetext_applied, freeTextResult.summary)
+                val summary = getString(R.string.dj_session_freetext_applied, parsed.result.summary)
                 binding.tvAnalysisStatus.text = summary
                 speakDjNote("Sesión ajustada: $summary")
                 return
             }
-            binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
+            is DjAssistantCommand.Playlist,
+            is DjAssistantCommand.MetadataChange,
+            is DjAssistantCommand.SessionState,
+            DjAssistantCommand.Stats,
+            is DjAssistantCommand.Comment -> {
+                forwardToAssistant(command)
+                return
+            }
+            else -> Unit
+        }
+        val freeTextResult = DjFreeTextParser.parse(command)
+        if (freeTextResult != null) {
+            currentRules = freeTextResult.rules
+            rebuild()
+            binding.etDjCommand.setText("")
+            val summary = getString(R.string.dj_session_freetext_applied, freeTextResult.summary)
+            binding.tvAnalysisStatus.text = summary
+            speakDjNote("Sesión ajustada: $summary")
             return
         }
+        binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
+    }
+
+    private fun forwardToAssistant(raw: String) {
         binding.etDjCommand.setText("")
-        binding.tvAnalysisStatus.text = feedback.first
-        speakDjNote(feedback.second)
+        startActivity(
+            Intent(this, DjAssistantActivity::class.java)
+                .putExtra(DjAssistantActivity.EXTRA_INITIAL_COMMAND, raw)
+        )
     }
 
     private fun executeContextualCommand(command: DjContextualCommand) {

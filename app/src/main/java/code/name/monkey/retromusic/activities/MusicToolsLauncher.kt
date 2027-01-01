@@ -7,11 +7,13 @@ package code.name.monkey.retromusic.activities
 
 import android.content.Context
 import android.content.Intent
+import code.name.monkey.retromusic.activities.djia.DjAssistantActivity
 import code.name.monkey.retromusic.activities.djia.DjSessionActivity
 import code.name.monkey.retromusic.activities.djia.RecommendationsActivity
 import code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity
 import code.name.monkey.retromusic.extensions.isYouTubeDownloadAvailable
 import code.name.monkey.retromusic.extensions.launchYouTubeDownload
+import code.name.monkey.retromusic.service.djia.DjUnifiedTool
 
 object MusicToolsLauncher {
     enum class Tool {
@@ -20,6 +22,10 @@ object MusicToolsLauncher {
         DJ_SESSIONS,
         RECOMMENDATIONS,
         ACTIVITY,
+        TAG_TOOLS,
+        AUDIO_EFFECTS,
+        ASSISTANT,
+        VAULT,
         YOUTUBE_DOWNLOAD
     }
 
@@ -40,9 +46,30 @@ object MusicToolsLauncher {
             Tool.DJ_SESSIONS -> Intent(context, DjSessionActivity::class.java)
             Tool.RECOMMENDATIONS -> Intent(context, RecommendationsActivity::class.java)
             Tool.ACTIVITY -> AppActivityActivity.newIntent(context)
+            Tool.TAG_TOOLS -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_TAG_TOOLS, true)
+            Tool.AUDIO_EFFECTS -> Intent(context, InternalAudioEffectsActivity::class.java)
+            Tool.ASSISTANT -> Intent(context, DjAssistantActivity::class.java)
+            Tool.VAULT -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_VAULT, true)
             Tool.YOUTUBE_DOWNLOAD -> return context.launchYouTubeDownload()
         }
         context.startActivity(intent)
         return true
+    }
+
+    fun launch(context: Context, tool: DjUnifiedTool): Boolean {
+        val destination = when (tool) {
+            DjUnifiedTool.TAG_TOOLS -> Tool.TAG_TOOLS
+            DjUnifiedTool.IDENTIFY -> Tool.IDENTIFY
+            DjUnifiedTool.DUPLICATES -> Tool.DUPLICATES
+            DjUnifiedTool.DJ_SESSIONS -> Tool.DJ_SESSIONS
+            DjUnifiedTool.RECOMMENDATIONS -> Tool.RECOMMENDATIONS
+            DjUnifiedTool.ACTIVITY -> Tool.ACTIVITY
+            DjUnifiedTool.AUDIO_EFFECTS -> Tool.AUDIO_EFFECTS
+            DjUnifiedTool.ASSISTANT -> Tool.ASSISTANT
+            DjUnifiedTool.VAULT -> Tool.VAULT
+        }
+        return launch(context, destination)
     }
 }
