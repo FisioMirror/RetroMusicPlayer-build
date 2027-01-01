@@ -329,3 +329,33 @@ Estado de los 18 ítems de código/integración/mejora (medido por inspección d
 - JDK 21 (`/usr/lib/jvm/java-21-openjdk`) necesita `LD_PRELOAD=/tmp/opencode/fixexec.so` (shim que remapea `mprotect(PROT_EXEC)` denegado por Android). El wrapper de aapt2 desactiva `LD_PRELOAD` porque el linker bionic no carga el `.so` musl.
 - Comando que compila/ejecuta tests: `JAVA_HOME=/usr/lib/jvm/java-21-openjdk LD_PRELOAD=/tmp/opencode/fixexec.so ./gradlew <task> --console=plain --no-parallel --no-daemon --no-configuration-cache -Pkotlin.compiler.execution.strategy=in-process -Pandroid.aapt2FromMavenOverride=/tmp/opencode/aapt2-bin/aapt2 -Dorg.gradle.jvmargs="-Xmx2g -XX:+UseParallelGC -Dfile.encoding=UTF-8"`. Usar `-P` (no `-D`) para forzar Kotlin in-process: el daemon de Kotlin falla de forma intermitente en proot con `Function not implemented` en socket/filesystem.
 - Las corridas son lentas (~5–7 min de compilación Kotlin con ~2.5 GB de RAM disponible) y el harness corta comandos a 600 s; lanzar en segundo plano y esperar la notificación.
+
+---
+
+## 7. Tanda 31-dic-2026 / 1-ene-2027 — Pase UI/UX 2 sobre `vibe/ui-ux-polish`
+
+Base: `788b26e` (sincronización fast-forward con `vibe/dj-features-0cc467`). Commit del pase: `1b5328f`. Se trabajó sólo en el worktree `/public/projects/RetroMusicPlayer-uiux`; `vibe/dj-features-0cc467` quedó intacta en `788b26e`.
+
+### Qué se hizo
+- **UiFx.kt (kit compartido):** helpers nuevos `applySectionCard`, `applyInsetPanel`, `applyIconBadge`, `applyAccentTint`, `applyAccentSwitch`, `applyFieldStyle`, `staggerChildrenIn` y `setVisibleAnimated`. Todo deriva de `ThemeStore.accentColor` + superficie del tema en colores sólidos (sin degradados, sin neón ni morados); el motion chequea `motionEnabled()` (`MotionPreferences.shouldReduceMotion`).
+- **Estudio de audio (`InternalAudioEffectsActivity` + `activity_internal_audio.xml`):** hero con chip de estado y visualizador en vivo, tarjetas tonales EQ/Dinámica/Visualizador, insignias de ícono, sliders con header etiqueta+valor, SeekBars/Switches/Radios/Spinners tintados con el acento, reset/ecualizador del sistema reestilizados y entrada escalonada de bandas/dinámica.
+- **WaveformVisualizerView reescrito:** FFT espejado con barras redondeadas y picos con decay, waveform suave con reflejo tenue, retícula guía, estado vacío; interpolación animada sólo con movimiento habilitado, sin invalidaciones ociosas al detenerse la señal.
+- **Google Drive (`DriveCloudActivity` + layout):** hero con estado conectado/offline, tarjeta de acciones (subir/descargar/conectar/cancelar), tarjeta de progreso plegable animada; se conservaron permisos/OAuth y lógica de subida/descarga/cancelación.
+- **Jam Bluetooth (`JamActivity` + layout):** hero, campo tonal de dispositivos, tarjetas de acciones y progreso animadas; se conservaron permisos, emparejamiento y protocolo.
+- **Etiquetas (`TagToolsFragment` + `fragment_tag_tools.xml`):** hero con nota de privacidad en panel inset, grilla 2 columnas de tarjetas con íconos, filas completas para artistas/respaldo, haptics, press spring y stagger de entrada.
+- **Tarjeta de versos (`LyricVerseShareActivity` + `LyricVerseShareOptions` + layout):** preview redondeada, selector de verso tonal, chips píldora para estilo/tema/color (con ID para `singleSelection`), botón primario con acento. Opciones renombradas `"Neón"→"Impacto"` y `"Violeta"→"Pizarra"` por la regla sin neón/morados. El export JPEG dibuja la tarjeta sobre un bitmap relleno con el color sólido de fondo para evitar esquinas negras.
+- **DJ Assistant (`DjAssistantActivity`):** chips de sugerencia como píldoras tonales con separación, entrada animada del carrusel y `updateSendEnabled()` respetando `motionEnabled()`.
+- **Historias a Instagram (`ShareInstagramStory` + drawable/layout):** se quitó el gradiente (fondo sólido oscuro derivado del color de portada), botón con acento y press spring, tarjeta con esquinas 22 dp.
+- **YouTube (`YouTubeDownloadActivity` + layouts del flavor `normal`):** hero tonal, búsqueda con `TextInputLayout` + botón primario, resultados en tarjetas planas con borde de selección y miniatura redondeada, estado en panel inset, spinner de calidad con campo tonal, botones jerarquizados y estado deshabilitado atenuado. Se conservaron todos los IDs, tipos y flujos (permisos, SAF, cola del servicio).
+- **Recursos nuevos:** `strings_ui2_studio.xml`, `styles_ui2_studio.xml` (`Ui2.SectionLabel/Overline/CardTitle/CardSubtitle/FieldLabel`), `item_ui2_spinner_selected/dropdown.xml`, íconos `ui2_ic_*` (cloud, cloud_upload, cloud_download, link, copy, speed).
+
+### Reglas de diseño respetadas
+- Sin degradados, sin emojis, sin neón ni morados: colores sólidos derivados del acento del tema y paleta sobria (`UiTones`, `UiPalette`).
+- Movimiento con `ViewPropertyAnimator`/`ObjectAnimator`/custom views, minSdk 24, sin dependencias pesadas nuevas; con movimiento reducido los cambios son inmediatos.
+- Privacidad del baúl y lógica de conectores/OAuth/SAF intactas (sólo cambios de presentación y feedback táctil). `LyricVerseShareOptionsTest` valida tamaños y dedupe sin depender de los nombres literales.
+
+### Verificación
+- **Compilación local (1-ene-2027):** `:app:compileNormalDebugKotlin` → `BUILD SUCCESSFUL in 21m 30s` (EXIT=0). Sin errores; sólo warnings preexistentes de deprecación (`BluetoothAdapter.getDefaultAdapter`, `TYPE_ANNOUNCEMENT`) y avisos generales del proyecto.
+- **CI Build APK:** run `53093359658` sobre `1b5328f` → **success** (7m 33s): build debug `normal` (276 s), build debug `fdroid` (71 s), pruebas unitarias `normal debug` (66 s) y carga del artifact `retro-debug-apk` OK.
+- **APK normal debug:** artifact `retro-debug-apk` (id `18382887766`, 534.905.635 bytes) validado con `unzip -t`; APK copiado a `/storage/emulated/0/Download/RetroMusic-uiux-1b5328f-debug.apk` (340.999.961 bytes, sha256 `c1d294d35d1ea22df6b232e9d26969d3b669c8c08e5fda38ae6def9bb1983ddc`).
+- **No validado en dispositivo:** sin ADB conectado, no hay capturas ni prueba táctil/visual real de temas claro/oscuro/acentos ni de movimiento reducido; la afirmación se limita a compilación y CI.
