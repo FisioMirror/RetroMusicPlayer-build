@@ -65,6 +65,7 @@ import code.name.monkey.retromusic.fragments.player.PlayerAlbumCoverFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.interfaces.IPaletteColorHolder
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.playerlook.visualizer.PlayerVisualizerOverlay
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
@@ -346,6 +347,8 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
         playerAlbumCoverFragment?.setCallbacks(this)
 
         view.findViewById<RelativeLayout>(R.id.statusBarShadow)?.hide()
+        // Estudio de apariencia: visualizador opcional sobre la portada de cualquier tema.
+        PlayerVisualizerOverlay.attach(this, view)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -359,7 +362,9 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
         )
         val nps = PreferenceUtil.nowPlayingScreen
 
-        if (nps == NowPlayingScreen.Circle || nps == NowPlayingScreen.Peek || nps == NowPlayingScreen.Tiny) {
+        if (nps == NowPlayingScreen.Circle || nps == NowPlayingScreen.Peek || nps == NowPlayingScreen.Tiny ||
+            nps == NowPlayingScreen.Vinyl || nps == NowPlayingScreen.Cassette
+        ) {
             playerToolbar()?.menu?.removeItem(R.id.action_toggle_lyrics)
         } else {
             playerToolbar()?.menu?.findItem(R.id.action_toggle_lyrics)?.apply {

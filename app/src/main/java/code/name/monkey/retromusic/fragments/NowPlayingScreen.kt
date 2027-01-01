@@ -45,4 +45,9 @@ enum class NowPlayingScreen constructor(
     Plain(R.string.plain, R.drawable.np_plain, 3, AlbumCoverStyle.Normal),
     Simple(R.string.simple, R.drawable.np_simple, 8, AlbumCoverStyle.Normal),
     Tiny(R.string.tiny, R.drawable.np_tiny, 7, null),
+
+    // Temas propios del «Estudio de apariencia».
+    Studio(R.string.look_theme_studio, R.drawable.np_look_studio, 40, AlbumCoverStyle.Normal),
+    Vinyl(R.string.look_theme_vinyl, R.drawable.np_look_vinyl, 41, null),
+    Cassette(R.string.look_theme_cassette, R.drawable.np_look_cassette, 42, null),
 }

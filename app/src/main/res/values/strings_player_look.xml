@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Estudio de apariencia: temas propios del reproductor, visualizador y notificación -->
+    <string name="look_studio_title">Estudio de apariencia</string>
+    <string name="look_studio_summary">Temas propios del reproductor, visualizador de audio y estilo de la notificación</string>
+    <string name="look_studio_overline">PERSONALIZACIÓN</string>
+    <string name="look_studio_hero_title">Tu reproductor, a tu manera</string>
+    <string name="look_studio_hero_subtitle">Todo sigue el tema y el acento que elegiste en Retro Music. Los cambios se aplican al instante.</string>
+
+    <string name="look_theme_studio">Estudio</string>
+    <string name="look_theme_vinyl">Vinilo</string>
+    <string name="look_theme_cassette">Casete</string>
+    <string name="look_theme_studio_desc">Portada amplia que respira con los graves</string>
+    <string name="look_theme_vinyl_desc">Tocadiscos con brazo y scratch para buscar</string>
+    <string name="look_theme_cassette_desc">Carretes reales y vúmetro analógico</string>
+    <string name="look_section_themes">Temas del reproductor</string>
+    <string name="look_theme_applied">Tema «%1$s» aplicado</string>
+    <string name="look_theme_current">En uso</string>
+    <string name="look_section_theme_options">Ajustes de los temas</string>
+    <string name="look_vinyl_speed">Velocidad del disco</string>
+    <string name="look_vinyl_speed_calm">Tranquila</string>
+    <string name="look_vinyl_speed_33">33⅓ RPM</string>
+    <string name="look_vinyl_speed_45">45 RPM</string>
+    <string name="look_vinyl_scratch">Scratch para buscar</string>
+    <string name="look_vinyl_scratch_summary">Girá el disco con el dedo para adelantar o retroceder</string>
+    <string name="look_studio_breathe">Portada que respira</string>
+    <string name="look_studio_breathe_summary">La portada del tema Estudio late suave con los graves</string>
+    <string name="look_vinyl_deck_description">Tocadiscos. Tocá para reproducir o pausar, deslizá para cambiar de pista, girá el disco para buscar.</string>
+    <string name="look_cassette_deck_description">Casete. Tocá para reproducir o pausar, deslizá para cambiar de pista, mantené presionado para avanzar o rebobinar.</string>
+
+    <string name="look_section_visualizer">Visualizador de audio</string>
+    <string name="look_visualizer_enable">Mostrar sobre la portada</string>
+    <string name="look_visualizer_enable_summary">Funciona con cualquier tema de Retro Music</string>
+    <string name="look_visualizer_style">Estilo</string>
+    <string name="look_visualizer_style_bars">Barras</string>
+    <string name="look_visualizer_style_mirror">Espejo</string>
+    <string name="look_visualizer_style_wave">Onda</string>
+    <string name="look_visualizer_style_line">Línea</string>
+    <string name="look_visualizer_style_dots">Puntos</string>
+    <string name="look_visualizer_placement">Ubicación</string>
+    <string name="look_visualizer_placement_bottom">Franja inferior</string>
+    <string name="look_visualizer_placement_full">Toda la portada</string>
+    <string name="look_visualizer_color">Color</string>
+    <string name="look_visualizer_color_accent">Acento</string>
+    <string name="look_visualizer_color_cover">Portada</string>
+    <string name="look_visualizer_color_mono">Monocromo</string>
+    <string name="look_visualizer_intensity">Intensidad</string>
+    <string name="look_visualizer_bands">Bandas</string>
+    <string name="look_visualizer_state_active">Escuchando la señal</string>
+    <string name="look_visualizer_state_idle">Reproducí algo para ver la señal</string>
+    <string name="look_visualizer_state_permission">Android exige el permiso de micrófono para leer la señal de audio. No se graba nada.</string>
+    <string name="look_visualizer_state_private">Pista privada del baúl: el visualizador no captura audio</string>
+    <string name="look_visualizer_state_unavailable">El dispositivo no entrega la señal ahora. Probá de nuevo al reproducir.</string>
+    <string name="look_visualizer_grant">Dar permiso</string>
+    <string name="look_visualizer_permission_denied">Sin permiso, el visualizador queda en reposo</string>
+
+    <string name="look_section_notification">Notificación</string>
+    <string name="look_notification_style">Estilo</string>
+    <string name="look_notification_style_retro">Retro</string>
+    <string name="look_notification_style_system">Sistema</string>
+    <string name="look_notification_style_cover">Portada</string>
+    <string name="look_notification_style_minimal">Mínima</string>
+    <string name="look_notification_tone">Fondo</string>
+    <string name="look_notification_tone_theme">Tema</string>
+    <string name="look_notification_tone_cover">Portada</string>
+    <string name="look_notification_tone_neutral">Neutro</string>
+    <string name="look_notification_tone_hint">El fondo aplica a los estilos Portada y Mínima</string>
+    <string name="look_notification_slot_1">Botón extra 1</string>
+    <string name="look_notification_slot_2">Botón extra 2</string>
+    <string name="look_slot_repeat">Repetir</string>
+    <string name="look_slot_shuffle">Aleatorio</string>
+    <string name="look_slot_favorite">Favorito</string>
+    <string name="look_slot_rewind">−10 s</string>
+    <string name="look_slot_forward">+10 s</string>
+    <string name="look_slot_close">Cerrar</string>
+    <string name="look_slot_none">Ninguno</string>
+    <string name="look_notification_modern_note">En Android 13 o superior el sistema dibuja el reproductor de la notificación: ahí se aplican los botones extra y el color. Los estilos Portada y Mínima se ven completos en versiones anteriores.</string>
+
+    <string name="look_action_rewind_10">Retroceder 10 segundos</string>
+    <string name="look_action_forward_10">Adelantar 10 segundos</string>
+    <string name="look_pause">Pausar</string>
+    <string name="look_seek">Posición de la pista</string>
+</resources>

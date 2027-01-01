@@ -13,6 +13,8 @@
  */
 package code.name.monkey.retromusic.service
 
+import code.name.monkey.retromusic.playerlook.PlayerLookPrefs
+import code.name.monkey.retromusic.playerlook.notification.LookSessionActions
 import code.name.monkey.retromusic.service.sleep.SleepFadeOut
 import code.name.monkey.retromusic.service.sleep.SleepTimerController
 import android.annotation.SuppressLint
@@ -748,6 +750,10 @@ class MusicService : MediaBrowserServiceCompat(),
             ALBUM_ART_ON_LOCK_SCREEN, BLURRED_ALBUM_ART -> updateMediaSessionMetaData(::updateMediaSessionPlaybackState)
 
             TOGGLE_HEADSET -> registerHeadsetEvents()
+
+            else -> if (key != null && key in PlayerLookPrefs.NOTIFICATION_KEYS) {
+                rebuildLookNotification(key)
+            }
         }
     }
 
@@ -1584,26 +1590,35 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     private fun setCustomAction(stateBuilder: PlaybackStateCompat.Builder) {
-        var repeatIcon = R.drawable.ic_repeat // REPEAT_MODE_NONE
-        if (repeatMode == REPEAT_MODE_THIS) {
-            repeatIcon = R.drawable.ic_repeat_one
-        } else if (repeatMode == REPEAT_MODE_ALL) {
-            repeatIcon = R.drawable.ic_repeat_white_circle
+        // Estudio de apariencia: los dos botones extra son configurables (por defecto
+        // repetir + aleatorio, como siempre). Android 13+ los muestra en el reproductor del sistema.
+        LookSessionActions.addTo(
+            this,
+            stateBuilder,
+            LookSessionActions.State(
+                repeatMode = repeatMode,
+                shuffleOn = getShuffleMode() != SHUFFLE_MODE_NONE,
+                favorite = playingNotification?.favoriteState ?: false
+            )
+        )
+    }
+
+    /** Estudio de apariencia: reconstruye la notificación al cambiar su estilo o tono. */
+    private fun rebuildLookNotification(key: String) {
+        updateMediaSessionPlaybackState()
+        if (key == PlayerLookPrefs.KEY_NOTIFICATION_SLOT_1 || key == PlayerLookPrefs.KEY_NOTIFICATION_SLOT_2) return
+        if (playingNotification == null || mediaSession == null || notificationManager == null) return
+        val song = currentSong
+        playingNotification?.clear(this)
+        initNotification()
+        if (song == Song.emptySong) return
+        isCurrentFavorite { isFavorite ->
+            playingNotification?.updateMetadata(song) {
+                playingNotification?.setPlaying(isPlaying)
+                playingNotification?.updateFavorite(isFavorite)
+                if (isPlaying || isForeground) startForegroundOrNotify()
+            }
         }
-        stateBuilder.addCustomAction(
-            PlaybackStateCompat.CustomAction.Builder(
-                CYCLE_REPEAT, getString(R.string.action_cycle_repeat), repeatIcon
-            )
-                .build()
-        )
-        val shuffleIcon =
-            if (getShuffleMode() == SHUFFLE_MODE_NONE) R.drawable.ic_shuffle_off_circled else R.drawable.ic_shuffle_on_circled
-        stateBuilder.addCustomAction(
-            PlaybackStateCompat.CustomAction.Builder(
-                TOGGLE_SHUFFLE, getString(R.string.action_toggle_shuffle), shuffleIcon
-            )
-                .build()
-        )
     }
 
     private fun setupMediaSession() {

@@ -21,6 +21,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
@@ -29,14 +30,20 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.ColorUtils
 import androidx.media.app.NotificationCompat.MediaStyle
 import androidx.palette.graphics.Palette
+import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.playerlook.NotificationLookStyle
+import code.name.monkey.retromusic.playerlook.NotificationTone
+import code.name.monkey.retromusic.playerlook.PlayerLookPrefs
+import code.name.monkey.retromusic.playerlook.notification.LookSessionActions
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_QUIT
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
@@ -62,9 +69,30 @@ class PlayingNotification(
     private var isVaultTrack = false
     private var isFavorite = false
 
+    /** Estudio de apariencia: estilo y tono elegidos (se leen al crear; el servicio reconstruye al cambiar). */
+    private val look = PlayerLookPrefs.notificationStyle(context)
+    private val tone = PlayerLookPrefs.notificationTone(context)
+
     /** G2: vistas propias de la notificación (colapsada y expandida). */
-    private val collapsedViews = RemoteViews(context.packageName, R.layout.layout_notification_collapsed)
-    private val expandedViews = RemoteViews(context.packageName, R.layout.layout_notification_expanded)
+    private val collapsedViews = RemoteViews(
+        context.packageName,
+        when (look) {
+            NotificationLookStyle.COVER -> R.layout.layout_notification_look_cover_collapsed
+            NotificationLookStyle.MINIMAL -> R.layout.layout_notification_look_minimal
+            else -> R.layout.layout_notification_collapsed
+        }
+    )
+    private val expandedViews = RemoteViews(
+        context.packageName,
+        when (look) {
+            NotificationLookStyle.COVER -> R.layout.layout_notification_look_cover_expanded
+            NotificationLookStyle.MINIMAL -> R.layout.layout_notification_look_minimal
+            else -> R.layout.layout_notification_expanded
+        }
+    )
+
+    /** Estado de favorito conocido (lo usa el botón extra «Favorito» de la sesión). */
+    val favoriteState: Boolean get() = isFavorite
     private var defaultArtBitmap: Bitmap? = null
 
     init {
@@ -116,7 +144,7 @@ class PlayingNotification(
         if (VersionUtils.hasS()) {
             addAction(dismissAction)
         }
-        setupCustomViews(clickIntent)
+        if (look.usesCustomViews) setupCustomViews(clickIntent)
 
         setStyle(
             MediaStyle()
@@ -154,6 +182,7 @@ class PlayingNotification(
             retrievePlaybackAction(ACTION_QUIT)
         )
         expandedViews.setImageViewResource(R.id.action_quit, R.drawable.ic_close)
+        if (look.usesLookLayouts) setupLookViews()
         setCustomContentView(collapsedViews)
         setCustomBigContentView(expandedViews)
     }
@@ -258,6 +287,7 @@ class PlayingNotification(
                     override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
                         setAlbumArtImage(resource)
                         applyAlbumAccent(resource)
+                        applyLookTone(resource)
                         onUpdate()
                     }
 
@@ -309,7 +339,10 @@ class PlayingNotification(
         val bitmap = image ?: defaultAlbumArt()
         setLargeIcon(bitmap)
         for (views in listOf(collapsedViews, expandedViews)) {
-            views.setViewVisibility(R.id.image, View.VISIBLE)
+            views.setViewVisibility(
+                R.id.image,
+                if (look == NotificationLookStyle.MINIMAL) View.GONE else View.VISIBLE
+            )
             if (bitmap != null) {
                 views.setImageViewBitmap(R.id.largeIcon, bitmap)
             }
@@ -324,6 +357,68 @@ class PlayingNotification(
         )
         defaultArtBitmap = decoded
         return decoded
+    }
+
+    /** Extras de los layouts propios: favorito, cierre en la colapsada mínima, cabecera y tono inicial. */
+    private fun setupLookViews() {
+        val favoriteIntent = retrievePlaybackAction(TOGGLE_FAVORITE)
+        val quitIntent = retrievePlaybackAction(ACTION_QUIT)
+        for (views in listOf(collapsedViews, expandedViews)) {
+            if (VersionUtils.hasS()) views.setViewVisibility(R.id.app, View.GONE)
+            if (look == NotificationLookStyle.MINIMAL) {
+                views.setOnClickPendingIntent(R.id.action_quit, quitIntent)
+                views.setImageViewResource(R.id.action_quit, R.drawable.ic_close)
+            }
+        }
+        if (look == NotificationLookStyle.COVER) {
+            expandedViews.setOnClickPendingIntent(R.id.look_favorite, favoriteIntent)
+            expandedViews.setImageViewResource(R.id.look_favorite, R.drawable.ic_favorite_border)
+        }
+        applyLookTone(null)
+    }
+
+    /**
+     * Tono de las notificaciones propias. Colores planos: «Tema» = superficie del sistema
+     * teñida con el acento de Retro; «Portada» = color dominante ajustado para contraste;
+     * «Neutro» = fondo del sistema. Texto e iconos eligen blanco o casi negro por contraste.
+     */
+    private fun applyLookTone(cover: Bitmap?) {
+        if (!look.usesLookLayouts) return
+        val night = (context.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val base = if (night) 0xFF1C1D20.toInt() else 0xFFF4F4F6.toInt()
+        val accent = ThemeStore.accentColor(context)
+        val bg: Int? = when (tone) {
+            NotificationTone.NEUTRAL -> null
+            NotificationTone.THEME -> ColorUtils.blendARGB(base, accent, if (night) 0.16f else 0.10f)
+            NotificationTone.COVER -> {
+                val swatch = cover?.let {
+                    runCatching {
+                        val p = Palette.from(it).generate()
+                        (if (night) p.darkMutedSwatch ?: p.dominantSwatch else p.lightMutedSwatch ?: p.dominantSwatch)?.rgb
+                    }.getOrNull()
+                }
+                swatch?.let { ColorUtils.blendARGB(it, base, 0.18f) }
+                    ?: ColorUtils.blendARGB(base, accent, if (night) 0.16f else 0.10f)
+            }
+        }
+        val reference = bg ?: base
+        val fg = if (ColorUtils.calculateContrast(0xFFFFFFFF.toInt(), reference or 0xFF000000.toInt()) >= 4.5) {
+            0xFFFFFFFF.toInt()
+        } else 0xFF16171A.toInt()
+        val fgSecondary = ColorUtils.setAlphaComponent(fg, 0xB3)
+        for (views in listOf(collapsedViews, expandedViews)) {
+            if (bg != null) views.setInt(R.id.look_root, "setBackgroundColor", bg)
+            if (bg != null || !night) {
+                views.setTextColor(R.id.title, fg)
+                views.setTextColor(R.id.subtitle, fgSecondary)
+                views.setTextColor(R.id.appName, fgSecondary)
+                for (id in LOOK_ICON_IDS) views.setInt(id, "setColorFilter", fg)
+            }
+        }
+        if (look == NotificationLookStyle.COVER && bg != null) {
+            expandedViews.setInt(R.id.look_favorite, "setColorFilter", fg)
+        }
     }
 
     private fun buildPlayAction(isPlaying: Boolean): NotificationCompat.Action {
@@ -356,8 +451,17 @@ class PlayingNotification(
 
     @SuppressLint("RestrictedApi")
     fun updateFavorite(isFavorite: Boolean) {
+        val changed = this.isFavorite != isFavorite
         this.isFavorite = isFavorite
         mActions[0] = buildFavoriteAction(isFavorite)
+        if (look == NotificationLookStyle.COVER) {
+            expandedViews.setImageViewResource(
+                R.id.look_favorite,
+                if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border
+            )
+        }
+        // El botón extra «Favorito» de la sesión (Android 13+) refleja el estado nuevo.
+        if (changed && LookSessionActions.usesFavorite(context)) context.updateMediaSessionPlaybackState()
         val options = vaultPreferences.options
         if (isVaultTrack && (!options.publicNotification || !options.showInNotifications)) {
             setPublicVersion(createVaultPublicVersion())
@@ -407,6 +511,10 @@ class PlayingNotification(
     companion object {
         internal const val NOTIFICATION_CHANNEL_ID = "playing_notification"
         const val NOTIFICATION_ID = 2
+
+        private val LOOK_ICON_IDS = intArrayOf(
+            R.id.action_prev, R.id.action_play_pause, R.id.action_next, R.id.action_quit, R.id.smallIcon
+        )
 
 
         @RequiresApi(26)

@@ -3,6 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
+        app:title="@string/look_studio_title">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="look_studio_entry"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/look_studio_summary"
+            android:title="@string/look_studio_title"
+            app:icon="@drawable/ic_palette" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
         app:title="@string/home">
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference

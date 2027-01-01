@@ -175,6 +175,7 @@
             android:exported="false" />
         <activity android:name=".activities.TaskCenterActivity" />
         <activity android:name=".activities.AppActivityActivity" />
+        <activity android:name=".playerlook.PlayerLookStudioActivity" />
         <activity android:name=".activities.identify.AudioIdentifyActivity" />
         <activity android:name=".activities.tagflow.ArtistMismatchActivity" />
         <activity android:name=".activities.tagflow.TagAutomationActivity" />

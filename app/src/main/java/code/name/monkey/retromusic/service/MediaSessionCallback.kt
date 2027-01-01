@@ -25,6 +25,7 @@ import code.name.monkey.retromusic.model.Album
 import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.model.Playlist
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.playerlook.notification.LookSessionActions
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.MusicService.Companion.CYCLE_REPEAT
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
@@ -291,7 +292,9 @@ class MediaSessionCallback(
                 musicService.toggleFavorite()
             }
             else -> {
-                logE("Unsupported action: $action")
+                if (!LookSessionActions.handle(musicService, action)) {
+                    logE("Unsupported action: $action")
+                }
             }
         }
     }

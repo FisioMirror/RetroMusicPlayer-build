@@ -35,6 +35,12 @@ class PersonalizeSettingsFragment : AbsSettingsFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        findPreference<androidx.preference.Preference>("look_studio_entry")?.setOnPreferenceClickListener {
+            startActivity(
+                android.content.Intent(requireContext(), code.name.monkey.retromusic.playerlook.PlayerLookStudioActivity::class.java)
+            )
+            true
+        }
         val albumArtOnLockscreen: ATESwitchPreference? = findPreference(ALBUM_ART_ON_LOCK_SCREEN)
         albumArtOnLockscreen?.isVisible = !VersionUtils.hasT()
 
