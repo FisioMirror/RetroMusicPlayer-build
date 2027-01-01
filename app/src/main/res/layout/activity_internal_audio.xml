@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Pase UI/UX 2: Ecualizador y visualizador como "estudio de sonido".
+    Hero con la señal en vivo, tres tarjetas tonales (Ecualizador, Dinámica, Visualizador)
+    y acciones al pie. Sin degradados: superficies planas teñidas con el acento de Retro Music.
+    Se conservan todos los IDs y tipos que usa InternalAudioEffectsActivity.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:background="@android:color/transparent"
+        app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/internal_audio_title" />
 
     <androidx.core.widget.NestedScrollView
@@ -22,168 +32,407 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="20dp"
-            android:paddingTop="16dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="28dp">
+            android:paddingStart="16dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="32dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchEq"
+            <!-- HERO: identidad del estudio + visualizador en vivo -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/audioHero"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/internal_audio_eq_enabled" />
+                app:cardCornerRadius="28dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="18dp"
+                    android:paddingTop="18dp"
+                    android:paddingEnd="18dp"
+                    android:paddingBottom="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/icHero"
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_equalizer" />
+
+                        <TextView
+                            android:id="@+id/tvHeroOverline"
+                            style="@style/Ui2.Overline"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/ui2_studio_overline" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:accessibilityHeading="true"
+                        android:text="@string/internal_audio_title"
+                        android:textAppearance="?attr/textAppearanceTitleLarge"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingMultiplier="1.15"
+                        android:text="@string/ui2_studio_hero_subtitle"
+                        android:textAppearance="?attr/textAppearanceBodySmall"
+                        android:textColor="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/tvAudioStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:accessibilityLiveRegion="polite"
+                        android:text="@string/internal_audio_status_connecting"
+                        android:textAppearance="?attr/textAppearanceLabelMedium"
+                        android:textStyle="bold" />
+
+                    <FrameLayout
+                        android:id="@+id/visualizerFrame"
+                        android:layout_width="match_parent"
+                        android:layout_height="184dp"
+                        android:layout_marginTop="14dp"
+                        android:paddingStart="10dp"
+                        android:paddingTop="12dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="12dp">
+
+                        <code.name.monkey.retromusic.views.WaveformVisualizerView
+                            android:id="@+id/visualizerView"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:contentDescription="@string/internal_audio_visualizer_description" />
+                    </FrameLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ECUALIZADOR -->
             <TextView
+                style="@style/Ui2.SectionLabel"
+                android:text="@string/ui2_studio_section_eq" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/eqCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/internal_audio_preset"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textStyle="bold" />
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
-            <Spinner
-                android:id="@+id/spinnerPresets"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:contentDescription="@string/internal_audio_preset_description"
-                android:layout_marginTop="4dp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="14dp">
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/icEq"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:contentDescription="@null"
+                            android:padding="9dp"
+                            android:src="@drawable/ic_equalizer" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Ui2.CardTitle"
+                                android:text="@string/internal_audio_eq_enabled" />
+
+                            <TextView
+                                style="@style/Ui2.CardSubtitle"
+                                android:text="@string/ui2_studio_eq_desc" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchEq"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/internal_audio_eq_enabled"
+                            android:minHeight="48dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/Ui2.FieldLabel"
+                        android:text="@string/ui2_studio_preset_label" />
+
+                    <Spinner
+                        android:id="@+id/spinnerPresets"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:contentDescription="@string/internal_audio_preset_description" />
+
+                    <TextView
+                        style="@style/Ui2.FieldLabel"
+                        android:text="@string/ui2_studio_bands_label" />
+
+                    <LinearLayout
+                        android:id="@+id/bandsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnResetEq"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="10dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/internal_audio_reset"
+                        app:cornerRadius="16dp"
+                        app:icon="@drawable/ic_refresh"
+                        app:iconGravity="textStart"
+                        app:iconSize="18dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- DINÁMICA -->
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/internal_audio_bands"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textStyle="bold" />
+                style="@style/Ui2.SectionLabel"
+                android:text="@string/ui2_studio_section_dynamics" />
 
-            <LinearLayout
-                android:id="@+id/bandsContainer"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/dynamicsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:orientation="vertical" />
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchDynamics"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:minHeight="48dp"
-                android:text="@string/internal_audio_dynamics" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="14dp">
 
-            <LinearLayout
-                android:id="@+id/dynamicsContainer"
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/icDynamics"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:contentDescription="@null"
+                            android:padding="9dp"
+                            android:src="@drawable/ui2_ic_speed" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Ui2.CardTitle"
+                                android:text="@string/internal_audio_dynamics" />
+
+                            <TextView
+                                style="@style/Ui2.CardSubtitle"
+                                android:text="@string/ui2_studio_dynamics_desc" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchDynamics"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/internal_audio_dynamics"
+                            android:minHeight="48dp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/dynamicsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:orientation="vertical" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnResetDynamics"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/internal_audio_reset_dynamics"
+                        app:cornerRadius="16dp"
+                        app:icon="@drawable/ic_restore"
+                        app:iconGravity="textStart"
+                        app:iconSize="18dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- VISUALIZADOR -->
+            <TextView
+                style="@style/Ui2.SectionLabel"
+                android:text="@string/ui2_studio_section_visualizer" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/visualizerCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical" />
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="16dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <ImageView
+                            android:id="@+id/icVisualizer"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:contentDescription="@null"
+                            android:padding="9dp"
+                            android:src="@drawable/ic_dashboard" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Ui2.CardTitle"
+                                android:text="@string/internal_audio_visualizer" />
+
+                            <TextView
+                                style="@style/Ui2.CardSubtitle"
+                                android:text="@string/ui2_studio_visualizer_desc" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchVisualizer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="@string/internal_audio_visualizer"
+                            android:minHeight="48dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        style="@style/Ui2.FieldLabel"
+                        android:text="@string/ui2_studio_mode_label" />
+
+                    <RadioGroup
+                        android:id="@+id/visualizerModeGroup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/radioWaveform"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:checked="true"
+                            android:text="@string/internal_audio_waveform" />
+
+                        <RadioButton
+                            android:id="@+id/radioFft"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:layout_marginStart="20dp"
+                            android:text="@string/internal_audio_fft" />
+                    </RadioGroup>
+
+                    <TextView
+                        style="@style/Ui2.FieldLabel"
+                        android:text="@string/ui2_studio_color_label" />
+
+                    <Spinner
+                        android:id="@+id/spinnerVisualizerColor"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:contentDescription="@string/internal_audio_visualizer_color_description" />
+
+                    <TextView
+                        android:id="@+id/tvVisualizerIntensity"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/internal_audio_visualizer_intensity"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <SeekBar
+                        android:id="@+id/visualizerIntensity"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="90"
+                        android:minHeight="48dp"
+                        android:contentDescription="@string/internal_audio_intensity_description" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnResetDynamics"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:id="@+id/btnSystemEqualizer"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/internal_audio_reset_dynamics" />
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/switchVisualizer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:minHeight="48dp"
-                android:text="@string/internal_audio_visualizer" />
-
-            <RadioGroup
-                android:id="@+id/visualizerModeGroup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/radioWaveform"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="@string/internal_audio_waveform" />
-
-                <RadioButton
-                    android:id="@+id/radioFft"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="20dp"
-                    android:text="@string/internal_audio_fft" />
-            </RadioGroup>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/internal_audio_visualizer_color"
-                android:textAppearance="?attr/textAppearanceLabelLarge"
-                android:textStyle="bold" />
-
-            <Spinner
-                android:id="@+id/spinnerVisualizerColor"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:contentDescription="@string/internal_audio_visualizer_color_description"
-                android:layout_marginTop="4dp" />
-
-            <TextView
-                android:id="@+id/tvVisualizerIntensity"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/internal_audio_visualizer_intensity" />
-
-            <SeekBar
-                android:id="@+id/visualizerIntensity"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:max="90"
-                android:contentDescription="@string/internal_audio_intensity_description" />
-
-            <code.name.monkey.retromusic.views.WaveformVisualizerView
-                android:id="@+id/visualizerView"
-                android:layout_width="match_parent"
-                android:layout_height="160dp"
-                android:layout_marginTop="8dp"
-                android:contentDescription="@string/internal_audio_visualizer_description" />
-
-            <TextView
-                android:id="@+id/tvAudioStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/internal_audio_status_connecting"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnResetEq"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/internal_audio_reset" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSystemEqualizer"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:text="@string/internal_audio_system" />
-            </LinearLayout>
+                android:layout_height="52dp"
+                android:layout_marginTop="20dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/internal_audio_system"
+                app:cornerRadius="16dp"
+                app:icon="@drawable/ic_equalizer"
+                app:iconGravity="textStart"
+                app:iconSize="18dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

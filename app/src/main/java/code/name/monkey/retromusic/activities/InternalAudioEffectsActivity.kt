@@ -1,7 +1,9 @@
 package code.name.monkey.retromusic.activities
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -12,6 +14,22 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.base.AbsMusicServiceActivity
 import code.name.monkey.retromusic.databinding.ActivityInternalAudioBinding
 import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.applyAccentSwitch
+import code.name.monkey.retromusic.extensions.applyAccentTint
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.applyFieldStyle
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.applyStatusChip
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.hapticTick
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.staggerIn
+import code.name.monkey.retromusic.extensions.uiPalette
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.service.audio.DynamicsSettings
 import code.name.monkey.retromusic.service.audio.EqPresets
@@ -21,6 +39,7 @@ import code.name.monkey.retromusic.service.audio.VisualizerStyle
 import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.NavigationUtil
 import code.name.monkey.retromusic.views.WaveformVisualizerView
+import com.google.android.material.R as MaterialR
 import kotlin.math.roundToInt
 
 class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
@@ -35,6 +54,8 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
     private var dynamicsValues = DynamicsSettings()
     private var visualizerStyle = VisualizerStyle()
     private var visualizerMode = WaveformVisualizerView.Mode.WAVEFORM
+    private var bandsAnimated = false
+    private var dynamicsAnimated = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +91,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
                 updateStatus()
             }
         }
+        setupUiPolish()
         setupPresets()
         setupVisualizerColors()
         setupListeners()
@@ -104,23 +126,60 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         super.onDestroy()
     }
 
+    /** Pase UI/UX 2: superficies tonales, insignias, campos y feedback táctil. */
+    private fun setupUiPolish() {
+        val p = uiPalette()
+        binding.audioHero.applyHeroSurface(28, strong = false)
+        binding.tvHeroOverline.setTextColor(p.accent)
+        binding.icHero.imageTintList = ColorStateList.valueOf(p.accent)
+        binding.visualizerFrame.applyInsetPanel(18)
+        listOf(binding.eqCard, binding.dynamicsCard, binding.visualizerCard).forEach {
+            it.applySectionCard(24)
+        }
+        listOf(binding.icEq, binding.icDynamics, binding.icVisualizer).forEach {
+            it.applyIconBadge(0.16f, 12)
+        }
+        binding.spinnerPresets.applyFieldStyle()
+        binding.spinnerVisualizerColor.applyFieldStyle()
+        binding.visualizerIntensity.applyAccentTint()
+        listOf(binding.switchEq, binding.switchDynamics, binding.switchVisualizer).forEach {
+            it.applyAccentSwitch()
+        }
+        listOf(binding.radioWaveform, binding.radioFft).forEach {
+            it.buttonTintList = ColorStateList.valueOf(p.accent)
+        }
+        binding.btnResetEq.applyDjOutlined()
+        binding.btnResetDynamics.applyDjOutlined()
+        binding.btnSystemEqualizer.applyDjTonal(0.14f)
+        listOf(binding.btnResetEq, binding.btnResetDynamics, binding.btnSystemEqualizer).forEach {
+            it.installPressSpring()
+        }
+        listOf(
+            binding.audioHero,
+            binding.eqCard,
+            binding.dynamicsCard,
+            binding.visualizerCard,
+            binding.btnSystemEqualizer
+        ).staggerIn(stepMs = 60L, fromDp = 16f, startDelay = 30L)
+    }
+
     private fun setupPresets() {
         val adapter = ArrayAdapter(
             this,
-            android.R.layout.simple_spinner_item,
+            R.layout.item_ui2_spinner_selected,
             EqPresets.presets.map { preset -> getString(presetName(preset.id)) }
         )
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        adapter.setDropDownViewResource(R.layout.item_ui2_spinner_dropdown)
         binding.spinnerPresets.adapter = adapter
     }
 
     private fun setupVisualizerColors() {
         val adapter = ArrayAdapter(
             this,
-            android.R.layout.simple_spinner_item,
+            R.layout.item_ui2_spinner_selected,
             VisualizerColor.entries.map { color -> getString(colorName(color)) }
         )
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        adapter.setDropDownViewResource(R.layout.item_ui2_spinner_dropdown)
         binding.spinnerVisualizerColor.adapter = adapter
     }
 
@@ -144,6 +203,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             controller.setDynamicsSettings(dynamicsValues)
         }
         binding.btnResetDynamics.setOnClickListener {
+            it.hapticTick()
             controller.resetDynamics()
             refreshDynamics()
         }
@@ -180,11 +240,13 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
         binding.btnResetEq.setOnClickListener {
+            it.hapticTick()
             controller.reset()
             refreshPresets()
             refreshBands()
         }
         binding.btnSystemEqualizer.setOnClickListener {
+            it.hapticTick()
             NavigationUtil.openSystemEqualizer(this)
         }
     }
@@ -232,18 +294,26 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         binding.bandsContainer.removeAllViews()
         val range = controller.bandRangeDb
         val steps = ((range.endInclusive - range.start) * 10f).roundToInt().coerceAtLeast(1)
+        val p = uiPalette()
+        val rows = mutableListOf<View>()
         bandLevels.take(controller.bandCount).forEachIndexed { index, level ->
-            val label = TextView(this).apply {
-                text = getString(R.string.internal_audio_band_label, index + 1)
-            }
-            val value = TextView(this).apply {
-                text = getString(R.string.internal_audio_band_value, level)
-            }
+            val label = styledLabel(
+                getString(R.string.internal_audio_band_label, index + 1),
+                MaterialR.style.TextAppearance_Material3_BodyMedium,
+                p.textPrimary
+            )
+            val value = styledLabel(
+                getString(R.string.internal_audio_band_value, level),
+                MaterialR.style.TextAppearance_Material3_LabelLarge,
+                p.accent,
+                bold = true
+            )
             val seekBar = SeekBar(this).apply {
                 max = steps
                 contentDescription = label.text
-                minimumHeight = (48 * resources.displayMetrics.density).toInt()
+                minimumHeight = dpToPx(48)
                 progress = ((level - range.start) * 10f).roundToInt().coerceIn(0, steps)
+                applyAccentTint(p.accent)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                         if (!fromUser) return
@@ -260,14 +330,30 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
                     override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
                 })
             }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dpToPx(6), 0, 0)
+                addView(sliderHeader(label, value))
+                addView(
+                    seekBar,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    )
+                )
+            }
+            rows += row
             binding.bandsContainer.addView(
-                LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(label)
-                    addView(value)
-                    addView(seekBar)
-                }
+                row,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
             )
+        }
+        if (!bandsAnimated) {
+            bandsAnimated = true
+            rows.staggerIn(stepMs = 35L, fromDp = 8f, startDelay = 120L)
         }
     }
 
@@ -277,7 +363,8 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         binding.switchDynamics.isChecked = dynamicsValues.enabled
         updatingUi = false
         binding.dynamicsContainer.removeAllViews()
-        addDynamicsSlider(
+        val rows = mutableListOf<View>()
+        rows += addDynamicsSlider(
             label = getString(R.string.internal_audio_dynamics_threshold),
             value = dynamicsValues.thresholdDb,
             minimum = -60f,
@@ -288,7 +375,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             dynamicsValues = dynamicsValues.copy(thresholdDb = value)
             controller.setDynamicsSettings(dynamicsValues)
         }
-        addDynamicsSlider(
+        rows += addDynamicsSlider(
             label = getString(R.string.internal_audio_dynamics_ratio),
             value = dynamicsValues.ratio,
             minimum = 1f,
@@ -299,7 +386,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             dynamicsValues = dynamicsValues.copy(ratio = value)
             controller.setDynamicsSettings(dynamicsValues)
         }
-        addDynamicsSlider(
+        rows += addDynamicsSlider(
             label = getString(R.string.internal_audio_dynamics_attack),
             value = dynamicsValues.attackMs,
             minimum = 0.1f,
@@ -310,7 +397,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             dynamicsValues = dynamicsValues.copy(attackMs = value)
             controller.setDynamicsSettings(dynamicsValues)
         }
-        addDynamicsSlider(
+        rows += addDynamicsSlider(
             label = getString(R.string.internal_audio_dynamics_release),
             value = dynamicsValues.releaseMs,
             minimum = 10f,
@@ -321,7 +408,7 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
             dynamicsValues = dynamicsValues.copy(releaseMs = value)
             controller.setDynamicsSettings(dynamicsValues)
         }
-        addDynamicsSlider(
+        rows += addDynamicsSlider(
             label = getString(R.string.internal_audio_dynamics_makeup),
             value = dynamicsValues.makeupGainDb,
             minimum = -12f,
@@ -331,6 +418,10 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         ) { value ->
             dynamicsValues = dynamicsValues.copy(makeupGainDb = value)
             controller.setDynamicsSettings(dynamicsValues)
+        }
+        if (!dynamicsAnimated) {
+            dynamicsAnimated = true
+            rows.staggerIn(stepMs = 35L, fromDp = 8f, startDelay = 160L)
         }
     }
 
@@ -342,15 +433,26 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         step: Float,
         format: (Float) -> String,
         onChange: (Float) -> Unit
-    ) {
+    ): View {
         val steps = ((maximum - minimum) / step).roundToInt().coerceAtLeast(1)
-        val labelView = TextView(this).apply { text = label }
-        val valueView = TextView(this).apply { text = format(value) }
+        val p = uiPalette()
+        val labelView = styledLabel(
+            label,
+            MaterialR.style.TextAppearance_Material3_BodyMedium,
+            p.textPrimary
+        )
+        val valueView = styledLabel(
+            format(value),
+            MaterialR.style.TextAppearance_Material3_LabelLarge,
+            p.accent,
+            bold = true
+        )
         val seekBar = SeekBar(this).apply {
             max = steps
             contentDescription = label
-            minimumHeight = (48 * resources.displayMetrics.density).toInt()
+            minimumHeight = dpToPx(48)
             progress = ((value - minimum) / step).roundToInt().coerceIn(0, steps)
+            applyAccentTint(p.accent)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (!fromUser) return
@@ -363,15 +465,58 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
             })
         }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dpToPx(6), 0, 0)
+            addView(sliderHeader(labelView, valueView))
+            addView(
+                seekBar,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
         binding.dynamicsContainer.addView(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(labelView)
-                addView(valueView)
-                addView(seekBar)
-            }
+            row,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         )
+        return row
     }
+
+    private fun styledLabel(
+        text: String,
+        appearance: Int,
+        color: Int,
+        bold: Boolean = false
+    ): TextView = TextView(this).apply {
+        this.text = text
+        setTextAppearance(appearance)
+        setTextColor(color)
+        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+
+    private fun sliderHeader(label: TextView, value: TextView): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                label,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                value,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginStart = dpToPx(12) }
+            )
+        }
 
     private fun refreshVisualizerStyle() {
         visualizerStyle = controller.visualizerStyle
@@ -387,6 +532,8 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
         visualizerStyle = style.coerced()
         if (persist) controller.setVisualizerStyle(visualizerStyle)
         binding.tvVisualizerIntensity.text = getString(
+            R.string.internal_audio_visualizer_intensity
+        ) + " · " + getString(
             R.string.internal_audio_value_percent,
             (visualizerStyle.intensity * 100f).roundToInt()
         )
@@ -409,15 +556,18 @@ class InternalAudioEffectsActivity : AbsMusicServiceActivity() {
     }
 
     private fun updateStatus() {
-        val message = when {
-            vaultActive -> R.string.internal_audio_status_vault
-            effectsError || !audioSessionReady -> R.string.internal_audio_status_unavailable
-            !controller.dynamicsSupported -> R.string.internal_audio_dynamics_unsupported
-            dynamicsUnavailable -> R.string.internal_audio_dynamics_unavailable
-            !controller.visualizerEnabled -> R.string.internal_audio_status_visualizer_off
-            else -> R.string.internal_audio_status_visualizer_on
+        val p = uiPalette()
+        val (message, color) = when {
+            vaultActive -> R.string.internal_audio_status_vault to UiTones.WARN
+            effectsError || !audioSessionReady ->
+                R.string.internal_audio_status_unavailable to UiTones.ERROR
+            !controller.dynamicsSupported -> R.string.internal_audio_dynamics_unsupported to UiTones.INFO
+            dynamicsUnavailable -> R.string.internal_audio_dynamics_unavailable to UiTones.INFO
+            !controller.visualizerEnabled -> R.string.internal_audio_status_visualizer_off to p.textSecondary
+            else -> R.string.internal_audio_status_visualizer_on to UiTones.OK
         }
         binding.tvAudioStatus.setText(message)
+        binding.tvAudioStatus.applyStatusChip(color)
     }
 
     private fun presetName(id: String): Int = when (id) {

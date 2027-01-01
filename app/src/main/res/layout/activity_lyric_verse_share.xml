@@ -1,42 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Pase UI/UX 2: editor de tarjeta de versos.
+    Vista previa en tarjeta redondeada (la que se exporta), selector de verso en campo tonal
+    y chips tipo píldora para estilo, tema y color. Sin degradados.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:background="@android:color/transparent"
         app:navigationIcon="@drawable/ic_arrow_back"
         app:title="@string/lyrics_action_share_card" />
 
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:clipToPadding="false">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="16dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="32dp">
 
+            <TextView
+                style="@style/Ui2.Overline"
+                android:layout_marginStart="4dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/ui2_share_preview_label" />
+
+            <!-- La vista previa ES la tarjeta exportada: todo lo que se dibuje acá va a la imagen. -->
             <LinearLayout
                 android:id="@+id/verseCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/instagram_story_background"
+                android:clipToOutline="true"
                 android:gravity="center_horizontal"
-                android:minHeight="900dp"
+                android:minHeight="600dp"
                 android:orientation="vertical"
-                android:padding="32dp">
+                android:paddingStart="28dp"
+                android:paddingTop="32dp"
+                android:paddingEnd="28dp"
+                android:paddingBottom="28dp">
 
                 <ImageView
                     android:id="@+id/cover"
-                    android:layout_width="240dp"
-                    android:layout_height="240dp"
+                    android:layout_width="200dp"
+                    android:layout_height="200dp"
                     android:contentDescription="@string/lyrics_share_cover_description"
                     android:scaleType="centerCrop"
                     android:src="@drawable/default_album_art" />
@@ -45,8 +67,10 @@
                     android:id="@+id/shareTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
+                    android:layout_marginTop="22dp"
                     android:gravity="center"
+                    android:letterSpacing="0.01"
+                    android:lineSpacingMultiplier="1.05"
                     android:textColor="@color/md_white_1000"
                     android:textSize="28sp"
                     android:textStyle="bold" />
@@ -55,90 +79,169 @@
                     android:id="@+id/shareArtist"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:gravity="center"
+                    android:letterSpacing="0.04"
                     android:textColor="@color/md_grey_400"
-                    android:textSize="18sp" />
+                    android:textSize="16sp" />
 
                 <EditText
                     android:id="@+id/shareVerse"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="32dp"
+                    android:layout_marginTop="26dp"
                     android:background="@null"
                     android:gravity="center"
                     android:inputType="textMultiLine"
+                    android:lineSpacingExtra="6dp"
+                    android:minHeight="96dp"
                     android:textColor="@color/md_white_1000"
                     android:textSize="24sp" />
 
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <View
+                    android:id="@+id/shareDivider"
+                    android:layout_width="40dp"
+                    android:layout_height="2dp"
+                    android:layout_marginTop="26dp"
+                    android:background="@color/md_grey_400" />
+
                 <TextView
+                    android:id="@+id/tvShareFooter"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="32dp"
+                    android:layout_marginTop="12dp"
                     android:gravity="center"
+                    android:letterSpacing="0.16"
                     android:text="@string/retro_music_player"
+                    android:textAllCaps="true"
                     android:textColor="@color/md_grey_400"
-                    android:textSize="14sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/lyrics_share_verse_selector"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                style="@style/Ui2.SectionLabel"
+                android:text="@string/ui2_share_section_text" />
 
-            <Spinner
-                android:id="@+id/verseSelector"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/shareTextCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/lyrics_share_style"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
 
-            <Spinner
-                android:id="@+id/styleSelector"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.04"
+                        android:text="@string/lyrics_share_verse_selector"
+                        android:textAppearance="?attr/textAppearanceLabelLarge"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/lyrics_share_theme"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-            <Spinner
-                android:id="@+id/themeSelector"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                    <Spinner
+                        android:id="@+id/verseSelector"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="8dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="@string/lyrics_share_color"
-                android:textAppearance="?attr/textAppearanceLabelLarge" />
+                style="@style/Ui2.SectionLabel"
+                android:text="@string/ui2_share_section_design" />
 
-            <Spinner
-                android:id="@+id/colorSelector"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/shareDesignCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:minHeight="48dp" />
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.04"
+                        android:text="@string/ui2_share_style_label"
+                        android:textAppearance="?attr/textAppearanceLabelLarge"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/styleChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="4dp"
+                        app:selectionRequired="true"
+                        app:singleLine="false"
+                        app:singleSelection="true" />
+
+                    <TextView
+                        style="@style/Ui2.FieldLabel"
+                        android:text="@string/ui2_share_theme_label" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/themeChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="4dp"
+                        app:selectionRequired="true"
+                        app:singleLine="false"
+                        app:singleSelection="true" />
+
+                    <TextView
+                        style="@style/Ui2.FieldLabel"
+                        android:text="@string/ui2_share_color_label" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/colorChips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="4dp"
+                        app:selectionRequired="true"
+                        app:singleLine="false"
+                        app:singleSelection="true" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/shareButton"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/lyrics_share_card_action" />
+                android:layout_height="56dp"
+                android:layout_marginTop="20dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/lyrics_share_card_action"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                app:cornerRadius="18dp"
+                app:icon="@drawable/ic_share"
+                app:iconGravity="textStart"
+                app:iconSize="20dp" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

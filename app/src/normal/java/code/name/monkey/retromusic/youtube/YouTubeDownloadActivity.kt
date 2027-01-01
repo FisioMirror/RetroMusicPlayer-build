@@ -9,6 +9,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -29,8 +30,25 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.applyFieldStyle
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.blendToward
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.withAlphaF
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +125,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_youtube_download)
+        setupUiPolish()
 
         searchInput = findViewById(R.id.yt_search_input)
         searchButton = findViewById(R.id.yt_search_button)
@@ -170,6 +189,50 @@ class YouTubeDownloadActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------ UI helpers
 
+    /** Pase UI/UX 2: hero tonal, campos y botones con el acento de Retro, entrada escalonada. */
+    private fun setupUiPolish() {
+        val toolbar = findViewById<MaterialToolbar>(R.id.yt_toolbar)
+        setSupportActionBar(toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+
+        val hero = findViewById<View>(R.id.yt_hero)
+        hero.applyHeroSurface(24, strong = false)
+        findViewById<ImageView>(R.id.yt_hero_icon).applyIconBadge(0.16f, 12)
+        findViewById<View>(R.id.yt_status_card).applyInsetPanel(16)
+        findViewById<Spinner>(R.id.yt_quality_spinner).applyFieldStyle()
+
+        findViewById<MaterialButton>(R.id.yt_search_button).apply {
+            applyDjPrimary()
+            installPressSpring()
+        }
+        findViewById<MaterialButton>(R.id.yt_select_all_button).apply {
+            applyDjTonal(0.10f)
+            installPressSpring()
+        }
+        findViewById<MaterialButton>(R.id.yt_clear_selection_button).apply {
+            applyDjOutlined()
+            installPressSpring()
+        }
+        findViewById<MaterialButton>(R.id.yt_guide_button).apply {
+            applyDjOutlined()
+            installPressSpring()
+        }
+        findViewById<MaterialButton>(R.id.yt_batch_button).apply {
+            applyDjTonal(0.10f)
+            installPressSpring()
+        }
+        findViewById<MaterialButton>(R.id.yt_folder_button).apply {
+            applyDjTonal(0.10f)
+            installPressSpring()
+        }
+        findViewById<MaterialButton>(R.id.yt_download_button).apply {
+            applyDjPrimary()
+            installPressSpring()
+        }
+        hero.fadeSlideIn(0L, 12f, 300L)
+    }
+
     private fun setupQualitySpinner() {
         val qualities = AudioQuality.values()
         val labels = qualities.map { quality ->
@@ -183,9 +246,11 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         }
         qualitySpinner.adapter = ArrayAdapter(
             this,
-            android.R.layout.simple_spinner_dropdown_item,
+            R.layout.item_ui2_spinner_selected,
             labels
-        )
+        ).also {
+            it.setDropDownViewResource(R.layout.item_ui2_spinner_dropdown)
+        }
         val defaultQuality = YouTubeDownloadPrefs.youtubeDownloadQuality
         qualitySpinner.setSelection(qualities.indexOf(defaultQuality).coerceAtLeast(0), false)
     }
@@ -202,16 +267,26 @@ class YouTubeDownloadActivity : AppCompatActivity() {
         batchButton.isEnabled = false
         guideButton.isEnabled = false
         folderButton.isEnabled = false
+        // Los tintes planos del pase no traen estado deshabilitado: atenuamos el bloque completo.
+        listOf(
+            searchButton,
+            downloadButton,
+            selectAllButton,
+            clearSelectionButton,
+            batchButton,
+            guideButton,
+            folderButton
+        ).forEach { it.alpha = 0.45f }
     }
 
     private fun updateFolderButton() {
-        folderButton.setText(
-            if (YouTubeDownloadPrefs.hasCustomFolder) {
-                R.string.yt_folder_change
-            } else {
-                R.string.yt_choose_folder
-            }
-        )
+        val label = if (YouTubeDownloadPrefs.hasCustomFolder) {
+            R.string.yt_folder_change
+        } else {
+            R.string.yt_choose_folder
+        }
+        folderButton.setText(label)
+        folderButton.contentDescription = getString(label)
     }
 
     private fun setStatus(message: String, announce: Boolean = false) {
@@ -576,10 +651,30 @@ class YouTubeDownloadActivity : AppCompatActivity() {
             val view = convertView
                 ?: LayoutInflater.from(context).inflate(R.layout.item_youtube_result, parent, false)
             val result = getItem(position) ?: return view
+            val p = uiPalette()
+            val isSelected = result.videoId in selectedVideoIds
             val thumbnail = view.findViewById<ImageView>(R.id.yt_thumbnail)
             val title = view.findViewById<TextView>(R.id.yt_title)
             val subtitle = view.findViewById<TextView>(R.id.yt_subtitle)
             val selected = view.findViewById<CheckBox>(R.id.yt_selected)
+            (view as? MaterialCardView)?.apply {
+                radius = dpToPx(20).toFloat()
+                strokeWidth = dpToPx(1)
+                strokeColor = if (isSelected) p.accent.withAlphaF(0.55f) else p.hairline
+                setCardBackgroundColor(
+                    p.surface.blendToward(p.accent, if (isSelected) 0.10f else 0.03f)
+                )
+                cardElevation = 0f
+            }
+            thumbnail.background = this@YouTubeDownloadActivity.roundedBg(
+                p.tint,
+                dpToPx(14).toFloat()
+            )
+            thumbnail.clipToOutline = true
+            selected.buttonTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(p.accent, p.textSecondary.withAlphaF(0.70f))
+            )
             Glide.with(this@YouTubeDownloadActivity)
                 .load(result.thumbnailUrl)
                 .placeholder(R.drawable.default_album_art)
@@ -598,7 +693,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
                     append(this@YouTubeDownloadActivity.getString(R.string.yt_result_views, views))
                 }
             }
-            selected.isChecked = result.videoId in selectedVideoIds
+            selected.isChecked = isSelected
             return view
         }
     }

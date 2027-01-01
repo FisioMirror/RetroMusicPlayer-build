@@ -6,6 +6,7 @@
 package code.name.monkey.retromusic.fragments.stats
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -23,7 +24,16 @@ import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.BatchTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.databinding.FragmentTagToolsBinding
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.hapticTick
+import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.extensions.staggerIn
+import code.name.monkey.retromusic.extensions.uiPalette
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.settings.SettingsFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
@@ -51,26 +61,76 @@ class TagToolsFragment : Fragment(R.layout.fragment_tag_tools) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.btnTagSingle.setOnClickListener { openSingleEditor() }
-        binding.btnTagBatch.setOnClickListener { openBatchEditor() }
+        binding.btnTagSingle.setOnClickListener { it.hapticTick(); openSingleEditor() }
+        binding.btnTagBatch.setOnClickListener { it.hapticTick(); openBatchEditor() }
         binding.btnTagAutomatic.setOnClickListener {
+            it.hapticTick()
             openAutomation(TagAutomationMode.AUTOMATIC)
         }
         binding.btnTagSemiAutomatic.setOnClickListener {
+            it.hapticTick()
             openAutomation(TagAutomationMode.SEMI_AUTOMATIC)
         }
         binding.btnTagIdentify.setOnClickListener {
+            it.hapticTick()
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.IDENTIFY)
         }
         binding.btnTagDuplicates.setOnClickListener {
+            it.hapticTick()
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DUPLICATES)
         }
-        binding.btnTagMissing.setOnClickListener { openMissingMetadataScan() }
-        binding.btnTagCovers.setOnClickListener { openCoverScan() }
+        binding.btnTagMissing.setOnClickListener { it.hapticTick(); openMissingMetadataScan() }
+        binding.btnTagCovers.setOnClickListener { it.hapticTick(); openCoverScan() }
         binding.btnTagArtists.setOnClickListener {
+            it.hapticTick()
             startActivity(ArtistMismatchActivity.newIntent(requireContext()))
         }
-        binding.btnTagBackup.setOnClickListener { openBackupSettings() }
+        binding.btnTagBackup.setOnClickListener { it.hapticTick(); openBackupSettings() }
+        setupUiPolish()
+    }
+
+    /** Pase UI/UX 2: hero tonal, grilla de tarjetas con insignias y entrada escalonada. */
+    private fun setupUiPolish() {
+        val context = requireContext()
+        val p = context.uiPalette()
+        binding.tagToolsHero.applyHeroSurface(28, strong = false)
+        binding.icTagsHero.applyIconBadge(0.16f, 12)
+        binding.tagNotePanel.applyInsetPanel(14)
+        binding.icTagNote.imageTintList = ColorStateList.valueOf(p.accent)
+        binding.tvTagNoteTitle.setTextColor(p.accent)
+        val cards = listOf(
+            binding.btnTagSingle,
+            binding.btnTagBatch,
+            binding.btnTagAutomatic,
+            binding.btnTagSemiAutomatic,
+            binding.btnTagIdentify,
+            binding.btnTagDuplicates,
+            binding.btnTagMissing,
+            binding.btnTagCovers,
+            binding.btnTagArtists,
+            binding.btnTagBackup
+        )
+        cards.forEach { it.applySectionCard(22, tintFraction = 0.045f) }
+        val badges = listOf(
+            binding.icTagSingle,
+            binding.icTagBatch,
+            binding.icTagAutomatic,
+            binding.icTagSemiAutomatic,
+            binding.icTagIdentify,
+            binding.icTagDuplicates,
+            binding.icTagMissing,
+            binding.icTagCovers
+        )
+        badges.forEach { it.applyIconBadge(0.15f, 11) }
+        listOf(binding.icTagArtists, binding.icTagBackup).forEach {
+            it.applyIconBadge(0.15f, 12)
+        }
+        val chevronTint = ColorStateList.valueOf(p.textSecondary)
+        binding.icTagArtistsChevron.imageTintList = chevronTint
+        binding.icTagBackupChevron.imageTintList = chevronTint
+        cards.forEach { it.installPressSpring(0.97f) }
+        binding.tagToolsHero.fadeSlideIn(0L, 14f, 320L)
+        cards.staggerIn(stepMs = 42L, fromDp = 12f, startDelay = 90L)
     }
 
     override fun onDestroyView() {

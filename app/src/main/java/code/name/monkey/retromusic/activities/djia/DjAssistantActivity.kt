@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -31,6 +32,7 @@ import code.name.monkey.retromusic.extensions.roundedBg
 import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.motionEnabled
 import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
@@ -315,6 +317,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnPiper,
             binding.btnClearHistory
         ).forEachIndexed { index, view -> view.fadeSlideIn(160L + index * 40L, 10f, 280L) }
+        binding.suggestionChips.fadeSlideIn(120L, 8f, 300L)
     }
 
     /** Chips de sugerencias de comandos bajo el input; al tocar completan el texto. */
@@ -328,14 +331,25 @@ class DjAssistantActivity : AppCompatActivity() {
             R.string.dj_suggest_shuffle to "activá el aleatorio",
             R.string.dj_suggest_help to "ayuda"
         )
+        val gap = dpToPx(8)
         suggestions.forEach { (labelRes, commandText) ->
             val chip = com.google.android.material.button.MaterialButton(
                 this,
                 null,
                 com.google.android.material.R.attr.materialButtonOutlinedStyle
             ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = gap }
                 text = getString(labelRes)
                 textSize = 12f
+                isAllCaps = false
+                cornerRadius = dpToPx(18)
+                insetTop = 0
+                insetBottom = 0
+                minHeight = dpToPx(36)
+                applyDjTonal(0.10f)
                 installPressSpring()
                 setOnClickListener {
                     binding.etCommand.setText(commandText)
@@ -363,7 +377,13 @@ class DjAssistantActivity : AppCompatActivity() {
     private fun updateSendEnabled() {
         val hasText = !binding.etCommand.text.isNullOrBlank()
         binding.btnSend.isEnabled = hasText
-        binding.btnSend.animate().alpha(if (hasText) 1f else 0.45f).setDuration(160L).start()
+        val targetAlpha = if (hasText) 1f else 0.45f
+        if (!motionEnabled()) {
+            binding.btnSend.animate().cancel()
+            binding.btnSend.alpha = targetAlpha
+        } else {
+            binding.btnSend.animate().alpha(targetAlpha).setDuration(160L).start()
+        }
     }
 
     private fun updateSpeakButton() {

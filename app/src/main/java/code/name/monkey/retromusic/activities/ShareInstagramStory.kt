@@ -15,10 +15,9 @@
 package code.name.monkey.retromusic.activities
 
 import android.content.ContentValues
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,12 +27,12 @@ import android.view.MenuItem
 import androidx.core.net.toUri
 import androidx.core.os.BundleCompat
 import androidx.core.view.drawToBitmap
-import code.name.monkey.appthemehelper.util.ColorUtil
-import code.name.monkey.appthemehelper.util.MaterialValueHelper
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.base.AbsThemeActivity
 import code.name.monkey.retromusic.databinding.ActivityShareInstagramBinding
-import code.name.monkey.retromusic.extensions.accentColor
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.blendToward
+import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.setStatusBarColor
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
@@ -108,14 +107,8 @@ class ShareInstagramStory : AbsThemeActivity() {
                 }
             }
         }
-        binding.shareButton.setTextColor(
-            MaterialValueHelper.getPrimaryTextColor(
-                this,
-                ColorUtil.isColorLight(accentColor())
-            )
-        )
-        binding.shareButton.backgroundTintList =
-            ColorStateList.valueOf(accentColor())
+        binding.shareButton.applyDjPrimary()
+        binding.shareButton.installPressSpring()
     }
 
     private fun saveBitmapToMediaStore(bitmap: Bitmap, displayName: String): Uri? {
@@ -137,10 +130,7 @@ class ShareInstagramStory : AbsThemeActivity() {
     }
 
     private fun setColors(color: Int) {
-        binding.mainContent.background =
-            GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(color, Color.BLACK)
-            )
+        // Sin degradados: fondo sólido oscuro derivado del color dominante de la portada.
+        binding.mainContent.background = ColorDrawable(color.blendToward(Color.BLACK, 0.62f))
     }
 }

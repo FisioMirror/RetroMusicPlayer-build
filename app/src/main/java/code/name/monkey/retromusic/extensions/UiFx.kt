@@ -2,7 +2,10 @@ package code.name.monkey.retromusic.extensions
 
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.content.res.ColorStateList
 import android.view.HapticFeedbackConstants
+import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.TextView
 import code.name.monkey.appthemehelper.ThemeStore
 import com.google.android.material.card.MaterialCardView
@@ -173,6 +176,103 @@ fun View.applyHeroGradient(
 fun View.applyTileSurface(cornerDp: Int = 18) {
     val p = context.uiPalette()
     applyFlatSurface(p.surface.blendToward(p.textPrimary, if (p.isDark) 0.06f else 0.035f), cornerDp, p.hairline)
+}
+
+/**
+ * Tarjeta de sección plana: casi la superficie del tema con una pizca del acento y filete de
+ * 1 dp. Es la superficie base de los ajustes (ecualizador, dinámica, visualizador, Jam, Drive).
+ */
+fun View.applySectionCard(cornerDp: Int = 22, tintFraction: Float = 0.05f) {
+    val p = context.uiPalette()
+    val fraction = if (p.isDark) tintFraction else tintFraction * 0.6f
+    applyFlatSurface(p.surface.blendToward(p.accent, fraction), cornerDp, p.hairline)
+}
+
+/**
+ * Panel interior (pantalla del visualizador, campos, contenedores hundidos): un escalón más
+ * profundo que la tarjeta, sin sombra, para dar sensación de "pantalla" o "ranura".
+ */
+fun View.applyInsetPanel(cornerDp: Int = 16) {
+    val p = context.uiPalette()
+    val fill = if (p.isDark) p.surface.blendToward(Color.BLACK, 0.30f)
+    else p.surface.blendToward(p.textPrimary, 0.045f)
+    applyFlatSurface(fill, cornerDp, p.hairline)
+}
+
+/**
+ * Insignia de ícono: cuadrada redondeada con tinte del acento (íconos de sección) o rellena
+ * con el acento y glifo contrastado cuando [filled] es true.
+ */
+fun ImageView.applyIconBadge(accentFraction: Float = 0.16f, cornerDp: Int = 12, filled: Boolean = false) {
+    val p = context.uiPalette()
+    if (filled) {
+        background = context.roundedBg(p.accent, context.dpToPx(cornerDp).toFloat())
+        imageTintList = ColorStateList.valueOf(p.onAccent)
+    } else {
+        background = context.roundedBg(
+            p.accent.withAlphaF(accentFraction),
+            context.dpToPx(cornerDp).toFloat()
+        )
+        imageTintList = ColorStateList.valueOf(p.accent)
+    }
+}
+
+/** Tiñe un SeekBar con el acento del tema y un riel sobrio (sin colores M3 por defecto). */
+fun SeekBar.applyAccentTint(
+    accent: Int = context.uiPalette().accent,
+    track: Int = context.uiPalette().textSecondary.withAlphaF(0.28f)
+) {
+    progressTintList = ColorStateList.valueOf(accent)
+    thumbTintList = ColorStateList.valueOf(accent)
+    progressBackgroundTintList = ColorStateList.valueOf(track)
+    splitTrack = false
+}
+
+/** Tiñe un interruptor (MaterialSwitch/SwitchCompat) con el acento del tema. */
+fun androidx.appcompat.widget.SwitchCompat.applyAccentSwitch(accent: Int = context.uiPalette().accent) {
+    val p = context.uiPalette()
+    val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+    thumbTintList = ColorStateList(
+        states,
+        intArrayOf(accent, p.textSecondary.withAlphaF(0.75f))
+    )
+    trackTintList = ColorStateList(
+        states,
+        intArrayOf(accent.withAlphaF(0.55f), p.textSecondary.withAlphaF(0.22f))
+    )
+}
+
+/**
+ * Convierte un Spinner plano en un campo tonal redondeado con chevron al final, a juego con
+ * los TextInputLayout del resto de la app. El adaptador debe usar item_ui2_spinner_selected
+ * y item_ui2_spinner_dropdown para que el texto combine.
+ */
+fun android.widget.Spinner.applyFieldStyle(cornerDp: Int = 16) {
+    val p = context.uiPalette()
+    val radius = context.dpToPx(cornerDp).toFloat()
+    val shape = context.roundedBg(
+        p.tint,
+        radius,
+        context.dpToPx(1).coerceAtLeast(1),
+        p.hairline
+    )
+    val arrow = androidx.core.content.res.ResourcesCompat
+        .getDrawable(context.resources, R.drawable.ic_keyboard_arrow_down, context.theme)
+        ?.mutate()
+    if (arrow != null) {
+        arrow.setTint(p.textSecondary)
+        val size = context.dpToPx(22)
+        val layers = android.graphics.drawable.LayerDrawable(arrayOf(shape, arrow))
+        layers.setLayerGravity(1, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL)
+        layers.setLayerWidth(1, size)
+        layers.setLayerHeight(1, size)
+        layers.setLayerInsetEnd(1, context.dpToPx(14))
+        background = layers
+    } else {
+        background = shape
+    }
+    setPadding(0, 0, context.dpToPx(36), 0)
+    minimumHeight = context.dpToPx(52)
 }
 
 /**
@@ -442,5 +542,48 @@ fun List<View>.staggerIn(stepMs: Long = 55L, fromDp: Float = 18f, startDelay: Lo
         if (view.visibility == View.VISIBLE) {
             view.fadeSlideIn(startDelay + index * stepMs, fromDp)
         }
+    }
+}
+
+/** Entrada escalonada de los hijos visibles de un contenedor (tarjetas o filas de un scroll). */
+fun ViewGroup.staggerChildrenIn(
+    stepMs: Long = 55L,
+    fromDp: Float = 16f,
+    startDelay: Long = 0L,
+    skip: Set<View> = emptySet()
+) {
+    var order = 0
+    for (index in 0 until childCount) {
+        val child = getChildAt(index)
+        if (child.visibility != View.VISIBLE || child in skip) continue
+        child.fadeSlideIn(startDelay + order * stepMs, fromDp)
+        order++
+    }
+}
+
+/**
+ * Muestra u oculta una vista con un fundido corto y un leve desplazamiento. Pensado para
+ * tarjetas de progreso y estados vacíos; con movimiento reducido el cambio es inmediato.
+ */
+fun View.setVisibleAnimated(visible: Boolean, showDelayMs: Long = 0L) {
+    if (visible) {
+        if (visibility == View.VISIBLE && alpha > 0.01f) return
+        visibility = View.VISIBLE
+        fadeSlideIn(showDelayMs, 8f, 240L)
+    } else {
+        if (visibility != View.VISIBLE) return
+        if (!context.motionEnabled()) {
+            visibility = View.GONE
+            alpha = 1f
+            translationY = 0f
+            return
+        }
+        animate().cancel()
+        animate().alpha(0f).translationY(dpToPx(6).toFloat()).setDuration(140L)
+            .withEndAction {
+                visibility = View.GONE
+                alpha = 1f
+                translationY = 0f
+            }.start()
     }
 }

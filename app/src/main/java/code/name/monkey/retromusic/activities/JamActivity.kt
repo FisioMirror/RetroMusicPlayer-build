@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,9 +22,24 @@ import androidx.documentfile.provider.DocumentFile
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityJamBinding
 import code.name.monkey.retromusic.db.PlaylistEntity
+import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.animateProgressTo
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.applyFieldStyle
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.hapticTick
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.setVisibleAnimated
+import code.name.monkey.retromusic.extensions.staggerIn
+import code.name.monkey.retromusic.extensions.uiPalette
+import code.name.monkey.retromusic.extensions.withAlphaF
 import code.name.monkey.retromusic.model.Song
-import code.name.monkey.retromusic.network.transfer.JamProtocol
 import code.name.monkey.retromusic.network.transfer.JamBluetoothTransport
+import code.name.monkey.retromusic.network.transfer.JamProtocol
 import code.name.monkey.retromusic.network.transfer.JamTransferRepository
 import code.name.monkey.retromusic.network.transfer.TransferCancelledException
 import code.name.monkey.retromusic.repository.Repository
@@ -54,7 +70,7 @@ class JamActivity : AppCompatActivity() {
     private var busy = false
 
     private val bluetoothPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) loadDevices() else binding.tvJamStatus.setText(R.string.jam_permission)
+        if (granted) loadDevices() else setStatus(getString(R.string.jam_permission), UiTones.WARN)
     }
 
     private val directoryLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -70,14 +86,52 @@ class JamActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
-        binding.btnJamHost.setOnClickListener { confirmHost() }
-        binding.btnJamJoin.setOnClickListener { confirmJoin() }
-        binding.btnJamCancel.setOnClickListener { cancelTransfer() }
+        setupUiPolish()
+        binding.btnJamHost.setOnClickListener {
+            it.hapticTick()
+            confirmHost()
+        }
+        binding.btnJamJoin.setOnClickListener {
+            it.hapticTick()
+            confirmJoin()
+        }
+        binding.btnJamCancel.setOnClickListener {
+            it.hapticTick()
+            cancelTransfer()
+        }
         if (!transport.isSupported) {
-            binding.tvJamStatus.setText(R.string.jam_status_unavailable)
+            setStatus(getString(R.string.jam_status_unavailable), UiTones.WARN)
         } else {
             ensureBluetoothPermission()
         }
+    }
+
+    /** Pase UI/UX 2: hero, campo de dispositivos, acciones y progreso con el acento del tema. */
+    private fun setupUiPolish() {
+        val p = uiPalette()
+        binding.jamHero.applyHeroSurface(28, strong = false)
+        binding.icJamHero.applyIconBadge(0.16f, 13)
+        binding.jamDeviceCard.applySectionCard(24)
+        binding.jamActionsCard.applySectionCard(24)
+        binding.jamProgressCard.applySectionCard(24)
+        binding.icJamProgress.imageTintList = ColorStateList.valueOf(p.accent)
+        binding.jamDevices.applyFieldStyle()
+        binding.btnJamHost.applyDjPrimary()
+        binding.btnJamJoin.applyDjTonal(0.14f)
+        binding.btnJamCancel.applyDjOutlined()
+        binding.jamProgress.progressTintList = ColorStateList.valueOf(p.accent)
+        binding.jamProgress.progressBackgroundTintList =
+            ColorStateList.valueOf(p.textSecondary.withAlphaF(0.20f))
+        listOf(binding.btnJamHost, binding.btnJamJoin, binding.btnJamCancel).forEach {
+            it.installPressSpring()
+        }
+        listOf(binding.jamHero, binding.jamDeviceCard, binding.jamActionsCard).staggerIn(60L, 16f, 30L)
+    }
+
+    private fun setStatus(text: CharSequence, tone: Int? = null) {
+        val p = uiPalette()
+        binding.tvJamStatus.text = text
+        binding.tvJamStatus.setTextColor(tone ?: p.textPrimary)
     }
 
     private fun ensureBluetoothPermission() {
@@ -94,14 +148,16 @@ class JamActivity : AppCompatActivity() {
         devices = BluetoothAdapter.getDefaultAdapter()?.bondedDevices?.toList().orEmpty()
         val adapter = ArrayAdapter(
             this,
-            android.R.layout.simple_spinner_item,
+            R.layout.item_ui2_spinner_selected,
             devices.map { it.name ?: it.address }
         )
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        adapter.setDropDownViewResource(R.layout.item_ui2_spinner_dropdown)
         binding.jamDevices.adapter = adapter
-        binding.tvJamStatus.setText(
-            if (devices.isEmpty()) R.string.jam_status_no_devices else R.string.jam_status_ready
-        )
+        if (devices.isEmpty()) {
+            setStatus(getString(R.string.jam_status_no_devices), UiTones.WARN)
+        } else {
+            setStatus(getString(R.string.jam_status_ready))
+        }
     }
 
     private fun confirmHost() {
@@ -109,7 +165,7 @@ class JamActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val songs = withContext(Dispatchers.IO) { publicSongs() }
             if (songs.isEmpty()) {
-                binding.tvJamStatus.setText(R.string.jam_no_public)
+                setStatus(getString(R.string.jam_no_public), UiTones.WARN)
                 return@launch
             }
             MaterialAlertDialogBuilder(this@JamActivity)
@@ -127,10 +183,10 @@ class JamActivity : AppCompatActivity() {
             try {
                 val server = withContext(Dispatchers.IO) { transport.listen() }
                 currentServer = server
-                binding.tvJamStatus.setText(R.string.jam_waiting)
+                setStatus(getString(R.string.jam_waiting))
                 val socket = withContext(Dispatchers.IO) { server.accept() }
                 currentSocket = socket
-                binding.tvJamStatus.setText(getString(R.string.jam_sending, 0, songs.size))
+                setStatus(getString(R.string.jam_sending, 0, songs.size))
                 val count = withContext(Dispatchers.IO) {
                     jamRepository.send(
                         socket = socket,
@@ -139,11 +195,11 @@ class JamActivity : AppCompatActivity() {
                         onProgress = { done, total -> updateProgress(done, total, R.string.jam_sending) }
                     ).tracks.size
                 }
-                binding.tvJamStatus.setText(getString(R.string.jam_sent, count))
+                setStatus(getString(R.string.jam_sent, count), UiTones.OK)
             } catch (_: TransferCancelledException) {
-                binding.tvJamStatus.setText(R.string.jam_cancelled)
+                setStatus(getString(R.string.jam_cancelled), UiTones.WARN)
             } catch (_: Exception) {
-                binding.tvJamStatus.setText(R.string.jam_error)
+                setStatus(getString(R.string.jam_error), UiTones.ERROR)
             } finally {
                 closeCurrent()
                 setBusy(false)
@@ -154,7 +210,7 @@ class JamActivity : AppCompatActivity() {
     private fun confirmJoin() {
         if (busy || !transport.isSupported) return
         val device = selectedDevice() ?: run {
-            binding.tvJamStatus.setText(R.string.jam_status_no_devices)
+            setStatus(getString(R.string.jam_status_no_devices), UiTones.WARN)
             return
         }
         MaterialAlertDialogBuilder(this)
@@ -174,7 +230,7 @@ class JamActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val publicSongs = withContext(Dispatchers.IO) { publicSongs() }
-                binding.tvJamStatus.setText(R.string.jam_connecting)
+                setStatus(getString(R.string.jam_connecting))
                 val socket = withContext(Dispatchers.IO) {
                     transport.connect(device).also { it.connect() }
                 }
@@ -197,14 +253,14 @@ class JamActivity : AppCompatActivity() {
                         appRepository.insertSongs(SmartMixPlaylistBuilder.buildSongEntities(matches, playlistId))
                     }
                 }
-                binding.tvJamStatus.setText(getString(R.string.jam_received, manifest.tracks.size))
+                setStatus(getString(R.string.jam_received, manifest.tracks.size), UiTones.OK)
                 if (matches.isNotEmpty()) {
-                    binding.tvJamStatus.setText(getString(R.string.jam_playlist_created, matches.size))
+                    setStatus(getString(R.string.jam_playlist_created, matches.size), UiTones.OK)
                 }
             } catch (_: TransferCancelledException) {
-                binding.tvJamStatus.setText(R.string.jam_cancelled)
+                setStatus(getString(R.string.jam_cancelled), UiTones.WARN)
             } catch (_: Exception) {
-                binding.tvJamStatus.setText(R.string.jam_error)
+                setStatus(getString(R.string.jam_error), UiTones.ERROR)
             } finally {
                 closeCurrent()
                 setBusy(false)
@@ -223,17 +279,21 @@ class JamActivity : AppCompatActivity() {
 
     private fun updateProgress(done: Int, total: Int, message: Int) {
         runOnUiThread {
-            binding.jamProgress.max = total
-            binding.jamProgress.progress = done
-            binding.tvJamStatus.setText(getString(message, done, total))
+            binding.jamProgressCard.setVisibleAnimated(true)
+            binding.jamProgress.max = total.coerceAtLeast(1)
+            binding.jamProgress.animateProgressTo(done.coerceIn(0, total.coerceAtLeast(1)))
+            setStatus(getString(message, done, total))
         }
     }
 
     private fun setBusy(value: Boolean) {
         busy = value
-        if (value) cancelled.set(false)
-        binding.jamProgress.visibility = if (value) View.VISIBLE else View.GONE
-        binding.btnJamCancel.visibility = if (value) View.VISIBLE else View.GONE
+        if (value) {
+            cancelled.set(false)
+            binding.jamProgress.max = 1
+            binding.jamProgress.progress = 0
+        }
+        binding.jamProgressCard.setVisibleAnimated(value)
         binding.btnJamHost.isEnabled = !value
         binding.btnJamJoin.isEnabled = !value
     }

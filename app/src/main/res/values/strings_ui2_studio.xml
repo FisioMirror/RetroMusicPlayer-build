@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pase UI/UX 2: textos de las pantallas de estudio, nube, Jam, etiquetas y tarjeta de versos. -->
+<resources>
+    <!-- Ecualizador y visualizador -->
+    <string name="ui2_studio_overline">Estudio de sonido</string>
+    <string name="ui2_studio_hero_subtitle">Ajustá el tono, la dinámica y mirá la señal en tiempo real.</string>
+    <string name="ui2_studio_section_eq">Ecualizador</string>
+    <string name="ui2_studio_section_dynamics">Dinámica</string>
+    <string name="ui2_studio_section_visualizer">Visualizador</string>
+    <string name="ui2_studio_eq_desc">Presets y bandas del ecualizador interno.</string>
+    <string name="ui2_studio_dynamics_desc">Compresor y limitador sobre la salida de audio.</string>
+    <string name="ui2_studio_visualizer_desc">Onda o espectro FFT de la sesión actual.</string>
+    <string name="ui2_studio_preset_label">Preset</string>
+    <string name="ui2_studio_bands_label">Bandas</string>
+    <string name="ui2_studio_color_label">Color del visualizador</string>
+    <string name="ui2_studio_mode_label">Modo de visualización</string>
+
+    <!-- Google Drive -->
+    <string name="ui2_drive_overline">Google Drive</string>
+    <string name="ui2_drive_hero_title">Tu biblioteca en la nube</string>
+    <string name="ui2_drive_hero_subtitle">Subí archivos públicos y bajalos en otro dispositivo. El baúl nunca se incluye.</string>
+    <string name="ui2_drive_state_connected">Conectado</string>
+    <string name="ui2_drive_state_offline">Sin conexión</string>
+    <string name="ui2_drive_section_actions">Acciones</string>
+    <string name="ui2_drive_progress_title">Transferencia en curso</string>
+
+    <!-- Jam Bluetooth -->
+    <string name="ui2_jam_overline">Jam por Bluetooth</string>
+    <string name="ui2_jam_hero_title">Compartir biblioteca</string>
+    <string name="ui2_jam_hero_subtitle">Enviá o recibí archivos públicos entre dispositivos emparejados.</string>
+    <string name="ui2_jam_section_device">Dispositivo</string>
+    <string name="ui2_jam_section_actions">Acciones</string>
+    <string name="ui2_jam_progress_title">Transferencia en curso</string>
+
+    <!-- Herramientas de etiquetas -->
+    <string name="ui2_tags_overline">Biblioteca</string>
+    <string name="ui2_tags_fingerprint_label">Huella y revisión</string>
+    <string name="ui2_tags_section_edit">Edición</string>
+    <string name="ui2_tags_section_analyze">Análisis</string>
+    <string name="ui2_tags_section_backup">Respaldo</string>
+    <string name="ui2_tag_single_desc">Cambiá título, artista, álbum, portada y más.</string>
+    <string name="ui2_tag_batch_desc">Editá hasta 100 canciones a la vez.</string>
+    <string name="ui2_tag_automatic_desc">Aplicá cambios con respaldo y opción de deshacer.</string>
+    <string name="ui2_tag_semi_desc">Sugerencias para que confirmes antes de guardar.</string>
+    <string name="ui2_tag_identify_desc">Reconocé una canción por su huella.</string>
+    <string name="ui2_tag_duplicates_desc">Informe de posibles duplicados, sin borrar nada.</string>
+    <string name="ui2_tag_missing_desc">Detectá campos vacíos o desconocidos.</string>
+    <string name="ui2_tag_covers_desc">Revisá portadas faltantes o de baja calidad.</string>
+    <string name="ui2_tag_artists_desc">Detectá nombres de artista inconsistentes.</string>
+    <string name="ui2_tag_backup_desc">Exportá e importá etiquetas con respaldo previo.</string>
+
+    <!-- Tarjeta de versos -->
+    <string name="ui2_share_section_text">Verso</string>
+    <string name="ui2_share_section_design">Diseño de la tarjeta</string>
+    <string name="ui2_share_preview_label">Vista previa</string>
+    <string name="ui2_share_style_label">Estilo</string>
+    <string name="ui2_share_theme_label">Tema</string>
+    <string name="ui2_share_color_label">Color del texto</string>
+
+    <!-- YouTube (flavor normal) -->
+    <string name="ui2_yt_overline">Descargas</string>
+    <string name="ui2_yt_hero_subtitle">Pegá un enlace o buscá por canción. La descarga se encola y avisa por notificación.</string>
+</resources>
