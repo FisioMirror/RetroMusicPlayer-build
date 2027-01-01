@@ -371,7 +371,7 @@ class DjAssistantActivity : AppCompatActivity() {
             is DjAssistantCommand.Rules -> applyRules(command.result)
             is DjAssistantCommand.Voice -> executeVoice(command.command, text)
             is DjAssistantCommand.Text -> chatLocally(command.raw)
-            DjAssistantCommand.Unknown -> appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_chat_offline))
+            DjAssistantCommand.Unknown -> appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_unknown))
         }
     }
 
