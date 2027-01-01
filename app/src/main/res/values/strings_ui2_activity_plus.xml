@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui2_activity_mark_read">Marcar como leído</string>
+    <string name="ui2_activity_mark_unread">Marcar como no leído</string>
+    <string name="ui2_activity_delete">Eliminar</string>
+    <string name="ui2_activity_deleted">Evento eliminado</string>
+    <string name="ui2_activity_undo">Deshacer</string>
+    <string name="ui2_activity_swipe_hint">Desliza a la derecha para marcar como leído, a la izquierda para eliminar</string>
+</resources>

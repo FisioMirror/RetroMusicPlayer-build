@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Perfil de escucha (Wrapped) -->
+    <string name="wrapped_persona_title">Tu perfil de escucha</string>
+    <string name="wrapped_persona_rows_header">Lo que define tu forma de escuchar</string>
+    <string name="wrapped_persona_explorer">Explorador</string>
+    <string name="wrapped_persona_explorer_desc">Siempre buscas algo nuevo: buena parte de lo que escuchaste lo descubriste en este período.</string>
+    <string name="wrapped_persona_loyal">Fiel</string>
+    <string name="wrapped_persona_loyal_desc">Cuando algo te gusta, no lo sueltas: un artista concentra gran parte de tus escuchas.</string>
+    <string name="wrapped_persona_night">Noctámbulo</string>
+    <string name="wrapped_persona_night_desc">Tu música suena cuando el resto duerme: tu hora fuerte es de noche.</string>
+    <string name="wrapped_persona_early">Madrugador</string>
+    <string name="wrapped_persona_early_desc">Arrancas el día con música: tu hora fuerte es temprano.</string>
+    <string name="wrapped_persona_marathon">Constante</string>
+    <string name="wrapped_persona_marathon_desc">La música es parte de tu rutina: escuchaste casi todos los días.</string>
+    <string name="wrapped_persona_picky">Exigente</string>
+    <string name="wrapped_persona_picky_desc">Sabes lo que quieres: saltas lo que no te convence sin pensarlo.</string>
+    <string name="wrapped_persona_eclectic">Ecléctico</string>
+    <string name="wrapped_persona_eclectic_desc">No te casas con un género: tu escucha se reparte entre muchos estilos.</string>
+    <string name="wrapped_persona_balanced">Equilibrado</string>
+    <string name="wrapped_persona_balanced_desc">Un poco de todo, en su justa medida: ningún rasgo domina tu escucha.</string>
+    <string name="wrapped_persona_match">%d %% de afinidad</string>
+
+    <!-- Selector de período dentro de Wrapped -->
+    <string name="wrapped_change_period">Cambiar período</string>
+</resources>

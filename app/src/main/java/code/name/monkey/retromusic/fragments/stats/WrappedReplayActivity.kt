@@ -17,6 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import code.name.monkey.retromusic.extensions.installDepthPaging
+import code.name.monkey.retromusic.extensions.Ui2Spring
+import code.name.monkey.retromusic.extensions.springAnimate
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
@@ -150,20 +152,60 @@ class WrappedReplayActivity : AbsThemeActivity() {
         val period = intent.getStringExtra(EXTRA_PERIOD)
             ?.let { runCatching { StatsViewModel.Period.valueOf(it) }.getOrNull() }
             ?: StatsViewModel.Period.YEAR
-        binding.toolbar.subtitle = getString(
-            when (period) {
-                StatsViewModel.Period.DAY -> R.string.wrapped_period_day
-                StatsViewModel.Period.WEEK -> R.string.wrapped_period_week
-                StatsViewModel.Period.MONTH -> R.string.wrapped_period_month
-                StatsViewModel.Period.YEAR -> R.string.wrapped_period_year
+        includeVault = intent.getBooleanExtra(EXTRA_INCLUDE_VAULT, false)
+        currentPeriod = period
+        binding.toolbar.subtitle = getString(periodLabel(period))
+        // Tocar la barra (o el menú) permite cambiar de período sin salir de Wrapped.
+        binding.toolbar.setOnClickListener { showPeriodPicker() }
+        statsViewModel.setRange(from, to, period, includeVault = includeVault)
+    }
+
+    private var currentPeriod = StatsViewModel.Period.YEAR
+    private var includeVault = false
+
+    private fun periodLabel(period: StatsViewModel.Period): Int = when (period) {
+        StatsViewModel.Period.DAY -> R.string.wrapped_period_day
+        StatsViewModel.Period.WEEK -> R.string.wrapped_period_week
+        StatsViewModel.Period.MONTH -> R.string.wrapped_period_month
+        StatsViewModel.Period.YEAR -> R.string.wrapped_period_year
+    }
+
+    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
+        menu.add(0, MENU_PERIOD, 0, R.string.wrapped_change_period)
+            .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean {
+        if (item.itemId == MENU_PERIOD) { showPeriodPicker(); return true }
+        return super.onOptionsItemSelected(item)
+    }
+
+    private fun showPeriodPicker() {
+        setAutoplay(false)
+        val periods = StatsViewModel.Period.values()
+        val popup = androidx.appcompat.widget.PopupMenu(this, binding.toolbar, android.view.Gravity.END)
+        periods.forEachIndexed { i, p ->
+            popup.menu.add(0, i, i, periodLabel(p)).apply {
+                isCheckable = true
+                isChecked = p == currentPeriod
             }
-        )
-        statsViewModel.setRange(
-            from,
-            to,
-            period,
-            includeVault = intent.getBooleanExtra(EXTRA_INCLUDE_VAULT, false)
-        )
+        }
+        popup.menu.setGroupCheckable(0, true, true)
+        popup.setOnMenuItemClickListener { item ->
+            val chosen = periods[item.itemId]
+            if (chosen != currentPeriod) {
+                currentPeriod = chosen
+                binding.toolbar.hapticTick()
+                binding.toolbar.subtitle = getString(periodLabel(chosen))
+                val (from, to) = StatsViewModel.rangeFor(chosen)
+                // Fundido corto del pager mientras llegan los nuevos datos.
+                binding.pager.springAnimate(Ui2Spring.DEFAULT_EFFECTS) { alpha(0.35f) }
+                statsViewModel.setRange(from, to, chosen, includeVault = includeVault)
+            }
+            true
+        }
+        popup.show()
     }
 
     override fun onPause() {
@@ -258,6 +300,7 @@ class WrappedReplayActivity : AbsThemeActivity() {
         currentPage = -1
         updateIndicator(0)
         resolveCovers(metrics)
+        if (binding.pager.alpha < 1f) binding.pager.springAnimate(Ui2Spring.DEFAULT_EFFECTS) { alpha(1f) }
     }
 
     /** Resuelve las canciones del top fuera del hilo principal para mostrar sus portadas. */
@@ -350,6 +393,7 @@ class WrappedReplayActivity : AbsThemeActivity() {
         GENRES(R.drawable.ic_palette),
         DISCOVERIES(R.drawable.ic_star),
         COMPARISON(R.drawable.ic_trending_up),
+        PERSONA(R.drawable.ic_face),
         OUTRO(R.drawable.ic_share),
         EMPTY(R.drawable.ic_music_note_off)
     }
@@ -755,6 +799,10 @@ class WrappedReplayActivity : AbsThemeActivity() {
             )
         }
 
+        // 10 bis. Perfil de escucha (como la "personalidad" de Spotify Wrapped), calculado
+        // solo con datos locales del período.
+        buildPersonaPage(m)?.let { result += it }
+
         // 11. Cierre: tarjeta resumen lista para compartir
         val topSong = m.topSongs.firstOrNull()
         result += WrappedPage(
@@ -790,6 +838,73 @@ class WrappedReplayActivity : AbsThemeActivity() {
             if (page.kind == PageKind.INTRO || page.kind == PageKind.OUTRO || page.kind == PageKind.EMPTY) page
             else page.copy(kicker = getString(R.string.wrapped_kicker_chapter, ++chapter))
         }
+    }
+
+    private data class Trait(val nameRes: Int, val descRes: Int, val score: Float)
+
+    /** Puntúa rasgos 0..1 a partir de las métricas; devuelve null si hay muy pocos datos. */
+    private fun buildPersonaPage(m: StatsViewModel.Metrics): WrappedPage? {
+        if (m.countEvents < 10) return null
+        val w = m.wrapped
+        val traits = buildList {
+            val newSongs = w?.discoveries?.songs?.size ?: 0
+            if (m.distinctSongs > 0) {
+                add(Trait(R.string.wrapped_persona_explorer, R.string.wrapped_persona_explorer_desc,
+                    (newSongs.toFloat() / m.distinctSongs / 0.6f).coerceIn(0f, 1f)))
+            }
+            m.topArtists.firstOrNull()?.let { top ->
+                add(Trait(R.string.wrapped_persona_loyal, R.string.wrapped_persona_loyal_desc,
+                    (top.plays.toFloat() / m.countEvents / 0.35f).coerceIn(0f, 1f)))
+            }
+            w?.topHour?.let { h ->
+                val night = when (h) { in 22..23, in 0..1 -> 0.9f; in 2..4 -> 1f; 21 -> 0.6f; else -> 0f }
+                val early = when (h) { in 5..7 -> 1f; 8 -> 0.8f; 9 -> 0.55f; else -> 0f }
+                if (night > 0f) add(Trait(R.string.wrapped_persona_night, R.string.wrapped_persona_night_desc, night))
+                if (early > 0f) add(Trait(R.string.wrapped_persona_early, R.string.wrapped_persona_early_desc, early))
+            }
+            val days = w?.minutesByDay?.size ?: m.activeDays
+            val longest = w?.streak?.longestDays ?: 0
+            if (days > 0) {
+                val span = ((w?.minutesByDay?.let { list ->
+                    if (list.size < 2) 1L else (list.last().dayStartMs - list.first().dayStartMs) / 86_400_000L + 1
+                }) ?: days.toLong()).coerceAtLeast(1L)
+                val regularity = (m.activeDays.toFloat() / span).coerceIn(0f, 1f)
+                val streakBoost = (longest / 14f).coerceIn(0f, 1f)
+                add(Trait(R.string.wrapped_persona_marathon, R.string.wrapped_persona_marathon_desc,
+                    (regularity * 0.7f + streakBoost * 0.3f).coerceIn(0f, 1f)))
+            }
+            add(Trait(R.string.wrapped_persona_picky, R.string.wrapped_persona_picky_desc,
+                (m.skipRate / 0.45f).coerceIn(0f, 1f)))
+            if (m.topGenres.size >= 3) {
+                val total = m.topGenres.sumOf { it.minutes }.coerceAtLeast(1L)
+                val topShare = m.topGenres.first().minutes.toFloat() / total
+                val spread = (m.topGenres.size.coerceAtMost(8) / 8f) * (1f - topShare)
+                add(Trait(R.string.wrapped_persona_eclectic, R.string.wrapped_persona_eclectic_desc,
+                    (spread / 0.55f).coerceIn(0f, 1f)))
+            }
+        }.sortedByDescending { it.score }
+        val best = traits.firstOrNull()
+        val main = if (best == null || best.score < 0.45f) {
+            Trait(R.string.wrapped_persona_balanced, R.string.wrapped_persona_balanced_desc, 0.5f)
+        } else best
+        return WrappedPage(
+            kind = PageKind.PERSONA,
+            title = getString(R.string.wrapped_persona_title),
+            heroValue = getString(main.nameRes),
+            heroSubtitle = getString(main.descRes),
+            ambient = WrappedAmbientView.Style.ORBIT,
+            rowsHeader = getString(R.string.wrapped_persona_rows_header),
+            rows = traits.take(4).map { t ->
+                val pct = (t.score * 100).roundToInt()
+                RankRow(
+                    title = getString(t.nameRes),
+                    subtitle = getString(R.string.wrapped_persona_match, pct),
+                    value = "",
+                    progress = pct
+                )
+            },
+            showRank = false
+        )
     }
 
     private fun badgeFor(deltaPct: Int): String = if (deltaPct >= 0) {
@@ -1262,6 +1377,7 @@ class WrappedReplayActivity : AbsThemeActivity() {
         private const val EXTRA_FROM = "from"
         private const val EXTRA_TO = "to"
         private const val EXTRA_PERIOD = "period"
+        private const val MENU_PERIOD = 0x5752
         private const val EXTRA_INCLUDE_VAULT = "include_vault"
         private const val STORY_DURATION_MS = 7_000L
         private const val PAYLOAD_COVERS = "covers"

@@ -19,6 +19,10 @@ import code.name.monkey.retromusic.extensions.applyHeroGradient
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.Ui2Spring
+import code.name.monkey.retromusic.extensions.installPressHighlight
+import code.name.monkey.retromusic.extensions.motionEnabled
+import code.name.monkey.retromusic.extensions.springAnimate
 import android.content.res.ColorStateList
 import code.name.monkey.retromusic.extensions.UiTones
 import code.name.monkey.retromusic.extensions.applyTileSurface
@@ -99,7 +103,7 @@ object TransferDialogs {
             row.optionTitle.text = option.title
             row.optionSubtitle.text = option.subtitle.orEmpty()
             row.optionSubtitle.visibility = if (option.subtitle.isNullOrBlank()) View.GONE else View.VISIBLE
-            row.root.installPressSpring(0.97f)
+            row.root.installPressHighlight(0.975f)
             row.root.contentDescription = listOfNotNull(option.title, option.subtitle).joinToString(". ")
             row.root.setOnClickListener {
                 it.hapticTick()
@@ -107,7 +111,13 @@ object TransferDialogs {
                 onSelect(index)
             }
             binding.transferOptions.addView(row.root)
-            row.root.fadeSlideIn(80L + index * 45L, 12f, 280L)
+            if (context.motionEnabled()) {
+                row.root.alpha = 0f
+                row.root.translationY = 16f * context.resources.displayMetrics.density
+                row.root.springAnimate(Ui2Spring.DEFAULT_SPATIAL, 90L + index * 50L) {
+                    alpha(1f); translationY(0f)
+                }
+            }
         }
         val dialog = MaterialAlertDialogBuilder(context)
             .setView(binding.root)

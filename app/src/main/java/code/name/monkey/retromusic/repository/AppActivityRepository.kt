@@ -160,6 +160,36 @@ class AppActivityRepository(context: Context) {
         }
     }
 
+    /** Marca una sola entrada como leída o no leída (deslizar / tocar en la bandeja). */
+    suspend fun setRead(id: String, read: Boolean) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val all = readEntries()
+            if (all.any { it.id == id && it.read != read }) {
+                write(all.map { if (it.id == id) it.copy(read = read) else it })
+            }
+        }
+    }
+
+    /** Elimina una entrada; devuelve la eliminada para poder deshacer. */
+    suspend fun delete(id: String): AppActivityEntry? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val all = readEntries()
+            val removed = all.firstOrNull { it.id == id } ?: return@withLock null
+            write(all.filterNot { it.id == id })
+            removed
+        }
+    }
+
+    /** Vuelve a insertar una entrada eliminada (acción "Deshacer"). */
+    suspend fun restore(entry: AppActivityEntry) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val all = readEntries()
+            if (all.none { it.id == entry.id }) {
+                write((all + entry).sortedByDescending(AppActivityEntry::createdAt))
+            }
+        }
+    }
+
     suspend fun clear() = withContext(Dispatchers.IO) {
         mutex.withLock { file.delete() }
     }

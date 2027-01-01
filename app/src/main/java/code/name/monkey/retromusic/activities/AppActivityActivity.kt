@@ -25,6 +25,7 @@ import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.activities.base.AbsThemeActivity
 import code.name.monkey.retromusic.databinding.ItemUi2SectionHeaderBinding
 import code.name.monkey.retromusic.extensions.UiTones
+import code.name.monkey.retromusic.extensions.blendToward
 import code.name.monkey.retromusic.extensions.applyHeroSurface
 import code.name.monkey.retromusic.extensions.applyStatusChip
 import code.name.monkey.retromusic.extensions.applyTileSurface
@@ -91,6 +92,9 @@ class AppActivityActivity : AbsThemeActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.listActivity.adapter = adapter
         binding.listActivity.installUi2ItemAnimator()
+        adapter.onEntryClick = { entry -> if (!entry.read) setEntryRead(entry, true) }
+        adapter.onEntryLongClick = { anchor, entry -> showEntryMenu(anchor, entry) }
+        installSwipeGestures()
         binding.activitySkeleton.visibility = View.VISIBLE
         binding.btnMarkRead.setOnClickListener { markAllRead() }
         binding.btnClear.setOnClickListener { confirmClear() }
@@ -310,6 +314,121 @@ class AppActivityActivity : AbsThemeActivity() {
         }
     }
 
+    // ── Gestos por entrada (estilo bandeja de correo / notificaciones de Apple Music) ──
+
+    private fun setEntryRead(entry: AppActivityEntry, read: Boolean) {
+        lifecycleScope.launch {
+            runCatching { activityRepository.setRead(entry.id, read) }
+            refresh()
+        }
+    }
+
+    private fun deleteEntry(entry: AppActivityEntry) {
+        lifecycleScope.launch {
+            val removed = runCatching { activityRepository.delete(entry.id) }.getOrNull()
+            refresh()
+            if (removed != null) {
+                com.google.android.material.snackbar.Snackbar
+                    .make(binding.root, R.string.ui2_activity_deleted, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                    .setAction(R.string.ui2_activity_undo) {
+                        lifecycleScope.launch {
+                            runCatching { activityRepository.restore(removed) }
+                            refresh()
+                        }
+                    }
+                    .setActionTextColor(uiPalette().accent)
+                    .show()
+            }
+        }
+    }
+
+    /** Menú accesible (TalkBack / pulsación larga) con las mismas acciones que los gestos. */
+    private fun showEntryMenu(anchor: View, entry: AppActivityEntry) {
+        anchor.hapticTick()
+        val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
+        popup.menu.add(0, 1, 0, if (entry.read) R.string.ui2_activity_mark_unread else R.string.ui2_activity_mark_read)
+        popup.menu.add(0, 2, 1, R.string.ui2_activity_delete)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> setEntryRead(entry, !entry.read)
+                2 -> deleteEntry(entry)
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun installSwipeGestures() {
+        val p = uiPalette()
+        val d = resources.displayMetrics.density
+        val readIcon = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_check_circle)?.mutate()
+        val deleteIcon = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_delete)?.mutate()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val rect = android.graphics.RectF()
+        var armed = false
+        val callback = object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+            0, androidx.recyclerview.widget.ItemTouchHelper.LEFT or androidx.recyclerview.widget.ItemTouchHelper.RIGHT
+        ) {
+            override fun getSwipeDirs(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int =
+                if (adapter.entryAt(vh.bindingAdapterPosition) == null) 0 else super.getSwipeDirs(rv, vh)
+
+            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) = false
+
+            override fun getSwipeThreshold(vh: RecyclerView.ViewHolder): Float = 0.35f
+
+            override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {
+                val entry = adapter.entryAt(vh.bindingAdapterPosition) ?: return
+                vh.itemView.hapticConfirm()
+                if (direction == androidx.recyclerview.widget.ItemTouchHelper.RIGHT) setEntryRead(entry, !entry.read)
+                else deleteEntry(entry)
+            }
+
+            override fun onChildDraw(
+                c: android.graphics.Canvas, rv: RecyclerView, vh: RecyclerView.ViewHolder,
+                dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
+            ) {
+                val v = vh.itemView
+                if (dX != 0f) {
+                    val right = dX > 0
+                    val progress = (kotlin.math.abs(dX) / (v.width * 0.35f)).coerceIn(0f, 1f)
+                    // Fondo plano: se intensifica al acercarse al umbral (sin degradado).
+                    val base = if (right) p.accent else UiTones.ERROR
+                    paint.color = p.surface.blendToward(base, 0.18f + 0.62f * progress)
+                    val inset = 4f * d
+                    rect.set(v.left + inset, v.top + inset, v.right - inset, v.bottom - inset)
+                    c.drawRoundRect(rect, 18f * d, 18f * d, paint)
+                    val icon = if (right) readIcon else deleteIcon
+                    icon?.let {
+                        val size = (24f * d * (0.8f + 0.25f * progress)).toInt()
+                        val cy = (v.top + v.bottom) / 2
+                        val margin = (24f * d).toInt()
+                        val left = if (right) v.left + margin else v.right - margin - size
+                        it.setBounds(left, cy - size / 2, left + size, cy + size / 2)
+                        it.setTint(if (progress >= 1f) p.onAccent.let { on ->
+                            if (right) on else android.graphics.Color.WHITE
+                        } else base)
+                        it.alpha = (120 + 135 * progress).toInt()
+                        it.draw(c)
+                    }
+                    // Un "tic" háptico al cruzar el umbral, como en Mail / Gmail.
+                    val nowArmed = progress >= 1f
+                    if (isCurrentlyActive && nowArmed != armed) {
+                        armed = nowArmed
+                        if (nowArmed) v.hapticTick()
+                    }
+                }
+                super.onChildDraw(c, rv, vh, dX, dY, actionState, isCurrentlyActive)
+            }
+
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                armed = false
+                super.clearView(rv, vh)
+            }
+        }
+        androidx.recyclerview.widget.ItemTouchHelper(callback).attachToRecyclerView(binding.listActivity)
+        binding.listActivity.contentDescription = getString(R.string.ui2_activity_swipe_hint)
+    }
+
     private fun markAllRead() {
         binding.btnMarkRead.hapticConfirm()
         lifecycleScope.launch {
@@ -360,6 +479,10 @@ class AppActivityActivity : AbsThemeActivity() {
     private class ActivityEntryAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private val rows = mutableListOf<Row>()
         private val animatePositions = HashSet<Int>()
+        var onEntryClick: ((AppActivityEntry) -> Unit)? = null
+        var onEntryLongClick: ((View, AppActivityEntry) -> Unit)? = null
+
+        fun entryAt(position: Int): AppActivityEntry? = (rows.getOrNull(position) as? Row.Item)?.entry
 
         fun submit(newEntries: List<AppActivityEntry>, animate: Boolean) {
             rows.clear()
@@ -416,7 +539,13 @@ class AppActivityActivity : AbsThemeActivity() {
                     h.binding.sectionTitle.setText(row.titleRes)
                     h.binding.sectionTitle.setTextColor(p.accent)
                 }
-                is Row.Item -> bindEntry(holder as ViewHolder, row.entry, p)
+                is Row.Item -> {
+                    bindEntry(holder as ViewHolder, row.entry, p)
+                    holder.itemView.setOnClickListener { onEntryClick?.invoke(row.entry) }
+                    holder.itemView.setOnLongClickListener { v ->
+                        onEntryLongClick?.invoke(v, row.entry); onEntryLongClick != null
+                    }
+                }
             }
             if (animatePositions.remove(position)) {
                 holder.itemView.springEnter(position)
