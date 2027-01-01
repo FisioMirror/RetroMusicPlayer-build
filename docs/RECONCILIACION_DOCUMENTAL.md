@@ -17,6 +17,10 @@ El código `d8a68b3` pasó localmente **1.362 pruebas normal / 1.287 fdroid** (0
 
 El código `615e84a` pasó localmente **1.376 pruebas normal / 1.301 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. Quedan 3.114 warnings en normal y 3.002 en fdroid, no bloqueantes. No existe un run de Actions para este SHA ni validación en dispositivo. EQ/visualizador, Drive y Jam tienen implementación y tests locales, pero no se marcan como validados en audio real, cuenta Drive real o dos teléfonos.
 
+## Actualización de verificación — HEAD `8a72374`
+
+El código `8a72374` pasó localmente **1.379 pruebas normal / 1.304 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. Quedan 3.147 warnings en normal y 3.035 en fdroid, no bloqueantes. No hay validación CI del HEAD ni en dispositivo. Drive incluye subida y descarga; el limitador nativo está aislado para API 28+ y deshabilitado con mensaje en API 24–27. Ninguna de estas funciones se marca como validada en cuenta Drive real, audio real o dos teléfonos.
+
 ## Veredictos
 
 | Punto | Afirmación histórica | Veredicto | Evidencia en código | Estado real |
@@ -36,8 +40,8 @@ El código `615e84a` pasó localmente **1.376 pruebas normal / 1.301 fdroid** (0
 
 ## Validaciones que siguen abiertas
 
-- Dispositivo: baúl/SAF, C3, YouTube real, Piper real, GGUF real, NVIDIA con clave, tareas/notificaciones, Replay, transiciones, Auto/widgets, TalkBack, EQ/visualizador real y Jam entre dos teléfonos.
-- Drive: credenciales `RETRO_DRIVE_CLIENT_ID` o cliente compatible, consentimiento y subida real a Drive.
+- Dispositivo: baúl/SAF, C3, YouTube real, Piper real, GGUF real, NVIDIA con clave, tareas/notificaciones, Replay, transiciones, Auto/widgets, TalkBack, EQ/dinámica/visualizador real y Jam entre dos teléfonos.
+- Drive: credenciales `RETRO_DRIVE_CLIENT_ID` o cliente compatible, consentimiento y pruebas reales de subida y descarga a Drive.
 - Spotify: scopes y operaciones de playlists con la cuenta registrada.
 - YouTube: extracción/descarga real, PoToken/anti-bot y disponibilidad de streams, sin bypass.
 - Privacidad N12/N14: caché binaria de terceros, logs y pruebas de fuga en dispositivo.

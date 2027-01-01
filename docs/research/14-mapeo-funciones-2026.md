@@ -4,13 +4,13 @@
 
 ## 1. Google Drive para música en la nube
 
-**Estado en el código:** `DriveModeActivity` sigue siendo modo de conducción. El conector nuevo está en `DriveCloudActivity` + `GoogleDriveOAuthService` + `DriveCloudApiClient`: OAuth Authorization Code + PKCE con scope mínimo `drive.file`, tokens cifrados en Android Keystore, carpeta propia y upload resumible con SHA-256. Solo se suben archivos públicos elegidos; el baúl queda excluido. La subida real requiere `RETRO_DRIVE_CLIENT_ID` o un cliente Google compatible y validación con la cuenta del usuario.
+**Estado en el código:** `DriveModeActivity` sigue siendo modo de conducción. El conector está en `DriveCloudActivity` + `GoogleDriveOAuthService` + `DriveCloudApiClient`: OAuth Authorization Code + PKCE con scope mínimo `drive.file`, tokens cifrados en Android Keystore, carpeta propia, upload resumible con SHA-256 y descarga a SAF con `.part`, verificación de tamaño/hash y rename posterior. Solo se suben o descargan archivos públicos elegidos; el baúl queda excluido. Las operaciones reales requieren `RETRO_DRIVE_CLIENT_ID` o un cliente Google compatible y validación con la cuenta del usuario.
 
 **Referencia oficial:** [Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [upload file data](https://developers.google.com/drive/api/guides/manage-uploads) y [OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes).
 
 **Ruta viable:** proyecto Google Cloud + OAuth Authorization Code with PKCE, scope mínimo `drive.file`, tokens en Android Keystore, consentimiento explícito y carga resumible. Primero biblioteca pública seleccionada por el usuario; el baúl queda excluido de cualquier conector, prompt o exportación remota. No solicitar scope amplio si no hace falta.
 
-**Pendiente:** registro de la app, redirect, scopes reales, prueba de subida con cuenta y revisión de cuota. El código está cableado, pero no se marca como validación externa hasta ejecutarlo con credenciales reales.
+**Pendiente:** registro de la app, redirect, scopes reales, pruebas de subida y descarga con cuenta y revisión de cuota. El código está cableado, pero no se marca como validación externa hasta ejecutarlo con credenciales reales.
 
 ## 2. Jam y transferencia entre dispositivos
 
@@ -38,7 +38,7 @@ No se copian APIs no oficiales ni se descargan streams de servicios sin autoriza
 
 **Referencia oficial:** [Android Equalizer](https://developer.android.com/reference/android/media/audiofx/Equalizer) y [DynamicsProcessing](https://developer.android.com/reference/android/media/audiofx/DynamicsProcessing).
 
-**Alcance implementado:** presets Dance/Flat/Folk/Heavy metal/Hip-hop/Jazz/Pop/Rock, bandas, guardado local y fallback al panel del sistema. Compresión/limitador queda fuera de esta tanda hasta investigar `DynamicsProcessing` y probar en dispositivo. El controller libera efectos y pausa el visualizador cuando la fuente es privada.
+**Alcance implementado:** presets Dance/Flat/Folk/Heavy metal/Hip-hop/Jazz/Pop/Rock, bandas, guardado local, limitador con umbral/ratio/attack/release/makeup gain y fallback al panel del sistema. `DynamicsProcessing` está aislado en `PlatformDynamicsController` y requiere API 28; en API 24–27 la pantalla deshabilita la dinámica y muestra un mensaje explícito. El controller libera efectos y pausa el visualizador cuando la fuente es privada. Falta validar el procesamiento real en dispositivo.
 
 ## 5. Visualizador de ondas
 
@@ -46,11 +46,11 @@ No se copian APIs no oficiales ni se descargan streams de servicios sin autoriza
 
 **Referencia oficial:** [Android Visualizer](https://developer.android.com/reference/android/media/audiofx/Visualizer) documenta waveform y FFT.
 
-**Alcance implementado:** visualizador opt-in con modos onda/FFT, lifecycle seguro y release en `onDestroy`. No captura ni publica metadatos del baúl; si la fuente es privada, desactiva el visualizador real. Falta validar la señal en dispositivo.
+**Alcance implementado:** visualizador opt-in con modos onda/FFT, colores `ACCENT`/`CYAN`/`MAGENTA`/`AMBER`, intensidad persistente, lifecycle seguro y release en `onDestroy`. No captura ni publica metadatos del baúl; si la fuente es privada, desactiva el visualizador real. Falta validar la señal y los estilos en dispositivo.
 
 ## 6. Orden de trabajo
 
-1. EQ y visualizador: implementados con tests puros; validación en dispositivo pendiente.
-2. Drive: código OAuth/upload implementado; prueba con credenciales y cuenta real pendiente.
+1. EQ, dinámica y visualizador: implementados con tests puros; validación de audio y estilos en dispositivo pendiente.
+2. Drive: código OAuth/upload/descarga implementado; pruebas con credenciales y cuenta real pendientes.
 3. Jam/transferencia: protocolo y Bluetooth implementados; prueba con dos dispositivos pendiente.
 4. strengths de streaming: incorporar sólo funciones viables y licenciadas, sin copiar código ni bypass.
