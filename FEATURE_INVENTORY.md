@@ -369,3 +369,20 @@ Estados reales tras el último lote en árbol de trabajo (verificado estáticame
 - **Verificación:** ver `docs/RECONCILIACION_DOCUMENTAL.md` para evidencia por commit y runs de CI; los conteos históricos no se marcan como verificación del HEAD actual.
 - **TASK-NOTIFICATIONS:** packs LLM, YAMNet y análisis de audio del editor publican progreso, resultado, cancelación e interrupción con `TaskNotificationManager`. Los callbacks diferidos ignoran tareas ya terminadas y los textos se capturan antes de salir de la pantalla; los registros de actividad existentes no se duplican. Validación de permisos y notificaciones finales pendiente en dispositivo.
 
+
+---
+
+## Actualización 1-ene-2027 — catálogo externo y radar de lanzamientos
+
+El catálogo textual de los 17 repositorios, con URL, nombre real, licencia, arquitectura, compatibilidad, uso propuesto y riesgo está en `docs/research/15-repositorios-externos.md`.
+
+| ID | Función / grupo | Estado | Decisión y pendiente |
+|---|---|---|---|
+| EXT-CATALOG | Investigación de CimBar, CyberJuke, Lumo, Spotify Playlist Downloader, MusicSearch, Audile, Marmalade TTS, NicotinD, Unison, VaultExplorer, Codecobo, Flac-R, nusic y plugins Vanilla Music | ✅ investigación / ⛔ integraciones inseguras descartadas | No se copió código de repos AGPL, APIs privadas, scraping o descargas no autorizadas. Las alternativas son APIs oficiales o implementaciones originales. |
+| EXT-RADAR | Radar de lanzamientos con MusicBrainz, inspirado en nusic/MusicSearch | 🚧 código agregado / 📱 red y dispositivo | `ReleaseRadarActivity`, servicio, repositorio y planner; opt-in, confirmación, hasta 10 artistas públicos, exclusión del baúl, rate limiting, fechas completas de 30 días y enlaces a MusicBrainz. Acceso desde Home, Ajustes avanzados y comando DJ. Verificación local final: 1.356 pruebas fdroid / 1.431 normal, assemble y lint de ambas variantes en verde (0 errores de lint); faltan CI, consulta de red real y validación en dispositivo. |
+| EXT-QR | QR efímero para emparejamiento Jam, referencia CimBar | 📐 propuesta | No implementado. No debe incluir títulos, rutas, archivos ni contenido del baúl; requiere biblioteca aprobada, protocolo y prueba con dos dispositivos. |
+| EXT-BLUETOOTH | Perfiles/codecs Bluetooth, referencia Codecobo | 📐 investigación | Requiere APIs del sistema/Shizuku y hardware; no se afirma control completo. |
+| EXT-TTS | Marmalade TTS como alternativa de voz | 📐 evaluación | Requiere auditoría de JNI/modelos, licencias y prueba de voz real; no se agregaron binarios. |
+| EXT-VAULT | VaultExplorer y contenedores cifrados | ⛔ integración nativa pendiente de auditoría | No reemplazar el baúl AES-GCM/Keystore ni integrar NDK sin auditoría, pruebas criptográficas y restauración. |
+
+Los repositorios con scraping, API privada de YouTube Music, adquisición P2P/streaming o código AGPL quedan excluidos de la integración directa. Las funciones existentes de Spotify OAuth, AudD/AcoustID, LRCLIB, portadas y editor de tags se conservan como alternativas oficiales/locales.
