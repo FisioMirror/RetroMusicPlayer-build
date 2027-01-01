@@ -25,6 +25,7 @@ object MusicToolsLauncher {
         TAG_TOOLS,
         AUDIO_EFFECTS,
         ASSISTANT,
+        DRIVE_CLOUD,
         VAULT,
         YOUTUBE_DOWNLOAD
     }
@@ -50,6 +51,7 @@ object MusicToolsLauncher {
                 .putExtra(MainActivity.OPEN_TAG_TOOLS, true)
             Tool.AUDIO_EFFECTS -> Intent(context, InternalAudioEffectsActivity::class.java)
             Tool.ASSISTANT -> Intent(context, DjAssistantActivity::class.java)
+            Tool.DRIVE_CLOUD -> Intent(context, DriveCloudActivity::class.java)
             Tool.VAULT -> Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_VAULT, true)
             Tool.YOUTUBE_DOWNLOAD -> return context.launchYouTubeDownload()
@@ -68,6 +70,7 @@ object MusicToolsLauncher {
             DjUnifiedTool.ACTIVITY -> Tool.ACTIVITY
             DjUnifiedTool.AUDIO_EFFECTS -> Tool.AUDIO_EFFECTS
             DjUnifiedTool.ASSISTANT -> Tool.ASSISTANT
+            DjUnifiedTool.DRIVE_CLOUD -> Tool.DRIVE_CLOUD
             DjUnifiedTool.VAULT -> Tool.VAULT
         }
         return launch(context, destination)

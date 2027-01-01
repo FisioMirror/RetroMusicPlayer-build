@@ -24,6 +24,11 @@ object ConnectorOAuthRouter {
             val account = spotify.handleCallback(uri)
             return "${account.displayName ?: account.id} conectado"
         }
+        val drive = GoogleDriveOAuthService(context.applicationContext)
+        if (drive.pendingState() == state) {
+            drive.handleCallback(uri)
+            return "Google Drive conectado"
+        }
         val services: List<ConnectorAuthService> = listOf(
             GoogleOAuthService(context.applicationContext),
             TidalOAuthService(context.applicationContext),

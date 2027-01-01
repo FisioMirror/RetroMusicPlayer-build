@@ -175,6 +175,9 @@ class DjAssistantActivity : AppCompatActivity() {
         binding.btnRecommendations.setOnClickListener {
             MusicToolsLauncher.launch(this, DjUnifiedTool.RECOMMENDATIONS)
         }
+        binding.btnDriveCloud.setOnClickListener {
+            MusicToolsLauncher.launch(this, DjUnifiedTool.DRIVE_CLOUD)
+        }
         binding.btnVault.setOnClickListener {
             MusicToolsLauncher.launch(this, DjUnifiedTool.VAULT)
         }
@@ -218,6 +221,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnIdentify,
             binding.btnDuplicates,
             binding.btnRecommendations,
+            binding.btnDriveCloud,
             binding.btnVault,
             binding.btnDjSession,
             binding.btnComment,
@@ -255,6 +259,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnIdentify,
             binding.btnDuplicates,
             binding.btnRecommendations,
+            binding.btnDriveCloud,
             binding.btnVault,
             binding.btnDjSession,
             binding.btnComment,
@@ -273,6 +278,7 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnIdentify,
             binding.btnDuplicates,
             binding.btnRecommendations,
+            binding.btnDriveCloud,
             binding.btnVault,
             binding.btnDjSession,
             binding.btnComment,
