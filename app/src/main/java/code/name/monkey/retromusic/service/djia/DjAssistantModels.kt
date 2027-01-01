@@ -39,6 +39,7 @@ enum class DjUnifiedTool {
     AUDIO_EFFECTS,
     ASSISTANT,
     DRIVE_CLOUD,
+    JAM,
     VAULT
 }
 
@@ -139,6 +140,8 @@ object DjAssistantCommandParser {
         normalized == "abrir asistente" || normalized == "asistente dj" -> DjUnifiedTool.ASSISTANT
         normalized == "drive" || normalized.contains("google drive") ||
             normalized.contains("guardar en la nube") -> DjUnifiedTool.DRIVE_CLOUD
+        normalized == "jam" || normalized.contains("transferir canciones") ||
+            normalized.contains("conectar dispositivos") -> DjUnifiedTool.JAM
         else -> null
     }
 

@@ -50,6 +50,14 @@ class DjAssistantCommandParserTest {
             DjAssistantCommand.Tool(DjUnifiedTool.IDENTIFY),
             DjAssistantCommandParser.parse("identificar canción por huella")
         )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.DRIVE_CLOUD),
+            DjAssistantCommandParser.parse("google drive")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.JAM),
+            DjAssistantCommandParser.parse("transferir canciones")
+        )
     }
 
     @Test
