@@ -67,4 +67,38 @@ class DjAssistantCommandParserTest {
         assertTrue(DjAssistantCommandParser.parse("abrir el baúl") is DjAssistantCommand.Voice)
         assertTrue(DjAssistantCommandParser.parse("") is DjAssistantCommand.Unknown)
     }
+
+    @Test
+    fun recognizesOriginalRetroMusicSectionsAsTools() {
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.SEARCH),
+            DjAssistantCommandParser.parse("buscar")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.PLAYLISTS),
+            DjAssistantCommandParser.parse("abrir playlists")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.ARTISTS),
+            DjAssistantCommandParser.parse("artistas")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.ALBUMS),
+            DjAssistantCommandParser.parse("álbumes")
+        )
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.GENRES),
+            DjAssistantCommandParser.parse("géneros")
+        )
+    }
+
+    @Test
+    fun listPlaylistsChatTakesPrecedenceOverOpenSection() {
+        // "mis playlists" lista en el chat; "abrir playlists" abre la sección original.
+        assertTrue(DjAssistantCommandParser.parse("mis playlists") is DjAssistantCommand.ListPlaylists)
+        assertEquals(
+            DjAssistantCommand.Tool(DjUnifiedTool.PLAYLISTS),
+            DjAssistantCommandParser.parse("abrir playlists")
+        )
+    }
 }

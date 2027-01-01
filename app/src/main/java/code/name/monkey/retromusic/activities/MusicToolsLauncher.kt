@@ -28,7 +28,12 @@ object MusicToolsLauncher {
         DRIVE_CLOUD,
         JAM,
         VAULT,
-        YOUTUBE_DOWNLOAD
+        YOUTUBE_DOWNLOAD,
+        SEARCH,
+        PLAYLISTS,
+        ARTISTS,
+        ALBUMS,
+        GENRES
     }
 
     /** true si la herramienta existe en este flavor (N4: YouTube sólo en `normal`). */
@@ -56,6 +61,16 @@ object MusicToolsLauncher {
             Tool.JAM -> Intent(context, JamActivity::class.java)
             Tool.VAULT -> Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_VAULT, true)
+            Tool.SEARCH -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_SECTION, "search")
+            Tool.PLAYLISTS -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_SECTION, "playlists")
+            Tool.ARTISTS -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_SECTION, "artists")
+            Tool.ALBUMS -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_SECTION, "albums")
+            Tool.GENRES -> Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.OPEN_SECTION, "genres")
             Tool.YOUTUBE_DOWNLOAD -> return context.launchYouTubeDownload()
         }
         context.startActivity(intent)
@@ -75,6 +90,11 @@ object MusicToolsLauncher {
             DjUnifiedTool.DRIVE_CLOUD -> Tool.DRIVE_CLOUD
             DjUnifiedTool.JAM -> Tool.JAM
             DjUnifiedTool.VAULT -> Tool.VAULT
+            DjUnifiedTool.SEARCH -> Tool.SEARCH
+            DjUnifiedTool.PLAYLISTS -> Tool.PLAYLISTS
+            DjUnifiedTool.ARTISTS -> Tool.ARTISTS
+            DjUnifiedTool.ALBUMS -> Tool.ALBUMS
+            DjUnifiedTool.GENRES -> Tool.GENRES
         }
         return launch(context, destination)
     }

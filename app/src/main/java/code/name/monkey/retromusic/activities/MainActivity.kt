@@ -51,6 +51,18 @@ class MainActivity : AbsCastActivity() {
         const val EXPAND_PANEL = "expand_panel"
         const val OPEN_VAULT = "open_vault"
         const val OPEN_TAG_TOOLS = "open_tag_tools"
+        const val OPEN_SECTION = "open_section"
+
+        /** Secciones originales de Retro Music accesibles desde el asistente DJ. */
+        val sectionDestinations = mapOf(
+            "search" to R.id.action_search,
+            "playlists" to R.id.action_playlist,
+            "artists" to R.id.action_artist,
+            "albums" to R.id.action_album,
+            "genres" to R.id.action_genre,
+            "songs" to R.id.action_song,
+            "folders" to R.id.action_folder
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +81,12 @@ class MainActivity : AbsCastActivity() {
         if (intent?.getBooleanExtra(OPEN_TAG_TOOLS, false) == true) {
             intent?.removeExtra(OPEN_TAG_TOOLS)
             requestOpenTagTools()
+        }
+        intent?.getStringExtra(OPEN_SECTION)?.let { section ->
+            intent?.removeExtra(OPEN_SECTION)
+            sectionDestinations[section]?.let { destinationId ->
+                findNavController(R.id.fragment_container).navigate(destinationId)
+            }
         }
 
         WhatsNewFragment.showChangeLog(this)

@@ -17,7 +17,7 @@
     <string name="dj_assistant_message_comment"> Comentario</string>
     <string name="dj_assistant_message_system"> Sistema</string>
     <string name="dj_assistant_delete_message">Eliminar mensaje</string>
-    <string name="dj_assistant_empty">Todavía no hay conversación. Probá «crea playlist para estudiar» o «mis estadísticas».</string>
+    <string name="dj_assistant_empty">Todavía no hay conversación. Probá con lenguaje natural:\n• “Quiero escuchar rock para estudiar”\n• “Dame canciones de Bad Bunny”\n• “Mis playlists”\n• “Guardá esto en favoritos”\n• “Ayuda” para ver todo lo que entendés.</string>
     <string name="dj_assistant_prompt_title">Nueva playlist desde prompt</string>
     <string name="dj_assistant_prompt_hint">Por ejemplo: rock tranquilo para estudiar durante 30 minutos</string>
     <string name="dj_assistant_create">Crear</string>

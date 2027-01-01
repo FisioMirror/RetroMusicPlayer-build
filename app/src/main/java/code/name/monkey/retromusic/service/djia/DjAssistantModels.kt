@@ -40,7 +40,12 @@ enum class DjUnifiedTool {
     ASSISTANT,
     DRIVE_CLOUD,
     JAM,
-    VAULT
+    VAULT,
+    SEARCH,
+    PLAYLISTS,
+    ARTISTS,
+    ALBUMS,
+    GENRES
 }
 
 sealed interface DjAssistantCommand {
@@ -166,6 +171,17 @@ object DjAssistantCommandParser {
             normalized.contains("guardar en la nube") -> DjUnifiedTool.DRIVE_CLOUD
         normalized == "jam" || normalized.contains("transferir canciones") ||
             normalized.contains("conectar dispositivos") -> DjUnifiedTool.JAM
+        normalized == "buscar" || normalized.contains("abrir buscar") ||
+            normalized.contains("ir a buscar") -> DjUnifiedTool.SEARCH
+        normalized == "playlists" || normalized.contains("abrir playlists") ||
+            normalized.contains("ir a playlists") || normalized.contains("ver mis playlists") ->
+            DjUnifiedTool.PLAYLISTS
+        normalized.contains("explorar artistas") || normalized.contains("ir a artistas") ||
+            normalized == "artistas" -> DjUnifiedTool.ARTISTS
+        normalized.contains("explorar albumes") || normalized.contains("ir a albumes") ||
+            normalized == "albumes" -> DjUnifiedTool.ALBUMS
+        normalized.contains("explorar generos") || normalized.contains("ir a generos") ||
+            normalized == "generos" -> DjUnifiedTool.GENRES
         else -> null
     }
 
