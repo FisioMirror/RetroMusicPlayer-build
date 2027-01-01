@@ -21,6 +21,10 @@ El código `615e84a` pasó localmente **1.376 pruebas normal / 1.301 fdroid** (0
 
 El código `8a72374` pasó localmente **1.379 pruebas normal / 1.304 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. Quedan 3.147 warnings en normal y 3.035 en fdroid, no bloqueantes. No hay validación CI del HEAD ni en dispositivo. Drive incluye subida y descarga; el limitador nativo está aislado para API 28+ y deshabilitado con mensaje en API 24–27. Ninguna de estas funciones se marca como validada en cuenta Drive real, audio real o dos teléfonos.
 
+## Actualización de verificación — HEAD `ac28087`
+
+El código `ac28087` pasó localmente **1.379 pruebas normal / 1.304 fdroid** (0 fallos, 0 errores, 0 skipped), `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y 0 errores de lint. Quedan 3.147 warnings en normal y 3.035 en fdroid, no bloqueantes. `65af3a3` reenvía los comandos no resueltos de la sesión al asistente y `ac28087` mejora su feedback. Las pantallas DJ y asistente siguen separadas visualmente; una unificación integral requiere plan de rediseño. No hay validación CI del HEAD ni en dispositivo.
+
 ## Veredictos
 
 | Punto | Afirmación histórica | Veredicto | Evidencia en código | Estado real |

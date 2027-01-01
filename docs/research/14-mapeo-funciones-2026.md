@@ -54,3 +54,7 @@ No se copian APIs no oficiales ni se descargan streams de servicios sin autoriza
 2. Drive: código OAuth/upload/descarga implementado; pruebas con credenciales y cuenta real pendientes.
 3. Jam/transferencia: protocolo y Bluetooth implementados; prueba con dos dispositivos pendiente.
 4. strengths de streaming: incorporar sólo funciones viables y licenciadas, sin copiar código ni bypass.
+
+## 7. DJ y asistente
+
+**Estado en el código:** `DjAssistantCommandParser`, `DjContextualCommandParser`, `DjContextualLibraryPlanner` y `MusicToolsLauncher` comparten comandos contextuales, navegación y herramientas entre `DjSessionActivity` y `DjAssistantActivity`. `65af3a3` reenvía los comandos de voz no resueltos por la sesión y los textos libres/no reconocidos; `ac28087` mejora el feedback de comandos desconocidos. Las pantallas visuales permanecen separadas: una unificación integral de interfaces es un rediseño grande que requiere plan, priorización y confirmación. El baúl sigue excluido de prompts cloud y de las superficies públicas.
