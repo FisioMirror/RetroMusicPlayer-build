@@ -68,7 +68,7 @@ Guidance for coding agents working in this repository.
 - Start with `git status --short` and preserve unrelated user changes.
 - Keep changes scoped; do not perform broad rewrites, dependency upgrades, or style-only churn unless requested.
 - Match surrounding Kotlin/Java style and resource organization. This repo has both Kotlin and Java; prefer the local file's existing language and style.
-- For significant features or refactors, follow `CONTRIBUTING.md`: confirm the direction before investing in a large implementation.
+- For significant features or refactors, implement directly and completely without requiring a prior plan or confirmation (user decision); only consult before irreversible or security-risky actions. See `CONTRIBUTING.md`.
 
 ---
 

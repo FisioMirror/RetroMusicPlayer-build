@@ -57,12 +57,12 @@ El código `ac28087` pasó localmente **1.379 pruebas normal / 1.304 fdroid** (0
 - Piper/sherpa-onnx y assets empaquetados; fallback al TTS del sistema y validación en dispositivo.
 - Bitácoras históricas: no reescribir; marcar como punto-en-el-tiempo y corregir documentos vivos.
 - Privacidad del baúl: fail-closed y `includeVault=false` en superficies públicas.
-- UI/UX: sólo funciones agregadas; no cambiar la estética base; rediseños grandes con investigación + plan completo + implementación directa.
+- UI/UX: sólo funciones agregadas; no cambiar la estética base; rediseños grandes con investigación + implementación directa (sin plan previo, a pedido del usuario).
 - Flavors: simplificar código compartido sin romper el aislamiento de `normal`/`fdroid`.
 - Room: migraciones reales y sin editar schemas generados.
 - Borrado: confirmación explícita + backup/cuarentena + SHA-256 de originals.
 - Continuidad: seguir sin pausar; preguntar sólo ante riesgo irreversible, seguridad o cambio de alcance.
-- Features grandes: contexto del usuario + investigación profunda + plan completo y expandido + implementación directa.
+- Features grandes: contexto del usuario + investigación + implementación directa, completa y total; sin plan previo ni confirmación previa (decisión del usuario).
 - EQ interno: decisión reabierta; se puede implementar con las reglas técnicas y de privacidad.
 - Convertidores externos: automatización sólo con consentimiento explícito y sin datos del baúl.
 - Micrófono vs `AudioPlaybackCapture`: elegir según el caso, con consentimiento cuando corresponda.

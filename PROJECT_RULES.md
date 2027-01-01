@@ -30,7 +30,7 @@ Mantener `FEATURE_INVENTORY.md` como inventario vivo. Toda idea, función o requ
 
 ### Regla 6 — Diseñar el máximo potencial antes de implementar
 
-Antes de codificar, definir alcance completo: casos de uso, datos, UI, rendimiento, privacidad, exportación, integración y pruebas. Para features grandes o investigación profunda: contexto y preferencias del usuario + investigación profunda en GitHub/web/herramientas + plan completo y expandido + implementación directa, completa y total. No pedir confirmación previa salvo riesgo irreversible o de seguridad.
+Antes de codificar, definir alcance completo: casos de uso, datos, UI, rendimiento, privacidad, exportación, integración y pruebas. Para features grandes o investigación profunda: contexto y preferencias del usuario + investigación en GitHub/web/herramientas + implementación directa, completa y total. **No requiere plan previo ni confirmación previa** (decisión del usuario): se implementa de una vez, completo; solo se consulta ante riesgo irreversible o de seguridad real.
 
 ### Regla 7 — Solo añadir; no romper lo existente
 
