@@ -6,6 +6,7 @@
 package code.name.monkey.retromusic.activities.identify
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -26,8 +27,24 @@ import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.activities.tagflow.ArtistMismatchActivity
 import code.name.monkey.retromusic.activities.tagflow.TagAutomationActivity
 import code.name.monkey.retromusic.databinding.ActivityAudioIdentifyBinding
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.applyTileSurface
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.setVisibleAnimated
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.extensions.uiPalette
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
@@ -50,6 +67,7 @@ import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.bumptech.glide.Glide
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +104,14 @@ class AudioIdentifyActivity : AppCompatActivity() {
     )
     private var scanJob: Job? = null
 
+    /** Texto de estado con la ranura oculta mientras esté vacío. */
+    private var statusText: CharSequence?
+        get() = binding.tvStatus.text
+        set(value) {
+            binding.tvStatus.text = value
+            binding.tvStatus.setVisibleAnimated(!value.isNullOrBlank())
+        }
+
     private val selectAudio = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -98,6 +124,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setupUiPolish()
 
         binding.results.adapter = adapter
         binding.btnSelectFile.setOnClickListener {
@@ -115,7 +142,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
             scanJob?.cancel()
             binding.btnCancelScan.isEnabled = false
             binding.btnScanMissing.isEnabled = true
-            binding.tvStatus.text = getString(R.string.identify_cancelled)
+            statusText = getString(R.string.identify_cancelled)
         }
         binding.toolbar.setNavigationOnClickListener { finish() }
         updateStatus()
@@ -123,6 +150,36 @@ class AudioIdentifyActivity : AppCompatActivity() {
         if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SCAN_MISSING, false)) {
             binding.btnScanMissing.post { startMissingMetadataScan() }
         }
+    }
+
+    /**
+     * Pase UI/UX 6: cabecera plana con acento de Retro, panel de acciones con botones
+     * táctiles y estado en una ranura sobria. Todo el movimiento respeta "reducir movimiento".
+     */
+    private fun setupUiPolish() {
+        val p = uiPalette()
+        binding.identifyHero.applyHeroSurface(24)
+        binding.identifyActionsCard.applySectionCard(20, 0.04f)
+        binding.identifyHeroIcon.applyIconBadge(0.18f, 14, filled = true)
+        binding.tvStatus.applyInsetPanel(14)
+        binding.root.retintPrimaryToAccent()
+        binding.results.installUi2ItemAnimator()
+        listOf(
+            binding.btnSelectFile,
+            binding.btnScanMissing,
+            binding.btnScanArtists,
+            binding.btnTagAutomation,
+            binding.btnPendingTags,
+            binding.btnCancelScan
+        ).forEach { it.installPressSpring() }
+        binding.identifyHeroIcon.popIn(80L)
+        listOf(
+            binding.identifyHero,
+            binding.identifyActionsCard
+        ).forEachIndexed { index, view ->
+            view.fadeSlideIn(60L + index * 55L, 14f)
+        }
+        binding.tvStatus.setTextColor(p.textPrimary)
     }
 
     override fun onResume() {
@@ -155,7 +212,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 showToast(R.string.identify_file_error, Toast.LENGTH_LONG)
                 return@launch
             }
-            binding.tvStatus.text = getString(R.string.identify_working)
+            statusText = getString(R.string.identify_working)
             val result = identifyRepository.identify(file)
             file.delete()
             renderFileResult(result)
@@ -192,7 +249,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                     )
                 )
             )
-            binding.tvStatus.text = result.error ?: getString(R.string.identify_no_match)
+            statusText = result.error ?: getString(R.string.identify_no_match)
         } else {
             val track = result.track
             adapter.submit(
@@ -212,13 +269,13 @@ class AudioIdentifyActivity : AppCompatActivity() {
                     )
                 )
             )
-            binding.tvStatus.text = getString(R.string.identify_result_ready)
+            statusText = getString(R.string.identify_result_ready)
         }
     }
 
     private fun startMissingMetadataScan() {
         if (!PreferenceUtil.networkMetadataEnabled) {
-            binding.tvStatus.text = getString(R.string.network_metadata_disabled)
+            statusText = getString(R.string.network_metadata_disabled)
             return
         }
         adapter.submit(emptyList())
@@ -238,7 +295,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     binding.btnCancelScan.isEnabled = false
                     binding.btnScanMissing.isEnabled = true
-                    binding.tvStatus.text = getString(R.string.identify_no_matches_scan)
+                    statusText = getString(R.string.identify_no_matches_scan)
                 }
                 return@launch
             }
@@ -249,7 +306,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
             candidates.forEachIndexed { index, song ->
                 if (!isActive) return@forEachIndexed
                 withContext(Dispatchers.Main) {
-                    binding.tvStatus.text = getString(
+                    statusText = getString(
                         R.string.identify_scan_progress,
                         index + 1,
                         candidates.size
@@ -297,7 +354,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
             withContext(Dispatchers.Main) {
                 binding.btnCancelScan.isEnabled = false
                 binding.btnScanMissing.isEnabled = true
-                binding.tvStatus.text = if (isActive) {
+                statusText = if (isActive) {
                     getString(R.string.identify_scan_done, matched, unmatched)
                 } else {
                     getString(R.string.identify_cancelled)
@@ -386,7 +443,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                 val items = withContext(Dispatchers.IO) { pendingTags.snapshot() }
                 if (items.isEmpty()) {
                     adapter.submit(emptyList())
-                    binding.tvStatus.text = getString(R.string.identify_pending_empty)
+                    statusText = getString(R.string.identify_pending_empty)
                 } else {
                     adapter.submit(
                         items.map { item ->
@@ -412,12 +469,12 @@ class AudioIdentifyActivity : AppCompatActivity() {
                             )
                         }
                     )
-                    binding.tvStatus.text = getString(R.string.identify_pending_count, items.size)
+                    statusText = getString(R.string.identify_pending_count, items.size)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                binding.tvStatus.text = getString(R.string.identify_pending_error)
+                statusText = getString(R.string.identify_pending_error)
             }
         }
     }
@@ -464,7 +521,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
                     )
                     return@launch
                 }
-                binding.tvStatus.text = getString(
+                statusText = getString(
                     R.string.identify_pending_retrying,
                     pending.title
                 )
@@ -582,7 +639,7 @@ class AudioIdentifyActivity : AppCompatActivity() {
 
     private fun updateStatus() {
         if (!identifyKeys.hasIdentificationConfiguration()) {
-            binding.tvStatus.text = getString(R.string.identify_not_configured)
+            statusText = getString(R.string.identify_not_configured)
         }
     }
 
@@ -634,12 +691,26 @@ private class IdentifyResultAdapter(
 
     override fun getItemCount(): Int = items.size
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
-        ViewHolder(LayoutInflater.from(parent.context).inflate(
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+        val context = parent.context
+        val view = LayoutInflater.from(context).inflate(
             R.layout.item_identify_result,
             parent,
             false
-        ))
+        )
+        val holder = ViewHolder(view)
+        (view as MaterialCardView).applyTileSurface(18)
+        holder.cover.background = context.roundedBg(
+            Color.TRANSPARENT,
+            context.dpToPx(12).toFloat()
+        )
+        holder.cover.clipToOutline = true
+        holder.btnPreview.applyDjTonal()
+        holder.btnRetry.applyDjOutlined()
+        holder.btnPreview.installPressSpring()
+        holder.btnRetry.installPressSpring()
+        return holder
+    }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val item = items[position]

@@ -7,22 +7,25 @@
  * under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
  *
- * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
- * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See the GNU General Public License for more details.
  *
  */
 package code.name.monkey.retromusic.fragments.settings
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isGone
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
-import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.LibraryHealthActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
+import code.name.monkey.retromusic.activities.NetworkOutgoingActivity
 import code.name.monkey.retromusic.databinding.FragmentMainSettingsBinding
 import code.name.monkey.retromusic.extensions.drawAboveSystemBarsWithPadding
 
@@ -31,8 +34,23 @@ class MainSettingsFragment : Fragment(), View.OnClickListener {
     private var _binding: FragmentMainSettingsBinding? = null
     private val binding get() = _binding!!
 
-
     override fun onClick(view: View) {
+        // Pase UI/UX 7: accesos directos a herramientas que antes estaban enterradas
+        // dentro de DJ IA u "Otros".
+        when (view.id) {
+            R.id.tagToolsSettings -> {
+                MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.TAG_TOOLS)
+                return
+            }
+            R.id.libraryHealthSettings -> {
+                startActivity(LibraryHealthActivity.intent(requireContext()))
+                return
+            }
+            R.id.networkPrivacySettings -> {
+                startActivity(Intent(requireContext(), NetworkOutgoingActivity::class.java))
+                return
+            }
+        }
         findNavController().navigate(
             when (view.id) {
                 R.id.generalSettings -> R.id.action_mainSettingsFragment_to_themeSettingsFragment
@@ -74,6 +92,9 @@ class MainSettingsFragment : Fragment(), View.OnClickListener {
         binding.scrobbleSettings.setOnClickListener(this)
         binding.b5Settings.setOnClickListener(this)
         binding.backupRestoreSettings.setOnClickListener(this)
+        binding.tagToolsSettings.setOnClickListener(this)
+        binding.libraryHealthSettings.setOnClickListener(this)
+        binding.networkPrivacySettings.setOnClickListener(this)
 
         binding.container.drawAboveSystemBarsWithPadding()
     }

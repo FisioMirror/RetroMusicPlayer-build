@@ -1,28 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  ~ Copyright (c) 2020 Hemanth Savarla.
-  ~
-  ~ Licensed under the GNU General Public License v3
-  ~
-  ~ This is free software: you can redistribute it and/or modify it
-  ~ under the terms of the GNU General Public License as published by
-  ~ the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-  ~
-  ~ This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
-  ~ without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-  ~ See the GNU General Public License for more details.
-  -->
-<!-- D3 — fila de una emoción con barra de progreso y porcentaje.
-     colorPrimary viene del tema (?attr/colorPrimary), nunca hardcodeado. -->
+<!-- D3 — fila de una emoción con barra de progreso y porcentaje. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="2dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="2dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
@@ -30,14 +20,14 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textAppearance="?attr/textAppearanceBody1"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
             android:textColor="?attr/colorOnSurface" />
 
         <TextView
             android:id="@+id/tv_emotion_pct"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBody1"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textStyle="bold" />
     </LinearLayout>
@@ -46,10 +36,10 @@
         android:id="@+id/pb_emotion"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="8dp"
+        android:layout_marginTop="6dp"
         android:max="100"
         android:progressTint="?attr/colorPrimary"
-        android:progressBackgroundTint="?attr/colorSurface" />
+        android:progressBackgroundTint="?attr/colorSurfaceVariant" />
 
 </LinearLayout>

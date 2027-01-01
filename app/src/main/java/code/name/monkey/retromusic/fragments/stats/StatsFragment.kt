@@ -14,6 +14,8 @@
  */
 package code.name.monkey.retromusic.fragments.stats
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.GestureDetector
@@ -29,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.LibraryHealthActivity
 import code.name.monkey.retromusic.databinding.FragmentStatsBinding
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.repository.SongRepository
@@ -37,7 +40,21 @@ import code.name.monkey.retromusic.repository.TopGenreRow
 import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TasteWeight
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.blendToward
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.roundedBg
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.extensions.uiPalette
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.model.Song
@@ -47,6 +64,7 @@ import code.name.monkey.retromusic.util.LibraryHealthPriority
 import code.name.monkey.retromusic.util.LibraryHealthReport
 import code.name.monkey.retromusic.util.MotionPreferences
 import code.name.monkey.retromusic.util.scanLibraryHealth
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.bumptech.glide.Glide
 import java.util.Locale
@@ -142,6 +160,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         rvEmotions.adapter = emotionsAdapter
 
         binding.viewPrivateIndicator.visibility = View.GONE
+        setupUiPolish()
 
         // Zona designada para los 3 toques: overlay transparente esquina superior derecha.
         gestureDetector = GestureDetector(
@@ -291,6 +310,85 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
         // D6: historial remoto de ListenBrainz (opt-in, nunca fetch automático al abrir).
         setupRemoteStats()
+    }
+
+    /**
+     * Pase UI/UX 6: superficies planas con el acento de Retro (sin degradados ni emojis),
+     * jerarquía tipográfica del tema, íconos en lugar del reloj textual y entrada escalonada.
+     * Todo el movimiento pasa por los helpers que respetan "reducir movimiento".
+     */
+    private fun setupUiPolish() {
+        val p = requireContext().uiPalette()
+        binding.root.retintPrimaryToAccent()
+
+        // Barra superior con tinte plano del acento (sin scrim de color fijo).
+        binding.appBar.setBackgroundColor(p.tint)
+        binding.collapsingToolbar.setBackgroundColor(p.tint)
+        binding.collapsingToolbar.setContentScrimColor(p.tintStrong)
+        binding.collapsingToolbar.setStatusBarScrimColor(p.tint)
+        binding.collapsingToolbar.setExpandedTitleColor(p.textPrimary)
+        binding.collapsingToolbar.setCollapsedTitleTextColor(p.textPrimary)
+        binding.ivHero.setColorFilter(p.accent)
+        binding.ivHero.alpha = if (p.isDark) 0.14f else 0.08f
+
+        binding.cardMinutes.applyHeroSurface(22)
+        binding.ivMinutesIcon.applyIconBadge(0.18f, 14, filled = true)
+        binding.cardSongs.applyTileSurface(18)
+        binding.cardArtists.applyTileSurface(18)
+        binding.cardDays.applyTileSurface(18)
+        binding.cardSkip.applyTileSurface(18)
+        binding.cardHealth.applySectionCard(20, 0.04f)
+        binding.cardTaste.applySectionCard(20, 0.04f)
+        binding.cardRemoteStats.applySectionCard(20, 0.04f)
+        (emotionsCard as? MaterialCardView)?.applySectionCard(20, 0.04f)
+        binding.tvPeriodComparison.applyInsetPanel(14)
+
+        binding.fabShare.backgroundTintList = ColorStateList.valueOf(p.accent)
+        binding.fabShare.imageTintList = ColorStateList.valueOf(p.onAccent)
+
+        binding.rvTopSongs.installUi2ItemAnimator()
+        binding.rvTopArtists.installUi2ItemAnimator()
+        binding.rvTopAlbums.installUi2ItemAnimator()
+        binding.rvTopGenres.installUi2ItemAnimator()
+        rvEmotions.installUi2ItemAnimator()
+
+        listOf(
+            binding.btnPeriodDay,
+            binding.btnPeriodWeek,
+            binding.btnPeriodMonth,
+            binding.btnPeriodYear,
+            binding.btnWrappedReplay,
+            binding.btnPrivateMode,
+            binding.btnOpenVault,
+            binding.btnAnalyzeHealth,
+            binding.btnHealthDetails,
+            binding.btnTasteProfile,
+            binding.btnRemoteSync,
+            binding.fabShare
+        ).forEach { it.installPressSpring() }
+
+        listOf(
+            binding.groupPeriod,
+            binding.btnWrappedReplay,
+            binding.btnPrivateMode,
+            binding.btnOpenVault,
+            binding.cardMinutes,
+            binding.tvSectionTopSongs,
+            binding.rvTopSongs,
+            binding.tvSectionTopArtists,
+            binding.rvTopArtists,
+            binding.tvSectionTopAlbums,
+            binding.rvTopAlbums,
+            binding.cardSkip,
+            binding.cardHealth,
+            binding.cardTaste,
+            binding.tvSectionTopGenres,
+            binding.rvTopGenres,
+            emotionsCard
+        ).forEachIndexed { index, view ->
+            view.fadeSlideIn(40L + index * 28L, 12f)
+        }
+        binding.ivMinutesIcon.popIn(160L)
     }
 
     /**
@@ -489,6 +587,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.stats_priority_details_title)
             .setMessage(sections.joinToString("\n\n"))
+            .setNeutralButton(R.string.ui7_health_open_radar) { _, _ ->
+                startActivity(LibraryHealthActivity.intent(requireContext()))
+            }
             .setPositiveButton(android.R.string.ok, null)
             .show()
     }
@@ -696,9 +797,18 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
-            val view = LayoutInflater.from(parent.context)
+            val context = parent.context
+            val view = LayoutInflater.from(context)
                 .inflate(R.layout.item_stat_album, parent, false)
-            return RowHolder(view)
+            (view as MaterialCardView).applyTileSurface(16)
+            val holder = RowHolder(view)
+            holder.cover.background = context.roundedBg(
+                Color.TRANSPARENT,
+                context.dpToPx(12).toFloat()
+            )
+            holder.cover.clipToOutline = true
+            holder.plays.setTextColor(context.uiPalette().accentText)
+            return holder
         }
 
         override fun onBindViewHolder(holder: RowHolder, position: Int) {
@@ -742,27 +852,30 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
-            val textView = TextView(parent.context).apply {
-                layoutParams = RecyclerView.LayoutParams(
-                    RecyclerView.LayoutParams.MATCH_PARENT,
-                    RecyclerView.LayoutParams.WRAP_CONTENT
-                )
-                setPadding(0, dp(parent.context, 6), 0, dp(parent.context, 6))
-                textSize = 15f
-            }
-            return RowHolder(textView)
+            val context = parent.context
+            val view = LayoutInflater.from(context)
+                .inflate(R.layout.item_stat_text, parent, false)
+            val holder = RowHolder(view)
+            val p = context.uiPalette()
+            holder.rank.background = context.roundedBg(
+                p.tintStrong,
+                context.dpToPx(14).toFloat()
+            )
+            holder.rank.setTextColor(p.accentText)
+            return holder
         }
 
         override fun onBindViewHolder(holder: RowHolder, position: Int) {
-            holder.textView.text = items[position]
+            holder.rank.text = (position + 1).toString()
+            holder.text.text = items[position]
         }
 
         override fun getItemCount(): Int = items.size
 
-        class RowHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
-
-        private fun dp(context: android.content.Context, value: Int): Int =
-            (value * context.resources.displayMetrics.density).toInt()
+        class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val rank: TextView = view.findViewById(R.id.tv_stat_rank)
+            val text: TextView = view.findViewById(R.id.tv_stat_text)
+        }
     }
 
     /** D2: adapter de top géneros (usa item_stat_genre.xml, colores del tema). */
@@ -777,13 +890,23 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
-            val view = LayoutInflater.from(parent.context)
+            val context = parent.context
+            val view = LayoutInflater.from(context)
                 .inflate(R.layout.item_stat_genre, parent, false)
-            return RowHolder(view)
+            (view as MaterialCardView).applyTileSurface(16)
+            val holder = RowHolder(view)
+            val p = context.uiPalette()
+            holder.rank.background = context.roundedBg(
+                p.tintStrong,
+                context.dpToPx(14).toFloat()
+            )
+            holder.rank.setTextColor(p.accentText)
+            return holder
         }
 
         override fun onBindViewHolder(holder: RowHolder, position: Int) {
             val g = items[position]
+            holder.rank.text = (position + 1).toString()
             holder.tvGenre.text = g.genre.capitalize()
             holder.tvPlays.text = "${g.plays} reproducciones · ${g.minutes} min"
         }
@@ -791,6 +914,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         override fun getItemCount(): Int = items.size
 
         class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val rank: TextView = view.findViewById(R.id.tv_genre_rank)
             val tvGenre: TextView = view.findViewById(R.id.tv_genre)
             val tvPlays: TextView = view.findViewById(R.id.tv_genre_plays)
         }
@@ -808,9 +932,16 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
-            val view = LayoutInflater.from(parent.context)
+            val context = parent.context
+            val view = LayoutInflater.from(context)
                 .inflate(R.layout.item_stat_emotion, parent, false)
-            return RowHolder(view)
+            val holder = RowHolder(view)
+            val p = context.uiPalette()
+            holder.progress.progressTintList = ColorStateList.valueOf(p.accent)
+            holder.progress.progressBackgroundTintList = ColorStateList.valueOf(
+                p.surface.blendToward(p.textPrimary, if (p.isDark) 0.12f else 0.08f)
+            )
+            return holder
         }
 
         override fun onBindViewHolder(holder: RowHolder, position: Int) {

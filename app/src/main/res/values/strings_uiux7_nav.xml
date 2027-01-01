@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pase UI/UX 7: navegación y descubrimiento (agrupación lógica de herramientas y ajustes). -->
+<resources>
+    <!-- Inicio: grupos de herramientas -->
+    <string name="ui7_home_tools_subtitle">Identificá canciones, ordená etiquetas y revisá tu biblioteca.</string>
+    <string name="ui7_home_group_library">BIBLIOTECA</string>
+    <string name="ui7_home_group_dj">DJ Y ACTIVIDAD</string>
+    <string name="ui7_home_group_privacy">PRIVACIDAD</string>
+    <string name="ui7_tag_tools_title">Etiquetas y metadatos</string>
+    <string name="ui7_tag_artists_title">Revisar nombres de artista</string>
+    <string name="ui7_activity_label">Actividad reciente</string>
+    <string name="ui7_recommendations_label">Recomendaciones IA</string>
+
+    <!-- Ajustes: secciones y entradas -->
+    <string name="ui7_settings_group_appearance">Apariencia y reproducción</string>
+    <string name="ui7_settings_group_library">Biblioteca y herramientas</string>
+    <string name="ui7_settings_group_data">Cuentas, red y datos</string>
+    <string name="ui7_settings_group_info">Información</string>
+    <string name="ui7_settings_tag_tools_summary">Editá, automatizá y revisá etiquetas, portadas y duplicados.</string>
+    <string name="ui7_settings_health_title">Radar de salud de la biblioteca</string>
+    <string name="ui7_settings_network_title">Privacidad de red</string>
+    <string name="ui7_settings_network_summary">Qué sale del teléfono: hosts contactados y corte de conexiones en línea.</string>
+    <string name="ui7_settings_advanced_title">Avanzado</string>
+    <string name="ui7_settings_advanced_summary">Idioma, cuentas, tareas, caché y respaldo de etiquetas.</string>
+
+    <!-- Ajustes avanzados: categorías -->
+    <string name="ui7_adv_category_library">Biblioteca y listas</string>
+    <string name="ui7_adv_category_behavior">Comportamiento de reproducción</string>
+    <string name="ui7_adv_category_network">Red, cuentas y conexiones</string>
+    <string name="ui7_adv_category_maintenance">Mantenimiento</string>
+    <string name="ui7_adv_category_tag_backup">Respaldo de etiquetas</string>
+    <string name="ui7_adv_category_language">Idioma</string>
+
+    <!-- DJ e IA: categorías que faltaban -->
+    <string name="ui7_dj_category_library">Biblioteca y diagnóstico</string>
+    <string name="ui7_dj_category_ambient">Sonido ambiente</string>
+    <string name="ui7_dj_category_crossfade">Crossfade adaptativo y transiciones</string>
+
+    <!-- Estadísticas: vínculo al radar de salud -->
+    <string name="ui7_health_open_radar">Abrir radar de salud</string>
+</resources>

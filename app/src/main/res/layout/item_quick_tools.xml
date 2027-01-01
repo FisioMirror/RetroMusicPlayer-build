@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Pase UI/UX 7: herramientas agrupadas por intención (biblioteca, DJ/actividad,
+    privacidad) para que cada acceso quede donde se lo busca. Se conservan todos los IDs.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -19,8 +24,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="@string/home_tools_subtitle"
+        android:text="@string/ui7_home_tools_subtitle"
         android:textAppearance="@style/TextViewBody2" />
+
+    <TextView
+        style="@style/Ui2.Overline"
+        android:layout_marginTop="14dp"
+        android:accessibilityHeading="true"
+        android:text="@string/ui7_home_group_library"
+        tools:targetApi="28" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -40,14 +52,14 @@
             app:icon="@drawable/ic_search" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/quickDjSessions"
+            android:id="@+id/quickDuplicates"
             style="@style/HomeActionButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:text="@string/dj_sessions_title"
-            app:icon="@drawable/ic_dashboard" />
+            android:text="@string/action_duplicates"
+            app:icon="@drawable/ui2_ic_copy" />
     </LinearLayout>
 
     <LinearLayout
@@ -58,14 +70,14 @@
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/quickDuplicates"
+            android:id="@+id/quickTagTools"
             style="@style/HomeActionButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:text="@string/action_duplicates"
-            app:icon="@drawable/ic_dashboard" />
+            android:text="@string/ui7_tag_tools_title"
+            app:icon="@drawable/ic_edit" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/quickStats"
@@ -78,6 +90,13 @@
             app:icon="@drawable/ic_trending_up" />
     </LinearLayout>
 
+    <TextView
+        style="@style/Ui2.Overline"
+        android:layout_marginTop="14dp"
+        android:accessibilityHeading="true"
+        android:text="@string/ui7_home_group_dj"
+        tools:targetApi="28" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -86,33 +105,40 @@
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/quickVault"
+            android:id="@+id/quickDjSessions"
             style="@style/HomeActionButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:text="@string/vault_unlock_action"
-            app:icon="@drawable/ic_screen_lock_portrait" />
+            android:text="@string/dj_sessions_title"
+            app:icon="@drawable/ic_equalizer" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/quickTagTools"
+            android:id="@+id/quickActivity"
             style="@style/HomeActionButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
-            android:text="@string/tag_tools_title"
-            app:icon="@drawable/ic_settings" />
+            android:text="@string/ui7_activity_label"
+            app:icon="@drawable/ic_history" />
     </LinearLayout>
 
+    <TextView
+        style="@style/Ui2.Overline"
+        android:layout_marginTop="14dp"
+        android:accessibilityHeading="true"
+        android:text="@string/ui7_home_group_privacy"
+        tools:targetApi="28" />
+
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/quickActivity"
+        android:id="@+id/quickVault"
         style="@style/HomeActionButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/app_activity_title"
-        app:icon="@drawable/ic_history" />
+        android:text="@string/vault_unlock_action"
+        app:icon="@drawable/ic_screen_lock_portrait" />
 
 </LinearLayout>

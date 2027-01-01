@@ -14,13 +14,13 @@
 package code.name.monkey.retromusic.activities.tagflow
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -30,7 +30,21 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityArtistMismatchBinding
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.applyStatusChip
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.extensions.uiPalette
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
@@ -38,6 +52,8 @@ import code.name.monkey.retromusic.repository.ArtistMismatchScanRepository
 import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +93,7 @@ class ArtistMismatchActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.artist_mismatch_title)
+        setupUiPolish()
 
         binding.list.adapter = adapter
         binding.list.layoutManager = LinearLayoutManager(this)
@@ -106,6 +123,23 @@ class ArtistMismatchActivity : AppCompatActivity() {
         )
 
         startScan()
+    }
+
+    /** Pase UI/UX 6: superficies planas, acento de Retro, filas en tarjeta y feedback táctil. */
+    private fun setupUiPolish() {
+        val p = uiPalette()
+        binding.root.retintPrimaryToAccent()
+        binding.mismatchHero.applyHeroSurface(24)
+        binding.mismatchHeroIcon.applyIconBadge(0.18f, 14, filled = true)
+        binding.mismatchStatusCard.applySectionCard(20, 0.04f)
+        binding.progress.indeterminateTintList = ColorStateList.valueOf(p.accent)
+        binding.tvEmpty.applyInsetPanel(16)
+        binding.tvEmpty.setTextColor(p.textSecondary)
+        binding.btnCancel.installPressSpring()
+        binding.list.installUi2ItemAnimator()
+        binding.mismatchHero.fadeSlideIn(50L, 14f)
+        binding.mismatchStatusCard.fadeSlideIn(110L, 12f)
+        binding.mismatchHeroIcon.popIn(80L)
     }
 
     private fun startScan() {
@@ -334,12 +368,21 @@ class ArtistMismatchActivity : AppCompatActivity() {
 
         override fun getItemCount(): Int = items.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
-            ViewHolder(
-                LayoutInflater.from(parent.context).inflate(
-                    R.layout.item_artist_mismatch, parent, false
-                )
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val context = parent.context
+            val view = LayoutInflater.from(context).inflate(
+                R.layout.item_artist_mismatch, parent, false
             )
+            (view as MaterialCardView).applyTileSurface(18)
+            val holder = ViewHolder(view)
+            val p = context.uiPalette()
+            holder.score.applyStatusChip(p.accent)
+            holder.btnApply.applyDjPrimary()
+            holder.btnDismiss.applyDjOutlined()
+            holder.btnApply.installPressSpring()
+            holder.btnDismiss.installPressSpring()
+            return holder
+        }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val mismatch = items[position]
@@ -349,9 +392,9 @@ class ArtistMismatchActivity : AppCompatActivity() {
         inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             private val title: TextView = view.findViewById(R.id.tvTitle)
             private val detail: TextView = view.findViewById(R.id.tvDetail)
-            private val score: TextView = view.findViewById(R.id.tvScore)
-            private val btnApply: Button = view.findViewById(R.id.btnApply)
-            private val btnDismiss: Button = view.findViewById(R.id.btnDismiss)
+            val score: TextView = view.findViewById(R.id.tvScore)
+            val btnApply: MaterialButton = view.findViewById(R.id.btnApply)
+            val btnDismiss: MaterialButton = view.findViewById(R.id.btnDismiss)
 
             fun bind(mismatch: ArtistMismatch) {
                 val context = itemView.context

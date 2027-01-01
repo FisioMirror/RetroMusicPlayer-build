@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pase UI/UX 6: textos propios de identificación, duplicados, salud, artistas y red. -->
+<resources>
+    <string name="ui6_identify_overline">IDENTIFICACIÓN</string>
+    <string name="ui6_identify_subtitle">Reconocé una canción por su huella o revisá metadatos incompletos. Nada se guarda sin tu confirmación.</string>
+    <string name="ui6_section_actions">Acciones</string>
+
+    <string name="ui6_duplicate_overline">HUELLA ACÚSTICA</string>
+    <string name="ui6_duplicate_subtitle">Agrupa archivos que suenan igual y muestra posibles duplicados sin borrar ni mover nada.</string>
+    <string name="ui6_duplicate_section_scan">Escaneo</string>
+
+    <string name="ui6_health_overline">SOLO LECTURA</string>
+    <string name="ui6_health_subtitle">Revisión priorizada de la biblioteca. No modifica ni borra archivos.</string>
+    <string name="ui6_health_issues_section">Hallazgos</string>
+
+    <string name="ui6_mismatch_overline">REVISIÓN EN LOTE</string>
+    <string name="ui6_mismatch_subtitle">Aplicá o descartá sugerencias una por una. Nunca se escriben etiquetas automáticamente.</string>
+
+    <string name="ui6_network_overline">PRIVACIDAD</string>
+    <string name="ui6_network_subtitle">Hosts que contactó la app, sin rutas ni tokens. Podés cortar las conexiones en línea al instante.</string>
+    <string name="ui6_network_entries">Hosts contactados</string>
+    <string name="ui6_network_last_seen">Último: %1$s</string>
+    <string name="ui6_network_blocked_chip">%1$d bloqueados</string>
+</resources>

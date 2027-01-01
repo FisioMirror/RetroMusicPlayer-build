@@ -5,10 +5,11 @@
   ~
   ~ This is free software: you can redistribute it and/or modify it under
   ~ the terms of the GNU General Public License as published by
-  ~  the Free Software Foundation either version 3 of the License, or (at your option) any later version.
+  ~ the Free Software Foundation either version 3 of the License, or (at your option) any later version.
   ~
-  ~ This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
-  ~ without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+  ~ This software is distributed in the hope that it will be useful,
+  ~ but WITHOUT ANY WARRANTY; without even the implied warranty of
+  ~ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
   ~ See the GNU General Public License for more details.
   -->
 
@@ -85,50 +86,51 @@
         app:showAsAction="never">
         <menu></menu>
     </item>
+    <!-- Pase UI/UX 7: orden estable por frecuencia de uso e íconos semánticos por herramienta. -->
     <item
         android:orderInCategory="9"
         android:id="@+id/action_stats"
-        android:icon="@drawable/ic_dashboard"
+        android:icon="@drawable/ic_trending_up"
         android:title="@string/stats_title"
         app:showAsAction="never" />
     <item
-        android:orderInCategory="9"
-        android:id="@+id/action_duplicates"
-        android:icon="@drawable/ic_dashboard"
-        android:title="@string/action_duplicates"
-        app:showAsAction="never" />
-    <item
-        android:orderInCategory="9"
+        android:orderInCategory="10"
         android:id="@+id/action_identify"
         android:icon="@drawable/ic_search"
         android:title="@string/action_identify"
         app:showAsAction="never" />
     <item
-        android:orderInCategory="9"
+        android:orderInCategory="11"
+        android:id="@+id/action_duplicates"
+        android:icon="@drawable/ui2_ic_copy"
+        android:title="@string/action_duplicates"
+        app:showAsAction="never" />
+    <item
+        android:orderInCategory="12"
         android:id="@+id/action_dj_sessions"
-        android:icon="@drawable/ic_dashboard"
+        android:icon="@drawable/ic_equalizer"
         android:title="@string/dj_sessions_title"
         app:showAsAction="never" />
     <item
-        android:orderInCategory="9"
+        android:orderInCategory="13"
         android:id="@+id/action_recommendations"
-        android:icon="@drawable/ic_dashboard"
-        android:title="@string/dj_rec_title"
+        android:icon="@drawable/ic_playlist_play"
+        android:title="@string/ui7_recommendations_label"
         app:showAsAction="never" />
     <item
-        android:orderInCategory="9"
+        android:orderInCategory="14"
         android:id="@+id/action_app_activity"
-        android:icon="@drawable/ic_dashboard"
-        android:title="@string/app_activity_title"
+        android:icon="@drawable/ic_history"
+        android:title="@string/ui7_activity_label"
         app:showAsAction="never" />
     <item
-        android:orderInCategory="9"
+        android:orderInCategory="15"
         android:id="@+id/action_youtube_download"
-        android:icon="@drawable/ic_dashboard"
+        android:icon="@drawable/ui2_ic_cloud_download"
         android:title="@string/action_youtube_download"
         app:showAsAction="never" />
     <item
-        android:orderInCategory="10"
+        android:orderInCategory="20"
         android:id="@+id/action_settings"
         android:icon="@drawable/ic_settings"
         android:title="@string/action_settings"

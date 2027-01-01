@@ -105,6 +105,11 @@
         android:title="@string/audio_ai_remove"
         app:icon="@drawable/ic_delete" />
 
+    <!-- Pase UI/UX 7: sección propia para el radar de salud (antes colgaba de audio IA). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_dj_category_library" />
+
     <!-- DJ-D2: scanner adicional de solo lectura con bitrate, portada y nombres de archivo. -->
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
         android:id="@+id/library_health_open"
@@ -219,6 +224,11 @@
         android:summary="@string/dj_a4_min_silence_summary"
         android:title="@string/dj_a4_min_silence_title" />
 
+    <!-- Pase UI/UX 7: sonido ambiente con sección propia (antes colgaba de silencios). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_dj_category_ambient" />
+
     <!-- C3 — Escena de sonido ambiente (opt-in, default OFF). Requiere permiso RECORD_AUDIO. -->
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
         android:defaultValue="false"
@@ -253,6 +263,11 @@
         android:summary="@string/scene_favorites_summary"
         android:title="@string/scene_favorites_title"
         app:icon="@drawable/ic_favorite" />
+
+    <!-- Pase UI/UX 7: transiciones adaptativas con sección propia (antes colgaban de sonido ambiente). -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_dj_category_crossfade" />
 
     <!-- DJ-A1 — Crossfade adaptivo (opt-in, default OFF). Reusa SilenceDetector para ajustar la rampa según inicio/final de pista. -->
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference

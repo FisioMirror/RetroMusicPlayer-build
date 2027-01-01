@@ -1,24 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Pase UI/UX 7: ajustes avanzados agrupados por tema (biblioteca, reproducción,
+    red/cuentas, mantenimiento, respaldo de etiquetas, idioma). Se conservan todas las
+    claves y listeners existentes.
+-->
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <code.name.monkey.retromusic.preferences.BlacklistPreference
-        android:key="blacklist"
-        android:layout="@layout/list_item_view"
-        android:summary="@string/pref_summary_blacklist"
-        android:title="@string/pref_header_blacklist"
-        app:icon="@drawable/ic_music_note_off" />
-
-    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
-        android:defaultValue="false"
-        android:key="whitelist_music"
-        android:layout="@layout/list_item_view_switch"
-        android:summary="@string/pref_summary_whitelist"
-        android:title="@string/pref_title_whitelist" />
-
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
-        android:title="@string/pref_header_playlists">
+        android:title="@string/ui7_adv_category_library">
+
+        <code.name.monkey.retromusic.preferences.BlacklistPreference
+            android:key="blacklist"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/pref_summary_blacklist"
+            android:title="@string/pref_header_blacklist"
+            app:icon="@drawable/ic_music_note_off" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="whitelist_music"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/pref_summary_whitelist"
+            android:title="@string/pref_title_whitelist" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
             android:defaultValue="this_month"
@@ -31,10 +36,18 @@
             android:title="@string/pref_title_last_added_interval"
             app:icon="@drawable/ic_playlist_add" />
 
+        <!-- A2: revisar y deshacer las canciones descartadas del DJ. -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="dismissed_songs_open"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/dismissed_songs_pref_summary"
+            android:title="@string/dismissed_songs_title"
+            app:icon="@drawable/ic_music_note_off" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
-        android:title="@string/pref_header_advanced">
+        android:title="@string/ui7_adv_category_behavior">
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESeekBarPreference
             android:defaultValue="30"
@@ -77,20 +90,11 @@
             android:summary="@string/pref_save_last_directory_summary"
             android:title="@string/pref_save_last_directory_title"
             app:icon="@drawable/ic_screen_lock_portrait" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
-        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
-            android:key="open_task_center"
-            android:layout="@layout/list_item_view"
-            android:summary="@string/task_center_pref_summary"
-            android:title="@string/task_center_title"
-            app:icon="@drawable/ic_queue_music" />
-
-        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
-            android:key="clear_metadata_cache"
-            android:layout="@layout/list_item_view"
-            android:summary="@string/cache_clean_summary"
-            android:title="@string/cache_clean_title"
-            app:icon="@drawable/ic_delete" />
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_adv_category_network">
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
             android:defaultValue="true"
@@ -100,14 +104,13 @@
             android:title="@string/network_metadata_title"
             app:icon="@drawable/ic_website" />
 
-        <!-- N4/Y1: opt-in de descarga de YouTube (PoC, solo flavor normal; en fdroid se oculta). -->
-        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
-            android:defaultValue="false"
-            android:key="youtube_download_enabled"
-            android:layout="@layout/list_item_view_switch"
-            android:summary="@string/yt_pref_enabled_summary"
-            android:title="@string/yt_pref_enabled_title"
-            app:icon="@drawable/ic_queue_music" />
+        <!-- N14: detalle de hosts contactados y corte total de conexiones. -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_network_outgoing"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/network_outgoing_pref_summary"
+            android:title="@string/network_outgoing_title"
+            app:icon="@drawable/ui2_ic_cloud" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="spotify_oauth"
@@ -123,21 +126,38 @@
             android:title="@string/connector_pref_title"
             app:icon="@drawable/ic_website" />
 
-        <!-- N14: detalle de hosts contactados y corte total de conexiones. -->
-        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
-            android:key="open_network_outgoing"
-            android:layout="@layout/list_item_view"
-            android:summary="@string/network_outgoing_pref_summary"
-            android:title="@string/network_outgoing_title"
-            app:icon="@drawable/ic_website" />
+        <!-- N4/Y1: opt-in de descarga de YouTube (PoC, solo flavor normal; en fdroid se oculta). -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="youtube_download_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/yt_pref_enabled_summary"
+            android:title="@string/yt_pref_enabled_title"
+            app:icon="@drawable/ui2_ic_cloud_download" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
-        <!-- A2: revisar y deshacer las canciones descartadas del DJ. -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_adv_category_maintenance">
+
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
-            android:key="dismissed_songs_open"
+            android:key="open_task_center"
             android:layout="@layout/list_item_view"
-            android:summary="@string/dismissed_songs_pref_summary"
-            android:title="@string/dismissed_songs_title"
-            app:icon="@drawable/ic_music_note_off" />
+            android:summary="@string/task_center_pref_summary"
+            android:title="@string/task_center_title"
+            app:icon="@drawable/ic_queue_music" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="clear_metadata_cache"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/cache_clean_summary"
+            android:title="@string/cache_clean_title"
+            app:icon="@drawable/ic_delete" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_adv_category_tag_backup">
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="tag_backup_export"
@@ -161,17 +181,21 @@
             android:summary="@string/tag_backup_undo_summary"
             android:title="@string/tag_backup_undo"
             app:icon="@drawable/ic_redo" />
-
-
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
-    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
-        android:defaultValue="auto"
-        android:entries="@array/pref_language_names"
-        android:entryValues="@array/pref_language_codes"
-        android:key="language_name"
-        android:layout="@layout/list_item_view"
-        android:negativeButtonText="@null"
-        android:positiveButtonText="@null"
-        android:title="@string/pref_language_name"
-        app:icon="@drawable/ic_language" />
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/ui7_adv_category_language">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
+            android:defaultValue="auto"
+            android:entries="@array/pref_language_names"
+            android:entryValues="@array/pref_language_codes"
+            android:key="language_name"
+            android:layout="@layout/list_item_view"
+            android:negativeButtonText="@null"
+            android:positiveButtonText="@null"
+            android:title="@string/pref_language_name"
+            app:icon="@drawable/ic_language" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 </androidx.preference.PreferenceScreen>

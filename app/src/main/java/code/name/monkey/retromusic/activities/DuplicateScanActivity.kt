@@ -19,6 +19,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -33,7 +35,22 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDuplicateScanBinding
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.applyHeroSurface
+import code.name.monkey.retromusic.extensions.applyIconBadge
+import code.name.monkey.retromusic.extensions.applyInsetPanel
+import code.name.monkey.retromusic.extensions.applySectionCard
+import code.name.monkey.retromusic.extensions.applyTileSurface
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.retintPrimaryToAccent
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.setVisibleAnimated
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.extensions.uiPalette
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.repository.DuplicateGroup
@@ -54,6 +71,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import com.bumptech.glide.Glide
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.koin.android.ext.android.inject
 
@@ -100,6 +118,7 @@ class DuplicateScanActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.duplicate_scan_title)
+        setupUiPolish()
 
         binding.listGroups.adapter = adapter
         binding.listAudioClusters.adapter = clusterAdapter
@@ -112,7 +131,8 @@ class DuplicateScanActivity : AppCompatActivity() {
             scanJob = null
             binding.btnScan.isEnabled = true
             binding.btnCancel.isEnabled = false
-            binding.tvStatus.text = getString(R.string.duplicate_cancelled)
+            binding.dupProgress.setVisibleAnimated(false)
+            setStatus(getString(R.string.duplicate_cancelled))
             showToast(R.string.duplicate_cancelled, Toast.LENGTH_SHORT)
         }
 
@@ -130,6 +150,40 @@ class DuplicateScanActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    /** Pase UI/UX 6: superficies planas, acento de Retro, progreso visible y feedback táctil. */
+    private fun setupUiPolish() {
+        val p = uiPalette()
+        binding.dupHero.applyHeroSurface(24)
+        binding.dupActionsCard.applySectionCard(20, 0.04f)
+        binding.dupHeroIcon.applyIconBadge(0.18f, 14, filled = true)
+        binding.tvStatus.applyInsetPanel(14)
+        binding.dupProgress.indeterminateTintList = ColorStateList.valueOf(p.accent)
+        binding.root.retintPrimaryToAccent()
+        binding.listGroups.installUi2ItemAnimator()
+        binding.listAudioClusters.installUi2ItemAnimator()
+        binding.listCanonicalWorks.installUi2ItemAnimator()
+        listOf(
+            binding.btnScan,
+            binding.btnBackgroundScan,
+            binding.btnCancel
+        ).forEach { it.installPressSpring() }
+        binding.dupHeroIcon.popIn(80L)
+        listOf(
+            binding.dupHero,
+            binding.dupActionsCard,
+            binding.tvGroupsCount
+        ).forEachIndexed { index, view ->
+            view.fadeSlideIn(60L + index * 55L, 14f)
+        }
+        binding.tvStatus.setTextColor(p.textPrimary)
+    }
+
+    /** Muestra u oculta el estado según haya texto, con fundido corto (respeta movimiento reducido). */
+    private fun setStatus(text: CharSequence?) {
+        binding.tvStatus.text = text
+        binding.tvStatus.setVisibleAnimated(!text.isNullOrBlank())
     }
 
     private fun requestBackgroundScan() {
@@ -150,16 +204,21 @@ class DuplicateScanActivity : AppCompatActivity() {
             showToast(R.string.duplicate_scan_background_already_running)
             return
         }
-        binding.tvStatus.setText(R.string.duplicate_scan_background_started)
+        setStatus(getString(R.string.duplicate_scan_background_started))
         showToast(R.string.duplicate_scan_background_started)
     }
 
     private fun startScan() {
         binding.btnScan.isEnabled = false
         binding.btnCancel.isEnabled = true
+        binding.dupProgress.setVisibleAnimated(true)
         binding.tvGroupsCount.text = getString(R.string.duplicate_scan_progress, 0, 0)
-        binding.tvStatus.text = ""
+        setStatus("")
         adapter.submit(emptyList())
+        binding.tvAudioClustersTitle.setVisibleAnimated(false)
+        binding.listAudioClusters.setVisibleAnimated(false)
+        binding.tvCanonicalWorksTitle.setVisibleAnimated(false)
+        binding.listCanonicalWorks.setVisibleAnimated(false)
 
         scanJob = scope.launch {
             val result = duplicateScanRepository.scan(
@@ -178,6 +237,7 @@ class DuplicateScanActivity : AppCompatActivity() {
             // El resultado llega desde Dispatchers.IO; volvemos al hilo principal.
             binding.btnScan.isEnabled = true
             binding.btnCancel.isEnabled = false
+            binding.dupProgress.setVisibleAnimated(false)
 
             adapter.submit(result.groups)
 
@@ -191,13 +251,9 @@ class DuplicateScanActivity : AppCompatActivity() {
             } else {
                 getString(R.string.dj_cluster_none)
             }
-            binding.tvAudioClustersTitle.visibility = View.VISIBLE
-            binding.listAudioClusters.visibility = if (clusters.isNotEmpty()) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
+            binding.tvAudioClustersTitle.setVisibleAnimated(true)
             clusterAdapter.submit(clusters)
+            binding.listAudioClusters.setVisibleAnimated(clusters.isNotEmpty())
 
             // TrackIdentity: agrupar canciones por obra canónica (mismo artista/título normalizado)
             val allSongs = result.groups
@@ -222,20 +278,16 @@ class DuplicateScanActivity : AppCompatActivity() {
             } else {
                 getString(R.string.duplicate_canonical_works_none)
             }
-            binding.tvCanonicalWorksTitle.visibility = View.VISIBLE
-            binding.listCanonicalWorks.visibility = if (workList.isNotEmpty()) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
+            binding.tvCanonicalWorksTitle.setVisibleAnimated(true)
+            binding.listCanonicalWorks.setVisibleAnimated(workList.isNotEmpty())
 
             if (result.cancelled) {
-                binding.tvStatus.text = getString(R.string.duplicate_cancelled)
+                setStatus(getString(R.string.duplicate_cancelled))
             } else if (result.groups.isEmpty()) {
-                binding.tvStatus.text = getString(R.string.duplicate_scan_none)
+                setStatus(getString(R.string.duplicate_scan_none))
                 binding.tvGroupsCount.text = getString(R.string.duplicate_scan_done, 0)
             } else {
-                binding.tvStatus.text = ""
+                setStatus("")
                 binding.tvGroupsCount.text = getString(
                     R.string.duplicate_scan_done,
                     result.groups.size
@@ -264,10 +316,10 @@ class DuplicateScanActivity : AppCompatActivity() {
                         duplicateScanRepository.selectRepresentative(group.id, songId)
                     }
                     if (updated == null) {
-                        binding.tvStatus.text = getString(R.string.duplicate_reference_error)
+                        setStatus(getString(R.string.duplicate_reference_error))
                     } else {
                         adapter.replace(updated)
-                        binding.tvStatus.text = getString(R.string.duplicate_reference_updated)
+                        setStatus(getString(R.string.duplicate_reference_updated))
                     }
                 }
             }
@@ -292,16 +344,18 @@ class DuplicateScanActivity : AppCompatActivity() {
     }
 
     private fun mergeGroupMetadata(group: DuplicateGroup) {
-        binding.tvStatus.text = getString(R.string.duplicate_merging)
+        setStatus(getString(R.string.duplicate_merging))
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 duplicateScanRepository.mergeGroupMetadata(group.id)
             }
-            binding.tvStatus.text = if (result != null) {
-                getString(R.string.duplicate_merge_success)
-            } else {
-                getString(R.string.duplicate_merge_error)
-            }
+            setStatus(
+                if (result != null) {
+                    getString(R.string.duplicate_merge_success)
+                } else {
+                    getString(R.string.duplicate_merge_error)
+                }
+            )
         }
     }
 
@@ -322,15 +376,17 @@ class DuplicateScanActivity : AppCompatActivity() {
             )
             .setPositiveButton(R.string.duplicate_remove_confirm) { _, _ ->
                 scope.launch {
-                    binding.tvStatus.text = getString(R.string.duplicate_removing)
+                    setStatus(getString(R.string.duplicate_removing))
                     val removed = withContext(Dispatchers.IO) {
                         duplicateScanRepository.removeFromIndex(group.id, nonRepresentative.map { it.id })
                     }
-                    binding.tvStatus.text = if (removed) {
-                        getString(R.string.duplicate_remove_success, nonRepresentative.size)
-                    } else {
-                        getString(R.string.duplicate_remove_error)
-                    }
+                    setStatus(
+                        if (removed) {
+                            getString(R.string.duplicate_remove_success, nonRepresentative.size)
+                        } else {
+                            getString(R.string.duplicate_remove_error)
+                        }
+                    )
                     // Re-cargar grupos
                     val groups = duplicateScanRepository.groups()
                     adapter.submit(groups)
@@ -376,9 +432,19 @@ private class DuplicateGroupAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context)
+        val context = parent.context
+        val view = LayoutInflater.from(context)
             .inflate(R.layout.item_duplicate_group, parent, false)
-        return ViewHolder(view)
+        val holder = ViewHolder(view)
+        (view as MaterialCardView).applyTileSurface(18)
+        holder.cover.background = context.roundedBg(
+            Color.TRANSPARENT,
+            context.dpToPx(12).toFloat()
+        )
+        holder.cover.clipToOutline = true
+        holder.actions.applyDjTonal()
+        holder.actions.installPressSpring()
+        return holder
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
@@ -428,16 +494,21 @@ private class DuplicateClusterAdapter :
     override fun getItemCount(): Int = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(android.R.layout.simple_list_item_2, parent, false)
-        return ViewHolder(view)
+        val context = parent.context
+        val view = LayoutInflater.from(context)
+            .inflate(R.layout.item_duplicate_secondary, parent, false)
+        (view as MaterialCardView).applyTileSurface(16)
+        val holder = ViewHolder(view)
+        holder.icon.applyIconBadge(0.16f, 10)
+        holder.icon.setImageResource(R.drawable.ic_equalizer)
+        return holder
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val cluster = items[position]
         val context = holder.itemView.context
-        holder.text1.text = reasonString(context, cluster.reason)
-        holder.text2.text = "${context.getString(R.string.dj_cluster_tracks, cluster.trackIds.size)} · ${(cluster.score * 100).toInt()}% similitud"
+        holder.title.text = reasonString(context, cluster.reason)
+        holder.detail.text = "${context.getString(R.string.dj_cluster_tracks, cluster.trackIds.size)} · ${(cluster.score * 100).toInt()}% similitud"
     }
 
     private fun reasonString(context: android.content.Context, reason: Reason): String =
@@ -448,8 +519,9 @@ private class DuplicateClusterAdapter :
         }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val text1: TextView = view.findViewById(android.R.id.text1)
-        val text2: TextView = view.findViewById(android.R.id.text2)
+        val icon: ImageView = view.findViewById(R.id.iv_duplicate_row_icon)
+        val title: TextView = view.findViewById(R.id.tv_duplicate_row_title)
+        val detail: TextView = view.findViewById(R.id.tv_duplicate_row_detail)
     }
 }
 
@@ -474,20 +546,26 @@ private class CanonicalWorksAdapter :
     override fun getItemCount(): Int = items.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(android.R.layout.simple_list_item_2, parent, false)
-        return ViewHolder(view)
+        val context = parent.context
+        val view = LayoutInflater.from(context)
+            .inflate(R.layout.item_duplicate_secondary, parent, false)
+        (view as MaterialCardView).applyTileSurface(16)
+        val holder = ViewHolder(view)
+        holder.icon.applyIconBadge(0.16f, 10)
+        holder.icon.setImageResource(R.drawable.ic_album)
+        return holder
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val entry = items[position]
         val context = holder.itemView.context
-        holder.text1.text = entry.workId.normalizedTitle
-        holder.text2.text = "${context.getString(R.string.duplicate_canonical_tracks, entry.songs.size)} · ${entry.workId.normalizedArtist}"
+        holder.title.text = entry.workId.normalizedTitle
+        holder.detail.text = "${context.getString(R.string.duplicate_canonical_tracks, entry.songs.size)} · ${entry.workId.normalizedArtist}"
     }
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val text1: TextView = view.findViewById(android.R.id.text1)
-        val text2: TextView = view.findViewById(android.R.id.text2)
+        val icon: ImageView = view.findViewById(R.id.iv_duplicate_row_icon)
+        val title: TextView = view.findViewById(R.id.tv_duplicate_row_title)
+        val detail: TextView = view.findViewById(R.id.tv_duplicate_row_detail)
     }
 }

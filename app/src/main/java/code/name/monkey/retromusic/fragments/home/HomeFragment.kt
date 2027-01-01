@@ -110,9 +110,9 @@ class HomeFragment :
         listOf(
             listOf(binding.history, binding.lastAdded),
             listOf(binding.topPlayed, binding.actionShuffle),
-            listOf(binding.quickIdentify, binding.quickDjSessions),
-            listOf(binding.quickDuplicates, binding.quickStats),
-            listOf(binding.quickVault, binding.quickTagTools)
+            listOf(binding.quickIdentify, binding.quickDuplicates),
+            listOf(binding.quickTagTools, binding.quickStats),
+            listOf(binding.quickDjSessions, binding.quickActivity)
         ).forEach { row ->
             row.maxOf { it.lineCount }.let { maxLineCount ->
                 row.forEach { button ->
