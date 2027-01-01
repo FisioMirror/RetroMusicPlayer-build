@@ -128,4 +128,19 @@ class DjNaturalCommandParserTest {
         // "poné rock" sin "a" no debe ser PlayArtist; lo maneja DjVoiceCommands como PlayQuery
         assertNull(DjNaturalCommandParser.parse("poné rock"))
     }
+
+    @Test fun `renombrar cancion actual`() {
+        val cmd = DjNaturalCommandParser.parse("renombra esta canción a Mi Canción") as? DjAssistantCommand.RenameCurrent
+        assertEquals("mi cancion", cmd?.newName)
+
+        val cmd2 = DjNaturalCommandParser.parse("renombra la canción a Nuevo Nombre") as? DjAssistantCommand.RenameCurrent
+        assertEquals("nuevo nombre", cmd2?.newName)
+
+        val cmd3 = DjNaturalCommandParser.parse("cambiar el nombre de la canción a Otro") as? DjAssistantCommand.RenameCurrent
+        assertEquals("otro", cmd3?.newName)
+    }
+
+    @Test fun `renombrar sin nombre retorna null`() {
+        assertNull(DjNaturalCommandParser.parse("renombra la canción"))
+    }
 }

@@ -41,7 +41,9 @@ import code.name.monkey.retromusic.model.AudioTagInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.RenameService
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.repository.RenameStatus
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TopGenreRow
@@ -98,6 +100,7 @@ class DjAssistantActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDjAssistantBinding
     private val songRepository by inject<SongRepository>()
     private val statsRepository by inject<StatsRepository>()
+    private val renameService by inject<RenameService>()
     private val audioFeaturesDao by inject<DjAudioFeaturesDao>()
     private val repository by inject<Repository>()
     private val llmAdapter by inject<LlmDjAdapter>()
@@ -429,6 +432,7 @@ class DjAssistantActivity : AppCompatActivity() {
             DjAssistantCommand.Help -> showHelp()
             is DjAssistantCommand.ShuffleMode -> setShuffle(command.enabled)
             is DjAssistantCommand.RepeatMode -> setRepeat(command.mode)
+            is DjAssistantCommand.RenameCurrent -> confirmRenameCurrent(command.newName)
             is DjAssistantCommand.Text -> interpretWithLocalLlm(command.raw)
             DjAssistantCommand.Unknown -> appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_session_voice_unknown))
         }
@@ -1389,6 +1393,65 @@ class DjAssistantActivity : AppCompatActivity() {
                 throw e
             } catch (_: Exception) {
                 appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_chat_error))
+            }
+        }
+    }
+
+    private fun confirmRenameCurrent(newName: String) {
+        val song = currentSong()
+        if (song == null || song == Song.emptySong) {
+            appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_no_current_song))
+            return
+        }
+        if (song.isVaultContent(this) || song.data.isBlank()) {
+            appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_assistant_vault_blocked))
+            return
+        }
+        lifecycleScope.launch {
+            val previews = withContext(Dispatchers.IO) {
+                runCatching { renameService.preview(listOf(song), newName) }.getOrNull()
+            }
+            if (!isDestroyed && previews != null) {
+                val preview = previews.firstOrNull()
+                when {
+                    preview == null -> appendMessage(
+                        DjAssistantMessageKind.ASSISTANT,
+                        getString(R.string.dj_contextual_error)
+                    )
+                    preview.status !is RenameStatus.Ok -> appendMessage(
+                        DjAssistantMessageKind.ASSISTANT,
+                        getString(R.string.dj_assistant_rename_blocked, (preview.status as? RenameStatus.Error)?.reason
+                            ?: (preview.status as? RenameStatus.SkipCollision)?.reason
+                            ?: (preview.status as? RenameStatus.SkipVault)?.reason
+                            ?: (preview.status as? RenameStatus.SkipReadonly)?.reason
+                            ?: (preview.status as? RenameStatus.SkipSameName)?.reason
+                            ?: preview.status.javaClass.simpleName)
+                    )
+                    else -> MaterialAlertDialogBuilder(this@DjAssistantActivity)
+                        .setTitle(R.string.dj_assistant_rename_title)
+                        .setMessage(getString(R.string.dj_assistant_rename_confirm, preview.currentFileName, preview.newFileName))
+                        .setPositiveButton(R.string.action_rename) { _, _ -> applyRename(preview) }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
+                }
+            }
+        }
+    }
+
+    private fun applyRename(preview: code.name.monkey.retromusic.repository.RenamePreview) {
+        lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { renameService.apply(listOf(preview)) }
+                val message = if (result.applied.isNotEmpty()) {
+                    getString(R.string.dj_assistant_rename_done, preview.newFileName)
+                } else {
+                    getString(R.string.dj_contextual_error)
+                }
+                appendMessage(DjAssistantMessageKind.ASSISTANT, message)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appendMessage(DjAssistantMessageKind.ASSISTANT, getString(R.string.dj_contextual_error))
             }
         }
     }

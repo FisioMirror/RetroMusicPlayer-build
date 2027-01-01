@@ -98,4 +98,9 @@
     <string name="dj_suggest_topartist">Mi artista favorito</string>
     <string name="dj_suggest_shuffle">Activá el aleatorio</string>
     <string name="dj_suggest_help">Ayuda</string>
+    <!-- Renombrar canción actual desde el asistente -->
+    <string name="dj_assistant_rename_title">Renombrar archivo</string>
+    <string name="dj_assistant_rename_confirm">Renombrar \"%1$s\" a \"%2$s\"? El contenido no se modifica.</string>
+    <string name="dj_assistant_rename_done">Archivo renombrado a \"%1$s\".</string>
+    <string name="dj_assistant_rename_blocked">No se puede renombrar: %1$s</string>
 </resources>

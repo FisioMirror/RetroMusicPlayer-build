@@ -71,6 +71,7 @@ sealed interface DjAssistantCommand {
     data object Help : DjAssistantCommand
     data class ShuffleMode(val enabled: Boolean) : DjAssistantCommand
     data class RepeatMode(val mode: DjRepeatMode) : DjAssistantCommand
+    data class RenameCurrent(val newName: String) : DjAssistantCommand
     data object Unknown : DjAssistantCommand
 }
 

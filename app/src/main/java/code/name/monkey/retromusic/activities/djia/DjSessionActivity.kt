@@ -1748,6 +1748,7 @@ class DjSessionActivity : AppCompatActivity() {
             DjAssistantCommand.Help,
             is DjAssistantCommand.ShuffleMode,
             is DjAssistantCommand.RepeatMode,
+            is DjAssistantCommand.RenameCurrent,
             DjAssistantCommand.Unknown -> {
                 forwardToAssistant(command)
                 return

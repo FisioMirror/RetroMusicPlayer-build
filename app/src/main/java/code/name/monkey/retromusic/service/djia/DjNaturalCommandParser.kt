@@ -52,6 +52,9 @@ object DjNaturalCommandParser {
         // 7. Reproducir por artista (requiere marcador explícito)
         artistCommand(text, normalized)?.let { return it }
 
+        // 7a. Renombrar la canción/archivo actual
+        renameCommand(normalized)?.let { return it }
+
         // 7b. Deseo contextual: "quiero escuchar rock para estudiar" → playlist contextual
         wishCommand(text, normalized)?.let { return it }
 
@@ -289,6 +292,27 @@ object DjNaturalCommandParser {
                 if (artist.isNotBlank() && artist.length > 1) {
                     val limit = extractLimit(normalized, default = 10)
                     return DjAssistantCommand.PlayArtist(artist, limit)
+                }
+            }
+        }
+        return null
+    }
+
+    /* ---------- Renombrar canción actual ---------- */
+
+    private fun renameCommand(normalized: String): DjAssistantCommand? {
+        // normalized sin acentos: "renombra esta canción a X" -> "renombra esta cancion a x"
+        val patterns = listOf(
+            Regex("\\b(?:renombra|renombrar)\\s+(?:la\\s+)?(?:cancion|archivo|tema|pista)(?:\\s+actual|\\s+de\\s+esta|\\s+de\\s+este)?\\s+(?:a|como)\\s+(.+)$"),
+            Regex("\\b(?:renombra|renombrar)\\s+(?:esta|este)\\s+(?:cancion|archivo|tema|pista)\\s+(?:a|como)\\s+(.+)$"),
+            Regex("\\b(?:cambia|cambiar|cambia\\s+el\\s+nombre|cambiar\\s+el\\s+nombre|cambia\\s+nombre|cambiar\\s+nombre|ponle\\s+nombre)\\s+(?:el\\s+nombre\\s+)?(?:de\\s+)?(?:la\\s+)?(?:cancion|archivo|tema|pista)?(?:\\s+actual|\\s+de\\s+esta)?\\s*(?:a|como)\\s+(.+)$")
+        )
+        for (pattern in patterns) {
+            val match = pattern.find(normalized)
+            if (match != null) {
+                val newName = cleanName(match.groupValues[1])
+                if (newName.length >= 2) {
+                    return DjAssistantCommand.RenameCurrent(newName)
                 }
             }
         }
