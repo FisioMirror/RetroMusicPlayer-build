@@ -40,6 +40,11 @@ import code.name.monkey.retromusic.extensions.hapticTick
 import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.installPressHighlight
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
+import code.name.monkey.retromusic.extensions.motionEnabled
+import code.name.monkey.retromusic.extensions.springAnimate
+import code.name.monkey.retromusic.extensions.Ui2Spring
 import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.roundedBg
 import code.name.monkey.retromusic.repository.AppActivityCategory
@@ -85,6 +90,8 @@ class AppActivityActivity : AbsThemeActivity() {
         ToolbarContentTintHelper.colorBackButton(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.listActivity.adapter = adapter
+        binding.listActivity.installUi2ItemAnimator()
+        binding.activitySkeleton.visibility = View.VISIBLE
         binding.btnMarkRead.setOnClickListener { markAllRead() }
         binding.btnClear.setOnClickListener { confirmClear() }
         setupUiPolish()
@@ -171,10 +178,12 @@ class AppActivityActivity : AbsThemeActivity() {
                 binding.btnClear.isEnabled = entries.isNotEmpty()
                 binding.btnMarkRead.alpha = if (unread > 0) 1f else 0.4f
                 binding.btnClear.alpha = if (entries.isNotEmpty()) 1f else 0.4f
+                hideSkeleton()
                 bindHero(entries.size, unread)
                 rebuildFilters()
                 applyFilter()
             } catch (e: IOException) {
+                hideSkeleton()
                 allEntries = emptyList()
                 adapter.submit(emptyList(), animate = false)
                 showEmpty(getString(R.string.ux1_activity_load_error), "")
@@ -187,6 +196,16 @@ class AppActivityActivity : AbsThemeActivity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+        }
+    }
+
+    /** El esqueleto se funde y la lista entra con resorte (sin salto de contenido). */
+    private fun hideSkeleton() {
+        val sk = binding.activitySkeleton
+        if (sk.visibility != View.VISIBLE) return
+        sk.springAnimate(Ui2Spring.DEFAULT_EFFECTS) {
+            alpha(0f)
+            withEndAction { sk.visibility = View.GONE; sk.alpha = 1f }
         }
     }
 
@@ -382,7 +401,9 @@ class AppActivityActivity : AbsThemeActivity() {
             return if (viewType == TYPE_HEADER) {
                 HeaderHolder(ItemUi2SectionHeaderBinding.inflate(inflater, parent, false))
             } else {
-                ViewHolder(ItemAppActivityBinding.inflate(inflater, parent, false))
+                ViewHolder(ItemAppActivityBinding.inflate(inflater, parent, false)).also {
+                    it.itemView.installPressHighlight()
+                }
             }
         }
 
@@ -398,11 +419,7 @@ class AppActivityActivity : AbsThemeActivity() {
                 is Row.Item -> bindEntry(holder as ViewHolder, row.entry, p)
             }
             if (animatePositions.remove(position)) {
-                holder.itemView.fadeSlideIn(
-                    delayMs = position.coerceAtMost(10) * 32L,
-                    fromDp = 12f,
-                    duration = 300L
-                )
+                holder.itemView.springEnter(position)
             }
         }
 
@@ -500,4 +517,17 @@ internal fun iconForCategory(category: AppActivityCategory): Int = when (categor
     AppActivityCategory.METADATA -> R.drawable.ic_edit
     AppActivityCategory.MODELS -> R.drawable.ic_star
     AppActivityCategory.TASKS -> R.drawable.ic_dashboard
+}
+
+
+/** Entrada de fila con resorte espacial M3 (sube 14 dp, escala 0,98 → 1) en cascada. */
+private fun View.springEnter(position: Int) {
+    if (!context.motionEnabled()) return
+    alpha = 0f
+    translationY = 14f * resources.displayMetrics.density
+    scaleX = 0.98f
+    scaleY = 0.98f
+    springAnimate(Ui2Spring.DEFAULT_SPATIAL, position.coerceAtMost(10) * 30L) {
+        alpha(1f); translationY(0f); scaleX(1f); scaleY(1f)
+    }
 }

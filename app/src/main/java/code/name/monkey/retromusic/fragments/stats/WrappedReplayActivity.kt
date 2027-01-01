@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
+import code.name.monkey.retromusic.extensions.installDepthPaging
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
@@ -104,6 +105,8 @@ class WrappedReplayActivity : AbsThemeActivity() {
         binding.pager.adapter = pagerAdapter
         binding.pager.setHasFixedSize(false)
         snapHelper.attachToRecyclerView(binding.pager)
+        // Paso entre páginas con profundidad: la activa al frente, las vecinas se alejan.
+        binding.pager.installDepthPaging()
         binding.pager.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 syncCurrentPageFromScroll(recyclerView)

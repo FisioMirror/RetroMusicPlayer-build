@@ -28,6 +28,10 @@ import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.databinding.ActivityTagAutomationBinding
 import code.name.monkey.retromusic.extensions.applyHeroGradient
+import code.name.monkey.retromusic.extensions.Ui2Spring
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
+import code.name.monkey.retromusic.extensions.motionEnabled
+import code.name.monkey.retromusic.extensions.springAnimate
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.activities.base.AbsThemeActivity
 import code.name.monkey.retromusic.extensions.UiTones
@@ -121,6 +125,7 @@ class TagAutomationActivity : AbsThemeActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.list.layoutManager = LinearLayoutManager(this)
         binding.list.adapter = adapter
+        binding.list.installUi2ItemAnimator()
         adapter.onChoose = ::showCandidateDialog
         adapter.onAi = ::requestAiSuggestion
 
@@ -935,6 +940,16 @@ class TagAutomationActivity : AbsThemeActivity() {
         binding.progress.visibility = if (value) View.VISIBLE else View.GONE
         binding.scanEq.visibility = if (value) View.VISIBLE else View.GONE
         binding.scanEq.setActive(value)
+        // Mientras escanea, un esqueleto "respira" donde aparecerán los resultados.
+        if (value) {
+            binding.scanSkeleton.alpha = 1f
+            binding.scanSkeleton.visibility = View.VISIBLE
+        } else if (binding.scanSkeleton.visibility == View.VISIBLE) {
+            binding.scanSkeleton.springAnimate(Ui2Spring.DEFAULT_EFFECTS) {
+                alpha(0f)
+                withEndAction { binding.scanSkeleton.visibility = View.GONE }
+            }
+        }
         binding.btnAutomatic.isEnabled = !value
         binding.btnSemiAutomatic.isEnabled = !value
         binding.btnCancel.isEnabled = value
@@ -1053,12 +1068,13 @@ class TagAutomationActivity : AbsThemeActivity() {
             holder.btnAi.setOnClickListener { onAi?.invoke(row) }
             holder.btnChoose.installPressSpring()
             holder.btnAi.installPressSpring()
-            if (animateIds.remove(row.song.id)) {
-                holder.itemView.fadeSlideIn(
-                    delayMs = position.coerceAtMost(8) * 40L,
-                    fromDp = 14f,
-                    duration = 320L
-                )
+            if (animateIds.remove(row.song.id) && holder.itemView.context.motionEnabled()) {
+                val v = holder.itemView
+                v.alpha = 0f
+                v.translationY = 18f * v.resources.displayMetrics.density
+                v.springAnimate(Ui2Spring.DEFAULT_SPATIAL, position.coerceAtMost(10) * 34L) {
+                    alpha(1f); translationY(0f)
+                }
             }
         }
 

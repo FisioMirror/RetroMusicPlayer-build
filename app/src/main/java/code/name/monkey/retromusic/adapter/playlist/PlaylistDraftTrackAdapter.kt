@@ -10,7 +10,9 @@ import code.name.monkey.retromusic.extensions.UiTones
 import code.name.monkey.retromusic.extensions.applyStatusChip
 import code.name.monkey.retromusic.extensions.applyTileSurface
 import code.name.monkey.retromusic.extensions.dpToPx
-import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.Ui2Spring
+import code.name.monkey.retromusic.extensions.motionEnabled
+import code.name.monkey.retromusic.extensions.springAnimate
 import code.name.monkey.retromusic.extensions.hapticTick
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.pulseOnce
@@ -96,7 +98,12 @@ class PlaylistDraftTrackAdapter(
             binding.trackStatus.applyStatusChip(tone)
             binding.trackRail.background = context.roundedBg(tone, context.dpToPx(2).toFloat())
             val excluded = track.status == PlaylistDraftStatus.EXCLUDED
-            binding.root.alpha = if (excluded) 0.55f else 1f
+            val targetAlpha = if (excluded) 0.55f else 1f
+            if (!animatedPositions.contains(position)) {
+                binding.root.springAnimate(Ui2Spring.DEFAULT_EFFECTS) { alpha(targetAlpha) }
+            } else {
+                binding.root.alpha = targetAlpha
+            }
             binding.trackTitle.paintFlags = if (excluded) {
                 binding.trackTitle.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
             } else {
@@ -119,12 +126,13 @@ class PlaylistDraftTrackAdapter(
             }
             binding.btnEditTrack.setOnClickListener { onEdit(track) }
             binding.btnMatchTrack.setOnClickListener { onMatch(track) }
-            if (animatedPositions.remove(position)) {
-                binding.root.fadeSlideIn(
-                    delayMs = position.coerceAtMost(8) * 35L,
-                    fromDp = 12f,
-                    duration = 300L
-                )
+            if (animatedPositions.remove(position) && context.motionEnabled()) {
+                val v = binding.root
+                v.alpha = 0f
+                v.translationY = 16f * v.resources.displayMetrics.density
+                v.springAnimate(Ui2Spring.DEFAULT_SPATIAL, position.coerceAtMost(10) * 32L) {
+                    alpha(targetAlpha); translationY(0f)
+                }
             }
             if (changedPositions.remove(track.position)) binding.trackStatus.pulseOnce(1.1f)
         }

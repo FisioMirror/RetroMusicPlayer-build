@@ -196,6 +196,13 @@
                 android:textColor="?android:attr/textColorSecondary" />
         </LinearLayout>
 
+        <code.name.monkey.retromusic.views.ui2.SkeletonListView
+            android:id="@+id/activitySkeleton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:visibility="gone" />
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/list_activity"
             android:layout_width="match_parent"

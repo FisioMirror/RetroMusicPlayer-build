@@ -29,6 +29,9 @@ import code.name.monkey.retromusic.extensions.roundedBg
 import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.applyTileSurface
 import code.name.monkey.retromusic.extensions.pulseOnce
+import code.name.monkey.retromusic.extensions.HeroScrollChoreographer
+import code.name.monkey.retromusic.extensions.springCascadeIn
+import code.name.monkey.retromusic.extensions.installUi2ItemAnimator
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.launchYouTubeDownload
@@ -118,10 +121,12 @@ class PlaylistDraftImportActivity : AbsThemeActivity() {
         binding.playlistHeroIcon.setColorFilter(p.onAccent)
         binding.matchingEq.setColors(p.accent.withAlphaF(0.55f), p.accent)
         binding.playlistHeroIcon.popIn(80L)
-        listOf(binding.planACard, binding.statusCard, binding.planBCard)
-            .forEachIndexed { index, card ->
-                card.fadeSlideIn(110L + index * 60L, 14f)
-            }
+        // Cabecera con coreografía de scroll (parallax + título en la toolbar) y entrada en
+        // cascada con resortes M3 de todo el contenido.
+        HeroScrollChoreographer(binding.playlistHero, binding.toolbar, getString(R.string.playlist_draft_title))
+            .attach(binding.draftScroll)
+        binding.draftContent.springCascadeIn(stepMs = 50L)
+        binding.draftList.installUi2ItemAnimator()
         listOf(
             binding.btnParse,
             binding.btnMatch,

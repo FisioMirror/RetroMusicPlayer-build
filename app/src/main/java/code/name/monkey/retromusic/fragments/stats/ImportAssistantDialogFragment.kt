@@ -16,6 +16,10 @@
  */
 package code.name.monkey.retromusic.fragments.stats
 
+import code.name.monkey.retromusic.extensions.Ui2Spring
+import code.name.monkey.retromusic.extensions.installPressHighlight
+import code.name.monkey.retromusic.extensions.motionEnabled
+import code.name.monkey.retromusic.extensions.springAnimate
 import android.content.res.ColorStateList
 import android.widget.ImageView
 import code.name.monkey.retromusic.extensions.UiTones
@@ -155,6 +159,7 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
         }
         busy = true
         setBusyMessage(getString(R.string.import_loading))
+        _binding?.importSkeleton?.apply { rows = uris.size.coerceIn(2, 5); visibility = View.VISIBLE }
         lifecycleScope.launch {
             try {
                 val prepared = withContext(Dispatchers.IO) { assistant.prepareUris(uris) }
@@ -187,14 +192,24 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
                 firstDraftIndexByHash = firstIndices
                 selectedIndices.clear()
                 busy = false
+                hideSkeleton()
                 renderDrafts()
                 setBusyMessage(getString(R.string.import_ready, drafts.size))
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 busy = false
+                hideSkeleton()
                 setBusyMessage(getString(R.string.import_failed))
                 if (isAdded) showToast(getString(R.string.import_failed))
             }
+        }
+    }
+
+    private fun hideSkeleton() {
+        val sk = _binding?.importSkeleton ?: return
+        sk.springAnimate(Ui2Spring.DEFAULT_EFFECTS) {
+            alpha(0f)
+            withEndAction { sk.visibility = View.GONE; sk.alpha = 1f }
         }
     }
 
@@ -264,13 +279,14 @@ class ImportAssistantDialogFragment : AppCompatDialogFragment() {
             row.setOnClickListener {
                 if (selectable) checkBox.isChecked = !checkBox.isChecked
             }
+            if (selectable) row.installPressHighlight()
             b.draftsContainer.addView(row)
-            if (!rowsAnimated) {
-                row.fadeSlideIn(
-                    delayMs = index.coerceAtMost(8) * 35L,
-                    fromDp = 10f,
-                    duration = 280L
-                )
+            if (!rowsAnimated && requireContext().motionEnabled()) {
+                row.alpha = 0f
+                row.translationY = 14f * resources.displayMetrics.density
+                row.springAnimate(Ui2Spring.DEFAULT_SPATIAL, index.coerceAtMost(10) * 34L) {
+                    alpha(if (selectable) 1f else 0.6f); translationY(0f)
+                }
             }
         }
         if (drafts.isNotEmpty()) rowsAnimated = true

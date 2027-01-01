@@ -22,6 +22,8 @@ import android.widget.ProgressBar
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.util.MotionPreferences
 import com.google.android.material.R as MaterialR
+import androidx.core.graphics.ColorUtils
+import com.google.android.material.color.MaterialColors
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -93,31 +95,74 @@ data class UiPalette(
     val hairline: Int,
     val textPrimary: Int,
     val textSecondary: Int,
-    val isDark: Boolean
+    val isDark: Boolean,
+    /** Acento con contraste ≥ 4.5:1 sobre la superficie: úsalo para texto e íconos pequeños. */
+    val accentText: Int = accent,
+    /** Tema "negro" de Retro (AMOLED): superficies casi negras, rellenos más contenidos. */
+    val isBlack: Boolean = false
 ) {
     /** Escalón tonal i/steps entre la superficie tintada y el acento (para heatmaps y barras). */
     fun step(fraction: Float): Int = tint.blendToward(accent, fraction.coerceIn(0f, 1f))
 }
 
+/**
+ * Lee SIEMPRE el estado actual de Retro: acento (manual, Material You / MD3, color del fondo
+ * de pantalla, desaturado), tema claro/oscuro/negro y superficie. Nada queda cacheado entre
+ * pantallas, así que cualquier cambio en Ajustes > Tema se refleja al volver (las Activities
+ * basadas en AbsThemeActivity se recrean solas cuando ThemeStore marca un cambio).
+ */
 fun Context.uiPalette(): UiPalette {
     val raw = runCatching { ThemeStore.accentColor(this) }.getOrDefault(Color.GRAY)
-    val accent = raw.calmed()
     val surface = themeColorAttr(MaterialR.attr.colorSurface, android.R.attr.colorBackground)
     val dark = surface.luminance() < 0.5f
+    val black = surface.luminance() < 0.06f
     val onSurface = themeColorAttr(MaterialR.attr.colorOnSurface, android.R.attr.textColorPrimary)
     val onVariant = themeColorAttr(MaterialR.attr.colorOnSurfaceVariant, android.R.attr.textColorSecondary)
-    return UiPalette(
+    // Acento calmado (sin neón) y con contraste mínimo 3:1 para rellenos/trazos sobre la superficie.
+    val accent = raw.calmed().ensureContrast(surface, 3.0)
+    val palette = UiPalette(
         accent = accent,
         accentRaw = raw,
-        onAccent = if (accent.luminance() > 0.55f) Color.BLACK else Color.WHITE,
+        onAccent = if (ColorUtils.calculateContrast(Color.WHITE, accent.opaque()) >= 4.5) Color.WHITE
+        else Color.BLACK,
         surface = surface,
-        tint = surface.blendToward(accent, if (dark) 0.14f else 0.09f),
-        tintStrong = surface.blendToward(accent, if (dark) 0.24f else 0.17f),
+        tint = surface.blendToward(accent, if (black) 0.11f else if (dark) 0.14f else 0.09f),
+        tintStrong = surface.blendToward(accent, if (black) 0.20f else if (dark) 0.24f else 0.17f),
         hairline = onSurface.withAlphaF(if (dark) 0.10f else 0.08f),
         textPrimary = onSurface,
-        textSecondary = onVariant,
-        isDark = dark
+        textSecondary = onVariant.ensureContrast(surface, 4.5),
+        isDark = dark,
+        accentText = accent.ensureContrast(surface, 4.5),
+        isBlack = black
     )
+    UiTones.update(palette)
+    return palette
+}
+
+/** Tonos semánticos adaptados al modo actual y armonizados con el acento de Retro. */
+fun Context.uiTones(): UiTones.Tones = UiTones.resolve(uiPalette())
+
+private fun Int.opaque(): Int = this or 0xFF000000.toInt()
+
+/** Relación de contraste WCAG entre dos colores (el fondo se toma opaco). */
+fun Int.contrastOn(background: Int): Double =
+    ColorUtils.calculateContrast(opaque(), background.opaque())
+
+/**
+ * Oscurece (sobre fondos claros) o aclara (sobre fondos oscuros) el color en pasos pequeños
+ * hasta alcanzar [minRatio]. Conserva el tono: solo mueve la luminosidad.
+ */
+fun Int.ensureContrast(background: Int, minRatio: Double = 4.5): Int {
+    val bg = background.opaque()
+    var c = opaque()
+    if (ColorUtils.calculateContrast(c, bg) >= minRatio) return this
+    val toward = if (bg.luminance() > 0.5f) Color.BLACK else Color.WHITE
+    var f = 0f
+    while (f < 1f && ColorUtils.calculateContrast(c, bg) < minRatio) {
+        f += 0.04f
+        c = opaque().blendToward(toward, f)
+    }
+    return c
 }
 
 fun Int.withAlphaF(alpha: Float): Int =
@@ -292,14 +337,14 @@ fun View.retintPrimaryToAccent() {
                     v.setTextColor(p.onAccent)
                     v.iconTint = android.content.res.ColorStateList.valueOf(p.onAccent)
                 } else if (v.currentTextColor == primary) {
-                    v.setTextColor(p.accent)
+                    v.setTextColor(p.accentText)
                     v.iconTint = android.content.res.ColorStateList.valueOf(p.accent)
                     if (v.strokeColor?.defaultColor == primary) {
                         v.strokeColor = android.content.res.ColorStateList.valueOf(p.accent)
                     }
                 }
             }
-            is TextView -> if (v.currentTextColor == primary) v.setTextColor(p.accent)
+            is TextView -> if (v.currentTextColor == primary) v.setTextColor(p.accentText)
             is android.widget.ImageView -> if (v.imageTintList?.defaultColor == primary) {
                 v.imageTintList = android.content.res.ColorStateList.valueOf(p.accent)
             }
@@ -315,20 +360,60 @@ fun View.retintPrimaryToAccent() {
 
 /** Chip de estado plano: fondo del color al 14 % y texto del color pleno. */
 fun TextView.applyStatusChip(color: Int, cornerDp: Int = 999) {
+    val p = context.uiPalette()
     val c = color.calmed()
-    background = context.roundedBg(c.withAlphaF(0.14f), context.dpToPx(cornerDp).toFloat().coerceAtMost(999f))
-    setTextColor(c)
+    val fill = p.surface.blendToward(c, if (p.isDark) 0.22f else 0.14f)
+    background = context.roundedBg(fill, context.dpToPx(cornerDp).toFloat().coerceAtMost(999f))
+    // Texto del chip siempre legible (≥ 4.5:1) en claro, oscuro y negro.
+    setTextColor(c.ensureContrast(fill, 4.5))
     val h = context.dpToPx(10)
     val v = context.dpToPx(4)
     setPadding(h, v, h, v)
 }
 
-/** Colores semánticos sobrios (sin neón) para estados: ok / aviso / error / neutro. */
+/**
+ * Colores semánticos sobrios para estados: ok / aviso / error / info.
+ *
+ * Ya no son constantes fijas: se recalculan con cada [uiPalette] según el modo (claro, oscuro
+ * o negro) y se armonizan con el acento de Retro (MaterialColors.harmonize), de modo que al
+ * cambiar el tema o el acento en Ajustes también cambian. Sin naranja ni azul fijos:
+ * - OK: verde esmeralda.
+ * - WARN: oro/mostaza (amarillo, no naranja).
+ * - ERROR: frambuesa.
+ * - INFO: el propio acento de Retro.
+ */
 object UiTones {
-    const val OK = 0xFF3E9B6A.toInt()
-    const val WARN = 0xFFC98A2B.toInt()
-    const val ERROR = 0xFFC2554D.toInt()
-    const val INFO = 0xFF4F86B8.toInt()
+    data class Tones(val ok: Int, val warn: Int, val error: Int, val info: Int)
+
+    private val BASE_OK = 0xFF1F9D6E.toInt()
+    private val BASE_WARN = 0xFFC7A017.toInt()
+    private val BASE_ERROR = 0xFFD0435F.toInt()
+
+    @Volatile
+    private var current = Tones(0xFF2E8B63.toInt(), 0xFFA8860F.toInt(), 0xFFC03A55.toInt(), 0xFF607D8B.toInt())
+
+    val OK: Int get() = current.ok
+    val WARN: Int get() = current.warn
+    val ERROR: Int get() = current.error
+    val INFO: Int get() = current.info
+
+    fun resolve(p: UiPalette): Tones {
+        fun adapt(base: Int): Int {
+            val harmonized = MaterialColors.harmonize(base, p.accentRaw)
+            // En oscuro/negro se aclaran para no quedar apagados; en claro se profundizan.
+            val moded = when {
+                p.isBlack -> harmonized.blendToward(Color.WHITE, 0.30f)
+                p.isDark -> harmonized.blendToward(Color.WHITE, 0.22f)
+                else -> harmonized.blendToward(Color.BLACK, 0.08f)
+            }
+            return moded.ensureContrast(p.surface, 3.0)
+        }
+        return Tones(adapt(BASE_OK), adapt(BASE_WARN), adapt(BASE_ERROR), p.accent)
+    }
+
+    internal fun update(p: UiPalette) {
+        current = resolve(p)
+    }
 }
 
 // ── Motion ──────────────────────────────────────────────────────────────────────────────
