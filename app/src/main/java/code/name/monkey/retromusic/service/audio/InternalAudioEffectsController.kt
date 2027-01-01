@@ -2,6 +2,7 @@ package code.name.monkey.retromusic.service.audio
 
 import android.content.Context
 import android.media.audiofx.AudioEffect
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Visualizer
 
@@ -25,14 +26,47 @@ class InternalAudioEffectsPrefs(context: Context) {
             ?: EqPresets.levelsForBands(EqPresets.byId(presetId), 5)
         set(value) = preferences.edit().putString("eq_bands", value.joinToString(",")).apply()
 
+    var dynamicsEnabled: Boolean
+        get() = preferences.getBoolean("dynamics_enabled", false)
+        set(value) = preferences.edit().putBoolean("dynamics_enabled", value).apply()
+
+    var dynamicsThresholdDb: Float
+        get() = preferences.getFloat("dynamics_threshold_db", -6f)
+        set(value) = preferences.edit().putFloat("dynamics_threshold_db", value).apply()
+
+    var dynamicsRatio: Float
+        get() = preferences.getFloat("dynamics_ratio", 4f)
+        set(value) = preferences.edit().putFloat("dynamics_ratio", value).apply()
+
+    var dynamicsAttackMs: Float
+        get() = preferences.getFloat("dynamics_attack_ms", 10f)
+        set(value) = preferences.edit().putFloat("dynamics_attack_ms", value).apply()
+
+    var dynamicsReleaseMs: Float
+        get() = preferences.getFloat("dynamics_release_ms", 100f)
+        set(value) = preferences.edit().putFloat("dynamics_release_ms", value).apply()
+
+    var dynamicsMakeupGainDb: Float
+        get() = preferences.getFloat("dynamics_makeup_gain_db", 0f)
+        set(value) = preferences.edit().putFloat("dynamics_makeup_gain_db", value).apply()
+
     var visualizerEnabled: Boolean
         get() = preferences.getBoolean("visualizer_enabled", false)
         set(value) = preferences.edit().putBoolean("visualizer_enabled", value).apply()
+
+    var visualizerColor: String
+        get() = preferences.getString("visualizer_color", VisualizerColor.ACCENT.name) ?: VisualizerColor.ACCENT.name
+        set(value) = preferences.edit().putString("visualizer_color", value).apply()
+
+    var visualizerIntensity: Float
+        get() = preferences.getFloat("visualizer_intensity", 0.8f)
+        set(value) = preferences.edit().putFloat("visualizer_intensity", value).apply()
 }
 
 class InternalAudioEffectsController(context: Context) {
     private val prefs = InternalAudioEffectsPrefs(context)
     private var equalizer: Equalizer? = null
+    private var dynamics: DynamicsProcessing? = null
     private var visualizer: Visualizer? = null
     private var sessionId = AudioEffect.ERROR_BAD_VALUE
     private var vaultActive = false
@@ -40,10 +74,25 @@ class InternalAudioEffectsController(context: Context) {
     var onWaveform: ((FloatArray) -> Unit)? = null
     var onFft: ((FloatArray) -> Unit)? = null
     var onUnavailable: (() -> Unit)? = null
+    var onDynamicsUnavailable: (() -> Unit)? = null
 
     val eqEnabled: Boolean get() = prefs.eqEnabled
     val visualizerEnabled: Boolean get() = prefs.visualizerEnabled
     val presetId: String get() = prefs.presetId
+    val dynamicsSettings: DynamicsSettings
+        get() = DynamicsSettings(
+            enabled = prefs.dynamicsEnabled,
+            thresholdDb = prefs.dynamicsThresholdDb,
+            ratio = prefs.dynamicsRatio,
+            attackMs = prefs.dynamicsAttackMs,
+            releaseMs = prefs.dynamicsReleaseMs,
+            makeupGainDb = prefs.dynamicsMakeupGainDb
+        ).coerced()
+    val visualizerStyle: VisualizerStyle
+        get() = VisualizerStyle(
+            color = runCatching { VisualizerColor.valueOf(prefs.visualizerColor) }.getOrDefault(VisualizerColor.ACCENT),
+            intensity = prefs.visualizerIntensity
+        ).coerced()
     val bandCount: Int get() = equalizer?.numberOfBands?.toInt() ?: 5
     val bandRangeDb: ClosedFloatingPointRange<Float>
         get() {
@@ -77,6 +126,13 @@ class InternalAudioEffectsController(context: Context) {
             equalizer = null
             onUnavailable?.invoke()
         }
+        try {
+            dynamics = DynamicsProcessing(sessionId)
+            applyDynamics()
+        } catch (_: Exception) {
+            dynamics = null
+            onDynamicsUnavailable?.invoke()
+        }
         if (prefs.visualizerEnabled) startVisualizer()
     }
 
@@ -106,9 +162,31 @@ class InternalAudioEffectsController(context: Context) {
         applyEqLevels()
     }
 
+    fun setDynamicsEnabled(enabled: Boolean) {
+        prefs.dynamicsEnabled = enabled
+        applyDynamics()
+    }
+
+    fun setDynamicsSettings(settings: DynamicsSettings) {
+        val clean = settings.coerced()
+        prefs.dynamicsEnabled = clean.enabled
+        prefs.dynamicsThresholdDb = clean.thresholdDb
+        prefs.dynamicsRatio = clean.ratio
+        prefs.dynamicsAttackMs = clean.attackMs
+        prefs.dynamicsReleaseMs = clean.releaseMs
+        prefs.dynamicsMakeupGainDb = clean.makeupGainDb
+        applyDynamics()
+    }
+
     fun setVisualizerEnabled(enabled: Boolean) {
         prefs.visualizerEnabled = enabled
         if (enabled && !vaultActive) startVisualizer() else releaseVisualizer()
+    }
+
+    fun setVisualizerStyle(style: VisualizerStyle) {
+        val clean = style.coerced()
+        prefs.visualizerColor = clean.color.name
+        prefs.visualizerIntensity = clean.intensity
     }
 
     fun reset() {
@@ -118,8 +196,17 @@ class InternalAudioEffectsController(context: Context) {
         applyEqLevels()
     }
 
+    fun resetDynamics() {
+        setDynamicsSettings(DynamicsSettings())
+    }
+
     fun release() {
         releaseVisualizer()
+        try {
+            dynamics?.release()
+        } catch (_: Exception) {
+        }
+        dynamics = null
         try {
             equalizer?.release()
         } catch (_: Exception) {
@@ -141,6 +228,25 @@ class InternalAudioEffectsController(context: Context) {
             }
         } catch (_: Exception) {
             onUnavailable?.invoke()
+        }
+    }
+
+    private fun applyDynamics() {
+        val effect = dynamics ?: return
+        val settings = dynamicsSettings
+        try {
+            val channel = effect.getChannelByChannelIndex(0) ?: return
+            val limiter = channel.limiter
+            limiter.isEnabled = settings.enabled
+            limiter.threshold = settings.thresholdDb
+            limiter.ratio = settings.ratio
+            limiter.attackTime = settings.attackMs / 1000f
+            limiter.releaseTime = settings.releaseMs / 1000f
+            limiter.postGain = settings.makeupGainDb
+            effect.setAllChannelsTo(channel)
+            effect.setEnabled(settings.enabled)
+        } catch (_: Exception) {
+            onDynamicsUnavailable?.invoke()
         }
     }
 

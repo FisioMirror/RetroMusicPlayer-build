@@ -47,6 +47,28 @@ class InternalAudioEffectsModelsTest {
     }
 
     @Test
+    fun `dynamics settings are clamped to safe ranges`() {
+        val settings = DynamicsSettings(
+            thresholdDb = -100f,
+            ratio = 100f,
+            attackMs = 0f,
+            releaseMs = 5000f,
+            makeupGainDb = 50f
+        ).coerced()
+        assertEquals(-60f, settings.thresholdDb)
+        assertEquals(20f, settings.ratio)
+        assertEquals(0.1f, settings.attackMs)
+        assertEquals(1000f, settings.releaseMs)
+        assertEquals(12f, settings.makeupGainDb)
+    }
+
+    @Test
+    fun `visualizer style keeps intensity in range`() {
+        assertEquals(0.1f, VisualizerStyle(intensity = 0f).coerced().intensity)
+        assertEquals(1f, VisualizerStyle(intensity = 2f).coerced().intensity)
+    }
+
+    @Test
     fun `null frames are empty`() {
         assertTrue(VisualizerFrames.waveform(null).isEmpty())
         assertTrue(VisualizerFrames.fft(null).isEmpty())

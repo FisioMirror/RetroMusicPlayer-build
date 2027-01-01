@@ -64,6 +64,28 @@
                 android:orientation="vertical" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchDynamics"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:minHeight="48dp"
+                android:text="@string/internal_audio_dynamics" />
+
+            <LinearLayout
+                android:id="@+id/dynamicsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnResetDynamics"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/internal_audio_reset_dynamics" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/switchVisualizer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -91,6 +113,33 @@
                     android:layout_marginStart="20dp"
                     android:text="@string/internal_audio_fft" />
             </RadioGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/internal_audio_visualizer_color"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:textStyle="bold" />
+
+            <Spinner
+                android:id="@+id/spinnerVisualizerColor"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp" />
+
+            <TextView
+                android:id="@+id/tvVisualizerIntensity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/internal_audio_visualizer_intensity" />
+
+            <SeekBar
+                android:id="@+id/visualizerIntensity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="90" />
 
             <code.name.monkey.retromusic.views.WaveformVisualizerView
                 android:id="@+id/visualizerView"

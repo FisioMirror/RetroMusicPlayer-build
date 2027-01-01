@@ -33,6 +33,37 @@ object EqPresets {
     }
 }
 
+data class DynamicsSettings(
+    val enabled: Boolean = false,
+    val thresholdDb: Float = -6f,
+    val ratio: Float = 4f,
+    val attackMs: Float = 10f,
+    val releaseMs: Float = 100f,
+    val makeupGainDb: Float = 0f
+) {
+    fun coerced(): DynamicsSettings = copy(
+        thresholdDb = thresholdDb.coerceIn(-60f, 0f),
+        ratio = ratio.coerceIn(1f, 20f),
+        attackMs = attackMs.coerceIn(0.1f, 100f),
+        releaseMs = releaseMs.coerceIn(10f, 1000f),
+        makeupGainDb = makeupGainDb.coerceIn(-12f, 12f)
+    )
+}
+
+enum class VisualizerColor {
+    ACCENT,
+    CYAN,
+    MAGENTA,
+    AMBER
+}
+
+data class VisualizerStyle(
+    val color: VisualizerColor = VisualizerColor.ACCENT,
+    val intensity: Float = 0.8f
+) {
+    fun coerced(): VisualizerStyle = copy(intensity = intensity.coerceIn(0.1f, 1f))
+}
+
 object VisualizerFrames {
     fun waveform(samples: ByteArray?): FloatArray {
         if (samples == null) return FloatArray(0)

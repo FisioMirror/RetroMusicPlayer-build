@@ -27,6 +27,12 @@ class WaveformVisualizerView @JvmOverloads constructor(
     private var frames = FloatArray(0)
     private var mode = Mode.WAVEFORM
 
+    var intensity: Float = 0.8f
+        set(value) {
+            field = value.coerceIn(0.1f, 1f)
+            invalidate()
+        }
+
     var accentColor: Int = DjPalette.accent(context)
         set(value) {
             field = value
@@ -79,7 +85,7 @@ class WaveformVisualizerView @JvmOverloads constructor(
     private fun drawWaveform(canvas: Canvas, width: Float, height: Float) {
         path.reset()
         val center = height / 2f
-        val amplitude = max(1f, height * 0.42f)
+        val amplitude = max(1f, height * 0.42f * intensity)
         frames.forEachIndexed { index, value ->
             val x = if (frames.size == 1) width / 2f else index.toFloat() * width / (frames.size - 1)
             val y = center - value.coerceIn(-1f, 1f) * amplitude
@@ -97,7 +103,7 @@ class WaveformVisualizerView @JvmOverloads constructor(
         for (index in 0 until count) {
             val sourceIndex = if (count == 1) 0 else index * (frames.size - 1) / (count - 1)
             val value = frames[sourceIndex].coerceIn(0f, 1f)
-            val barHeight = max(2f, value * height)
+            val barHeight = max(2f, value * height * intensity)
             val left = index * (barWidth + gap)
             canvas.drawRect(left, height - barHeight, left + barWidth, height, barPaint)
         }
