@@ -26,7 +26,11 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import code.name.monkey.retromusic.activities.base.AbsThemeActivity
+import code.name.monkey.retromusic.extensions.DjPlaybackWatcher
+import code.name.monkey.retromusic.extensions.djLinkToScroll
+import code.name.monkey.retromusic.extensions.djScreenEnter
+import code.name.monkey.retromusic.extensions.djScreenExit
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
@@ -55,6 +59,7 @@ import code.name.monkey.retromusic.extensions.djConfirmPulse
 import code.name.monkey.retromusic.extensions.djRotateChevron
 import code.name.monkey.retromusic.extensions.djSetExpanded
 import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.withAlphaF
 import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.fadeSlideIn
@@ -145,7 +150,7 @@ import kotlin.math.roundToInt
  * Usa el motor determinista sin red ni LLM y las candidatas reales de la biblioteca.
  * Las reglas siempre mantienen anti-fatiga; el usuario puede elegir mood y duración.
  */
-class DjSessionActivity : AppCompatActivity() {
+class DjSessionActivity : AbsThemeActivity() {
 
     private lateinit var binding: ActivityDjSessionBinding
     private val songRepository by inject<SongRepository>()
@@ -233,11 +238,17 @@ class DjSessionActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        djScreenEnter()
         binding = ActivityDjSessionBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
+        // Lovable-UI-DJ: título que aparece al pasar el hero + parallax del hero.
+        binding.toolbar.djLinkToScroll(binding.djScroll, binding.djHero, getString(R.string.dj_sessions_title))
+        // Lovable-UI-DJ: "sonando ahora" en vivo (lista, curva y barras) sin heredar
+        // AbsMusicServiceActivity, para no duplicar historial ni conteos.
+        DjPlaybackWatcher.attach(this, this, ::syncNowPlayingUi, ::syncNowPlayingUi)
         binding.listSongs.adapter = adapter
         binding.btnAnalyzeTags.setOnClickListener {
             if (enrichmentJob?.isActive == true) return@setOnClickListener
@@ -448,15 +459,9 @@ class DjSessionActivity : AppCompatActivity() {
             binding.btnOpenTagEditor
         ).forEach { it.installPressSpring() }
 
-        adapter.onTrackClick = { index ->
-            val songs = adapter.itemsSnapshot()
-            if (index in songs.indices) {
-                binding.btnNextBlock.isEnabled = mixBlocks.size > 1
-                MusicPlayerRemote.openQueue(songs, index, true)
-                adapter.setNowPlaying(songs[index].id)
-                binding.djEnergyCurve.setHighlight(index)
-            }
-        }
+        adapter.onTrackClick = { index -> playFromIndex(index) }
+        // Arrastrar sobre la curva explora la mezcla; al soltar, suena desde esa canción.
+        binding.djEnergyCurve.onScrubSelect = { index -> playFromIndex(index) }
         adapter.energyOf = { song -> songEnergyForUi(song) }
         adapter.blockMeta = { block ->
             getString(
@@ -684,11 +689,40 @@ class DjSessionActivity : AppCompatActivity() {
         super.onResume()
         updateAssistantContext()
         // Lovable-UI-DJ: al volver del reproductor, resalta lo que suena en lista y curva.
+        syncNowPlayingUi()
+    }
+
+    /** Lovable-UI-DJ: reproduce la mezcla desde [index] (fila tocada o curva explorada). */
+    private fun playFromIndex(index: Int) {
+        val songs = adapter.itemsSnapshot()
+        if (index !in songs.indices) return
+        binding.btnNextBlock.isEnabled = mixBlocks.size > 1
+        MusicPlayerRemote.openQueue(songs, index, true)
+        adapter.setNowPlaying(songs[index].id, true)
+        binding.djEnergyCurve.setHighlight(index)
+        binding.djEnergyCurve.setPlaying(true)
+        binding.listSongs.layoutManager?.findViewByPosition(adapter.rowPositionOf(songs[index].id))
+            ?.let { row -> row.animate().cancel(); row.scaleX = 0.97f; row.scaleY = 0.97f
+                row.animate().scaleX(1f).scaleY(1f).setDuration(
+                    code.name.monkey.retromusic.extensions.DjMotionTokens.SPATIAL_FAST_MS
+                ).setInterpolator(code.name.monkey.retromusic.extensions.DjMotionTokens.spatialFast).start() }
+    }
+
+    /** Lovable-UI-DJ: refleja lo que suena y si está en pausa en lista, curva y barras. */
+    private fun syncNowPlayingUi() {
+        if (!::binding.isInitialized) return
         val playingId = MusicPlayerRemote.currentSong.id
-        adapter.setNowPlaying(playingId)
-        binding.djEnergyCurve.setHighlight(
-            adapter.itemsSnapshot().indexOfFirst { it.id == playingId }
-        )
+        val playing = MusicPlayerRemote.isPlaying
+        adapter.setNowPlaying(playingId, playing)
+        val index = adapter.itemsSnapshot().indexOfFirst { it.id == playingId }
+        binding.djEnergyCurve.setHighlight(index)
+        binding.djEnergyCurve.setPlaying(playing && index >= 0)
+        binding.djHeroBars.setActive(playing || index < 0)
+    }
+
+    override fun finish() {
+        super.finish()
+        djScreenExit()
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -2506,10 +2540,16 @@ private class DjSessionAdapter :
 
     fun itemsSnapshot(): List<Song> = rows.filterIsInstance<Row.Track>().map { it.song }
 
-    fun setNowPlaying(songId: Long) {
-        if (songId == nowPlayingId) return
+    private var nowPlayingActive = true
+
+    fun rowPositionOf(songId: Long): Int =
+        rows.indexOfFirst { it is Row.Track && it.song.id == songId }
+
+    fun setNowPlaying(songId: Long, playing: Boolean = nowPlayingActive) {
+        if (songId == nowPlayingId && playing == nowPlayingActive) return
         val old = nowPlayingId
         nowPlayingId = songId
+        nowPlayingActive = playing
         rows.forEachIndexed { index, row ->
             if (row is Row.Track && (row.song.id == old || row.song.id == songId)) {
                 notifyItemChanged(index, PAYLOAD_NOW_PLAYING)
@@ -2599,9 +2639,19 @@ private class DjSessionAdapter :
         val accent = DjPalette.accent(context)
         holder.title.setTextColor(if (playing) accent else DjPalette.onSurface(context))
         holder.index?.setTextColor(if (playing) accent else DjPalette.onSurfaceVariant(context))
-        holder.play?.setColorFilter(if (playing) accent else DjPalette.onSurfaceVariant(context))
-        holder.play?.setImageResource(
-            if (playing) R.drawable.ic_equalizer else R.drawable.ic_play_arrow
+        holder.play?.setColorFilter(DjPalette.onSurfaceVariant(context))
+        holder.play?.setImageResource(R.drawable.ic_play_arrow)
+        // Sonando: barras en vivo en lugar del icono (como Spotify / Apple Music); en pausa
+        // quedan quietas a media altura.
+        holder.liveBars?.let { bars ->
+            bars.setBarCount(3)
+            bars.setColors(accent, accent)
+            bars.setActive(playing && nowPlayingActive)
+            bars.visibility = if (playing) View.VISIBLE else View.GONE
+        }
+        holder.play?.visibility = if (playing) View.GONE else View.VISIBLE
+        holder.detail?.setTextColor(
+            if (playing) accent.withAlphaF(0.85f) else DjPalette.onSurfaceVariant(context)
         )
         holder.itemView.background = if (playing) {
             context.roundedBg(DjPalette.tint(context, 0.10f), context.dpToPx(14).toFloat())
@@ -2635,6 +2685,8 @@ private class DjSessionAdapter :
             if (isHeader) null else view.findViewById(R.id.dj_track_energy)
         val play: ImageView? =
             if (isHeader) null else view.findViewById(R.id.dj_track_play)
+        val liveBars: code.name.monkey.retromusic.views.EqualizerBarsView? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_live_bars)
         val subtitle: TextView? =
             if (isHeader) view.findViewById(R.id.dj_header_subtitle) else null
         val meta: TextView? =

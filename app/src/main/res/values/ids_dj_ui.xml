@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="dj_breathe_tag" type="id" />
+    <item name="dj_ui_tag_skeleton" type="id" />
 </resources>

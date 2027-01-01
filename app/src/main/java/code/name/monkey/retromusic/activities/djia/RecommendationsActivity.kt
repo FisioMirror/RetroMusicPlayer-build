@@ -16,7 +16,13 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import code.name.monkey.retromusic.activities.base.AbsThemeActivity
+import code.name.monkey.retromusic.extensions.djLinkToScroll
+import code.name.monkey.retromusic.extensions.djScreenEnter
+import code.name.monkey.retromusic.extensions.djScreenExit
+import code.name.monkey.retromusic.extensions.djSkeletonPulse
+import code.name.monkey.retromusic.extensions.djStopSkeleton
+import code.name.monkey.retromusic.extensions.DjMotionTokens
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,6 +32,10 @@ import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.databinding.ActivityRecommendationsBinding
 import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.motionEnabled
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.roundedBg
+import android.widget.LinearLayout
 import code.name.monkey.retromusic.extensions.applyDjCardSurface
 import code.name.monkey.retromusic.extensions.applyDjHeroSurface
 import code.name.monkey.retromusic.extensions.applyDjOutlined
@@ -83,7 +93,7 @@ import java.util.concurrent.TimeUnit
  * motivo. **No reproduce nada automáticamente:** el usuario elige qué tocar con el botón
  * de cada fila o con "Reproducir todas".
  */
-class RecommendationsActivity : AppCompatActivity() {
+class RecommendationsActivity : AbsThemeActivity() {
 
     private lateinit var binding: ActivityRecommendationsBinding
     private val songRepository by inject<SongRepository>()
@@ -115,6 +125,7 @@ class RecommendationsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        djScreenEnter()
         binding = ActivityRecommendationsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -165,6 +176,104 @@ class RecommendationsActivity : AppCompatActivity() {
             binding.btnOnline,
             binding.btnCancelRecommendations
         ).forEach { it.installPressSpring() }
+
+        // Pase 2: esqueleto en vez de spinner (como Spotify / YouTube Music) y toolbar que
+        // se asienta al desplazar. El esqueleto sigue al ProgressBar que ya maneja la lógica.
+        binding.toolbar.djLinkToScroll(binding.recycler, binding.toolbar.title ?: "")
+        buildSkeletonRows()
+        binding.progress.alpha = 0f
+        binding.progress.viewTreeObserver.addOnGlobalLayoutListener {
+            syncSkeleton(binding.progress.visibility == View.VISIBLE)
+        }
+    }
+
+    private var skeletonShown = false
+
+    private fun buildSkeletonRows() {
+        val container = binding.recSkeleton
+        if (container.childCount > 0) return
+        val d = resources.displayMetrics.density
+        repeat(6) { i ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, (8 * d).toInt(), 0, (8 * d).toInt())
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val cover = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams((52 * d).toInt(), (52 * d).toInt())
+            }
+            val lines = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginStart = (14 * d).toInt() }
+            }
+            // Anchos variados para que no parezca una rejilla mecánica.
+            val titleW = listOf(0.72f, 0.58f, 0.66f, 0.5f, 0.7f, 0.6f)[i]
+            val line1 = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, (12 * d).toInt())
+            }
+            val line2 = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, (10 * d).toInt())
+                    .apply { topMargin = (8 * d).toInt() }
+            }
+            lines.addView(line1)
+            lines.addView(line2)
+            lines.post {
+                line1.layoutParams = line1.layoutParams.apply { width = (lines.width * titleW).toInt() }
+                line2.layoutParams = line2.layoutParams.apply { width = (lines.width * (titleW - 0.2f)).toInt() }
+                line1.requestLayout()
+                line2.requestLayout()
+            }
+            val ring = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams((36 * d).toInt(), (36 * d).toInt())
+                    .apply { marginStart = (12 * d).toInt() }
+            }
+            row.addView(cover)
+            row.addView(lines)
+            row.addView(ring)
+            container.addView(row)
+        }
+    }
+
+    private fun syncSkeleton(loading: Boolean) {
+        if (loading == skeletonShown) return
+        skeletonShown = loading
+        val container = binding.recSkeleton
+        val parts = mutableListOf<View>()
+        for (i in 0 until container.childCount) {
+            val row = container.getChildAt(i) as? LinearLayout ?: continue
+            parts += row.getChildAt(0)
+            (row.getChildAt(1) as? LinearLayout)?.let { l ->
+                for (j in 0 until l.childCount) parts += l.getChildAt(j)
+            }
+            parts += row.getChildAt(2)
+        }
+        if (loading) {
+            container.alpha = 1f
+            container.visibility = View.VISIBLE
+            parts.forEach { it.djSkeletonPulse() }
+            // El círculo final imita el anillo de afinidad.
+            for (i in 0 until container.childCount) {
+                val ring = (container.getChildAt(i) as? LinearLayout)?.getChildAt(2) ?: continue
+                ring.background = roundedBg(DjPalette.tint(this, 0.12f), dpToPx(18).toFloat())
+            }
+        } else {
+            parts.forEach { it.djStopSkeleton() }
+            if (motionEnabled()) {
+                container.animate().alpha(0f).setDuration(DjMotionTokens.EXIT_MS)
+                    .setInterpolator(DjMotionTokens.exit)
+                    .withEndAction { container.visibility = View.GONE }
+                    .start()
+            } else {
+                container.visibility = View.GONE
+            }
+        }
+    }
+
+    override fun finish() {
+        super.finish()
+        djScreenExit()
     }
 
     /** Contador bajo el título del hero ("12 sugerencias"); se oculta sin resultados. */

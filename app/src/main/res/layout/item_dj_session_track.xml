@@ -83,12 +83,26 @@
         app:trackCornerRadius="2dp"
         app:trackThickness="4dp" />
 
-    <ImageView
-        android:id="@+id/dj_track_play"
+    <FrameLayout
         android:layout_width="20dp"
         android:layout_height="20dp"
-        android:layout_marginStart="12dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/ic_play_arrow"
-        app:tint="?attr/colorOnSurfaceVariant" />
+        android:layout_marginStart="12dp">
+
+        <ImageView
+            android:id="@+id/dj_track_play"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_play_arrow"
+            app:tint="?attr/colorOnSurfaceVariant" />
+
+        <!-- Lovable-UI-DJ: barras en vivo para la canción que suena. -->
+        <code.name.monkey.retromusic.views.EqualizerBarsView
+            android:id="@+id/dj_track_live_bars"
+            android:layout_width="16dp"
+            android:layout_height="14dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

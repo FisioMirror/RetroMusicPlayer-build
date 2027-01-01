@@ -25,4 +25,10 @@
     <string name="dj_ui_insight_signals">Señales</string>
     <string name="dj_ui_state_expanded">Desplegado</string>
     <string name="dj_ui_state_collapsed">Plegado</string>
+    <string name="dj_ui_assistant_typing">El DJ está preparando la respuesta</string>
+    <string name="dj_ui_more_actions">Más</string>
+    <string name="dj_ui_less_actions">Menos</string>
+    <string name="dj_ui_more_actions_description">Mostrar más acciones del DJ</string>
+    <string name="dj_ui_less_actions_description">Mostrar menos acciones del DJ</string>
+    <string name="dj_ui_recs_loading">Buscando canciones para ti</string>
 </resources>

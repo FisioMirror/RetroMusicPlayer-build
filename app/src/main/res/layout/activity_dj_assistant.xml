@@ -9,6 +9,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:baselineAligned="false"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
@@ -138,6 +139,28 @@
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
+    
+        <!-- Lovable-UI-DJ: "el DJ está escribiendo", pegado al compositor. -->
+        <FrameLayout
+            android:id="@+id/assistantTyping"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="16dp"
+            android:layout_marginBottom="8dp"
+            android:contentDescription="@string/dj_ui_assistant_typing"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+
+            <code.name.monkey.retromusic.views.dj.DjTypingDotsView
+                android:id="@+id/assistantTypingDots"
+                android:layout_width="36dp"
+                android:layout_height="16dp"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
     </FrameLayout>
 
     <com.google.android.material.button.MaterialButton

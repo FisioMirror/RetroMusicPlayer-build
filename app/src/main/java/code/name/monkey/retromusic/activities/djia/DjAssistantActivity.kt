@@ -13,7 +13,11 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import code.name.monkey.retromusic.activities.base.AbsThemeActivity
+import code.name.monkey.retromusic.extensions.djLinkToScroll
+import code.name.monkey.retromusic.extensions.djScreenEnter
+import code.name.monkey.retromusic.extensions.djScreenExit
+import code.name.monkey.retromusic.extensions.djSpringIn
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
@@ -94,7 +98,7 @@ import java.util.UUID
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
-class DjAssistantActivity : AppCompatActivity() {
+class DjAssistantActivity : AbsThemeActivity() {
     companion object {
         const val EXTRA_INITIAL_COMMAND = "dj_initial_command"
     }
@@ -135,6 +139,7 @@ class DjAssistantActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        djScreenEnter()
         binding = ActivityDjAssistantBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
@@ -318,6 +323,83 @@ class DjAssistantActivity : AppCompatActivity() {
             binding.btnClearHistory
         ).forEachIndexed { index, view -> view.fadeSlideIn(160L + index * 40L, 10f, 280L) }
         binding.suggestionChips.fadeSlideIn(120L, 8f, 300L)
+
+        // Pase 2: burbuja "escribiendo" y toolbar que se asienta al desplazar el chat.
+        binding.assistantTyping.background = roundedBg(
+            DjPalette.tint(this, 0.12f),
+            dpToPx(18).toFloat()
+        )
+        binding.toolbar.djLinkToScroll(binding.messages, binding.toolbar.title ?: "")
+        setupQuickActionsOverflow()
+    }
+
+    private var quickActionsExpanded = false
+    private var moreActionsButton: com.google.android.material.button.MaterialButton? = null
+
+    /**
+     * Pase 2: 17 acciones en fila eran ruido. Se dejan a la vista las que más se usan y el
+     * resto se despliega con "Más" (escalonado, spring M3), al estilo de las acciones de
+     * YouTube Music / Spotify. Los IDs y listeners de cada botón no cambian.
+     */
+    private fun setupQuickActionsOverflow() {
+        val row = binding.btnStats.parent as? LinearLayout ?: return
+        val priority = listOf(
+            binding.btnDjSession,
+            binding.btnRecommendations,
+            binding.btnPlaylist,
+            binding.btnSearch,
+            binding.btnStats,
+            binding.btnSpeak
+        )
+        val rest = (0 until row.childCount).map { row.getChildAt(it) }.filter { it !in priority }
+        row.removeAllViews()
+        priority.forEach { row.addView(it) }
+        val more = com.google.android.material.button.MaterialButton(
+            this,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dpToPx(8) }
+            isAllCaps = false
+            insetTop = 0
+            insetBottom = 0
+            minHeight = dpToPx(40)
+            cornerRadius = dpToPx(20)
+            iconPadding = dpToPx(4)
+            setIconResource(R.drawable.dj_ic_chevron_right)
+            iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_END
+            applyDjOutlined()
+            installPressSpring()
+            setOnClickListener { setQuickActionsExpanded(!quickActionsExpanded, rest) }
+        }
+        moreActionsButton = more
+        row.addView(more)
+        rest.forEach { row.addView(it) }
+        setQuickActionsExpanded(false, rest, animate = false)
+    }
+
+    private fun setQuickActionsExpanded(expanded: Boolean, rest: List<View>, animate: Boolean = true) {
+        quickActionsExpanded = expanded
+        moreActionsButton?.apply {
+            setText(if (expanded) R.string.dj_ui_less_actions else R.string.dj_ui_more_actions)
+            contentDescription = getString(
+                if (expanded) R.string.dj_ui_less_actions_description
+                else R.string.dj_ui_more_actions_description
+            )
+        }
+        rest.forEachIndexed { index, view ->
+            if (expanded) {
+                view.visibility = View.VISIBLE
+                if (animate) view.djSpringIn(index * 30L, 0f, 0.86f)
+            } else {
+                view.animate().cancel()
+                view.visibility = View.GONE
+            }
+        }
+        if (animate) binding.root.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
     }
 
     /** Chips de sugerencias de comandos bajo el input; al tocar completan el texto. */
@@ -364,6 +446,25 @@ class DjAssistantActivity : AppCompatActivity() {
     /** Estado "trabajando": barras vivas, avatar que respira y cancelar a la vista. */
     private fun setWorkingUi(working: Boolean) {
         binding.assistantBars.setActive(working)
+        if (working && binding.assistantTyping.visibility != View.VISIBLE) {
+            binding.assistantTyping.visibility = View.VISIBLE
+            binding.assistantTyping.djSpringIn(0L, 10f, 0.8f)
+        } else if (!working && binding.assistantTyping.visibility == View.VISIBLE) {
+            if (motionEnabled()) {
+                binding.assistantTyping.animate().cancel()
+                binding.assistantTyping.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f)
+                    .setDuration(code.name.monkey.retromusic.extensions.DjMotionTokens.EXIT_MS)
+                    .setInterpolator(code.name.monkey.retromusic.extensions.DjMotionTokens.exit)
+                    .withEndAction {
+                        binding.assistantTyping.visibility = View.GONE
+                        binding.assistantTyping.alpha = 1f
+                        binding.assistantTyping.scaleX = 1f
+                        binding.assistantTyping.scaleY = 1f
+                    }.start()
+            } else {
+                binding.assistantTyping.visibility = View.GONE
+            }
+        }
         if (working) {
             binding.assistantAvatar.djBreathe(1.06f, 1600L)
             if (binding.btnCancelTask.visibility == View.VISIBLE) {
@@ -1518,6 +1619,11 @@ class DjAssistantActivity : AppCompatActivity() {
                 }
             )
         )
+    }
+
+    override fun finish() {
+        super.finish()
+        djScreenExit()
     }
 
     override fun onDestroy() {

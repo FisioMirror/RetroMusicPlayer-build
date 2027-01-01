@@ -11,6 +11,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
@@ -123,7 +124,7 @@
                     <code.name.monkey.retromusic.views.dj.EnergyCurveView
                         android:id="@+id/djEnergyCurve"
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
+                        android:layout_height="84dp"
                         android:layout_marginTop="14dp" />
 
                     <LinearLayout

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lovable-UI-DJ: entrada de pantalla DJ. Fade-through + leve subida y escala (M3 enfatizado). -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="380"
+    android:interpolator="@anim/dj_interp_emphasized_decel"
+    android:shareInterpolator="true">
+    <alpha android:fromAlpha="0" android:toAlpha="1" />
+    <translate android:fromYDelta="3%" android:toYDelta="0" />
+    <scale
+        android:fromXScale="0.96" android:toXScale="1"
+        android:fromYScale="0.96" android:toYScale="1"
+        android:pivotX="50%" android:pivotY="50%" />
+</set>

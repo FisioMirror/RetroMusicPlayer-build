@@ -14,7 +14,8 @@ import code.name.monkey.retromusic.extensions.DjPalette
 import code.name.monkey.retromusic.extensions.dpToPx
 import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.ShapeAppearanceModel
-import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.DjMotionTokens
+import code.name.monkey.retromusic.extensions.motionEnabled
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.service.djia.DjAssistantMessage
 import code.name.monkey.retromusic.service.djia.DjAssistantMessageKind
@@ -152,11 +153,31 @@ class DjAssistantMessageAdapter(
             binding.message.setTextColor(onContainer)
 
             if (knownIds.add(message.id)) {
-                binding.root.fadeSlideIn(
-                    delayMs = 40L,
-                    fromDp = if (isUser) 14f else 10f,
-                    duration = 300L
-                )
+                // Pase 2: la burbuja "brota" desde su esquina de cola (como iMessage):
+                // pivote abajo a la derecha para el usuario y abajo a la izquierda para el DJ,
+                // con el spring expresivo de M3. Con animaciones reducidas, aparece sin más.
+                val bubble = binding.messageContainer
+                if (context.motionEnabled()) {
+                    bubble.post {
+                        bubble.pivotX = if (isUser) bubble.width.toFloat() else 0f
+                        bubble.pivotY = bubble.height.toFloat()
+                    }
+                    bubble.animate().cancel()
+                    bubble.alpha = 0f
+                    bubble.scaleX = 0.88f
+                    bubble.scaleY = 0.88f
+                    bubble.translationY = context.dpToPx(8).toFloat()
+                    bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                        .setStartDelay(if (isUser) 0L else 60L)
+                        .setDuration(DjMotionTokens.SPATIAL_MS)
+                        .setInterpolator(DjMotionTokens.spatial)
+                        .start()
+                } else {
+                    bubble.alpha = 1f
+                    bubble.scaleX = 1f
+                    bubble.scaleY = 1f
+                    bubble.translationY = 0f
+                }
             }
         }
     }

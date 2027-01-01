@@ -19,6 +19,7 @@ import code.name.monkey.retromusic.extensions.applyDjCardSurface
 import code.name.monkey.retromusic.extensions.applyDjHeroSurface
 import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.djSpringIn
 import code.name.monkey.retromusic.extensions.fadeSlideIn
 import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.materialDialog
@@ -318,7 +319,7 @@ class NowPlayingInsightDialog : DialogFragment() {
             card.sectionLines.addView(row, lp)
         }
         binding.sections.addView(card.root)
-        card.root.fadeSlideIn(60L + index * 60L, 12f, 320L)
+        card.root.djSpringIn(60L + index * 60L, 12f, 0.96f)
     }
 
     private fun loudnessLine(): String? {
