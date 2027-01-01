@@ -96,7 +96,12 @@ fun formatRelativeTimestamp(createdAt: Long, now: Long = System.currentTimeMilli
     val today = Calendar.getInstance().apply { timeInMillis = now }
     val sameYear = created.get(Calendar.YEAR) == today.get(Calendar.YEAR)
     val sameDay = sameYear && created.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
-    val yesterday = sameYear && today.get(Calendar.DAY_OF_YEAR) - created.get(Calendar.DAY_OF_YEAR) == 1
+    val previousDay = Calendar.getInstance().apply {
+        timeInMillis = now
+        add(Calendar.DAY_OF_YEAR, -1)
+    }
+    val yesterday = created.get(Calendar.YEAR) == previousDay.get(Calendar.YEAR) &&
+        created.get(Calendar.DAY_OF_YEAR) == previousDay.get(Calendar.DAY_OF_YEAR)
     val pattern = if (sameDay || yesterday) "HH:mm" else "dd/MM/yyyy"
     val time = SimpleDateFormat(pattern, Locale.getDefault()).format(created.time)
     return when {
