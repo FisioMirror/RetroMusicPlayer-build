@@ -112,7 +112,9 @@ class HomeFragment :
             listOf(binding.topPlayed, binding.actionShuffle),
             listOf(binding.quickIdentify, binding.quickDuplicates),
             listOf(binding.quickTagTools, binding.quickStats),
-            listOf(binding.quickDjSessions, binding.quickActivity)
+            listOf(binding.quickDjSessions, binding.quickActivity),
+            listOf(binding.quickAssistant, binding.quickJam),
+            listOf(binding.quickAudioEffects, binding.quickDriveCloud)
         ).forEach { row ->
             row.maxOf { it.lineCount }.let { maxLineCount ->
                 row.forEach { button ->
@@ -144,6 +146,18 @@ class HomeFragment :
         }
         binding.quickDjSessions.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DJ_SESSIONS)
+        }
+        binding.quickAssistant.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ASSISTANT)
+        }
+        binding.quickJam.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.JAM)
+        }
+        binding.quickDriveCloud.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DRIVE_CLOUD)
+        }
+        binding.quickAudioEffects.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_EFFECTS)
         }
         binding.quickDuplicates.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DUPLICATES)
@@ -230,6 +244,10 @@ class HomeFragment :
         binding.quickActivity.elevatedAccentColor()
         binding.quickVault.elevatedAccentColor()
         binding.quickTagTools.elevatedAccentColor()
+        binding.quickAssistant.elevatedAccentColor()
+        binding.quickJam.elevatedAccentColor()
+        binding.quickDriveCloud.elevatedAccentColor()
+        binding.quickAudioEffects.elevatedAccentColor()
     }
 
     private fun checkForMargins() {

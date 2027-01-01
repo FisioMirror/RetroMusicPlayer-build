@@ -17,6 +17,8 @@ import androidx.navigation.fragment.findNavController
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.LibraryHealthActivity
 import code.name.monkey.retromusic.activities.MusicToolsLauncher
+import code.name.monkey.retromusic.activities.PlaylistDraftImportActivity
+import code.name.monkey.retromusic.activities.RenameFilesActivity
 import code.name.monkey.retromusic.activities.identify.AudioIdentifyActivity
 import code.name.monkey.retromusic.activities.tagflow.ArtistMismatchActivity
 import code.name.monkey.retromusic.activities.tagflow.TagAutomationActivity
@@ -86,6 +88,14 @@ class TagToolsFragment : Fragment(R.layout.fragment_tag_tools) {
             startActivity(ArtistMismatchActivity.newIntent(requireContext()))
         }
         binding.btnTagBackup.setOnClickListener { it.hapticTick(); openBackupSettings() }
+        binding.btnTagRename.setOnClickListener {
+            it.hapticTick()
+            startActivity(Intent(requireContext(), RenameFilesActivity::class.java))
+        }
+        binding.btnTagPlaylistImport.setOnClickListener {
+            it.hapticTick()
+            startActivity(Intent(requireContext(), PlaylistDraftImportActivity::class.java))
+        }
         setupUiPolish()
     }
 

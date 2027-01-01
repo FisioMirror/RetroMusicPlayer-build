@@ -6,6 +6,9 @@
     <string name="ui7_home_group_library">BIBLIOTECA</string>
     <string name="ui7_home_group_dj">DJ Y ACTIVIDAD</string>
     <string name="ui7_home_group_privacy">PRIVACIDAD</string>
+    <string name="ui7_home_group_audio_cloud">AUDIO Y NUBE</string>
+    <string name="saf_guide_pref_title">Guía de acceso a almacenamiento</string>
+    <string name="saf_guide_pref_summary">Cómo habilitar el acceso a la tarjeta SD en Android.</string>
     <string name="ui7_tag_tools_title">Etiquetas y metadatos</string>
     <string name="ui7_tag_artists_title">Revisar nombres de artista</string>
     <string name="ui7_activity_label">Actividad reciente</string>

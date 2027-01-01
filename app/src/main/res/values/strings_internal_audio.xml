@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="internal_audio_title">Ecualizador y visualizador</string>
+    <string name="internal_audio_pref_summary">EC interno con presets y visualizador real de onda.</string>
     <string name="internal_audio_eq_enabled">Ecualizador interno</string>
     <string name="internal_audio_preset">Preset</string>
     <string name="internal_audio_bands">Bandas</string>

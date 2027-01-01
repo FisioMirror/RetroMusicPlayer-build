@@ -126,6 +126,41 @@
             android:title="@string/connector_pref_title"
             app:icon="@drawable/ic_website" />
 
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_dj_assistant"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/dj_assistant_subtitle"
+            android:title="@string/dj_assistant_title"
+            app:icon="@drawable/ic_mic" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_jam"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/jam_pref_summary"
+            android:title="@string/jam_title"
+            app:icon="@drawable/ic_bluetooth_connect" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_drive_cloud"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/drive_cloud_pref_summary"
+            android:title="@string/drive_cloud_title"
+            app:icon="@drawable/ic_backup" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_audio_effects"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/internal_audio_pref_summary"
+            android:title="@string/internal_audio_title"
+            app:icon="@drawable/ic_equalizer" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_saf_guide"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/saf_guide_pref_summary"
+            android:title="@string/saf_guide_pref_title"
+            app:icon="@drawable/ic_sd_storage" />
+
         <!-- N4/Y1: opt-in de descarga de YouTube (PoC, solo flavor normal; en fdroid se oculta). -->
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
             android:defaultValue="false"

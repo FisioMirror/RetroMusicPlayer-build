@@ -37,6 +37,7 @@ import code.name.monkey.retromusic.TAG_BACKUP_EXPORT
 import code.name.monkey.retromusic.TAG_BACKUP_IMPORT
 import code.name.monkey.retromusic.TAG_BACKUP_UNDO
 import code.name.monkey.retromusic.activities.NetworkOutgoingActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.activities.TaskCenterActivity
 import code.name.monkey.retromusic.dialogs.DismissedSongsDialog
 import code.name.monkey.retromusic.extensions.colorButtons
@@ -201,6 +202,31 @@ class OtherSettingsFragment : AbsSettingsFragment() {
 
         findPreference<Preference>("playlist_connectors")?.setOnPreferenceClickListener {
             ConnectorAuthUi.show(this)
+            true
+        }
+
+        findPreference<Preference>("open_dj_assistant")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ASSISTANT)
+            true
+        }
+
+        findPreference<Preference>("open_jam")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.JAM)
+            true
+        }
+
+        findPreference<Preference>("open_drive_cloud")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DRIVE_CLOUD)
+            true
+        }
+
+        findPreference<Preference>("open_audio_effects")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_EFFECTS)
+            true
+        }
+
+        findPreference<Preference>("open_saf_guide")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), code.name.monkey.retromusic.activities.saf.SAFGuideActivity::class.java))
             true
         }
 
