@@ -31,4 +31,41 @@
     <string name="dj_ui_more_actions_description">Mostrar más acciones del DJ</string>
     <string name="dj_ui_less_actions_description">Mostrar menos acciones del DJ</string>
     <string name="dj_ui_recs_loading">Buscando canciones para ti</string>
+
+    <!-- Pase 3: Recomendaciones — filtros, gestos y ocultas -->
+    <string name="dj_ui_rec_shuffle">Reproducir sugerencias en aleatorio</string>
+    <string name="dj_ui_rec_filter_all">Todas</string>
+    <string name="dj_ui_rec_filter_top">Muy afines</string>
+    <string name="dj_ui_rec_filter_new">Fuera de tu rotación</string>
+    <string name="dj_ui_rec_filter_genre">Misma onda</string>
+    <string name="dj_ui_rec_filter_count">%1$s · %2$d</string>
+    <string name="dj_ui_rec_filter_empty">Ninguna sugerencia entra en este filtro. Probá con otro.</string>
+    <string name="dj_ui_rec_gesture_hint">Deslizá a la derecha para que suene a continuación, a la izquierda para ocultarla. Mantené presionado para más opciones.</string>
+    <string name="dj_ui_rec_play_next">Reproducir a continuación</string>
+    <string name="dj_ui_rec_play_next_done">«%1$s» sonará a continuación</string>
+    <string name="dj_ui_rec_enqueue">Añadir a la cola</string>
+    <string name="dj_ui_rec_enqueued">«%1$s» añadida a la cola</string>
+    <string name="dj_ui_rec_hide">No recomendar por un tiempo</string>
+    <string name="dj_ui_rec_hidden">«%1$s» oculta por 30 días</string>
+    <string name="dj_ui_undo">Deshacer</string>
+    <string name="dj_ui_rec_reset_hidden">Volver a mostrar ocultas</string>
+    <string name="dj_ui_rec_reset_hidden_count">Volver a mostrar ocultas (%1$d)</string>
+    <string name="dj_ui_rec_reset_hidden_done">Las ocultas vuelven a ser candidatas</string>
+
+    <!-- Pase 3: Asistente -->
+    <string name="dj_ui_assistant_play_track">Reproducir %1$s</string>
+    <string name="dj_ui_assistant_track_missing">Esa canción ya no está en tu biblioteca</string>
+    <string name="dj_ui_assistant_copy">Copiar</string>
+    <string name="dj_ui_assistant_copied">Copiado</string>
+    <string name="dj_ui_assistant_speak_again">Escuchar de nuevo</string>
+    <string name="dj_ui_assistant_send_again">Enviar de nuevo</string>
+    <string name="dj_ui_assistant_delete">Eliminar</string>
+    <string name="dj_ui_suggest_morning">Para arrancar el día</string>
+    <string name="dj_ui_suggest_afternoon">Para concentrarme</string>
+    <string name="dj_ui_suggest_evening">Relajada para la noche</string>
+    <string name="dj_ui_suggest_late">Tranquila para dormir</string>
+
+    <!-- Pase 3: Sesión DJ — editar la mezcla con gestos -->
+    <string name="dj_ui_mix_removed">«%1$s» fuera de la mezcla</string>
+    <string name="dj_ui_mix_gesture_hint">Deslizá una canción: a la derecha suena a continuación, a la izquierda sale de la mezcla.</string>
 </resources>

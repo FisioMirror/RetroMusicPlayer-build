@@ -460,6 +460,7 @@ class DjSessionActivity : AbsThemeActivity() {
         ).forEach { it.installPressSpring() }
 
         adapter.onTrackClick = { index -> playFromIndex(index) }
+        setupMixGestures()
         // Arrastrar sobre la curva explora la mezcla; al soltar, suena desde esa canción.
         binding.djEnergyCurve.onScrubSelect = { index -> playFromIndex(index) }
         adapter.energyOf = { song -> songEnergyForUi(song) }
@@ -525,6 +526,16 @@ class DjSessionActivity : AbsThemeActivity() {
         binding.djMixEmpty.visibility = if (songs.isEmpty()) View.VISIBLE else View.GONE
         if (songs.isNotEmpty()) binding.btnPlay.djConfirmPulse()
         updateEnergyArc(currentRules.targetEnergy, animate = true)
+        // Pase 3: pista única sobre los gestos de la lista.
+        val uiPrefs = getSharedPreferences("dj_rec_ui", MODE_PRIVATE)
+        if (songs.size > 1 && !uiPrefs.getBoolean("mix_gesture_hint_seen", false)) {
+            uiPrefs.edit().putBoolean("mix_gesture_hint_seen", true).apply()
+            com.google.android.material.snackbar.Snackbar.make(
+                binding.root,
+                R.string.dj_ui_mix_gesture_hint,
+                com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun updateEnergyArc(target: Float, animate: Boolean) {
@@ -690,6 +701,88 @@ class DjSessionActivity : AbsThemeActivity() {
         updateAssistantContext()
         // Lovable-UI-DJ: al volver del reproductor, resalta lo que suena en lista y curva.
         syncNowPlayingUi()
+    }
+
+    /**
+     * Pase 3 (Lovable-UI-DJ): gestos sobre las canciones de la mezcla.
+     * Derecha → suena a continuación (no toca la mezcla). Izquierda → la quita de la mezcla
+     * con "Deshacer"; curva, contador y lo que se guarda/comparte se actualizan al instante.
+     */
+    private fun setupMixGestures() {
+        androidx.recyclerview.widget.ItemTouchHelper(
+            RecSwipeController(
+                context = this,
+                canSwipe = { vh -> adapter.isTrackRow(vh.bindingAdapterPosition) },
+                onPlayNext = { pos ->
+                    val song = adapter.songAtRow(pos)
+                    adapter.notifyItemChanged(pos)
+                    if (song != null && !song.isVaultContent(this)) {
+                        if (MusicPlayerRemote.playingQueue.isEmpty()) {
+                            MusicPlayerRemote.openQueue(listOf(song), 0, true)
+                        } else {
+                            MusicPlayerRemote.playNext(song)
+                        }
+                        com.google.android.material.snackbar.Snackbar.make(
+                            binding.root,
+                            getString(R.string.dj_ui_rec_play_next_done, song.title),
+                            com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onHide = ::removeFromMixAt
+            )
+        ).attachToRecyclerView(binding.listSongs)
+    }
+
+    private fun removeFromMixAt(rowPos: Int) {
+        val song = adapter.songAtRow(rowPos) ?: return
+        val previousBlocks = mixBlocks
+        val previousResult = currentMixResult
+        adapter.removeTrackRow(rowPos)
+        // Los bloques vacíos se conservan (sin filas) para no desalinear las narrativas.
+        mixBlocks = mixBlocks.map { b -> b.copy(songs = b.songs.filterNot { it.id == song.id }) }
+        currentMixResult = currentMixResult?.let { r ->
+            val flat = mixBlocks.flatMap { it.songs }
+            r.copy(
+                songs = flat,
+                blocks = mixBlocks,
+                totalMinutes = (flat.sumOf { it.duration } / 60_000L).toInt()
+            )
+        }
+        refreshMixChrome()
+        com.google.android.material.snackbar.Snackbar.make(
+            binding.root,
+            getString(R.string.dj_ui_mix_removed, song.title),
+            com.google.android.material.snackbar.Snackbar.LENGTH_LONG
+        ).setAction(R.string.dj_ui_undo) {
+            mixBlocks = previousBlocks
+            currentMixResult = previousResult
+            adapter.resubmit(previousBlocks, animate = false)
+            refreshMixChrome()
+        }.show()
+    }
+
+    /** Curva, contador y botones tras editar la mezcla a mano (sin reanimar todo). */
+    private fun refreshMixChrome() {
+        val songs = mixBlocks.flatMap { it.songs }
+        val starts = mutableListOf<Int>()
+        var acc = 0
+        mixBlocks.forEach { block ->
+            if (acc > 0 && block.songs.isNotEmpty()) starts += acc
+            acc += block.songs.size
+        }
+        binding.djEnergyCurve.setCurve(songs.map(::songEnergyForUi), starts, animate = false)
+        binding.djEnergyCurve.setHighlight(songs.indexOfFirst { it.id == MusicPlayerRemote.currentSong.id })
+        binding.djMixCount.djCrossfadeText(
+            if (songs.isEmpty()) "" else getString(
+                R.string.dj_ui_mix_count,
+                songs.size,
+                (songs.sumOf { it.duration } / 60_000L).toInt()
+            )
+        )
+        binding.djMixEmpty.visibility = if (songs.isEmpty()) View.VISIBLE else View.GONE
+        binding.btnPlay.isEnabled = songs.isNotEmpty()
+        binding.btnNextBlock.isEnabled = mixBlocks.count { it.songs.isNotEmpty() } > 1
     }
 
     /** Lovable-UI-DJ: reproduce la mezcla desde [index] (fila tocada o curva explorada). */
@@ -2521,20 +2614,79 @@ private class DjSessionAdapter :
     var energyOf: ((Song) -> Float)? = null
     var blockMeta: ((DjIaEngine.MixBlock) -> String)? = null
 
+    private var lastBlockTitle: ((DjIaEngine.MixBlock, Int) -> String)? = null
+
     fun submit(
         blocks: List<DjIaEngine.MixBlock>,
         blockTitle: (DjIaEngine.MixBlock, Int) -> String
+    ) = submitInternal(blocks, blockTitle, animate = true)
+
+    /** Pase 3: vuelve a pintar bloques (p. ej. "Deshacer") con los mismos títulos. */
+    fun resubmit(blocks: List<DjIaEngine.MixBlock>, animate: Boolean) {
+        val title = lastBlockTitle ?: return
+        submitInternal(blocks, title, animate)
+    }
+
+    fun isTrackRow(pos: Int): Boolean = rows.getOrNull(pos) is Row.Track
+
+    fun songAtRow(pos: Int): Song? = (rows.getOrNull(pos) as? Row.Track)?.song
+
+    /**
+     * Pase 3: quita una canción con animación de la fila; renumera su bloque y, si el bloque
+     * queda vacío, retira también su encabezado.
+     */
+    fun removeTrackRow(pos: Int) {
+        val removed = rows.getOrNull(pos) as? Row.Track ?: return
+        rows.removeAt(pos)
+        notifyItemRemoved(pos)
+        var headerPos = pos - 1
+        while (headerPos >= 0 && rows[headerPos] !is Row.Header) headerPos--
+        val nextIsTrack = rows.getOrNull(headerPos + 1) is Row.Track
+        if (headerPos >= 0 && !nextIsTrack) {
+            rows.removeAt(headerPos)
+            notifyItemRemoved(headerPos)
+        } else if (headerPos >= 0) {
+            // El meta del encabezado ("5 canciones · 18 min") refleja la quita.
+            val header = rows[headerPos] as Row.Header
+            rows[headerPos] = header.copy(
+                block = header.block.copy(songs = header.block.songs.filterNot { it.id == removed.song.id })
+            )
+            notifyItemChanged(headerPos)
+        }
+        var queueIndex = 0
+        var number = 0
+        rows.forEachIndexed { i, row ->
+            when (row) {
+                is Row.Header -> number = 0
+                is Row.Track -> {
+                    number++
+                    if (row.number != number || row.queueIndex != queueIndex) {
+                        rows[i] = row.copy(number = number, queueIndex = queueIndex)
+                        notifyItemChanged(i)
+                    }
+                    queueIndex++
+                }
+            }
+        }
+    }
+
+    private fun submitInternal(
+        blocks: List<DjIaEngine.MixBlock>,
+        blockTitle: (DjIaEngine.MixBlock, Int) -> String,
+        animate: Boolean
     ) {
+        lastBlockTitle = blockTitle
         rows.clear()
         var queueIndex = 0
         blocks.forEachIndexed { index, block ->
+            if (block.songs.isEmpty()) return@forEachIndexed
             rows += Row.Header(blockTitle(block, index), block)
             block.songs.forEachIndexed { n, song ->
                 rows += Row.Track(song, n + 1, queueIndex++)
             }
         }
         animatePositions.clear()
-        rows.indices.forEach { animatePositions.add(it) }
+        if (animate) rows.indices.forEach { animatePositions.add(it) }
         notifyDataSetChanged()
     }
 

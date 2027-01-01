@@ -115,7 +115,91 @@
             android:layout_weight="1"
             android:text="@string/dj_rec_online"
             app:icon="@drawable/ic_language" />
+
+        <!-- Pase 3: aleatorio con las sugerencias visibles (respeta el filtro elegido). -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnShuffleRecs"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="@dimen/dj_ui_pill_height"
+            android:layout_height="@dimen/dj_ui_pill_height"
+            android:layout_marginStart="10dp"
+            android:contentDescription="@string/dj_ui_rec_shuffle"
+            android:insetLeft="0dp"
+            android:insetTop="0dp"
+            android:insetRight="0dp"
+            android:insetBottom="0dp"
+            android:padding="0dp"
+            android:visibility="gone"
+            app:cornerRadius="26dp"
+            app:icon="@drawable/ic_shuffle"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp" />
     </LinearLayout>
+
+    <!-- Pase 3: filtros rápidos sobre las sugerencias (Todas / Muy afines / Artistas nuevos / Misma onda). -->
+    <HorizontalScrollView
+        android:id="@+id/recFiltersScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:clipToPadding="false"
+        android:paddingStart="@dimen/dj_ui_screen_margin"
+        android:paddingEnd="@dimen/dj_ui_screen_margin"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/recFilters"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="8dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/recFilterAll"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/dj_ui_rec_filter_all" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/recFilterTop"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dj_ui_rec_filter_top" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/recFilterNew"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dj_ui_rec_filter_new" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/recFilterGenre"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dj_ui_rec_filter_genre" />
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <!-- Pase 3: pista de gestos; se muestra una sola vez por instalación. -->
+    <TextView
+        android:id="@+id/recGestureHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/dj_ui_screen_margin"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="@dimen/dj_ui_screen_margin"
+        android:text="@string/dj_ui_rec_gesture_hint"
+        android:textAppearance="?attr/textAppearanceLabelMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:visibility="gone" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnCancelRecommendations"

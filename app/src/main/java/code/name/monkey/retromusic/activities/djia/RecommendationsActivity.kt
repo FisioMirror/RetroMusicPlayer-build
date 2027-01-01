@@ -9,7 +9,13 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.Menu
 import android.view.MenuItem
+import android.view.HapticFeedbackConstants
+import android.widget.PopupMenu
+import androidx.recyclerview.widget.ItemTouchHelper
+import com.google.android.material.snackbar.Snackbar
+import code.name.monkey.retromusic.extensions.applyDjChips
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -110,6 +116,15 @@ class RecommendationsActivity : AbsThemeActivity() {
     private val adapter = RecommendationsAdapter()
     private val onlineAdapter = OnlineRecommendationsAdapter()
     private var editingSong: Song? = null
+
+    // ── Pase 3 (Lovable-UI-DJ): filtros, gestos, ocultas ─────────────────────────
+    private enum class RecFilter { ALL, TOP, NEW_ARTISTS, SAME_VIBE }
+    private val hiddenStore by lazy { RecHiddenStore(this) }
+    private var lastResult: RecommendationResult? = null
+    /** Lista maestra visible (ya sin ocultas); el filtro se aplica encima. */
+    private val allRecs = mutableListOf<Pair<RecommendationEngine.Recommendation, Song>>()
+    private var filter = RecFilter.ALL
+    private val hintPrefs by lazy { getSharedPreferences("dj_rec_ui", MODE_PRIVATE) }
     private val tagEditorLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -152,7 +167,201 @@ class RecommendationsActivity : AbsThemeActivity() {
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
         setupUiPolish()
+        setupInteractions()
         load()
+    }
+
+    /**
+     * Pase 3: filtros rápidos, aleatorio, deslizar (a la derecha = a continuación,
+     * a la izquierda = ocultar con deshacer) y mantener presionado para más acciones.
+     */
+    private fun setupInteractions() {
+        binding.btnShuffleRecs.applyDjTonal(0.16f)
+        binding.btnShuffleRecs.installPressSpring()
+        binding.btnShuffleRecs.setOnClickListener {
+            val songs = adapter.recommendedSongs().filterNot { it.isVaultContent(applicationContext) }
+            if (songs.isEmpty()) return@setOnClickListener
+            it.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+            MusicPlayerRemote.openAndShuffleQueue(songs, true)
+        }
+        binding.recFilters.applyDjChips()
+        binding.recFilters.setOnCheckedStateChangeListener { _, ids ->
+            filter = when (ids.firstOrNull()) {
+                R.id.recFilterTop -> RecFilter.TOP
+                R.id.recFilterNew -> RecFilter.NEW_ARTISTS
+                R.id.recFilterGenre -> RecFilter.SAME_VIBE
+                else -> RecFilter.ALL
+            }
+            applyFilter(animate = true)
+        }
+        adapter.onLongPress = ::showRowMenu
+        ItemTouchHelper(
+            RecSwipeController(
+                context = this,
+                canSwipe = { binding.recycler.adapter === adapter },
+                onPlayNext = { pos ->
+                    val song = adapter.songAt(pos)
+                    adapter.notifyItemChanged(pos)
+                    if (song != null) playNext(song)
+                },
+                onHide = ::hideAt
+            )
+        ).attachToRecyclerView(binding.recycler)
+    }
+
+    private fun playNext(song: Song) {
+        if (song.isVaultContent(applicationContext)) return
+        if (MusicPlayerRemote.playingQueue.isEmpty()) {
+            MusicPlayerRemote.openQueue(listOf(song), 0, true)
+        } else {
+            MusicPlayerRemote.playNext(song)
+        }
+        Snackbar.make(binding.root, getString(R.string.dj_ui_rec_play_next_done, song.title), Snackbar.LENGTH_SHORT)
+            .show()
+    }
+
+    private fun enqueue(song: Song) {
+        if (song.isVaultContent(applicationContext)) return
+        MusicPlayerRemote.enqueue(song)
+        Snackbar.make(binding.root, getString(R.string.dj_ui_rec_enqueued, song.title), Snackbar.LENGTH_SHORT)
+            .show()
+    }
+
+    /** Oculta la sugerencia (30 días) con opción de deshacer. */
+    private fun hideAt(pos: Int) {
+        val item = adapter.removeAt(pos) ?: return
+        val masterIndex = allRecs.indexOf(item)
+        allRecs.remove(item)
+        hiddenStore.hide(item.second.id)
+        refreshHeroAfterChange()
+        invalidateOptionsMenu()
+        Snackbar.make(binding.root, getString(R.string.dj_ui_rec_hidden, item.second.title), Snackbar.LENGTH_LONG)
+            .setAction(R.string.dj_ui_undo) {
+                hiddenStore.unhide(item.second.id)
+                allRecs.add(masterIndex.coerceIn(0, allRecs.size), item)
+                adapter.insertAt(pos.coerceIn(0, adapter.itemCount), item)
+                binding.recycler.scrollToPosition(pos.coerceIn(0, adapter.itemCount - 1))
+                refreshHeroAfterChange()
+                invalidateOptionsMenu()
+            }
+            .show()
+    }
+
+    private fun showRowMenu(anchor: View, pos: Int) {
+        val song = adapter.songAt(pos) ?: return
+        anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        PopupMenu(this, anchor).apply {
+            menu.add(0, 1, 0, R.string.dj_ui_rec_play_next)
+            menu.add(0, 2, 1, R.string.dj_ui_rec_enqueue)
+            menu.add(0, 3, 2, R.string.batch_tag_edit_tags)
+            menu.add(0, 4, 3, R.string.dj_ui_rec_hide)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    1 -> playNext(song)
+                    2 -> enqueue(song)
+                    3 -> openTagEditor(song)
+                    4 -> hideAt(pos)
+                }
+                true
+            }
+        }.show()
+    }
+
+    private fun matches(f: RecFilter, pair: Pair<RecommendationEngine.Recommendation, Song>): Boolean {
+        val (rec, song) = pair
+        val result = lastResult
+        return when (f) {
+            RecFilter.ALL -> true
+            RecFilter.TOP -> rec.score >= TOP_SCORE
+            RecFilter.NEW_ARTISTS -> song.artistId !in result?.recentArtistIds.orEmpty()
+            RecFilter.SAME_VIBE -> {
+                val seed = result?.seedProfile
+                val p = result?.profiles?.get(song.id)
+                seed != null && p != null && (
+                    (seed.mood.isNotBlank() && p.mood.equals(seed.mood, ignoreCase = true)) ||
+                        (seed.genre.isNotBlank() && p.genre.equals(seed.genre, ignoreCase = true))
+                    )
+            }
+        }
+    }
+
+    /** Contadores en los chips ("Muy afines · 7"); un filtro sin resultados se atenúa. */
+    private fun updateChipCounts() {
+        listOf(
+            Triple(RecFilter.ALL, binding.recFilterAll, R.string.dj_ui_rec_filter_all),
+            Triple(RecFilter.TOP, binding.recFilterTop, R.string.dj_ui_rec_filter_top),
+            Triple(RecFilter.NEW_ARTISTS, binding.recFilterNew, R.string.dj_ui_rec_filter_new),
+            Triple(RecFilter.SAME_VIBE, binding.recFilterGenre, R.string.dj_ui_rec_filter_genre)
+        ).forEach { (f, chip, label) ->
+            val n = allRecs.count { matches(f, it) }
+            chip.text = getString(R.string.dj_ui_rec_filter_count, getString(label), n)
+            chip.isEnabled = n > 0 || f == RecFilter.ALL || chip.isChecked
+            chip.alpha = if (chip.isEnabled) 1f else 0.5f
+        }
+    }
+
+    /** Aplica el filtro elegido a [allRecs] y actualiza hero, botones y vacío. */
+    private fun applyFilter(animate: Boolean) {
+        updateChipCounts()
+        val shown = allRecs.filter { matches(filter, it) }
+        adapter.submit(shown, animate)
+        syncListChrome()
+    }
+
+    /** Hero, contador, botones y estado vacío según lo que muestra la lista. */
+    private fun syncListChrome() {
+        val shown = adapter.itemCount
+        val empty = shown == 0
+        binding.recycler.visibility = if (empty) View.GONE else View.VISIBLE
+        binding.empty.visibility = if (empty) View.VISIBLE else View.GONE
+        if (empty) {
+            binding.emptyText.text = getString(
+                if (allRecs.isEmpty()) R.string.dj_rec_empty else R.string.dj_ui_rec_filter_empty
+            )
+        }
+        binding.btnPlayAll.visibility = if (empty) View.GONE else View.VISIBLE
+        binding.btnShuffleRecs.visibility = if (shown > 1) View.VISIBLE else View.GONE
+        binding.recTopScore.setScore(adapter.maxScore(), animate = true)
+        showCount(shown)
+    }
+
+    /** Tras ocultar/deshacer: sin redibujar la lista (conserva la animación de la fila). */
+    private fun refreshHeroAfterChange() {
+        updateChipCounts()
+        syncListChrome()
+    }
+
+    private fun setLocalExtrasVisible(visible: Boolean) {
+        binding.recFiltersScroll.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) {
+            binding.btnShuffleRecs.visibility = View.GONE
+            binding.recGestureHint.visibility = View.GONE
+        } else if (!hintPrefs.getBoolean(KEY_HINT_SEEN, false) && allRecs.isNotEmpty()) {
+            hintPrefs.edit().putBoolean(KEY_HINT_SEEN, true).apply()
+            binding.recGestureHint.visibility = View.VISIBLE
+            binding.recGestureHint.fadeSlideIn(200L, 8f)
+            binding.recGestureHint.postDelayed({
+                if (!isDestroyed) binding.recGestureHint.animate().alpha(0f)
+                    .setDuration(DjMotionTokens.EXIT_MS)
+                    .withEndAction { binding.recGestureHint.visibility = View.GONE; binding.recGestureHint.alpha = 1f }
+                    .start()
+            }, 6000L)
+        }
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(0, MENU_RESET_HIDDEN, 0, R.string.dj_ui_rec_reset_hidden)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+        return super.onCreateOptionsMenu(menu)
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val n = hiddenStore.count()
+        menu.findItem(MENU_RESET_HIDDEN)?.apply {
+            isVisible = n > 0
+            title = getString(R.string.dj_ui_rec_reset_hidden_count, n)
+        }
+        return super.onPrepareOptionsMenu(menu)
     }
 
     /**
@@ -287,7 +496,13 @@ class RecommendationsActivity : AbsThemeActivity() {
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        if (item.itemId == android.R.id.home) {
+        if (item.itemId == MENU_RESET_HIDDEN) {
+            hiddenStore.clear()
+            invalidateOptionsMenu()
+            Snackbar.make(binding.root, R.string.dj_ui_rec_reset_hidden_done, Snackbar.LENGTH_SHORT).show()
+            load()
+            true
+        } else if (item.itemId == android.R.id.home) {
             finish()
             true
         } else {
@@ -311,6 +526,7 @@ class RecommendationsActivity : AbsThemeActivity() {
     private fun load() {
         if (recommendationHandle?.isActive == true) return
         binding.recycler.adapter = adapter
+        setLocalExtrasVisible(false)
         binding.progress.visibility = View.VISIBLE
         binding.recCount.visibility = View.GONE
         binding.btnPlayAll.visibility = View.GONE
@@ -385,7 +601,10 @@ class RecommendationsActivity : AbsThemeActivity() {
     private data class RecommendationResult(
         val recommendations: List<RecommendationEngine.Recommendation>,
         val songsById: Map<Long, Song>,
-        val hasSeed: Boolean
+        val hasSeed: Boolean,
+        val seedProfile: TrackSimilarity.Profile? = null,
+        val profiles: Map<Long, TrackSimilarity.Profile> = emptyMap(),
+        val recentArtistIds: Set<Long> = emptySet()
     )
 
     /**
@@ -435,6 +654,7 @@ class RecommendationsActivity : AbsThemeActivity() {
         val excludeIds = mutableSetOf<Long>()
         seedSong?.id?.let { excludeIds.add(it) }
         excludeIds.addAll(recentlyPlayedSongIds)
+        excludeIds.addAll(hiddenStore.ids())
 
         val options = RecOptions(
             excludeSongIds = excludeIds,
@@ -448,17 +668,29 @@ class RecommendationsActivity : AbsThemeActivity() {
         )
 
         val recommendations = RecommendationEngine.recommend(seedProfile, candidates, options)
-        return RecommendationResult(recommendations, songsById, hasSeed = true)
+        val profiles = recommendations.associate { rec ->
+            rec.songId to (profilesBySongId[rec.songId]
+                ?: songsById[rec.songId]?.let(::profileOfSongOnly)
+                ?: TrackSimilarity.Profile())
+        }
+        return RecommendationResult(
+            recommendations, songsById, hasSeed = true,
+            seedProfile = seedProfile, profiles = profiles,
+            recentArtistIds = recentlyPlayedArtistIds
+        )
     }
 
     private fun render(result: RecommendationResult) {
         binding.progress.visibility = View.GONE
-
+        lastResult = result
         val displayable = result.recommendations.mapNotNull { rec ->
             result.songsById[rec.songId]?.let { song -> Pair(rec, song) }
         }
+        allRecs.clear()
+        allRecs.addAll(displayable)
 
         if (displayable.isEmpty()) {
+            setLocalExtrasVisible(false)
             binding.recycler.visibility = View.GONE
             binding.btnPlayAll.visibility = View.GONE
             binding.empty.visibility = View.VISIBLE
@@ -471,13 +703,10 @@ class RecommendationsActivity : AbsThemeActivity() {
             showCount(0)
             adapter.submit(emptyList())
         } else {
-            binding.empty.visibility = View.GONE
-            binding.recycler.visibility = View.VISIBLE
-            binding.btnPlayAll.visibility = View.VISIBLE
-            binding.recTopScore.setScore(displayable.maxOf { it.first.score }, animate = true)
-            showCount(displayable.size)
-            adapter.submit(displayable)
+            setLocalExtrasVisible(true)
+            applyFilter(animate = true)
         }
+        invalidateOptionsMenu()
     }
 
     private fun loadOnlineRecommendations() {
@@ -497,6 +726,7 @@ class RecommendationsActivity : AbsThemeActivity() {
             return
         }
         binding.recycler.adapter = onlineAdapter
+        setLocalExtrasVisible(false)
         binding.progress.visibility = View.VISIBLE
         binding.recCount.visibility = View.GONE
         binding.btnPlayAll.visibility = View.GONE
@@ -713,6 +943,9 @@ class RecommendationsActivity : AbsThemeActivity() {
     }
 
     companion object {
+        private const val TOP_SCORE = 0.75f
+        private const val KEY_HINT_SEEN = "gesture_hint_seen"
+        private const val MENU_RESET_HIDDEN = 0x5201
         fun newIntent(context: Context): Intent =
             Intent(context, RecommendationsActivity::class.java)
     }
@@ -724,13 +957,35 @@ class RecommendationsActivity : AbsThemeActivity() {
         private val animatePositions = HashSet<Int>()
         var onPlay: ((Song) -> Unit)? = null
         var onEdit: ((Song) -> Unit)? = null
+        var onLongPress: ((View, Int) -> Unit)? = null
 
-        fun submit(newItems: List<Pair<RecommendationEngine.Recommendation, Song>>) {
+        fun submit(
+            newItems: List<Pair<RecommendationEngine.Recommendation, Song>>,
+            animate: Boolean = true
+        ) {
             items.clear()
             items.addAll(newItems)
             animatePositions.clear()
-            animatePositions.addAll(newItems.indices)
+            if (animate) animatePositions.addAll(newItems.indices)
             notifyDataSetChanged()
+        }
+
+        fun songAt(pos: Int): Song? = items.getOrNull(pos)?.second
+
+        fun maxScore(): Float = items.maxOfOrNull { it.first.score } ?: 0f
+
+        fun removeAt(pos: Int): Pair<RecommendationEngine.Recommendation, Song>? {
+            if (pos !in items.indices) return null
+            val item = items.removeAt(pos)
+            notifyItemRemoved(pos)
+            return item
+        }
+
+        fun insertAt(pos: Int, item: Pair<RecommendationEngine.Recommendation, Song>) {
+            val at = pos.coerceIn(0, items.size)
+            items.add(at, item)
+            animatePositions.add(at)
+            notifyItemInserted(at)
         }
 
         fun recommendedSongs(): List<Song> = items.map { it.second }
@@ -753,6 +1008,11 @@ class RecommendationsActivity : AbsThemeActivity() {
             holder.scoreRing.setScore(rec.score, animate = true)
             styleRecommendationRow(holder.itemView, holder.detail, holder.btnPlay, holder.btnEdit)
             holder.itemView.setOnClickListener { onPlay?.invoke(song) }
+            holder.itemView.setOnLongClickListener { v ->
+                val pos = holder.bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) onLongPress?.invoke(v, pos)
+                true
+            }
             Glide.with(context)
                 .load(RetroGlideExtension.getSongModel(song))
                 .songCoverOptions(song)

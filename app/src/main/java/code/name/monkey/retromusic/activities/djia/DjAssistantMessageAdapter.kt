@@ -27,7 +27,11 @@ import com.google.android.material.R as MaterialR
  * comentarios con contenedor terciario y sistema en gris. Cada mensaje nuevo entra animado.
  */
 class DjAssistantMessageAdapter(
-    private val onDelete: (DjAssistantMessage) -> Unit
+    private val onDelete: (DjAssistantMessage) -> Unit,
+    /** Pase 3: tocar la línea de canción de una burbuja la reproduce. */
+    private val onTrackClick: (DjAssistantMessage) -> Unit = {},
+    /** Pase 3: mantener presionada una burbuja abre copiar / escuchar de nuevo / eliminar. */
+    private val onLongPress: (View, DjAssistantMessage) -> Unit = { _, _ -> }
 ) : RecyclerView.Adapter<DjAssistantMessageAdapter.MessageHolder>() {
     private val items = mutableListOf<DjAssistantMessage>()
     private val knownIds = HashSet<String>()
@@ -72,7 +76,15 @@ class DjAssistantMessageAdapter(
                     DjAssistantMessageKind.COMMENT -> R.string.dj_assistant_message_comment
                     DjAssistantMessageKind.SYSTEM -> R.string.dj_assistant_message_system
                 }
-            ).trim()
+            ).trim().let { label ->
+                // Pase 3: hora discreta junto a la etiqueta ("DJ · 01:32"), como Messages.
+                if (message.createdAt > 0L) {
+                    label + " · " + android.text.format.DateFormat.getTimeFormat(context)
+                        .format(java.util.Date(message.createdAt))
+                } else {
+                    label
+                }
+            }
             binding.kindIcon.setImageResource(
                 when (message.kind) {
                     DjAssistantMessageKind.USER -> R.drawable.ic_account
@@ -142,6 +154,24 @@ class DjAssistantMessageAdapter(
             binding.track.visibility = if (track.isBlank()) View.GONE else View.VISIBLE
             binding.message.text = message.text
             binding.btnDelete.setOnClickListener { onDelete(message) }
+            if (message.trackId != null && track.isNotBlank()) {
+                binding.track.isClickable = true
+                binding.track.contentDescription =
+                    context.getString(R.string.dj_ui_assistant_play_track, track)
+                binding.track.setOnClickListener {
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                    onTrackClick(message)
+                }
+                binding.track.installPressSpring(0.96f)
+            } else {
+                binding.track.setOnClickListener(null)
+                binding.track.isClickable = false
+                binding.track.contentDescription = null
+            }
+            binding.messageCard.setOnLongClickListener { v ->
+                onLongPress(v, message)
+                true
+            }
             binding.btnDelete.installPressSpring(0.88f)
             binding.message.setTextAppearance(
                 if (message.kind == DjAssistantMessageKind.SYSTEM) {

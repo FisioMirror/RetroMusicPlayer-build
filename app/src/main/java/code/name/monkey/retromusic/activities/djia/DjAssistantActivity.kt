@@ -117,7 +117,11 @@ class DjAssistantActivity : AbsThemeActivity() {
     private val ttsEngine by inject<TtsEngine>()
     private val taskNotifications by lazy { TaskNotificationManager(this) }
     private val taskResultRecorder by lazy { TaskResultRecorder(appActivityRepository) }
-    private val messageAdapter = DjAssistantMessageAdapter(::deleteMessage)
+    private val messageAdapter = DjAssistantMessageAdapter(
+        onDelete = ::deleteMessage,
+        onTrackClick = ::playMessageTrack,
+        onLongPress = ::showMessageMenu
+    )
     private var messages = listOf<DjAssistantMessage>()
     private var currentRules = DjIaEngine.MixRules()
     private var activePlaylistHandle: TaskHandle? = null
@@ -404,7 +408,16 @@ class DjAssistantActivity : AbsThemeActivity() {
 
     /** Chips de sugerencias de comandos bajo el input; al tocar completan el texto. */
     private fun setupSuggestionChips() {
-        val suggestions = listOf(
+        // Pase 3: la primera sugerencia cambia según el momento del día (como los "mixes"
+        // de mañana/noche de Spotify y YouTube Music).
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val dayPart = when (hour) {
+            in 5..11 -> R.string.dj_ui_suggest_morning to "quiero música con energía para arrancar el día"
+            in 12..17 -> R.string.dj_ui_suggest_afternoon to "quiero música para concentrarme"
+            in 18..22 -> R.string.dj_ui_suggest_evening to "quiero música relajada para la noche"
+            else -> R.string.dj_ui_suggest_late to "quiero música tranquila para dormir"
+        }
+        val suggestions = listOf(dayPart) + listOf(
             R.string.dj_suggest_rock_study to "quiero escuchar rock para estudiar",
             R.string.dj_suggest_artist to "dame canciones de ",
             R.string.dj_suggest_playlists to "mis playlists",
@@ -662,6 +675,50 @@ class DjAssistantActivity : AbsThemeActivity() {
                 }
             }
         }
+    }
+
+    /** Pase 3: reproduce la canción a la que hace referencia una burbuja. */
+    private fun playMessageTrack(message: DjAssistantMessage) {
+        val id = message.trackId ?: return
+        lifecycleScope.launch {
+            val song = withContext(Dispatchers.IO) { runCatching { songRepository.song(id) }.getOrNull() }
+            if (isDestroyed) return@launch
+            if (song == null || song.id <= 0L || song.isVaultContent(this@DjAssistantActivity)) {
+                Toast.makeText(this@DjAssistantActivity, R.string.dj_ui_assistant_track_missing, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            MusicPlayerRemote.openQueue(listOf(song), 0, true)
+        }
+    }
+
+    /** Pase 3: copiar, volver a escuchar (TTS) o eliminar una burbuja. */
+    private fun showMessageMenu(anchor: View, message: DjAssistantMessage) {
+        anchor.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        android.widget.PopupMenu(this, anchor).apply {
+            menu.add(0, 1, 0, R.string.dj_ui_assistant_copy)
+            if (message.kind != DjAssistantMessageKind.USER) {
+                menu.add(0, 2, 1, R.string.dj_ui_assistant_speak_again)
+            } else {
+                menu.add(0, 4, 1, R.string.dj_ui_assistant_send_again)
+            }
+            menu.add(0, 3, 2, R.string.dj_ui_assistant_delete)
+            setOnMenuItemClickListener {
+                when (it.itemId) {
+                    1 -> {
+                        val cm = getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("DJ", message.text))
+                        // Android 13+ ya muestra su propio aviso al copiar.
+                        if (android.os.Build.VERSION.SDK_INT < 33) {
+                            Toast.makeText(this@DjAssistantActivity, R.string.dj_ui_assistant_copied, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    2 -> ttsEngine.speak(message.text)
+                    3 -> deleteMessage(message)
+                    4 -> submitCommand(message.text)
+                }
+                true
+            }
+        }.show()
     }
 
     private fun deleteMessage(message: DjAssistantMessage) {
