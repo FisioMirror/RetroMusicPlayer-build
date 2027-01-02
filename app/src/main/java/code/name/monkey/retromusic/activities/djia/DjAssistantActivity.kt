@@ -963,11 +963,16 @@ class DjAssistantActivity : AppCompatActivity() {
                     getString(R.string.dj_assistant_playlist_shared, mix.songs.size)
                 }
                 PlaylistChoice.SAVE -> {
-                    val playlistId = withContext(Dispatchers.IO) {
-                        repository.createPlaylist(SmartMixPlaylistBuilder.buildPlaylistEntity(playlistName, mix))
+                    val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, 0L)
+                    if (songEntities.isEmpty()) {
+                        throw IllegalStateException(getString(R.string.dj_assistant_playlist_empty))
                     }
-                    val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, playlistId)
-                    withContext(Dispatchers.IO) { repository.insertSongs(songEntities) }
+                    withContext(Dispatchers.IO) {
+                        repository.createPlaylistWithSongs(
+                            SmartMixPlaylistBuilder.buildPlaylistEntity(playlistName, mix),
+                            songEntities
+                        )
+                    }
                     getString(R.string.dj_assistant_playlist_saved, songEntities.size)
                 }
             }

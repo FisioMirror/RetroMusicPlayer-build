@@ -554,12 +554,13 @@ class DjSessionActivity : AppCompatActivity() {
                 lifecycleScope.launch {
                     try {
                         val playlistEntity = SmartMixPlaylistBuilder.buildPlaylistEntity(name, mix)
-                        val playlistId = withContext(Dispatchers.IO) {
-                            repository.createPlaylist(playlistEntity)
+                        val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, 0L)
+                        if (songEntities.isEmpty()) {
+                            showToast(R.string.dj_session_save_playlist_empty)
+                            return@launch
                         }
-                        val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, playlistId)
                         withContext(Dispatchers.IO) {
-                            repository.insertSongs(songEntities)
+                            repository.createPlaylistWithSongs(playlistEntity, songEntities)
                         }
                         showToast(getString(R.string.dj_session_save_playlist_saved, name, songEntities.size))
                     } catch (_: Exception) {
@@ -1822,11 +1823,17 @@ class DjSessionActivity : AppCompatActivity() {
                 val name = input.text?.toString()?.trim().orEmpty()
                 lifecycleScope.launch {
                     try {
-                        val playlistId = withContext(Dispatchers.IO) {
-                            repository.createPlaylist(PlaylistEntity(playlistName = name))
+                        val entities = SmartMixPlaylistBuilder.buildSongEntities(songs, 0L)
+                        if (entities.isEmpty()) {
+                            binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_not_found)
+                            return@launch
                         }
-                        val entities = SmartMixPlaylistBuilder.buildSongEntities(songs, playlistId)
-                        withContext(Dispatchers.IO) { repository.insertSongs(entities) }
+                        withContext(Dispatchers.IO) {
+                            repository.createPlaylistWithSongs(
+                                PlaylistEntity(playlistName = name),
+                                entities
+                            )
+                        }
                         binding.tvAnalysisStatus.text = getString(
                             R.string.dj_session_save_playlist_saved,
                             name,

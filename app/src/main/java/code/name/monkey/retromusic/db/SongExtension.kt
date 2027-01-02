@@ -67,6 +67,24 @@ fun Song.toSongEntity(playListId: Long): SongEntity {
     )
 }
 
+fun SongEntity.withPlaylistId(playlistId: Long): SongEntity = SongEntity(
+    songPrimaryKey = songPrimaryKey,
+    playlistCreatorId = playlistId,
+    id = id,
+    title = title,
+    trackNumber = trackNumber,
+    year = year,
+    duration = duration,
+    data = data,
+    dateModified = dateModified,
+    albumId = albumId,
+    albumName = albumName,
+    artistId = artistId,
+    artistName = artistName,
+    composer = composer,
+    albumArtist = albumArtist
+)
+
 fun SongEntity.toSong(): Song {
     return if (VaultSong.isVaultId(id)) {
         VaultSong(

@@ -21,6 +21,7 @@ interface RoomRepository {
     fun observableHistorySongs(): LiveData<List<HistoryEntity>>
     fun getSongs(playListId: Long): LiveData<List<SongEntity>>
     suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long
+    suspend fun createPlaylistWithSongs(playlistEntity: PlaylistEntity, songs: List<SongEntity>): Long
     suspend fun checkPlaylistExists(playlistName: String): List<PlaylistEntity>
     suspend fun playlists(): List<PlaylistEntity>
     suspend fun playlistWithSongs(): List<PlaylistWithSongs>
@@ -58,6 +59,12 @@ class RealRoomRepository(
     @WorkerThread
     override suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long =
         playlistDao.createPlaylist(playlistEntity)
+
+    @WorkerThread
+    override suspend fun createPlaylistWithSongs(
+        playlistEntity: PlaylistEntity,
+        songs: List<SongEntity>
+    ): Long = playlistDao.createPlaylistWithSongs(playlistEntity, songs)
 
     @WorkerThread
     override suspend fun checkPlaylistExists(playlistName: String): List<PlaylistEntity> =
