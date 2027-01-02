@@ -1126,6 +1126,8 @@
     <string name="batch_tag_no_changes">No se especificaron cambios.</string>
     <string name="batch_tag_no_changes_detected">No hay cambios para aplicar.</string>
     <string name="batch_tag_select_all">Seleccionar todo</string>
+    <string name="batch_tag_clear_selection">Limpiar selección</string>
+    <string name="batch_tag_selection_count">%1$d de %2$d seleccionados</string>
     <string name="batch_tag_edit_tags">Editar tags</string>
     <string name="batch_tag_undo">Deshacer</string>
     <string name="batch_tag_apply">Aplicar</string>

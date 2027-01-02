@@ -14,17 +14,12 @@
         android:layout_height="?attr/actionBarSize"
         app:titleTextColor="@android:color/white" />
 
-    <ScrollView
+    <ListView
+        android:id="@+id/listFiles"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <ListView
-            android:id="@+id/listFiles"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:divider="@null" />
-    </ScrollView>
+        android:layout_weight="1"
+        android:divider="@null" />
 
     <LinearLayout
         android:layout_width="match_parent"

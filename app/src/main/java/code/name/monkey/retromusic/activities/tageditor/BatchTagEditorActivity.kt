@@ -64,9 +64,9 @@ import java.util.LinkedHashMap
  * A4 — Editor de tags por lotes.
  *
  * Recibe una lista de rutas (`EXTRA_PATHS`) y permite editar varios archivos a la vez:
- * 1. El usuario elige qué archivos del lote quiere editar (todos seleccionados por defecto).
+ * 1. El usuario elige explícitamente qué archivos del lote quiere editar.
  * 2. Abre un diálogo con los campos a cambiar (título, artista, álbum, género, año).
- *    Los campos vacíos no se tocan.
+ *    Sólo se escriben campos editados, vaciados manualmente o marcados para limpiar.
  * 3. Muestra un preview del diff antes/aplicar.
  * 4. Al confirmar, escribe con [TagWriter] y guarda un snapshot para [deshacer].
  *
@@ -167,7 +167,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
 
         val intent = intent ?: return
         songPaths = intent.getStringArrayListExtra(EXTRA_PATHS) ?: emptyList()
-        songTitles = intent.getStringArrayListExtra(EXTRA_TITLES) ?: songPaths.map { File(it).name }
+        val suppliedTitles = intent.getStringArrayListExtra(EXTRA_TITLES)
+        songTitles = songPaths.mapIndexed { index, path ->
+            suppliedTitles?.getOrNull(index).orEmpty().ifBlank { File(path).name }
+        }
         songUris = intent.getStringArrayListExtra(EXTRA_URIS)
             ?.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
             ?: emptyList()
@@ -189,18 +192,24 @@ class BatchTagEditorActivity : AppCompatActivity() {
             return
         }
 
-        selectedPaths.addAll(songPaths)
-
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.title = getString(R.string.batch_tag_title, songPaths.size)
 
-        adapter = BatchFileAdapter(this, songPaths, songTitles, selectedPaths)
+        adapter = BatchFileAdapter(this, songPaths, songTitles, selectedPaths) {
+            updateSelectionSummary()
+        }
         binding.listFiles.adapter = adapter
+        updateSelectionSummary()
 
         binding.btnSelectAll.setOnClickListener {
-            selectedPaths.clear()
-            selectedPaths.addAll(songPaths)
+            if (selectedPaths.size == songPaths.size) {
+                selectedPaths.clear()
+            } else {
+                selectedPaths.clear()
+                selectedPaths.addAll(songPaths)
+            }
             adapter.notifyDataSetChanged()
+            updateSelectionSummary()
         }
 
         binding.btnEditTags.setOnClickListener {
@@ -439,49 +448,50 @@ class BatchTagEditorActivity : AppCompatActivity() {
             input.setText(firstSnapshot?.replayGainValues()?.get(key).orEmpty())
         }
 
+        val initialFieldValues = fieldInputs.mapValues { (_, input) -> input.text.toString() }
+        val initialExtraValues = extraInputs.mapValues { (_, input) -> input.text.toString() }
+        val initialReplayValues = replayInputs.mapValues { (_, input) -> input.text.toString().trim() }
+
         AlertDialog.Builder(this)
             .setTitle(R.string.batch_tag_edit_title)
             .setView(view)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.batch_tag_apply) { _, _ ->
-                val changes = mutableMapOf<JaudioFieldKey, String>()
-                fieldInputs.forEach { (field, input) ->
-                    when {
-                        field in clearFields -> changes[field] = ""
-                        input.text.toString().isNotBlank() -> changes[field] = input.text.toString()
-                    }
-                }
-                val extraChanges = mutableMapOf<String, String>()
-                extraInputs.forEach { (key, input) ->
-                    when {
-                        key in clearExtraFields -> extraChanges[key] = ""
-                        input.text.toString().isNotBlank() -> extraChanges[key] = input.text.toString()
-                    }
-                }
-                val replayChanges = mutableMapOf<String, String>()
-                for ((key, input) in replayInputs) {
-                    val raw = input.text.toString().trim()
-                    when {
-                        key in clearReplayFields -> replayChanges[key] = ""
-                        raw.isNotEmpty() -> {
-                            val normalized = if (key.endsWith("GAIN")) {
-                                code.name.monkey.retromusic.util.ReplayGainFormatter.normalizarGain(raw)
-                            } else {
-                                code.name.monkey.retromusic.util.ReplayGainFormatter.normalizarPeak(raw)
-                            }
-                            if (normalized == null) {
-                                val message = if (key.endsWith("GAIN")) {
-                                    R.string.replaygain_track_gain_invalid
-                                } else {
-                                    R.string.replaygain_track_peak_invalid
-                                }
-                                showToast(message, Toast.LENGTH_LONG)
-                                return@setPositiveButton
-                            }
-                            replayChanges[key] = normalized
+                val fieldEvaluation = BatchTagEditEvaluator.evaluate(
+                    values = fieldInputs.mapValues { (_, input) -> input.text.toString() },
+                    initialValues = initialFieldValues,
+                    clearFields = clearFields
+                )
+                val extraEvaluation = BatchTagEditEvaluator.evaluate(
+                    values = extraInputs.mapValues { (_, input) -> input.text.toString() },
+                    initialValues = initialExtraValues,
+                    clearFields = clearExtraFields
+                )
+                val replayEvaluation = BatchTagEditEvaluator.evaluate(
+                    values = replayInputs.mapValues { (_, input) -> input.text.toString().trim() },
+                    initialValues = initialReplayValues,
+                    clearFields = clearReplayFields,
+                    normalize = { key, raw ->
+                        if (key.endsWith("GAIN")) {
+                            code.name.monkey.retromusic.util.ReplayGainFormatter.normalizarGain(raw)
+                        } else {
+                            code.name.monkey.retromusic.util.ReplayGainFormatter.normalizarPeak(raw)
                         }
                     }
+                )
+                val invalidReplayField = replayEvaluation.invalidField
+                if (invalidReplayField != null) {
+                    val message = if (invalidReplayField.endsWith("GAIN")) {
+                        R.string.replaygain_track_gain_invalid
+                    } else {
+                        R.string.replaygain_track_peak_invalid
+                    }
+                    showToast(message, Toast.LENGTH_LONG)
+                    return@setPositiveButton
                 }
+                val changes = fieldEvaluation.changes
+                val extraChanges = extraEvaluation.changes
+                val replayChanges = replayEvaluation.changes
                 if (changes.isEmpty() && extraChanges.isEmpty() && replayChanges.isEmpty()) {
                     showToast(R.string.batch_tag_no_changes, Toast.LENGTH_SHORT)
                     return@setPositiveButton
@@ -983,6 +993,21 @@ class BatchTagEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateSelectionSummary() {
+        binding.toolbar.subtitle = getString(
+            R.string.batch_tag_selection_count,
+            selectedPaths.size,
+            songPaths.size
+        )
+        binding.btnSelectAll.setText(
+            if (selectedPaths.size == songPaths.size) {
+                R.string.batch_tag_clear_selection
+            } else {
+                R.string.batch_tag_select_all
+            }
+        )
+    }
+
     private fun updateUndoButton() {
         binding.btnUndo.isEnabled = undoSnapshot.isNotEmpty() || persistentUndoSnapshots.isNotEmpty()
     }
@@ -1118,7 +1143,8 @@ private class BatchFileAdapter(
     context: Context,
     private val paths: List<String>,
     private val titles: List<String>,
-    private val selected: MutableSet<String>
+    private val selected: MutableSet<String>,
+    private val onSelectionChanged: () -> Unit
 ) : ArrayAdapter<String>(context, 0, paths) {
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
@@ -1131,6 +1157,7 @@ private class BatchFileAdapter(
         cb.isChecked = selected.contains(path)
         cb.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) selected.add(path) else selected.remove(path)
+            onSelectionChanged()
         }
         return view
     }
