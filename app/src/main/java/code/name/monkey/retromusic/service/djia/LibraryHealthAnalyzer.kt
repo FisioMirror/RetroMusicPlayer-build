@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import java.io.File
 
 /**
@@ -68,6 +69,7 @@ object LibraryHealthAnalyzer {
                 currentCoroutineContext().ensureActive()
                 if (index > 0 && index % 25 == 0) {
                     onProgress?.invoke(index, publicSongs.size)
+                    yield()
                 }
                 try {
                     analyzeSong(context, song, issues)

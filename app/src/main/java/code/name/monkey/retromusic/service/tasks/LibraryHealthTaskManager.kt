@@ -13,8 +13,11 @@ import code.name.monkey.retromusic.activities.LibraryHealthActivity
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
@@ -30,8 +33,20 @@ class LibraryHealthTaskManager(
     private val notifications = NotificationManagerCompat.from(appContext)
     private val _report = MutableStateFlow<LibraryHealthAnalyzer.HealthReport?>(null)
     private val _error = MutableStateFlow<String?>(null)
+    private val _interrupted = MutableStateFlow(false)
     val report: StateFlow<LibraryHealthAnalyzer.HealthReport?> = _report.asStateFlow()
     val error: StateFlow<String?> = _error.asStateFlow()
+    val interrupted: StateFlow<Boolean> = _interrupted.asStateFlow()
+
+    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    init {
+        scope.launch {
+            taskCenter.taskFlow.collect {
+                _interrupted.value = taskCenter.hasInterrupted(TaskKind.LIBRARY_HEALTH)
+            }
+        }
+    }
 
     private val stateLock = Any()
     private var activeHandle: TaskHandle? = null
@@ -43,11 +58,12 @@ class LibraryHealthTaskManager(
         try {
             _report.value = null
             _error.value = null
+            _interrupted.value = false
             createNotificationChannel()
             val detail = appContext.getString(R.string.library_health_background_started)
             showProgress(detail)
             val handle = taskCenter.start(
-                kind = TaskKind.ANALYSIS,
+                kind = TaskKind.LIBRARY_HEALTH,
                 title = appContext.getString(R.string.library_health_background_title),
                 detail = detail,
                 canCancel = true,

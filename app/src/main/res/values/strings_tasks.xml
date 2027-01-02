@@ -2,6 +2,7 @@
 <resources>
     <string name="task_kind_dj">DJ</string>
     <string name="task_kind_recommendation">Recomendaciones</string>
+    <string name="task_kind_library_health">Salud de biblioteca</string>
     <string name="task_notification_channel">Tareas en segundo plano</string>
     <string name="task_notification_channel_description">Progreso y resultados de tareas DJ y recomendaciones</string>
     <string name="task_activity_completed_title">Tarea completada</string>

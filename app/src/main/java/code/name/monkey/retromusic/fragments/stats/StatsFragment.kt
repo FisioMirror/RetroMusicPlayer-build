@@ -50,6 +50,7 @@ import code.name.monkey.retromusic.util.scanLibraryHealth
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.bumptech.glide.Glide
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -417,50 +418,60 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         // viewLifecycleOwner: si el usuario sale de la pantalla, la corrutina se cancela
         // y no se toca un binding ya destruido.
         viewLifecycleOwner.lifecycleScope.launch {
-            val report = withContext(Dispatchers.IO) {
-                val songs = songRepository.songs()
-                scanLibraryHealth(appContext, songs) { done, total ->
-                    // El callback llega desde IO: el binding solo se toca en el hilo principal
-                    // y únicamente si la vista sigue viva (al salir se cancela el escaneo).
-                    activity?.runOnUiThread {
-                        _binding?.tvHealthStatus?.text =
-                            appContext.getString(R.string.stats_health_progress, done, total)
+            try {
+                val report = withContext(Dispatchers.IO) {
+                    val songs = songRepository.songs()
+                    scanLibraryHealth(appContext, songs) { done, total ->
+                        // El callback llega desde IO: el binding solo se toca en el hilo principal
+                        // y únicamente si la vista sigue viva (al salir se cancela el escaneo).
+                        activity?.runOnUiThread {
+                            _binding?.tvHealthStatus?.text =
+                                appContext.getString(R.string.stats_health_progress, done, total)
+                        }
                     }
                 }
-            }
-            binding.tvHealthStatus.text = getString(R.string.stats_health_ready)
-            binding.tvHealthResult.text = getString(
-                R.string.stats_health_result,
-                report.totalSongs,
-                report.missingYear,
-                report.duplicateCount,
-                report.missingMetadata,
-                report.missingGenre,
-                report.missingBpm,
-                report.missingLyrics,
-                report.missingCover,
-                report.unreadable,
-                report.dirtyTitleCount,
-                report.cleanDuplicateCount,
-                report.versionCount
-            )
-            val priority = LibraryHealthPriority.priorities(report)
-            val topPriority = priority.items.firstOrNull()?.let { priorityItemLabel(it.id) }
-                ?: getString(R.string.stats_priority_none)
-            binding.tvHealthResult.append(
-                "\n" + getString(
-                    R.string.stats_priority_summary,
-                    priority.scorePercent,
-                    topPriority
+                binding.tvHealthStatus.text = getString(R.string.stats_health_ready)
+                binding.tvHealthResult.text = getString(
+                    R.string.stats_health_result,
+                    report.totalSongs,
+                    report.missingYear,
+                    report.duplicateCount,
+                    report.missingMetadata,
+                    report.missingGenre,
+                    report.missingBpm,
+                    report.missingLyrics,
+                    report.missingCover,
+                    report.unreadable,
+                    report.dirtyTitleCount,
+                    report.cleanDuplicateCount,
+                    report.versionCount
                 )
-            )
-            val hasSamples = report.dirtyTitleSamples.isNotEmpty() ||
-                report.versionSamples.isNotEmpty() ||
-                report.duplicateSamples.isNotEmpty()
-            binding.btnHealthDetails.visibility =
-                if (hasSamples || priority.items.isNotEmpty()) View.VISIBLE else View.GONE
-            binding.btnHealthDetails.setOnClickListener { showHealthSamples(report) }
-            binding.btnAnalyzeHealth.isEnabled = true
+                val priority = LibraryHealthPriority.priorities(report)
+                val topPriority = priority.items.firstOrNull()?.let { priorityItemLabel(it.id) }
+                    ?: getString(R.string.stats_priority_none)
+                binding.tvHealthResult.append(
+                    "\n" + getString(
+                        R.string.stats_priority_summary,
+                        priority.scorePercent,
+                        topPriority
+                    )
+                )
+                val hasSamples = report.dirtyTitleSamples.isNotEmpty() ||
+                    report.versionSamples.isNotEmpty() ||
+                    report.duplicateSamples.isNotEmpty()
+                binding.btnHealthDetails.visibility =
+                    if (hasSamples || priority.items.isNotEmpty()) View.VISIBLE else View.GONE
+                binding.btnHealthDetails.setOnClickListener { showHealthSamples(report) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _binding?.let {
+                    it.tvHealthStatus.setText(R.string.library_health_analysis_error)
+                    it.tvHealthResult.text = ""
+                }
+            } finally {
+                _binding?.btnAnalyzeHealth?.isEnabled = true
+            }
         }
     }
 

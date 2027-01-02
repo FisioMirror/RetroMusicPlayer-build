@@ -110,6 +110,7 @@ class TaskCenterActivity : AppCompatActivity() {
                         TaskKind.MODEL -> R.string.task_kind_model
                         TaskKind.DJ -> R.string.task_kind_dj
                         TaskKind.RECOMMENDATION -> R.string.task_kind_recommendation
+                        TaskKind.LIBRARY_HEALTH -> R.string.task_kind_library_health
                     }
                 )
                 binding.tvTaskTitle.text = task.title.ifBlank { kind }

@@ -43,6 +43,28 @@ class TaskCenterRestoreTest {
     }
 
     @Test
+    fun interruptedHealthSnapshotIsReadyAndDoesNotLookRunning() {
+        val center = TaskCenter()
+        center.restoreSnapshots(
+            listOf(
+                TaskInfo(
+                    id = "task-health",
+                    kind = TaskKind.LIBRARY_HEALTH,
+                    title = "",
+                    detail = "",
+                    state = TaskState.RUNNING,
+                    progress = 0.4f,
+                    createdAt = 100L
+                )
+            )
+        )
+
+        assertTrue(center.historyReady.value)
+        assertTrue(center.hasInterrupted(TaskKind.LIBRARY_HEALTH))
+        assertEquals(TaskState.CANCELLED, center.status("task-health"))
+    }
+
+    @Test
     fun generatedIdsDoNotCollideWithRestoredHistory() {
         val center = TaskCenter()
         center.restoreSnapshots(

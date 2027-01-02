@@ -34,7 +34,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
-enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL, DJ, RECOMMENDATION }
+enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL, DJ, RECOMMENDATION, LIBRARY_HEALTH }
 
 enum class TaskState {
     PENDING,
@@ -131,6 +131,8 @@ class TaskCenter(
     private val lock = Any()
     private val _tasks = MutableStateFlow<List<TaskInfo>>(emptyList())
     val taskFlow: Flow<List<TaskInfo>> = _tasks.asStateFlow()
+    private val _historyReady = MutableStateFlow(false)
+    val historyReady = _historyReady.asStateFlow()
     private val listeners = CopyOnWriteArrayList<(List<TaskInfo>) -> Unit>()
 
     val size: Int
@@ -149,6 +151,12 @@ class TaskCenter(
         .sortedBy { it.createdAt }
 
     fun status(id: String): TaskStatus? = tasksMap[id]?.state
+
+    fun hasInterrupted(kind: TaskKind): Boolean {
+        val latest = tasksMap.values.filter { it.kind == kind }.maxByOrNull { it.createdAt }
+            ?: return false
+        return latest.state == TaskState.CANCELLED && !latest.error.isNullOrBlank()
+    }
 
     fun snapshot(): List<TaskInfo> = _tasks.value
 
@@ -183,6 +191,7 @@ class TaskCenter(
             if (tasksMap.putIfAbsent(saved.id, task) == null) changed = true
         }
         if (changed) publish()
+        _historyReady.value = true
     }
 
     fun enqueue(name: String = "", block: suspend () -> Unit): String {
@@ -407,7 +416,7 @@ class TaskCenter(
             }
             throw e
         } catch (e: Throwable) {
-            failHandle(task.id, e.message ?: e.javaClass.simpleName)
+            failHandle(task.id, "Tarea fallida (${e.javaClass.simpleName})")
         } finally {
             jobs.remove(task.id)
         }

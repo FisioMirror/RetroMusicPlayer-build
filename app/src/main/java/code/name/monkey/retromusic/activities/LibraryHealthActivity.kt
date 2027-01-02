@@ -17,7 +17,10 @@ import code.name.monkey.retromusic.service.djia.HealthIssueActionPlanner
 import code.name.monkey.retromusic.service.djia.filterHealthIssues
 import code.name.monkey.retromusic.service.djia.LibraryHealthAnalyzer
 import code.name.monkey.retromusic.service.tasks.LibraryHealthTaskManager
+import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskKind
 import com.google.android.material.color.MaterialColors
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -25,6 +28,7 @@ import org.koin.android.ext.android.inject
 class LibraryHealthActivity : AppCompatActivity() {
 
     private val taskManager by inject<LibraryHealthTaskManager>()
+    private val taskCenter by inject<TaskCenter>()
     private val coverScan: Boolean get() = intent.getBooleanExtra(EXTRA_COVER_SCAN, false)
 
     private lateinit var progressBar: ProgressBar
@@ -47,8 +51,16 @@ class LibraryHealthActivity : AppCompatActivity() {
         containerIssues = findViewById(R.id.container_health_issues)
 
         observeAnalysis()
-        if (taskManager.report.value == null && taskManager.error.value == null) {
-            taskManager.start()
+        lifecycleScope.launch {
+            taskCenter.historyReady.first { it }
+            if (
+                taskManager.report.value == null &&
+                taskManager.error.value == null &&
+                !taskManager.interrupted.value &&
+                !taskCenter.hasInterrupted(TaskKind.LIBRARY_HEALTH)
+            ) {
+                taskManager.start()
+            }
         }
     }
 
@@ -72,6 +84,14 @@ class LibraryHealthActivity : AppCompatActivity() {
                 if (error != null) {
                     progressBar.visibility = View.GONE
                     tvStatus.text = error
+                }
+            }
+        }
+        lifecycleScope.launch {
+            taskManager.interrupted.collect { interrupted ->
+                if (interrupted) {
+                    progressBar.visibility = View.GONE
+                    tvStatus.text = getString(R.string.task_interrupted)
                 }
             }
         }

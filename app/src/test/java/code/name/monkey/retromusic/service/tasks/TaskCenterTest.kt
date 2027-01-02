@@ -161,6 +161,20 @@ class TaskCenterTest {
         assertFalse(handle.isActive)
     }
 
+    @Test
+    fun exceptionMessageIsNotStoredAsRawTaskError() = runBlocking {
+        val center = TaskCenter(maxConcurrent = 1)
+        val handle = center.start(TaskKind.ANALYSIS, "unsafe-error") {
+            throw IllegalStateException("https://example.invalid/private.mp3")
+        }
+
+        awaitStatus(center, handle.id, TaskStatus.FAILED)
+        val error = center.snapshot().single { it.id == handle.id }.error.orEmpty()
+        assertTrue(error.contains("IllegalStateException"))
+        assertFalse(error.contains("example.invalid"))
+        assertFalse(error.contains("private.mp3"))
+    }
+
     private suspend fun awaitStatus(center: TaskCenter, id: String, expected: TaskStatus) {
         withTimeout(2_000) {
             while (center.status(id) != expected) delay(10)
