@@ -180,6 +180,7 @@ class YouTubeDownloadActivity : AppCompatActivity() {
                 AudioQuality.LOW -> getString(R.string.yt_quality_low)
                 AudioQuality.M4A -> getString(R.string.yt_quality_m4a)
                 AudioQuality.MP3 -> getString(R.string.yt_quality_mp3)
+                AudioQuality.WAV -> getString(R.string.yt_quality_wav)
             }
         }
         qualitySpinner.adapter = ArrayAdapter(

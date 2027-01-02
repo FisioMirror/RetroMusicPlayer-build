@@ -43,5 +43,11 @@ enum class AudioQuality(
         "bestaudio[ext=mp3]",
         "MP3",
         "Audio MP3 cuando YouTube lo ofrece directamente"
+    ),
+    WAV(
+        "bestaudio[ext=wav]",
+        "WAV (sin compresión)",
+        "Audio WAV cuando YouTube lo ofrece directamente",
+        outputFormat = "wav"
     )
 }

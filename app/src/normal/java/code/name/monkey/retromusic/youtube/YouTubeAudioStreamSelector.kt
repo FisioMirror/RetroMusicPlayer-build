@@ -25,15 +25,18 @@ internal object YouTubeAudioStreamSelector {
                 it.format == MediaFormat.M4A || it.format == MediaFormat.MPEG_4
             }
             AudioQuality.MP3 -> pool.filter { it.format == MediaFormat.MP3 }
+            AudioQuality.WAV -> pool.filter { it.format == MediaFormat.WAV }
             else -> pool
         }
         if (requested.isEmpty()) return null
 
         return when (quality) {
             AudioQuality.LOW -> requested.minByOrNull { it.averageBitrate }
-            AudioQuality.HIGH -> requested.firstOrNull { it.averageBitrate >= 256_000 }
+            AudioQuality.HIGH -> requested.filter { it.averageBitrate >= 256_000 }
+                .maxByOrNull { it.averageBitrate }
                 ?: requested.maxByOrNull { it.averageBitrate }
-            AudioQuality.MEDIUM -> requested.firstOrNull { it.averageBitrate >= 128_000 }
+            AudioQuality.MEDIUM -> requested.filter { it.averageBitrate >= 128_000 }
+                .maxByOrNull { it.averageBitrate }
                 ?: requested.maxByOrNull { it.averageBitrate }
             else -> requested.maxByOrNull { it.averageBitrate }
         }

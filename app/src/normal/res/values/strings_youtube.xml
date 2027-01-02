@@ -85,6 +85,7 @@
     <string name="yt_quality_low">Baja (hasta 128k)</string>
     <string name="yt_quality_m4a">M4A/AAC (recomendado)</string>
     <string name="yt_quality_mp3">MP3</string>
+    <string name="yt_quality_wav">WAV (sin compresión)</string>
 
     <!-- Destino de descargas -->
     <string name="yt_choose_folder">Elegir carpeta de descargas</string>

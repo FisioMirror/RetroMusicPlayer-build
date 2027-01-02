@@ -74,4 +74,25 @@ class YouTubeAudioStreamSelectorTest {
         assertEquals("m4a", YouTubeAudioStreamSelector.suffixFor(stream(MediaFormat.M4A, 128_000)))
         assertEquals("wav", YouTubeAudioStreamSelector.suffixFor(stream(MediaFormat.WAV, 128_000)))
     }
+
+    @Test
+    fun `high and medium choose the highest bitrate instead of the first match`() {
+        val medium = stream(MediaFormat.M4A, 192_000)
+        val high = stream(MediaFormat.M4A, 256_000)
+        val highest = stream(MediaFormat.M4A, 320_000)
+        val streams = listOf(medium, high, highest)
+
+        assertEquals(highest, YouTubeAudioStreamSelector.select(streams, AudioQuality.HIGH))
+        assertEquals(highest, YouTubeAudioStreamSelector.select(streams, AudioQuality.MEDIUM))
+    }
+
+    @Test
+    fun `wav preference only selects WAV when it is available`() {
+        val wav = stream(MediaFormat.WAV, 1_411_000)
+        val m4a = stream(MediaFormat.M4A, 256_000)
+
+        assertEquals(wav, YouTubeAudioStreamSelector.select(listOf(m4a, wav), AudioQuality.WAV))
+        assertNull(YouTubeAudioStreamSelector.select(listOf(m4a), AudioQuality.WAV))
+        assertEquals("wav", AudioQuality.WAV.outputFormat)
+    }
 }
