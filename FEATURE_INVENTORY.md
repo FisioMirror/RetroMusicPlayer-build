@@ -372,16 +372,16 @@ Estados reales tras el último lote en árbol de trabajo (verificado estáticame
 
 ---
 
-## Actualización 1-ene-2027 — catálogo externo y radar de lanzamientos
+## Actualización 1–2-ene-2027 — catálogo externo, radar y salida de audio
 
 El catálogo textual de los 17 repositorios, con URL, nombre real, licencia, arquitectura, compatibilidad, uso propuesto y riesgo está en `docs/research/15-repositorios-externos.md`.
 
 | ID | Función / grupo | Estado | Decisión y pendiente |
 |---|---|---|---|
 | EXT-CATALOG | Investigación de CimBar, CyberJuke, Lumo, Spotify Playlist Downloader, MusicSearch, Audile, Marmalade TTS, NicotinD, Unison, VaultExplorer, Codecobo, Flac-R, nusic y plugins Vanilla Music | ✅ investigación / ⛔ integraciones inseguras descartadas | No se copió código de repos AGPL, APIs privadas, scraping o descargas no autorizadas. Las alternativas son APIs oficiales o implementaciones originales. |
-| EXT-RADAR | Radar de lanzamientos con MusicBrainz, inspirado en nusic/MusicSearch | 🚧 código agregado / 📱 red y dispositivo | `ReleaseRadarActivity`, servicio, repositorio y planner; opt-in, confirmación, hasta 10 artistas públicos, exclusión del baúl, rate limiting, fechas completas de 30 días y enlaces a MusicBrainz. Acceso desde Home, Ajustes avanzados y comando DJ. Verificación local final: 1.356 pruebas fdroid / 1.431 normal, assemble y lint de ambas variantes en verde (0 errores de lint); faltan CI, consulta de red real y validación en dispositivo. |
+| EXT-RADAR | Radar de lanzamientos con MusicBrainz, inspirado en nusic/MusicSearch | 🚧 código agregado / 📱 red y dispositivo | `ReleaseRadarActivity`, servicio, repositorio y planner; opt-in, confirmación, hasta 10 artistas públicos, exclusión del baúl, rate limiting, fechas completas de 30 días y enlaces a MusicBrainz. Acceso desde Home, Ajustes avanzados y comando DJ. Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint de ambas variantes en verde (0 errores de lint); faltan CI, consulta de red real y validación en dispositivo. |
 | EXT-QR | QR efímero para emparejamiento Jam, referencia CimBar | 📐 propuesta | No implementado. No debe incluir títulos, rutas, archivos ni contenido del baúl; requiere biblioteca aprobada, protocolo y prueba con dos dispositivos. |
-| EXT-BLUETOOTH | Perfiles/codecs Bluetooth, referencia Codecobo | 📐 investigación | Requiere APIs del sistema/Shizuku y hardware; no se afirma control completo. |
+| EXT-BLUETOOTH | Salida de audio de solo lectura, inspirada en Codecobo | 🚧 código agregado / 📱 hardware | `AudioOutputActivity` + `AudioOutputRepository` + modelo puro: lista dispositivos con `AudioManager`/`AudioDeviceInfo`, muestra nombre/tipo, sample rates, canales y encodings, y se actualiza con callback. Acceso desde Home y Ajustes avanzados. No muestra direcciones ni cambia codec, sample rate, volumen o perfiles. Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde; faltan CI y validación en hardware. LDAC/LHDC, bit depth, perfiles avanzados y Shizuku quedan bloqueados. |
 | EXT-TTS | Marmalade TTS como alternativa de voz | 📐 evaluación | Requiere auditoría de JNI/modelos, licencias y prueba de voz real; no se agregaron binarios. |
 | EXT-VAULT | VaultExplorer y contenedores cifrados | ⛔ integración nativa pendiente de auditoría | No reemplazar el baúl AES-GCM/Keystore ni integrar NDK sin auditoría, pruebas criptográficas y restauración. |
 

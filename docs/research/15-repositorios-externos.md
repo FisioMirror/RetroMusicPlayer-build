@@ -1,6 +1,6 @@
 # Catálogo de repositorios externos evaluados
 
-**Fecha de investigación:** 1-ene-2027 · **Rama:** `vibe/dj-features-0cc467`
+**Fecha de investigación:** 1-ene-2027 · **Actualización de implementación:** 2-ene-2027 · **Rama:** `vibe/dj-features-0cc467`
 **Alcance:** los 17 enlaces enviados por el usuario, con nombre real, licencia, arquitectura, uso posible en RetroMusic y decisión de integración.
 
 > Este documento es investigación, no evidencia de validación externa. No se copió código de estos repositorios al APK. Las integraciones deben usar APIs oficiales, consentimiento del usuario, rate limits y las reglas de privacidad del baúl. Los enlaces se incluyen textualmente porque se solicitaron para compartir el catálogo con otros agentes.
@@ -16,7 +16,7 @@
 | Metadatos y descubrimiento | MusicSearch, nusic | **Implementable con APIs públicas:** búsqueda de artistas/álbumes y radar de lanzamientos con MusicBrainz. Se implementó una versión aditiva propia. |
 | Identificación de audio | Audile, NicotinD | Audile es referencia de UX y proveedores; la ruta oficial AudD ya existe. NicotinD es AGPL y contiene adquisición P2P/streaming: no se copia. |
 | Baúl cifrado | VaultExplorer | Referencia de formatos y privacidad local. No se reemplaza el cifrado propio ni se integra un motor nativo sin auditoría y tests de seguridad. |
-| Bluetooth y audio | Codecobo | Referencia para perfiles por dispositivo y codecs LDAC/LHDC. Requiere APIs del sistema/Shizuku y validación en hardware; no se afirma implementación completa. |
+| Bluetooth y audio | Codecobo | Implementada una versión original de solo lectura con `AudioManager`/`AudioDeviceInfo`: dispositivos, sample rates, canales y encodings. El control LDAC/LHDC, perfiles avanzados y Shizuku quedan bloqueados hasta validación de APIs y hardware. |
 | Tags, portadas y letras | Flac-R y plugins Vanilla Music | Buena referencia de edición por lotes y plugins. Retro ya tiene editor, LRCLIB, Cover Art Archive, Deezer/iTunes y AcoustID; se reutilizan esas rutas en vez de duplicarlas. |
 
 ## Fichas por repositorio
@@ -130,8 +130,8 @@
 - **Licencia:** MPL-2.0.
 - **Qué hace:** aplica y guarda perfiles de codec, sample rate, bit depth y calidad LDAC/LHDC por dispositivo A2DP; requiere Android 13+ y Shizuku sólo para algunas funciones como volumen absoluto.
 - **Uso propuesto:** pantalla de calidad de salida y perfiles por auriculares/altavoz, restauración al reconectar.
-- **Compatibilidad e integración:** muchos ajustes dependen de APIs del sistema o Shizuku y del hardware. No hay evidencia de validación en el dispositivo objetivo. Se puede estudiar una versión de solo lectura con capacidades detectadas, pero no se promete control completo.
-- **Decisión:** referencia para una función futura; requiere diseño, permisos y prueba en hardware.
+- **Compatibilidad e integración:** se implementó `AudioOutputActivity` con APIs públicas `AudioManager` y `AudioDeviceInfo`: lista dispositivos de salida, muestra nombre/tipo, sample rates, canales y encodings, y se actualiza con `AudioDeviceCallback`. No guarda ni muestra direcciones Bluetooth y no modifica la salida. El codec LDAC/LHDC, bit depth, perfiles avanzados y Shizuku requieren APIs del sistema o hardware específico y quedan fuera de esta versión.
+- **Decisión:** **implementada como lectura de solo lectura**, con acceso desde Home y Ajustes avanzados. Requiere validación en hardware; no se copió código MPL-2.0 ni se promete control completo.
 
 ### 12. Flac-R — editor local de tags y carátulas
 
@@ -195,10 +195,10 @@
 
 ## Mapa de implementación priorizada
 
-1. **Radar de lanzamientos (implementación original agregada):** selección de hasta 10 artistas públicos de la biblioteca, opt-in y confirmación antes de consultar MusicBrainz, rate limiting, filtro de fechas completas de los últimos 30 días, resultados ordenados y enlaces externos a MusicBrainz. El baúl se filtra también en el repositorio antes de cualquier llamada. Verificación local final: 1.356 pruebas fdroid / 1.431 normal, assemble y lint de ambas variantes en verde con 0 errores de lint; faltan CI, consulta de red real y validación en dispositivo.
+1. **Radar de lanzamientos (implementación original agregada):** selección de hasta 10 artistas públicos de la biblioteca, opt-in y confirmación antes de consultar MusicBrainz, rate limiting, filtro de fechas completas de los últimos 30 días, resultados ordenados y enlaces externos a MusicBrainz. El baúl se filtra también en el repositorio antes de cualquier llamada. Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint de ambas variantes en verde con 0 errores de lint; faltan CI, consulta de red real y validación en dispositivo.
 2. **QR efímero para Jam (propuesta, no implementado):** token de emparejamiento, no títulos/rutas/archivos ni contenido del baúl. Requiere una biblioteca QR aprobada por las reglas del proyecto, protocolo propio y prueba con dos dispositivos; CimBar no se copió.
 3. **Proveedores oficiales adicionales:** ACRCloud u otros proveedores de reconocimiento sólo con credenciales del usuario, consentimiento y términos revisados. AudD ya existe.
-4. **Perfiles Bluetooth (investigación):** capacidades de solo lectura primero; ajustes LDAC/LHDC/Shizuku sólo tras validar APIs y hardware.
+4. **Salida de audio de solo lectura (implementada):** `AudioOutputActivity` usa APIs públicas para listar dispositivos y capacidades, con callback de cambios y acceso desde Home/Ajustes. Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde. Falta validación en hardware; LDAC/LHDC, bit depth, perfiles avanzados y Shizuku siguen bloqueados.
 5. **TTS Marmalade (evaluación):** selector de motor del sistema o auditoría de JNI/modelos; no se declara implementación sin prueba de voz real.
 6. **VaultExplorer (auditoría separada):** sólo después de definir formatos compatibles, riesgo de pérdida de datos, NDK, pruebas criptográficas y restauración.
 
