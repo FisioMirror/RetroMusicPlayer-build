@@ -1576,7 +1576,10 @@ class DjSessionActivity : AppCompatActivity() {
                 ?.let { "Género: $it" },
             song.year.takeIf { it > 0 }?.let { "Año: $it" }
         ).filterNotNull().joinToString("\n")
-        val consentMessage = getString(R.string.dj_session_enrich_cloud_consent) +
+        val consentMessage = getString(
+            R.string.dj_session_enrich_cloud_consent,
+            nvidiaAiAssistant.currentProviderName()
+        ) +
             "\n\n$sentFields"
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dj_session_enrich_cloud_ai)
@@ -1642,7 +1645,7 @@ class DjSessionActivity : AppCompatActivity() {
                 appendLine("Artista: ${suggestion.artist ?: "—"}")
                 appendLine("Álbum: ${suggestion.album ?: "—"}")
                 appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
-                append(getString(R.string.dj_session_enrich_cloud_unverified))
+                append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.currentProviderName()))
             }
             updateSessionFeatures(
                 song.id,
@@ -1651,7 +1654,7 @@ class DjSessionActivity : AppCompatActivity() {
             )
             showProposal(
                 song = song,
-                source = "NVIDIA AI",
+                source = nvidiaAiAssistant.currentProviderName(),
                 details = details,
                 title = suggestion.title,
                 artist = suggestion.artist,

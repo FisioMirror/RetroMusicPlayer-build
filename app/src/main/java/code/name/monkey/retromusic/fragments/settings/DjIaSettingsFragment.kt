@@ -48,6 +48,9 @@ import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.service.djia.AiProviderId
+import code.name.monkey.retromusic.service.djia.AiProviderKeyStore
+import code.name.monkey.retromusic.service.djia.AiProviderSettingsStore
 import code.name.monkey.retromusic.service.djia.CapsuleDecodeResult
 import code.name.monkey.retromusic.service.djia.CapsuleExport
 import code.name.monkey.retromusic.service.djia.CapsuleInvalidReason
@@ -95,6 +98,8 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val djAdapter by inject<LlmDjAdapter>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val aiProviderSettingsStore by inject<AiProviderSettingsStore>()
+    private val aiProviderKeyStore by inject<AiProviderKeyStore>()
     private val elevenLabsKeyProvider by inject<ElevenLabsKeyProvider>()
     private val appActivityRepository by inject<AppActivityRepository>()
     private val taskNotifications by lazy { TaskNotificationManager(requireContext()) }
@@ -350,6 +355,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         setupAudioAi()
         setupLibraryHealth()
         setupNvidiaAi()
+        setupCloudAiProvider()
         setupElevenLabs()
     }
 
@@ -494,6 +500,129 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             configureNvidiaAiKey()
             true
         }
+    }
+
+    private fun setupCloudAiProvider() {
+        val preference = findPreference<Preference>(KEY_CLOUD_AI_PROVIDER) ?: return
+        updateCloudAiProviderStatus(preference)
+        preference.setOnPreferenceClickListener {
+            showCloudAiProviderSelector()
+            true
+        }
+    }
+
+    private fun updateCloudAiProviderStatus(preference: Preference) {
+        val settings = aiProviderSettingsStore.snapshot()
+        preference.summary = when {
+            settings.provider == AiProviderId.NVIDIA -> getString(R.string.cloud_ai_provider_nvidia_summary)
+            settings.enabled && settings.consent -> getString(
+                R.string.cloud_ai_provider_configured,
+                settings.provider.displayName
+            )
+            else -> getString(R.string.cloud_ai_provider_disabled, settings.provider.displayName)
+        }
+    }
+
+    private fun showCloudAiProviderSelector() {
+        val ctx = context ?: return
+        val providers = AiProviderId.entries
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.cloud_ai_provider_select)
+            .setItems(providers.map { it.displayName }.toTypedArray()) { _, which ->
+                val provider = providers[which]
+                if (provider == AiProviderId.NVIDIA) {
+                    aiProviderSettingsStore.select(provider)
+                    findPreference<Preference>(KEY_CLOUD_AI_PROVIDER)?.let(::updateCloudAiProviderStatus)
+                } else {
+                    showCloudAiProviderConfig(provider)
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun showCloudAiProviderConfig(provider: AiProviderId) {
+        val ctx = context ?: return
+        val current = aiProviderSettingsStore.snapshot()
+        val keyInput = EditText(ctx).apply {
+            hint = getString(R.string.cloud_ai_provider_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val modelInput = EditText(ctx).apply {
+            hint = getString(R.string.cloud_ai_provider_model_hint)
+            setSingleLine(true)
+            setText(if (current.provider == provider) current.model else provider.defaultModel)
+        }
+        val accountInput = EditText(ctx).apply {
+            hint = getString(R.string.cloud_ai_provider_account_hint)
+            setSingleLine(true)
+            setText(if (current.provider == provider) current.accountId else "")
+            visibility = if (provider.requiresAccountId) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, padding, padding, padding)
+            addView(keyInput)
+            addView(modelInput)
+            addView(accountInput)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(provider.displayName)
+            .setMessage(R.string.cloud_ai_provider_config_message)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.cloud_ai_provider_save, null)
+        if (aiProviderKeyStore.has(provider)) {
+            dialog.setNeutralButton(R.string.cloud_ai_provider_remove) { _, _ ->
+                aiProviderKeyStore.clear(provider)
+                aiProviderSettingsStore.select(provider)
+                findPreference<Preference>(KEY_CLOUD_AI_PROVIDER)?.let(::updateCloudAiProviderStatus)
+            }
+        }
+        dialog.show().apply {
+            getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val key = keyInput.text.toString()
+                val model = modelInput.text.toString().trim()
+                val accountId = accountInput.text.toString().trim()
+                when {
+                    key.isBlank() -> keyInput.error = getString(R.string.cloud_ai_provider_key_required)
+                    model.isBlank() -> modelInput.error = getString(R.string.cloud_ai_provider_model_required)
+                    provider.requiresAccountId && accountId.isBlank() ->
+                        accountInput.error = getString(R.string.cloud_ai_provider_account_required)
+                    else -> {
+                        try {
+                            aiProviderKeyStore.set(provider, key)
+                            aiProviderSettingsStore.configure(provider, model, accountId)
+                            dismiss()
+                            showCloudAiConsent(provider)
+                        } catch (e: Exception) {
+                            keyInput.error = getString(
+                                R.string.cloud_ai_provider_error,
+                                e.javaClass.simpleName
+                            )
+                        }
+                    }
+                }
+            }
+        }.colorButtons()
+    }
+
+    private fun showCloudAiConsent(provider: AiProviderId) {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.cloud_ai_provider_consent_title)
+            .setMessage(getString(R.string.cloud_ai_provider_consent_message, provider.displayName))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.cloud_ai_provider_activate) { _, _ ->
+                aiProviderSettingsStore.setEnabled(true, consent = true)
+                findPreference<Preference>(KEY_CLOUD_AI_PROVIDER)?.let(::updateCloudAiProviderStatus)
+                showToast(R.string.cloud_ai_provider_activated, Toast.LENGTH_LONG)
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun updateNvidiaAiStatus(preference: Preference) {
@@ -1158,6 +1287,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
         const val KEY_LIBRARY_HEALTH_OPEN = "library_health_open"
         const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
+        const val KEY_CLOUD_AI_PROVIDER = "cloud_ai_provider"
         const val KEY_SCENE_SEARCH_LIBRARY = "scene_search_library"
         const val KEY_SCENE_FAVORITES = "scene_favorites"
 

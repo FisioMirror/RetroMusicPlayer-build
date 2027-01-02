@@ -5,10 +5,12 @@
  */
 package code.name.monkey.retromusic.service.djia
 
+import android.content.Context
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -41,8 +43,11 @@ class NvidiaAiException(
  * audio bytes, lyrics, or vault content. The UI must obtain consent before calling [suggest].
  */
 class NvidiaAiMetadataAssistant(
-    private val keyProvider: NvidiaAiKeyProvider
+    private val keyProvider: NvidiaAiKeyProvider,
+    private val cloudProvider: CloudAiMetadataProvider? = null,
+    context: Context? = null
 ) {
+    private val appContext = context?.applicationContext
     private val client = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -51,10 +56,21 @@ class NvidiaAiMetadataAssistant(
         .retryOnConnectionFailure(false)
         .build()
 
+    fun currentProviderName(): String =
+        cloudProvider?.currentProviderName() ?: AiProviderId.NVIDIA.displayName
+
     suspend fun suggest(
         song: Song,
         currentGenre: String? = null
     ): Result<AiMetadataSuggestion> = withContext(Dispatchers.IO) {
+        if (appContext != null && song.isVaultContent(appContext)) {
+            return@withContext Result.failure(
+                NvidiaAiException("El contenido del baúl no se puede enviar a un proveedor cloud.")
+            )
+        }
+        if (cloudProvider?.handlesCurrentSelection() == true) {
+            return@withContext cloudProvider.suggest(song, currentGenre)
+        }
         val apiKey = try {
             keyProvider.apiKey
         } catch (e: Exception) {

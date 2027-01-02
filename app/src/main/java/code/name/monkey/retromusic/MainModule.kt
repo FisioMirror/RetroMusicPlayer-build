@@ -56,6 +56,9 @@ import code.name.monkey.retromusic.service.djia.LearnedTasteStore
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
+import code.name.monkey.retromusic.service.djia.AiProviderKeyStore
+import code.name.monkey.retromusic.service.djia.AiProviderSettingsStore
+import code.name.monkey.retromusic.service.djia.CloudAiMetadataProvider
 import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.djia.DjSessionStateStore
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
@@ -124,7 +127,10 @@ val networkModule = module {
     single { MusicBrainzSearchService() }
     single { IdentifyKeyProvider(androidContext()) }
     single { NvidiaAiKeyProvider(androidContext()) }
-    single { NvidiaAiMetadataAssistant(get()) }
+    single { AiProviderSettingsStore(androidContext()) }
+    single { AiProviderKeyStore(androidContext()) }
+    single { CloudAiMetadataProvider(androidContext(), get(), get()) }
+    single { NvidiaAiMetadataAssistant(get(), get(), androidContext()) }
 
     // C3 — escena de sonido ambiente (opt-in, default OFF).
     single { AmbientSceneController.get(androidContext()) }

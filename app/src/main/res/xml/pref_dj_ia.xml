@@ -124,6 +124,12 @@
         android:summary="@string/nvidia_ai_summary"
         android:title="@string/nvidia_ai_key_manage" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+        android:key="cloud_ai_provider"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/cloud_ai_provider_summary"
+        android:title="@string/cloud_ai_provider_title" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
         android:title="@string/dj_ia_settings_title" />

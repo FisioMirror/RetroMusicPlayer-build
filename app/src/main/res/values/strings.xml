@@ -752,7 +752,7 @@
     <string name="dj_session_enrich_online">Buscar online (MusicBrainz, iTunes, Deezer)</string>
     <string name="dj_session_enrich_fingerprint">Identificar por audio (AudD / proveedor legado)</string>
     <string name="dj_session_enrich_local_ai">Analizar audio localmente (YAMNet)</string>
-    <string name="dj_session_enrich_cloud_ai">Sugerir con NVIDIA AI</string>
+    <string name="dj_session_enrich_cloud_ai">Sugerir con IA cloud</string>
     <string name="dj_session_enrich_working">Buscando datos…</string>
     <string name="dj_session_enrich_local_working">Analizando audio en este dispositivo…</string>
     <string name="dj_session_enrich_result">Fuente: %1$s\n%2$s</string>
@@ -788,8 +788,8 @@
     <string name="network_metadata_title">Conexiones en línea</string>
     <string name="network_metadata_summary">Bloquea las conexiones HTTP de metadatos, portadas, identificación, letras, scrobbling, IA y modelos. La caché local y la reproducción local siguen disponibles.</string>
     <string name="network_metadata_disabled">Las conexiones en línea están desactivadas en Ajustes.</string>
-    <string name="dj_session_enrich_cloud_consent">Solo se enviarán a NVIDIA AI los tags locales que ves abajo. No se envían resultados de búsquedas online, audio ni rutas; el título podría coincidir con el nombre local si no hay una etiqueta aparte. La sugerencia no se verifica automáticamente con catálogos musicales. ¿Querés continuar?</string>
-    <string name="dj_session_enrich_cloud_unverified">Sugerencia de NVIDIA AI sin verificar con un catálogo musical. Podés usar «Buscar online» para contrastarla.</string>
+    <string name="dj_session_enrich_cloud_consent">Solo se enviarán a %1$s los tags locales que ves abajo. No se envían resultados de búsquedas online, audio ni rutas; el título podría coincidir con el nombre local si no hay una etiqueta aparte. La sugerencia no se verifica automáticamente con catálogos musicales. ¿Querés continuar?</string>
+    <string name="dj_session_enrich_cloud_unverified">Sugerencia de %1$s sin verificar con un catálogo musical. Podés usar «Buscar online» para contrastarla.</string>
     <string name="app_activity_title">Actividad</string>
     <string name="app_activity_empty">Todavía no hay actividad reciente.</string>
     <string name="app_activity_mark_read">Marcar leídas</string>
@@ -925,6 +925,26 @@
     <string name="nvidia_ai_key_saved">API key protegida y guardada.</string>
     <string name="nvidia_ai_key_removed">API key eliminada.</string>
     <string name="nvidia_ai_key_save_failed">No se pudo guardar la key: %1$s</string>
+    <string name="cloud_ai_provider_title">Proveedores de IA cloud (opcional)</string>
+    <string name="cloud_ai_provider_summary">Configurá un fallback con la misma función de metadata. Desactivado por defecto.</string>
+    <string name="cloud_ai_provider_select">Elegir proveedor de IA</string>
+    <string name="cloud_ai_provider_nvidia_summary">NVIDIA AI usa su propia clave y consentimiento.</string>
+    <string name="cloud_ai_provider_configured">%1$s activado y consentido para metadata confirmada.</string>
+    <string name="cloud_ai_provider_disabled">%1$s configurado, pero desactivado.</string>
+    <string name="cloud_ai_provider_config_message">La clave se cifrará con Android Keystore. El modelo y el account ID no son secretos.</string>
+    <string name="cloud_ai_provider_key_hint">API key del proveedor</string>
+    <string name="cloud_ai_provider_model_hint">Modelo oficial</string>
+    <string name="cloud_ai_provider_account_hint">Account ID (Cloudflare)</string>
+    <string name="cloud_ai_provider_save">Guardar y continuar</string>
+    <string name="cloud_ai_provider_remove">Quitar clave</string>
+    <string name="cloud_ai_provider_key_required">Ingresá la API key.</string>
+    <string name="cloud_ai_provider_model_required">Ingresá el modelo.</string>
+    <string name="cloud_ai_provider_account_required">Ingresá el account ID de Cloudflare.</string>
+    <string name="cloud_ai_provider_error">No se pudo guardar la configuración: %1$s</string>
+    <string name="cloud_ai_provider_consent_title">Confirmar envío de metadata</string>
+    <string name="cloud_ai_provider_consent_message">Al activar %1$s, sólo se enviarán los tags que confirmaste: título, artista, álbum, año y género. No se enviarán letras, audio, rutas, URLs ni contenido del baúl. Si falla, sólo podrá usarse otro proveedor que ya configuraste y autorizaste previamente. La sugerencia no se verifica automáticamente.</string>
+    <string name="cloud_ai_provider_activate">Activar proveedor</string>
+    <string name="cloud_ai_provider_activated">Proveedor activado para metadata confirmada.</string>
 
     <!-- A4/B3/A5 — búsqueda online de metadatos, letras y portadas -->
     <string name="action_metadata">Buscar metadatos</string>

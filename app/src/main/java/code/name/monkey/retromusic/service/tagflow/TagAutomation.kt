@@ -64,7 +64,8 @@ object TagAutomationPlanner {
         songTitle: String,
         songArtist: String,
         currentFields: Map<FieldKey, String>,
-        suggestion: AiMetadataSuggestion
+        suggestion: AiMetadataSuggestion,
+        source: String = "NVIDIA AI"
     ): TagAutomationProposal? {
         val track = IdentifiedTrack(
             acoustId = null,
@@ -76,7 +77,7 @@ object TagAutomationPlanner {
             year = suggestion.year,
             score = 100f,
             durationSeconds = 0,
-            source = "NVIDIA AI"
+            source = source
         )
         return proposal(
             songId = songId,

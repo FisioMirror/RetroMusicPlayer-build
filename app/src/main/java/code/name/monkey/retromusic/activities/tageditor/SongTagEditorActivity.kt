@@ -805,7 +805,12 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
         ).filterNotNull().joinToString("\n")
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_automation_ai_title)
-            .setMessage(getString(R.string.dj_session_enrich_cloud_consent) + "\n\n$sentFields")
+            .setMessage(
+                getString(
+                    R.string.dj_session_enrich_cloud_consent,
+                    nvidiaAiAssistant.currentProviderName()
+                ) + "\n\n$sentFields"
+            )
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ -> requestAiSuggestion(current) }
             .show()
@@ -893,7 +898,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                     appendLine("Artista: ${suggestion.artist ?: "—"}")
                     appendLine("Álbum: ${suggestion.album ?: "—"}")
                     appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
-                    append(getString(R.string.dj_session_enrich_cloud_unverified))
+                    append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.currentProviderName()))
                 }
                 MaterialAlertDialogBuilder(this@SongTagEditorActivity)
                     .setTitle(R.string.tag_automation_ai_title)

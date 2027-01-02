@@ -522,7 +522,12 @@ class TagAutomationActivity : AbsThemeActivity() {
         ).filterNotNull().joinToString("\n")
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.tag_automation_ai_title)
-            .setMessage(getString(R.string.dj_session_enrich_cloud_consent) + "\n\n$sentFields")
+            .setMessage(
+                getString(
+                    R.string.dj_session_enrich_cloud_consent,
+                    nvidiaAiAssistant.currentProviderName()
+                ) + "\n\n$sentFields"
+            )
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ -> suggestWithAi(row, current) }
             .show()
@@ -614,7 +619,8 @@ class TagAutomationActivity : AbsThemeActivity() {
                 songTitle = row.song.title,
                 songArtist = row.song.artistName,
                 currentFields = row.currentFields,
-                suggestion = suggestion
+                suggestion = suggestion,
+                source = nvidiaAiAssistant.currentProviderName()
             )
             if (proposal == null) {
                 showToast(R.string.batch_tag_no_changes_detected, Toast.LENGTH_SHORT)
@@ -623,6 +629,9 @@ class TagAutomationActivity : AbsThemeActivity() {
             }
         }
     }
+
+    private fun isAiTrack(track: IdentifiedTrack): Boolean =
+        track.source == "NVIDIA AI" || track.source == nvidiaAiAssistant.currentProviderName()
 
     /** A2/C6 — Score combinado de un candidato frente a la canción y sus hermanos de carpeta. */
     private fun confidenceReport(
@@ -638,7 +647,7 @@ class TagAutomationActivity : AbsThemeActivity() {
                 album = song.albumName,
                 durationSeconds = (song.duration / 1000L).toInt().takeIf { it > 0 }
             ),
-            fingerprintScore = track.score.takeIf { track.source != "NVIDIA AI" },
+            fingerprintScore = track.score.takeIf { !isAiTrack(track) },
             candidateTitle = track.title,
             candidateArtist = track.artist,
             candidateAlbum = track.album,
@@ -950,7 +959,7 @@ class TagAutomationActivity : AbsThemeActivity() {
     }
 
     private fun candidateLabel(track: IdentifiedTrack): String {
-        if (track.source == "NVIDIA AI") {
+        if (isAiTrack(track)) {
             return getString(
                 R.string.tag_automation_candidate_ai,
                 track.title ?: "?",

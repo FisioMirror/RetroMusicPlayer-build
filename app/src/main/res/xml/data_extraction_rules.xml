@@ -7,6 +7,7 @@
         <exclude domain="sharedpref" path="retro_scrobble_keys.xml" />
         <exclude domain="sharedpref" path="retro_dj_identify_keys.xml" />
         <exclude domain="sharedpref" path="retro_nvidia_ai_key.xml" />
+        <exclude domain="sharedpref" path="cloud_ai_credentials.xml" />
         <exclude domain="sharedpref" path="vault_crypto.xml" />
         <exclude domain="sharedpref" path="vault_lock.xml" />
         <!-- A8: último árbol SAF elegido (contiene rutas locales del dispositivo). -->
@@ -33,6 +34,7 @@
         <exclude domain="sharedpref" path="retro_scrobble_keys.xml" />
         <exclude domain="sharedpref" path="retro_dj_identify_keys.xml" />
         <exclude domain="sharedpref" path="retro_nvidia_ai_key.xml" />
+        <exclude domain="sharedpref" path="cloud_ai_credentials.xml" />
         <exclude domain="sharedpref" path="vault_crypto.xml" />
         <exclude domain="sharedpref" path="vault_lock.xml" />
         <!-- A8: último árbol SAF elegido (contiene rutas locales del dispositivo). -->
