@@ -391,7 +391,7 @@ Los repositorios con scraping, API privada de YouTube Music, adquisición P2P/st
 
 ## Actualización 2-ene-2027 — correcciones de flujo, DJ, voz e IA cloud
 
-El HEAD `783bfcc` contiene los commits de esta tanda. Los estados siguientes describen el código implementado y las pruebas locales focales ya ejecutadas; no equivalen a CI del HEAD, validación en teléfono ni llamadas reales a proveedores externos.
+El HEAD `192b36e` contiene los commits de esta tanda. Los estados siguientes describen el código implementado y las pruebas locales ejecutadas; no equivalen a CI del HEAD, validación en teléfono ni llamadas reales a proveedores externos.
 
 | ID | Función / corrección | Estado | Evidencia local y pendiente |
 |---|---|---|---|
@@ -405,7 +405,7 @@ El HEAD `783bfcc` contiene los commits de esta tanda. Los estados siguientes des
 | DJ-CONTEXT | DJ: variantes de mezcla, contexto y aprendizaje de gustos | 🚧 base implementada / 📱 dispositivo | `eb4d77e` añade semilla de variación, botón «Nueva variante», aprendizaje de artista/género y soporte de letra embebida. El motor sigue siendo local/determinista con bridge LLM opcional; no se afirma un agente contextual completo ni inferencia GGUF real. |
 | DJ-V-B | Piper: streaming PCM y fallback ante fallos | 🚧 código / 📱 voz neuronal real | `2e4fad4` añade `PiperAudioPlan`, validación PCM y reproducción por chunks con fallback al TTS del sistema. Tests focales; falta confirmar en teléfono que suena Piper neuronal y no el fallback. |
 | FIX-NVIDIA | NVIDIA: diagnósticos sin credenciales | ✅ código / 🔒 API key válida | `7592c8d` conserva el código HTTP y sanitiza URLs, credenciales y errores de red. Tests focales; falta una llamada real con clave válida. |
-| CLOUD-AI | Proveedores cloud con fallback consentido | 🚧 implementación / 🔒 servicios reales | `783bfcc` agrega NVIDIA, Gemini, OpenRouter, Hugging Face y Cloudflare con configuración por proveedor, consentimiento, Keystore y bloqueo del baúl antes de red. No se hicieron llamadas reales; faltan disponibilidad de modelos free, cuotas y respuestas del servicio. |
+| CLOUD-AI | Proveedores cloud con fallback consentido | 🚧 implementación / 🔒 servicios reales | `783bfcc` agrega NVIDIA, Gemini, OpenRouter, Hugging Face y Cloudflare con configuración por proveedor, consentimiento, Keystore y bloqueo del baúl antes de red. `192b36e` permite fallback cuando NVIDIA falla y muestra el proveedor que realmente respondió. No se hicieron llamadas reales; faltan disponibilidad de modelos free, cuotas y respuestas del servicio. |
 | UI-THEMES | Cassette, Vinilo y Studio | ⛔ fuera de esta rama | Las fuentes están en `vibe/ui-ux-polish` (`d344790` y posteriores), no en `vibe/dj-features-0cc467`. No se modificó esa rama por el alcance de entrega actual; requiere reapertura explícita o una decisión de integración. |
 
-La verificación completa conocida corresponde a `38f1aa7` (1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde); no se hereda como verificación del HEAD `783bfcc`. Las validaciones de CI, dispositivo, GGUF, Piper, YouTube, Drive/Spotify, NVIDIA y proveedores cloud siguen separadas.
+Verificación local completa sobre `192b36e`: `testFdroidDebugUnitTest` 1.400 pruebas y `testNormalDebugUnitTest` 1.481 pruebas, ambas con 0 fallos/errores/skipped; `assembleFdroidDebug`, `assembleNormalDebug`, `lintFdroidDebug` y `lintNormalDebug` con `BUILD SUCCESSFUL` y 0 errores de lint (3.203 / 3.317 warnings no bloqueantes). No hay CI del HEAD ni validación en dispositivo; GGUF, Piper, YouTube, Drive/Spotify, NVIDIA y proveedores cloud requieren sus validaciones externas correspondientes.
