@@ -25,8 +25,8 @@
 
 - **URL textual:** https://github.com/mezinster/cimbar
 - **Nombre real:** CimBar / CimBar Scanner. No es “TheMnemosyneBar” ni un QR convencional.
-- **Licencia:** MIT (código); el aplicación web también documenta componentes LGPL/BSD para decodificación HEIC.
-- **Qué hace:** codifica archivos en GIF animado con matrices de colores y formas; el aplicación Android es Flutter y puede escanear en vivo, desde fotos o GIF. Permite compresión y cifrado AES-256-GCM opcional, con frames de reparación.
+- **Licencia:** MIT (código); la aplicación web también documenta componentes LGPL/BSD para decodificación HEIC.
+- **Qué hace:** codifica archivos en GIF animado con matrices de colores y formas; la aplicación Android es Flutter y puede escanear en vivo, desde fotos o GIF. Permite compresión y cifrado AES-256-GCM opcional, con frames de reparación.
 - **Uso propuesto en RetroMusic:** transferencia offline de playlists, manifiestos y archivos pequeños entre dispositivos con consentimiento. Para canciones enteras es poco práctico por la cantidad de frames; Jam/Bluetooth o SAF siguen siendo mejores para audio.
 - **Compatibilidad e integración:** el formato CimBar-XL es independiente y no compatible con libcimbar/CFC. Una integración nativa Java/Kotlin requeriría portar el formato, renderizado, cámara y pruebas de recuperación; no es una integración lista para usar directamente. Como primera etapa se recomienda QR sólo para un token efímero de emparejamiento Jam, nunca metadatos del baúl.
 - **Decisión:** referencia para transferencia offline; no se integró el código Flutter.
@@ -38,7 +38,7 @@
 - **Licencia:** GPL-3.0.
 - **Qué hace:** reproductor Android para el Jukebox de Cyberspace, con descubrimiento por personas, artistas, géneros, cola, autoplay, letras sincronizadas, biblioteca local y ocho temas retro. Desde 1.8.3 el Jukebox requiere cuenta y API oficial.
 - **Uso propuesto:** referencia de UX para cola, autoplay, letras y temas; eventual conector oficial de Cyberspace si el usuario crea cuenta y acepta sus términos.
-- **Compatibilidad e integración:** es una app Android completa, no una biblioteca. Su README admite que la reproducción mediante YouTube/NewPipe puede contravender los términos de YouTube. No se copia esa ruta ni se replica la estética base de Retro.
+- **Compatibilidad e integración:** es una app Android completa, no una biblioteca. Su README admite que la reproducción mediante YouTube/NewPipe puede contravenir los términos de YouTube. No se copia esa ruta ni se replica la estética base de Retro.
 - **Decisión:** referencia de diseño y eventual API oficial; código y reproducción YouTube excluidos.
 
 ### 3. Lumo Android — wrapper de una IA cloud de Proton
@@ -195,10 +195,10 @@
 
 ## Mapa de implementación priorizada
 
-1. **Radar de lanzamientos (implementación original agregada):** selección de hasta 10 artistas públicos de la biblioteca, opt-in y confirmación antes de consultar MusicBrainz, rate limiting, filtro de fechas completas de los últimos 30 días, resultados ordenados y enlaces externos a MusicBrainz. El baúl se filtra también en el repositorio antes de cualquier llamada. Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint de ambas variantes en verde con 0 errores de lint; faltan CI, consulta de red real y validación en dispositivo.
+1. **Radar de lanzamientos (implementación original agregada en `ddee7f2`):** selección de hasta 10 artistas públicos de la biblioteca, opt-in y confirmación antes de consultar MusicBrainz, rate limiting, filtro de fechas completas de los últimos 30 días, resultados ordenados y enlaces externos a MusicBrainz. El baúl se filtra también en el repositorio antes de cualquier llamada. La verificación completa conocida corresponde a `38f1aa7` (1.359 pruebas fdroid / 1.434 normal, assemble y lint de ambas variantes en verde con 0 errores de lint); faltan CI del HEAD actual, consulta de red real y validación en dispositivo.
 2. **QR efímero para Jam (propuesta, no implementado):** token de emparejamiento, no títulos/rutas/archivos ni contenido del baúl. Requiere una biblioteca QR aprobada por las reglas del proyecto, protocolo propio y prueba con dos dispositivos; CimBar no se copió.
 3. **Proveedores oficiales adicionales:** ACRCloud u otros proveedores de reconocimiento sólo con credenciales del usuario, consentimiento y términos revisados. AudD ya existe.
-4. **Salida de audio de solo lectura (implementada):** `AudioOutputActivity` usa APIs públicas para listar dispositivos y capacidades, con callback de cambios y acceso desde Home/Ajustes. Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde. Falta validación en hardware; LDAC/LHDC, bit depth, perfiles avanzados y Shizuku siguen bloqueados.
+4. **Salida de audio de solo lectura (implementada en `67433db`):** `AudioOutputActivity` usa APIs públicas para listar dispositivos y capacidades, con callback de cambios y acceso desde Home/Ajustes. La verificación completa conocida corresponde a `38f1aa7` (1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde). Falta validación en hardware y CI del HEAD actual; LDAC/LHDC, bit depth, perfiles avanzados y Shizuku siguen bloqueados.
 5. **TTS Marmalade (evaluación):** selector de motor del sistema o auditoría de JNI/modelos; no se declara implementación sin prueba de voz real.
 6. **VaultExplorer (auditoría separada):** sólo después de definir formatos compatibles, riesgo de pérdida de datos, NDK, pruebas criptográficas y restauración.
 

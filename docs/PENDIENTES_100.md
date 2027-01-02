@@ -131,6 +131,25 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | EXT-BLUETOOTH | Salida de audio de solo lectura con APIs públicas: lista dispositivos, muestra nombre/tipo, sample rates, canales y encodings, y se actualiza con `AudioDeviceCallback`. Accesos desde Home y Ajustes avanzados; no muestra direcciones ni modifica la salida. | Verificación local final: 1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde. Faltan CI y validación en hardware. LDAC/LHDC, bit depth, perfiles avanzados y Shizuku no están implementados. |
 | EXT-QR | Propuesta de token efímero para Jam inspirada en CimBar; no implementada. | Biblioteca QR aprobada, protocolo, consentimiento y prueba con dos dispositivos; nunca incluir metadatos/archivos del baúl. |
 
+### A8. Correcciones de flujo, DJ, voz e IA cloud — 2-ene-2027
+
+| ID | Cambio implementado | Verificación que todavía falta |
+|----|---------------------|--------------------------------|
+| FIX-BATCH | `8455f63` aísla selección, preview y evaluador del editor por lotes para evitar aplicar los cambios de una fila al lote completo. | Reproducir en dispositivo un lote de 100 canciones y verificar que cada metadato se aplica sólo a la canción seleccionada. |
+| FIX-PLAYLIST | `7f6cfb4` y `d27ac4d` hacen atómica la persistencia de playlists/canciones y evitan sobrescribir otra playlist al reutilizar entidades. | Reproducir el error original «No he podido crear la playlist» en teléfono; la regresión local no prueba esa causa en dispositivo. |
+| FIX-YOUTUBE | `018cd09` prioriza M4A/MP3/WAV y rechaza WebM en la selección de audio de `normal`. | Descargar, reproducir y medir calidad real; validar NewPipe/yt-dlp sin bypass de anti-bot, PoToken, cuotas o cookies. |
+| FIX-OAUTH | `1e99390` documenta Drive en `docs/OAUTH_CONFIGURACION.md` y añade diagnósticos sanitizados para Spotify. | Configurar credenciales y redirect válidos; probar la cuenta real y mostrar el error completo sin exponer tokens. |
+| FIX-TASKS | `de6d003` refuerza la recuperación de escaneos/tareas y usa metadatos genéricos en snapshots. | Probar progreso, cancelación, reapertura y finalización en segundo plano con la pantalla cerrada. |
+| FIX-YAMNET | `7edaa88` valida el artefacto YAMNet antes de cargarlo. | Ejecutar inferencia real con el modelo instalado y validar resultados. |
+| FIX-JAM | `5278af0` valida manifiestos y limpia transferencias fallidas. | Transferencia real entre dos dispositivos, con playlist y manifiesto. |
+| DJ-CONTEXT | `eb4d77e` añade variantes deterministas de mezcla, semilla inyectable, aprendizaje de artista/género y uso de letra embebida al reanalizar. | Validar variantes, aprendizaje y creación de playlists en dispositivo; no se afirma agente LLM contextual completo ni GGUF real. |
+| DJ-V-B | `2e4fad4` transmite PCM Piper por chunks, valida el audio y usa fallback del sistema ante fallos. | Confirmar en teléfono que la voz es Piper neuronal y no el fallback; probar reintentos y errores. |
+| FIX-NVIDIA | `7592c8d` conserva el código HTTP y sanitiza diagnósticos NVIDIA. | Llamada real con API key válida y latencia/respuesta del servicio. |
+| CLOUD-AI | `783bfcc` agrega NVIDIA, Gemini, OpenRouter, Hugging Face y Cloudflare con consentimiento por proveedor, Keystore y bloqueo del baúl antes de red. | Probar cada proveedor real, modelos free, cuotas y fallback; no se hicieron llamadas externas en esta tanda. |
+| UI-THEMES | Cassette, Vinilo y Studio existen en `vibe/ui-ux-polish` (`d344790`), no en esta rama. | Reabrir explícitamente esa rama o decidir una integración; no se modificó por el alcance actual. |
+
+La verificación completa conocida es sobre `38f1aa7`, no sobre `783bfcc`: 1.359 pruebas fdroid / 1.434 normal, assemble y lint de ambas variantes en verde. El HEAD actual requiere una nueva pasada completa; no hay CI verde, dispositivo ADB ni validación externa confirmada.
+
 La verificación completa sobre el código `d8a68b3` quedó en **1.362 pruebas normal / 1.287 fdroid**, ambas sin fallos, errores ni skipped; `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y **0 errores de lint**. Quedan warnings no bloqueantes. No hay run de Actions para este SHA ni validación en dispositivo; no se afirma CI verde, descargas reales, GGUF real, Piper real ni identificación externa real.
 
 La verificación completa sobre el código `615e84a` quedó en **1.376 pruebas normal / 1.301 fdroid**, ambas sin fallos, errores ni skipped; `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y **0 errores de lint** (3.114 / 3.002 warnings no bloqueantes). No hay run de Actions para este SHA ni validación en dispositivo; no se afirma CI verde, subidas Drive reales, transferencias Jam reales, audio EQ/visualizador real, GGUF real, Piper real ni identificación externa real.
@@ -270,6 +289,10 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 - **Accesibilidad integral:** la auditoría estática actual encuentra 260 imágenes sin `contentDescription` faltantes, 109 `ImageButton` completos, 11 decorativas excluidas y 0 targets clickeables pequeños positivos. Falta auditoría visual y de movimiento en dispositivo; no se afirma accesibilidad integral verificada.
 - **DJ-LLM / modelos:** el pack 1.5B predeterminado y el alternativo 0.5B tienen tamaño/SHA-256 verificados; falta ejecutar inferencia nativa con un GGUF real en dispositivo.
 - **T10:** validación en dispositivo de todo lo marcado ✅/📱, incluidos SAF, MP4/WAV, Auto/Asistente, widgets, TTS neuronal y reproducción real.
+- **FIX-BATCH / FIX-PLAYLIST:** reproducir en teléfono el editor por lotes de 100 pistas y la creación de playlists DJ; las regresiones locales no prueban el error original de dispositivo.
+- **DJ-CONTEXT / CLOUD-AI:** validar variantes, aprendizaje, playlists y fallback entre proveedores con servicios reales y consentimiento; el motor local no se presenta como agente contextual completo.
+- **DJ-V-B / FIX-NVIDIA:** confirmar voz Piper neuronal y llamada NVIDIA real con credenciales válidas; los tests locales sólo cubren PCM, sanitización y construcción de requests.
+- **UI-THEMES:** Cassette/Vinilo/Studio quedan fuera de `vibe/dj-features-0cc467` y requieren una reapertura explícita de `vibe/ui-ux-polish` o una decisión de integración.
 
 ---
 
@@ -280,6 +303,8 @@ El inventario siguiente documenta el trabajo previo. No reemplaza las prioridade
 - **YouTube N2/N4/Y1:** NewPipe no requiere API key; la extracción real, PoToken/anti-bot y las pruebas con streams siguen siendo externos. La publicación y la notificación final ya tienen correcciones de código, pero falta validar la descarga y el archivo en dispositivo.
 - **D6 Last.fm:** la lectura Pro está bloqueada externamente; ListenBrainz deduplicación ya está resuelta.
 - **CI:** `.github/workflows/build-apk.yml` sólo se dispara manualmente o en `dev`; el dispatch para esta rama fue rechazado con `HTTP 403: Resource not accessible by integration`. No se eludió esa restricción.
+- **Drive/Spotify:** el código OAuth y la guía de configuración existen, pero la conexión real requiere credenciales válidas, redirect registrado y una cuenta de prueba; no se exponen secrets ni se afirma una conexión externa.
+- **Proveedores cloud:** NVIDIA, Gemini, OpenRouter, Hugging Face y Cloudflare están implementados con consentimiento, pero faltan claves, disponibilidad de modelos free, cuotas y pruebas de respuesta reales.
 
 ---
 

@@ -386,3 +386,26 @@ El catálogo textual de los 17 repositorios, con URL, nombre real, licencia, arq
 | EXT-VAULT | VaultExplorer y contenedores cifrados | ⛔ integración nativa pendiente de auditoría | No reemplazar el baúl AES-GCM/Keystore ni integrar NDK sin auditoría, pruebas criptográficas y restauración. |
 
 Los repositorios con scraping, API privada de YouTube Music, adquisición P2P/streaming o código AGPL quedan excluidos de la integración directa. Las funciones existentes de Spotify OAuth, AudD/AcoustID, LRCLIB, portadas y editor de tags se conservan como alternativas oficiales/locales.
+
+---
+
+## Actualización 2-ene-2027 — correcciones de flujo, DJ, voz e IA cloud
+
+El HEAD `783bfcc` contiene los commits de esta tanda. Los estados siguientes describen el código implementado y las pruebas locales focales ya ejecutadas; no equivalen a CI del HEAD, validación en teléfono ni llamadas reales a proveedores externos.
+
+| ID | Función / corrección | Estado | Evidencia local y pendiente |
+|---|---|---|---|
+| FIX-BATCH | Editor por lotes: aislamiento de selección, preview y cambios por canción | ✅ código / 📱 dispositivo | `8455f63` aísla el evaluador y la selección del lote. Tests focales `BatchTagEditEvaluatorTest`; falta reproducir en dispositivo el flujo de 100 pistas y confirmar que cada metadato se aplica sólo a su fila. |
+| FIX-PLAYLIST | Playlists DJ/Jam: persistencia atómica y reutilización de canciones | ✅ código / 📱 dispositivo | `7f6cfb4` y `d27ac4d` guardan playlist/canciones atómicamente y reinician `songPrimaryKey` al reutilizar entidades. `DjPlaylistPersistenceTest` incluye la regresión de sobrescritura. El error original de «No he podido crear la playlist» sigue sin reproducción en teléfono. |
+| FIX-YOUTUBE | Descarga YouTube: priorizar audio compatible y rechazar WebM | ✅ código normal / 📱 descarga real | `018cd09` prioriza M4A/MP3/WAV según disponibilidad y rechaza WebM. Tests `YouTubeAudioStreamSelectorTest`; falta descargar y reproducir audio real, medir calidad y validar NewPipe/yt-dlp sin bypass. |
+| FIX-OAUTH | Drive y Spotify: configuración y diagnósticos sanitizados | ✅ código / 🔒 credenciales y cuenta | `1e99390` documenta los requisitos de Drive en `docs/OAUTH_CONFIGURACION.md` y mejora los errores OAuth de Spotify sin exponer secretos. Faltan credenciales válidas, redirect configurado y prueba real de la cuenta. |
+| FIX-TASKS | Escaneos y tareas: recuperación y errores genéricos | ✅ código / 📱 dispositivo | `de6d003` refuerza la recuperación de tareas y evita persistir errores crudos en snapshots. Tests `TaskCenterTest`/`TaskCenterRestoreTest`; falta validar progreso, cancelación y reapertura en segundo plano. |
+| FIX-YAMNET | YAMNet: validación del artefacto antes de cargarlo | ✅ código / 📱 inferencia real | `7edaa88` valida existencia, formato y SHA-256 antes de cargar el modelo. Tests `AudioModelDownloaderTest`; falta inferencia real con un modelo instalado. |
+| FIX-JAM | Jam: validación de manifiestos y limpieza de transferencias fallidas | ✅ código / 📱 dos dispositivos | `5278af0` valida manifiestos y limpia transferencias incompletas. Tests `JamProtocolTest`; falta una transferencia real entre dos dispositivos. |
+| DJ-CONTEXT | DJ: variantes de mezcla, contexto y aprendizaje de gustos | 🚧 base implementada / 📱 dispositivo | `eb4d77e` añade semilla de variación, botón «Nueva variante», aprendizaje de artista/género y soporte de letra embebida. El motor sigue siendo local/determinista con bridge LLM opcional; no se afirma un agente contextual completo ni inferencia GGUF real. |
+| DJ-V-B | Piper: streaming PCM y fallback ante fallos | 🚧 código / 📱 voz neuronal real | `2e4fad4` añade `PiperAudioPlan`, validación PCM y reproducción por chunks con fallback al TTS del sistema. Tests focales; falta confirmar en teléfono que suena Piper neuronal y no el fallback. |
+| FIX-NVIDIA | NVIDIA: diagnósticos sin credenciales | ✅ código / 🔒 API key válida | `7592c8d` conserva el código HTTP y sanitiza URLs, credenciales y errores de red. Tests focales; falta una llamada real con clave válida. |
+| CLOUD-AI | Proveedores cloud con fallback consentido | 🚧 implementación / 🔒 servicios reales | `783bfcc` agrega NVIDIA, Gemini, OpenRouter, Hugging Face y Cloudflare con configuración por proveedor, consentimiento, Keystore y bloqueo del baúl antes de red. No se hicieron llamadas reales; faltan disponibilidad de modelos free, cuotas y respuestas del servicio. |
+| UI-THEMES | Cassette, Vinilo y Studio | ⛔ fuera de esta rama | Las fuentes están en `vibe/ui-ux-polish` (`d344790` y posteriores), no en `vibe/dj-features-0cc467`. No se modificó esa rama por el alcance de entrega actual; requiere reapertura explícita o una decisión de integración. |
+
+La verificación completa conocida corresponde a `38f1aa7` (1.359 pruebas fdroid / 1.434 normal, assemble y lint en verde); no se hereda como verificación del HEAD `783bfcc`. Las validaciones de CI, dispositivo, GGUF, Piper, YouTube, Drive/Spotify, NVIDIA y proveedores cloud siguen separadas.
