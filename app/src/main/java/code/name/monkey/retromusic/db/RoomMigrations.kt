@@ -158,3 +158,68 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
         )
     }
 }
+
+/**
+ * D1/J1/J2 + DJ-A2 (salto único 29→30, dueño: Lovable-Stats).
+ *
+ * - `play_events.origin`: origen explícito de la reproducción (`manual`, `playlist`, `dj`, `poc`).
+ *   Las filas viejas quedan como `unknown` porque no hay forma honesta de reconstruirlo.
+ * - `play_events.pause_count`: cuántas veces se pausó la pista dentro del mismo evento.
+ * - `dj_audio_features.analyzer_version`: versión del analizador DSP que produjo la fila; 0 = legado
+ *   (permite al agente DJ reanalizar solo lo viejo en DJ-A2).
+ *
+ * Solo `ALTER TABLE ADD COLUMN`: no se pierde ni se reescribe ningún dato (Regla 9).
+ */
+val MIGRATION_29_30 = object : Migration(29, 30) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `origin` TEXT NOT NULL DEFAULT 'unknown'"
+        )
+        database.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `pause_count` INTEGER NOT NULL DEFAULT 0"
+        )
+        database.execSQL(
+            "ALTER TABLE `dj_audio_features` ADD COLUMN `analyzer_version` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}
+
+val MIGRATION_30_31 = object : Migration(30, 31) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("ALTER TABLE `play_events` ADD COLUMN `mood` TEXT NOT NULL DEFAULT ''")
+        database.execSQL(
+            "ALTER TABLE `play_events` ADD COLUMN `mood_confidence` REAL NOT NULL DEFAULT 0.0"
+        )
+    }
+}
+
+/** C1 — caché persistente de huellas, MBID y resultados de identificación. */
+val MIGRATION_31_32 = object : Migration(31, 32) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `identify_cache` (
+                `cache_key` TEXT NOT NULL,
+                `file_path` TEXT NOT NULL,
+                `file_modified` INTEGER NOT NULL,
+                `fingerprint` TEXT NOT NULL DEFAULT '',
+                `duration_seconds` INTEGER NOT NULL DEFAULT 0,
+                `mbid` TEXT NOT NULL DEFAULT '',
+                `result_json` TEXT NOT NULL DEFAULT '',
+                `candidates_json` TEXT NOT NULL DEFAULT '',
+                `updated_at` INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(`cache_key`)
+            )
+            """.trimIndent()
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_identify_cache_fingerprint` ON `identify_cache` (`fingerprint`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_identify_cache_mbid` ON `identify_cache` (`mbid`)"
+        )
+        database.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_identify_cache_updated_at` ON `identify_cache` (`updated_at`)"
+        )
+    }
+}

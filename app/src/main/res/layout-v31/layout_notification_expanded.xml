@@ -17,6 +17,7 @@
             android:layout_height="@dimen/notification_big_image_size"
             android:layout_alignParentEnd="true"
             android:scaleType="centerCrop"
+            android:contentDescription="@string/accessibility_album_art"
             tools:src="@tools:sample/avatars" />
 
     </RelativeLayout>
@@ -64,39 +65,43 @@
 
             <ImageButton
                 android:id="@+id/action_prev"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_previous"
-                tools:tint="?colorOnPrimary" />
+                android:contentDescription="@string/action_previous"
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
 
             <ImageButton
                 android:id="@+id/action_play_pause"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_pause_white_48dp"
-                tools:tint="?colorOnPrimary" />
+                android:contentDescription="@string/action_play_pause"
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
 
             <ImageButton
                 android:id="@+id/action_next"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_skip_next"
-                tools:tint="?colorOnPrimary" />
+                android:contentDescription="@string/action_next"
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
 
             <ImageButton
                 android:id="@+id/action_quit"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/notification_selector"
                 android:scaleType="centerInside"
                 tools:src="@drawable/ic_close"
-                tools:tint="?colorOnPrimary" />
+                android:contentDescription="@string/accessibility_close_notification"
+                tools:tint="?colorOnPrimary" android:minWidth="48dp" android:minHeight="48dp" />
         </LinearLayout>
     </LinearLayout>
 </RelativeLayout>

@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.util.respectReducedMotion
 import java.text.NumberFormat
 
 /**
@@ -47,6 +48,7 @@ class NumberRollView(context: Context?, attrs: AttributeSet?) :
             val rollAnimator: Animator =
                 ObjectAnimator.ofFloat(this, NUMBER_PROPERTY, number.toFloat())
             rollAnimator.interpolator = LinearInterpolator()
+            rollAnimator.respectReducedMotion(context)
             rollAnimator.start()
             mLastRollAnimator = rollAnimator
         } else {

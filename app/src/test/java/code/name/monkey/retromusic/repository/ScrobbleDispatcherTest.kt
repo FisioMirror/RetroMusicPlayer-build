@@ -21,10 +21,15 @@ import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.network.LastFmScrobbleService
 import code.name.monkey.retromusic.network.LastFmSigner
 import code.name.monkey.retromusic.network.ListenBrainzArtistStatsResponse
+import code.name.monkey.retromusic.network.ListenBrainzFeedbackRequest
 import code.name.monkey.retromusic.network.ListenBrainzListensResponse
+import code.name.monkey.retromusic.network.ListenBrainzMetadataLookup
+import code.name.monkey.retromusic.network.ListenBrainzPlayingNowRequest
 import code.name.monkey.retromusic.network.ListenBrainzService
 import code.name.monkey.retromusic.network.ListenBrainzSubmitRequest
 import code.name.monkey.retromusic.network.ListenBrainzSubmitResponse
+import code.name.monkey.retromusic.service.scrobble.ScrobbleFailureKind
+import code.name.monkey.retromusic.service.scrobble.ScrobbleService
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -342,6 +347,162 @@ class ScrobbleDispatcherTest {
         assertEquals(0, queue.pendingCount.value)
     }
 
+    // ---- J6: pausa sin perder la cola ----
+
+    @Test
+    fun servicioPausado_conservaSuColaHastaQueSeResuelva() = runBlocking {
+        enableLastFm()
+        keys.listenBrainzToken = "tok" // credenciales guardadas…
+        keys.listenBrainzEnabled = false // …pero ListenBrainz pausado
+
+        dispatcher.onTrackFinished(event())
+        awaitUntil(description = "Last.fm recibe el scrobble") { lastFm.calls.isNotEmpty() }
+        dispatcher.requestFlush()
+        delay(300)
+
+        val items = queue.snapshot()
+        assertEquals("el ítem sigue esperando a ListenBrainz", 1, items.size)
+        assertTrue(items.single().lastFmSent)
+        assertTrue(items.single().pendingFor(ScrobbleService.LISTENBRAINZ))
+        assertTrue(listenBrainz.calls.isEmpty())
+
+        // «No enviar los acumulados» / revocación: se resuelve solo ese destino.
+        assertEquals(1, queue.resolveService(ScrobbleService.LISTENBRAINZ))
+        dispatcher.requestFlush()
+        awaitUntil(description = "la cola queda vacía") { queue.snapshot().isEmpty() }
+    }
+
+    @Test
+    fun servicioPausado_alReanudarEnviaLoAcumulado() = runBlocking {
+        keys.listenBrainzToken = "tok"
+        keys.listenBrainzEnabled = false
+        enableLastFm()
+        dispatcher.onTrackFinished(event())
+        awaitUntil(description = "Last.fm recibe el scrobble") { lastFm.calls.isNotEmpty() }
+
+        keys.listenBrainzEnabled = true
+        dispatcher.requestFlush()
+        awaitUntil(description = "ListenBrainz recibe lo acumulado") { listenBrainz.calls.isNotEmpty() }
+        awaitUntil(description = "la cola queda vacía") { queue.snapshot().isEmpty() }
+    }
+
+    // ---- E4: motivo legible y reintento forzado ----
+
+    @Test
+    fun fallo_guardaMotivoLegibleYHora_yReintentoForzadoLoEnvia() = runBlocking {
+        enableListenBrainz()
+        listenBrainz.responder = { _, _ -> Response.error(401, "{}".toResponseBody(JSON)) }
+        dispatcher.onTrackFinished(event())
+        awaitUntil(description = "queda el fallo registrado") {
+            queue.snapshot().firstOrNull()?.lastError != null
+        }
+        val failed = queue.snapshot().single()
+        assertEquals(ScrobbleFailureKind.AUTH, failed.lastFailedReason)
+        assertTrue(failed.lastFailedAt > 0)
+        assertTrue("está en backoff: se puede forzar", failed.canForceRetry())
+
+        listenBrainz.responder = { _, _ -> Response.success(ListenBrainzSubmitResponse(status = "ok")) }
+        assertEquals(1, dispatcher.forceRetry())
+        awaitUntil(description = "el reintento forzado vacía la cola") { queue.snapshot().isEmpty() }
+    }
+
+    @Test
+    fun reintentoForzado_reactivaUnDescartado() = runBlocking {
+        enableListenBrainz()
+        val now = System.currentTimeMillis()
+        queue.enqueue(
+            ScrobbleQueueItem(
+                id = "7:${now - 60_000}", songId = 7, title = "Tema", artist = "Artista",
+                album = "", startedAt = now - 60_000, msPlayed = 120_000, durationMs = 200_000,
+                inVault = false, queuedAt = now, attempts = 5, dropped = true,
+                lastError = "lb_400", lastFmSent = true
+            )
+        )
+        assertTrue(queue.liveItems().isEmpty())
+        assertEquals(1, dispatcher.forceRetry())
+        val revived = queue.snapshot().single()
+        assertEquals(false, revived.dropped)
+        assertEquals(0, revived.attempts)
+        assertEquals(1, revived.forcedRetries)
+        awaitUntil(description = "se envía tras reactivarlo") { listenBrainz.calls.isNotEmpty() }
+    }
+
+    @Test
+    fun descartarUno_noTocaLosDemas() = runBlocking {
+        val now = System.currentTimeMillis()
+        fun item(n: Long) = ScrobbleQueueItem(
+            id = "$n:$now", songId = n, title = "T$n", artist = "A", album = "",
+            startedAt = now, msPlayed = 100_000, durationMs = 200_000, inVault = false, queuedAt = now
+        )
+        queue.enqueue(item(1))
+        queue.enqueue(item(2))
+        assertTrue(queue.discard("1:$now"))
+        assertEquals(listOf("2:$now"), queue.snapshot().map { it.id })
+    }
+
+    // ---- E2/E3: «sonando ahora» y favoritos ----
+
+    @Test
+    fun nowPlaying_soloConOptIn_yNuncaParaElBaul() = runBlocking {
+        enableListenBrainz()
+        dispatcher.onNowPlaying(event())
+        delay(200)
+        assertTrue("sin opt-in no se manda", listenBrainz.playingNow.isEmpty())
+
+        keys.nowPlayingEnabled = true
+        dispatcher.onNowPlaying(event(inVault = true, startedAt = 1L))
+        delay(200)
+        assertTrue("el baúl nunca", listenBrainz.playingNow.isEmpty())
+
+        val ev = event(startedAt = 2L)
+        dispatcher.onNowPlaying(ev)
+        dispatcher.onNowPlaying(ev) // duplicado del mismo evento: una sola vez
+        awaitUntil(description = "playing_now enviado") { listenBrainz.playingNow.isNotEmpty() }
+        delay(200)
+        assertEquals(1, listenBrainz.playingNow.size)
+        val body = listenBrainz.playingNow.single()
+        assertEquals("playing_now", body.listenType)
+        assertEquals("Tema", body.payload.single().trackMetadata.trackName)
+        assertTrue("no se encola", queue.snapshot().isEmpty())
+    }
+
+    @Test
+    fun nowPlaying_lastFmUsaUpdateNowPlayingFirmado() = runBlocking {
+        enableLastFm()
+        keys.nowPlayingEnabled = true
+        dispatcher.onNowPlaying(event())
+        awaitUntil(description = "updateNowPlaying enviado") { lastFm.trackCalls.isNotEmpty() }
+        val fields = lastFm.trackCalls.single()
+        assertEquals("track.updateNowPlaying", fields["method"])
+        assertEquals("200", fields["duration"])
+        assertTrue(fields.containsKey("api_sig"))
+        assertTrue(lastFm.calls.isEmpty())
+    }
+
+    @Test
+    fun favorito_soloCambiosRealesConOptIn() = runBlocking {
+        enableLastFm()
+        enableListenBrainz()
+        keys.loveSyncEnabled = true
+        // Estado base al cambiar de pista: no se envía.
+        dispatcher.onFavoriteChanged(7, "Tema", "Artista", loved = false, inVault = false)
+        delay(200)
+        assertTrue(lastFm.trackCalls.isEmpty())
+
+        dispatcher.onFavoriteChanged(7, "Tema", "Artista", loved = true, inVault = false)
+        awaitUntil(description = "track.love") { lastFm.trackCalls.isNotEmpty() }
+        assertEquals("track.love", lastFm.trackCalls.single()["method"])
+        awaitUntil(description = "feedback LB") { listenBrainz.feedback.isNotEmpty() }
+        assertEquals(1, listenBrainz.feedback.single().score)
+        assertEquals("mbid-1", listenBrainz.feedback.single().recordingMbid)
+
+        // Baúl: aunque cambie, nunca sale.
+        dispatcher.onFavoriteChanged(99, "Secreta", "X", loved = false, inVault = true)
+        dispatcher.onFavoriteChanged(99, "Secreta", "X", loved = true, inVault = true)
+        delay(300)
+        assertEquals(1, lastFm.trackCalls.size)
+    }
+
     private class FakeListenBrainzService : ListenBrainzService {
         val calls = mutableListOf<Pair<String, ListenBrainzSubmitRequest>>()
         var responder: (String, ListenBrainzSubmitRequest) -> Response<ListenBrainzSubmitResponse> = { _, _ ->
@@ -354,6 +515,32 @@ class ScrobbleDispatcherTest {
         ): Response<ListenBrainzSubmitResponse> {
             calls.add(authorization to request)
             return responder(authorization, request)
+        }
+
+        val playingNow = mutableListOf<ListenBrainzPlayingNowRequest>()
+        val feedback = mutableListOf<ListenBrainzFeedbackRequest>()
+
+        override suspend fun submitPlayingNow(
+            authorization: String,
+            request: ListenBrainzPlayingNowRequest
+        ): Response<ListenBrainzSubmitResponse> {
+            playingNow.add(request)
+            return Response.success(ListenBrainzSubmitResponse(status = "ok"))
+        }
+
+        override suspend fun lookupRecording(
+            authorization: String,
+            artistName: String,
+            recordingName: String
+        ): Response<ListenBrainzMetadataLookup> =
+            Response.success(ListenBrainzMetadataLookup(recordingMbid = "mbid-1"))
+
+        override suspend fun recordingFeedback(
+            authorization: String,
+            request: ListenBrainzFeedbackRequest
+        ): Response<ListenBrainzSubmitResponse> {
+            feedback.add(request)
+            return Response.success(ListenBrainzSubmitResponse(status = "ok"))
         }
 
         override suspend fun getListens(
@@ -380,6 +567,13 @@ class ScrobbleDispatcherTest {
             return responder(fields)
         }
 
+        val trackCalls = mutableListOf<Map<String, String>>()
+
+        override suspend fun trackMethod(fields: Map<String, String>): Response<ResponseBody> {
+            trackCalls.add(fields)
+            return Response.success("{}".toResponseBody(JSON))
+        }
+
         override suspend fun getMobileSession(
             fields: Map<String, String>
         ): Response<ResponseBody> = error("no usado en este test")
@@ -392,6 +586,8 @@ class ScrobbleDispatcherTest {
         var lastIncludeVault: Boolean? = null
 
         override suspend fun insert(event: PlayEventEntity): Long = 1L
+
+        override suspend fun update(event: PlayEventEntity) = Unit
 
         override suspend fun getEvents(
             from: Long,

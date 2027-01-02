@@ -89,7 +89,8 @@ interface FanartTvService {
                 .create()
         }
 
-        fun createDefaultClient(): OkHttpClient = OkHttpClient.Builder()
+        fun createDefaultClient(): OkHttpClient = HttpClientProvider.default.newBuilder()
+            .withNetworkPolicy()
             .connectTimeout(FANARTTV_TIMEOUT_S, TimeUnit.SECONDS)
             .readTimeout(FANARTTV_TIMEOUT_S, TimeUnit.SECONDS)
             .build()

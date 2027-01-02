@@ -14,12 +14,23 @@
  */
 package code.name.monkey.retromusic.repository
 
+import android.content.Context
 import android.util.LruCache
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.network.AcoustidReleaseGroup
 import code.name.monkey.retromusic.network.AcoustidService
+import code.name.monkey.retromusic.network.AuddService
+import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
+import code.name.monkey.retromusic.network.MbRelease
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.service.metadata.ReleaseGroupSelector
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.util.IdentifyProvider
+import code.name.monkey.retromusic.util.PreferenceUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -34,6 +45,23 @@ data class IdentifyResult(
     val fromCache: Boolean = false
 )
 
+data class IdentifyCandidatesResult(
+    val candidates: List<IdentifiedTrack> = emptyList(),
+    val error: String? = null
+)
+
+internal suspend fun <T> withIdentificationFallback(
+    primary: suspend () -> T,
+    fallback: (suspend () -> T)?,
+    isSuccess: (T) -> Boolean,
+    onBothFailed: (T, T) -> T
+): T {
+    val primaryResult = primary()
+    if (isSuccess(primaryResult) || fallback == null) return primaryResult
+    val fallbackResult = fallback()
+    return if (isSuccess(fallbackResult)) fallbackResult else onBothFailed(primaryResult, fallbackResult)
+}
+
 data class IdentifiedTrack(
     val acoustId: String?,
     val mbid: String?,
@@ -43,7 +71,10 @@ data class IdentifiedTrack(
     val genre: String?,
     val year: Int?,
     val score: Float,
-    val durationSeconds: Int
+    val durationSeconds: Int,
+    val coverUrl: String? = null,
+    val source: String = "AcoustID",
+    val previewUrl: String? = null
 )
 
 internal fun hasHighConfidenceArtistMismatch(
@@ -82,29 +113,128 @@ private fun normalizeIdentity(value: String): String =
         .filter(Char::isLetterOrDigit)
 
 private const val MIN_ARTIST_MISMATCH_SCORE = 85f
+private const val ACOUSTID_ERROR_USER_KEY_REQUIRED = 21
 private val ARTIST_CREDIT_SEPARATOR =
     Regex("""(?i)\s*(?:[,;]|&|\bfeat(?:uring)?\.?|\bft\.?|\bwith\b|\band\b)\s*""")
 
+internal fun isVaultIdentificationFile(context: Context?, file: File): Boolean {
+    val ctx = context ?: return true
+    return try {
+        VaultCryptoStore.isVaultPath(ctx, file.absolutePath)
+    } catch (_: Exception) {
+        true
+    }
+}
+
 /**
- * C1 — Orquesta: huella Chromaprint local → AcoustID → (opcional) MusicBrainz.
- *
- * Decisiones de diseño:
- * - La huella se genera en el dispositivo; SOLO se envía la huella a AcoustID (nunca el audio).
- * - Credenciales inyectadas por [IdentifyKeyProvider]; jamás se loguean ni se tuestean en el APK.
- * - Si falla la librería nativa, se devuelve un error accionable (no crashea) para activar
- *   el Plan B/C documentado en `docs/PLAN_BC_FUNCIONES_DIFICILES.md`.
- * - Caché en memoria por ruta+lastModified. La caché persistente (Room) entra con el núcleo DJ IA.
+ * C1 — Identifica audio con AudD cuando el usuario habilitó el envío, conserva AcoustID
+ * como proveedor legado explícito y nunca sustituye el reconocimiento por audio con
+ * búsqueda textual de etiquetas. Los archivos del baúl se bloquean antes de cualquier llamada de red.
  */
 class IdentifyRepository(
     private val acoustid: AcoustidService,
+    private val audd: AuddService,
     private val musicBrainz: MusicBrainzService,
-    private val keys: IdentifyKeyProvider
+    private val keys: IdentifyKeyProvider,
+    private val covers: CoverArtService = CoverArtService(),
+    private val context: Context? = null,
+    private val persistentCache: IdentifyCacheRepository? = null
 ) {
     private val cache = LruCache<String, IdentifyResult>(32)
+    private val candidateCache = LruCache<String, IdentifyCandidatesResult>(32)
 
     suspend fun identify(file: File): IdentifyResult = withContext(Dispatchers.IO) {
+        if (isVault(file)) {
+            return@withContext IdentifyResult(ok = false, error = "Identificación no disponible para el baúl.")
+        }
         val cacheKey = "${file.absolutePath}:${file.lastModified()}"
         cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = context?.getString(R.string.network_metadata_disabled)
+                    ?: "La red de metadatos está desactivada."
+            )
+        }
+        return@withContext identifyPrimary(file)
+    }
+
+    private suspend fun identifyPrimary(file: File): IdentifyResult =
+        withIdentificationFallback(
+            primary = {
+                when {
+                    keys.canIdentifyWithAudd() -> identifyAudd(file)
+                    keys.canIdentifyWithAcoustid() -> identifyAcoustid(file)
+                    else -> IdentifyResult(
+                        ok = false,
+                        error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+                    )
+                }
+            },
+            fallback = when {
+                keys.provider == IdentifyProvider.AUDD && keys.canUseAcoustidAsFallback() ->
+                    ({ identifyAcoustid(file) })
+                keys.provider == IdentifyProvider.ACOUSTID && keys.canUseAuddAsFallback() ->
+                    ({ identifyAudd(file) })
+                else -> null
+            },
+            isSuccess = { it.ok },
+            onBothFailed = { primary, fallback ->
+                IdentifyResult(ok = false, error = mergeIdentificationErrors(primary.error, fallback.error))
+            }
+        )
+
+    private suspend fun identifyAudd(file: File): IdentifyResult = withContext(Dispatchers.IO) {
+        if (file.length() > AuddService.MAX_FILE_BYTES) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = "AudD no admite archivos de más de 10 MB en reconocimiento estándar."
+            )
+        }
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        persistentCache?.resultFor(file)
+            ?.takeIf { it.ok && it.track?.source?.equals("AudD", ignoreCase = true) == true }
+            ?.let { cached ->
+                cache.put(cacheKey, cached)
+                return@withContext cached
+            }
+        val response = try {
+            HttpRateLimiter.acquire(HttpRateLimiter.AUDD, HttpRateLimiter.AUDD_INTERVAL_MS)
+            audd.recognizeFile(keys.auddToken, file)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = "AudD no respondió (${e.javaClass.simpleName}). No se reintentó el envío automáticamente."
+            )
+        }
+        if (!response.status.equals("success", ignoreCase = true)) {
+            return@withContext IdentifyResult(
+                ok = false,
+                error = "AudD: ${AuddResponseMapper.errorMessage(response) ?: "error desconocido"}"
+            )
+        }
+        val track = AuddResponseMapper.toTrack(response) ?: return@withContext IdentifyResult(
+            ok = false,
+            error = "Sin coincidencias en AudD."
+        )
+        val result = IdentifyResult(ok = true, track = track)
+        cache.put(cacheKey, result)
+        persistentCache?.saveResult(file, null, result)
+        result
+    }
+
+    private suspend fun identifyAcoustid(file: File): IdentifyResult = withContext(Dispatchers.IO) {
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        cache.get(cacheKey)?.let { return@withContext it.copy(fromCache = true) }
+        persistentCache?.resultFor(file)
+            ?.takeIf { it.ok && it.track?.source?.equals("AcoustID", ignoreCase = true) == true }
+            ?.let { cached ->
+                cache.put(cacheKey, cached)
+                return@withContext cached
+            }
 
         if (!keys.hasAppKey()) {
             val r = IdentifyResult(
@@ -115,12 +245,14 @@ class IdentifyRepository(
             return@withContext r
         }
 
-        val fingerprint = FingerprintService.generateFingerprint(file)
+        val fingerprint = persistentCache?.fingerprintFor(file)
+            ?: FingerprintService.generateFingerprint(file)
             ?: return@withContext IdentifyResult(
                 ok = false,
                 error = FingerprintService.lastError()
                     ?: "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
             )
+        persistentCache?.saveFingerprint(file, fingerprint)
         val (duration, fp) = fingerprint
 
         val response = try {
@@ -154,7 +286,7 @@ class IdentifyRepository(
         if (!response.status.equals("ok", ignoreCase = true)) {
             return@withContext IdentifyResult(
                 ok = false,
-                error = "AcoustID: ${response.error?.message ?: "error ${response.error?.code ?: "desconocido"}"}"
+                error = acoustidErrorMessage(response)
             )
         }
 
@@ -192,8 +324,8 @@ class IdentifyRepository(
                 it.name ?: it.artist?.name
             }?.takeIf { it.isNotBlank() }
                 ?: bestRecording.artists?.firstOrNull()?.name,
-            album = bestRecording.releaseGroups?.firstOrNull()?.title
-                ?: enriched?.releases?.firstOrNull()?.title,
+            album = bestReleaseTitleFromAcoustid(bestRecording.releaseGroups)
+                ?: bestReleaseTitle(enriched?.releases),
             genre = genre,
             year = year,
             score = ((bestResult?.score ?: 0.0) * 100).toFloat(),
@@ -201,8 +333,258 @@ class IdentifyRepository(
         )
         val result = IdentifyResult(ok = true, track = track)
         cache.put(cacheKey, result)
+        persistentCache?.saveResult(file, fingerprint, result)
         result
     }
 
-    fun clearCache() = cache.evictAll()
+    suspend fun identifyCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
+        if (isVault(file)) {
+            return@withContext IdentifyCandidatesResult(error = "Identificación no disponible para el baúl.")
+        }
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        candidateCache.get(cacheKey)?.let { return@withContext it }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            return@withContext IdentifyCandidatesResult(
+                error = context?.getString(R.string.network_metadata_disabled)
+                    ?: "La red de metadatos está desactivada."
+            )
+        }
+        return@withContext identifyPrimaryCandidates(file)
+    }
+
+    private suspend fun identifyPrimaryCandidates(file: File): IdentifyCandidatesResult =
+        withIdentificationFallback(
+            primary = {
+                when {
+                    keys.canIdentifyWithAudd() -> identifyAuddCandidates(file)
+                    keys.canIdentifyWithAcoustid() -> identifyAcoustidCandidates(file)
+                    else -> IdentifyCandidatesResult(
+                        error = "Configurá AudD con tu token y autorizá el envío del audio, o elegí AcoustID como proveedor legado."
+                    )
+                }
+            },
+            fallback = when {
+                keys.provider == IdentifyProvider.AUDD && keys.canUseAcoustidAsFallback() ->
+                    ({ identifyAcoustidCandidates(file) })
+                keys.provider == IdentifyProvider.ACOUSTID && keys.canUseAuddAsFallback() ->
+                    ({ identifyAuddCandidates(file) })
+                else -> null
+            },
+            isSuccess = { it.candidates.isNotEmpty() },
+            onBothFailed = { primary, fallback ->
+                IdentifyCandidatesResult(
+                    error = mergeIdentificationErrors(primary.error, fallback.error)
+                )
+            }
+        )
+
+    private suspend fun identifyAuddCandidates(file: File): IdentifyCandidatesResult {
+        val identified = identifyAudd(file)
+        val track = identified.track
+        return if (identified.ok && track != null) {
+            IdentifyCandidatesResult(candidates = listOf(track))
+        } else {
+            IdentifyCandidatesResult(error = identified.error)
+        }
+    }
+
+    private suspend fun identifyAcoustidCandidates(file: File): IdentifyCandidatesResult = withContext(Dispatchers.IO) {
+        val cacheKey = "${file.absolutePath}:${file.lastModified()}"
+        candidateCache.get(cacheKey)?.let { return@withContext it }
+        persistentCache?.candidatesFor(file)
+            ?.takeIf { result -> result.candidates.isNotEmpty() &&
+                result.candidates.all { it.source.equals("AcoustID", ignoreCase = true) } }
+            ?.let { cached ->
+                candidateCache.put(cacheKey, cached)
+                return@withContext cached
+            }
+        if (!keys.hasAppKey()) {
+            return@withContext IdentifyCandidatesResult(
+                error = "Falta la key de AcoustID. Configurala en Preferencias → DJ IA."
+            )
+        }
+        val fingerprint = persistentCache?.fingerprintFor(file)
+            ?: FingerprintService.generateFingerprint(file)
+            ?: return@withContext IdentifyCandidatesResult(
+                error = FingerprintService.lastError()
+                    ?: "No se pudo generar la huella (librería nativa no disponible o archivo ilegible)."
+            )
+        persistentCache?.saveFingerprint(file, fingerprint)
+        val (duration, fp) = fingerprint
+        val response = try {
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.ACOUSTID,
+                    HttpRateLimiter.ACOUSTID_INTERVAL_MS
+                )
+                acoustid.lookupPost(
+                    client = keys.appKey,
+                    fingerprint = fp,
+                    duration = duration,
+                    user = keys.userKey.ifBlank { null },
+                    appKey = keys.appKey,
+                    userKey = keys.userKey.ifBlank { null }
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return@withContext IdentifyCandidatesResult(
+                error = "AcoustID no respondió (${e.javaClass.simpleName})."
+            )
+        } ?: return@withContext IdentifyCandidatesResult(
+            error = "AcoustID está limitando pedidos; probá de nuevo en unos segundos."
+        )
+        if (!response.status.equals("ok", ignoreCase = true)) {
+            return@withContext IdentifyCandidatesResult(
+                error = acoustidErrorMessage(response)
+            )
+        }
+        val candidates = response.results.orEmpty().flatMap { result ->
+            val score = ((result.score ?: 0.0) * 100).toFloat()
+            result.recordings.orEmpty().mapNotNull { recording ->
+                if (recording.id.isNullOrBlank()) return@mapNotNull null
+                IdentifiedTrack(
+                    acoustId = result.id,
+                    mbid = recording.id,
+                    title = recording.title,
+                    artist = recording.artists?.firstOrNull()?.name,
+                    album = bestReleaseTitleFromAcoustid(recording.releaseGroups),
+                    genre = null,
+                    year = null,
+                    score = score,
+                    durationSeconds = duration
+                )
+            }
+        }.sortedWith(
+            compareByDescending<IdentifiedTrack> { it.score }
+                .thenBy { it.title.orEmpty() }
+                .thenBy { it.artist.orEmpty() }
+        ).distinctBy { it.mbid }.take(5)
+        val result = if (candidates.isEmpty()) {
+            IdentifyCandidatesResult(error = "Sin coincidencias en AcoustID.")
+        } else {
+            IdentifyCandidatesResult(candidates = candidates)
+        }
+        candidateCache.put(cacheKey, result)
+        persistentCache?.saveCandidates(file, fingerprint, result)
+        result
+    }
+
+    private fun mergeIdentificationErrors(primary: String?, fallback: String?): String? =
+        listOfNotNull(primary, fallback)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" | ")
+            .ifBlank { null }
+
+    /**
+     * C1: mensaje de error de AcoustID. El código 21 (`user_key_required`) indica que falta
+     * la user key personal (obligatoria desde el 1-ene-2027); se explica dónde cargarla en
+     * lugar de mostrar el mensaje crudo de la API.
+     */
+    private fun acoustidErrorMessage(response: code.name.monkey.retromusic.network.AcoustidResponse): String {
+        val code = response.error?.code
+        if (code == ACOUSTID_ERROR_USER_KEY_REQUIRED) {
+            return context?.getString(R.string.identify_acoustid_user_key_required)
+                ?: "AcoustID requiere tu user key personal. Cargala en el editor de etiquetas → Identificar (AcoustID legado)."
+        }
+        return "AcoustID: ${response.error?.message ?: "error ${code ?: "desconocido"}"}"
+    }
+
+    /** A3: selecciona el mejor release de MusicBrainz (id, título, fecha) en lugar de tomar el primero. */
+    private fun bestReleaseTitle(releases: List<MbRelease>?): String? {
+        if (releases.isNullOrEmpty()) return null
+        val candidates = releases.map { r ->
+            val date = r.date.orEmpty()
+            ReleaseGroupSelector.ReleaseInfo(
+                id = r.id.orEmpty(),
+                title = r.title.orEmpty(),
+                type = "",
+                year = date.take(4).toIntOrNull() ?: 0,
+                country = "",
+                isOfficial = true,
+                date = date
+            )
+        }
+        return ReleaseGroupSelector.selectBestRelease(candidates)?.selected?.title
+    }
+
+    /** A3: selecciona el mejor release group de AcoustID (id, título, tipo) en lugar de tomar el primero. */
+    private fun bestReleaseTitleFromAcoustid(groups: List<AcoustidReleaseGroup>?): String? {
+        if (groups.isNullOrEmpty()) return null
+        val candidates = groups.map { g ->
+            ReleaseGroupSelector.ReleaseInfo(
+                id = g.id.orEmpty(),
+                title = g.title.orEmpty(),
+                type = g.type.orEmpty()
+            )
+        }
+        return ReleaseGroupSelector.selectBestRelease(candidates)?.selected?.title
+    }
+
+    private fun isVault(file: File): Boolean = isVaultIdentificationFile(context, file)
+
+    suspend fun enrichCandidate(track: IdentifiedTrack): IdentifiedTrack = withContext(Dispatchers.IO) {
+        val mbid = track.mbid?.takeIf(String::isNotBlank) ?: return@withContext track
+        persistentCache?.trackForMbid(mbid)?.let { cached -> return@withContext cached }
+        val enriched = try {
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.MUSICBRAINZ,
+                    HttpRateLimiter.MUSICBRAINZ_INTERVAL_MS
+                )
+                musicBrainz.getRecording(mbid)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val release = enriched?.releases?.firstOrNull()
+        val title = enriched?.title?.takeIf(String::isNotBlank) ?: track.title
+        val artist = enriched?.artistCredit?.firstOrNull()?.let {
+            it.name ?: it.artist?.name
+        }?.takeIf(String::isNotBlank) ?: track.artist
+        val genre = enriched?.genres
+            ?.filter { !it.name.isNullOrBlank() }
+            ?.maxByOrNull { it.count ?: 0 }
+            ?.name
+            ?: track.genre
+        val year = enriched?.firstReleaseDate?.take(4)?.toIntOrNull()
+            ?: release?.date?.take(4)?.toIntOrNull()
+            ?: track.year
+        val coverUrl = try {
+            HttpRateLimiter.withRetryOnRateLimit {
+                HttpRateLimiter.acquire(
+                    HttpRateLimiter.COVER_ART,
+                    HttpRateLimiter.COVER_ART_INTERVAL_MS
+                )
+                covers.fetchBestCover(
+                    mbid = release?.id ?: mbid,
+                    title = title.orEmpty(),
+                    artist = artist
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            track.coverUrl
+        }
+        track.copy(
+            title = title,
+            artist = artist,
+            album = release?.title?.takeIf(String::isNotBlank) ?: track.album,
+            genre = genre,
+            year = year,
+            coverUrl = coverUrl ?: track.coverUrl,
+            source = track.source
+        )
+    }
+
+    suspend fun clearCache() {
+        cache.evictAll()
+        candidateCache.evictAll()
+        persistentCache?.clear()
+    }
 }

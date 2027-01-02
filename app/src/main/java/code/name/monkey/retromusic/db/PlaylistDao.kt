@@ -22,6 +22,16 @@ interface PlaylistDao {
     @Insert
     suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long
 
+    @Transaction
+    suspend fun createPlaylistWithSongs(
+        playlistEntity: PlaylistEntity,
+        songEntities: List<SongEntity>
+    ): Long {
+        val playlistId = createPlaylist(playlistEntity)
+        insertSongsToPlaylist(songEntities.map { it.withPlaylistId(playlistId) })
+        return playlistId
+    }
+
     @Query("UPDATE PlaylistEntity SET playlist_name = :name WHERE playlist_id = :playlistId")
     suspend fun renamePlaylist(playlistId: Long, name: String)
 

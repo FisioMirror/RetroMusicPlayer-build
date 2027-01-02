@@ -45,12 +45,14 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.lyrics.CoverLrcView
 import code.name.monkey.retromusic.model.lyrics.Lyrics
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.transform.CarousalPagerTransformer
 import code.name.monkey.retromusic.transform.ParallaxPagerTransformer
 import code.name.monkey.retromusic.util.CoverLyricsType
 import code.name.monkey.retromusic.util.LyricUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
+import code.name.monkey.retromusic.util.respectReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,12 +92,18 @@ class PlayerAlbumCoverFragment : AbsMusicServiceFragment(R.layout.fragment_playe
 
     private fun updateLyrics() {
         val song = MusicPlayerRemote.currentSong
+        val ctx = context
+        if (ctx == null || song.isVaultContent(ctx)) {
+            binding.lyricsView.reset()
+            binding.lyricsView.setLabel(getString(R.string.lyrics_vault_blocked))
+            return
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             val lrcFile = LyricUtil.getSyncedLyricsFile(song)
             if (lrcFile != null) {
                 binding.lyricsView.loadLrc(lrcFile)
             } else {
-                val embeddedLyrics = LyricUtil.getEmbeddedSyncedLyrics(song.data)
+                val embeddedLyrics = LyricUtil.getEmbeddedSyncedLyrics(song)
                 if (embeddedLyrics != null) {
                     binding.lyricsView.loadLrc(embeddedLyrics)
                 } else {
@@ -223,13 +231,16 @@ class PlayerAlbumCoverFragment : AbsMusicServiceFragment(R.layout.fragment_playe
         binding.lyricsView.isVisible = false
         binding.viewPager.isVisible = true
         val lyrics: View = if (PreferenceUtil.lyricsType == CoverLyricsType.REPLACE_COVER) {
-            ObjectAnimator.ofFloat(viewPager, View.ALPHA, if (visible) 0F else 1F).start()
+            ObjectAnimator.ofFloat(viewPager, View.ALPHA, if (visible) 0F else 1F)
+                .respectReducedMotion(requireContext()).start()
             lrcView
         } else {
-            ObjectAnimator.ofFloat(viewPager, View.ALPHA, 1F).start()
+            ObjectAnimator.ofFloat(viewPager, View.ALPHA, 1F)
+                .respectReducedMotion(requireContext()).start()
             binding.coverLyrics
         }
         ObjectAnimator.ofFloat(lyrics, View.ALPHA, if (visible) 1F else 0F).apply {
+            respectReducedMotion(requireContext())
             doOnEnd {
                 lyrics.isVisible = visible
             }

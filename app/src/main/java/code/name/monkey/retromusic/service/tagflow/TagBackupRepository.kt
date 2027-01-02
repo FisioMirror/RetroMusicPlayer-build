@@ -30,7 +30,6 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
-import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 
 /**
@@ -41,9 +40,10 @@ import org.jaudiotagger.tag.FieldKey
  *
  * Las funciones de I/O están marcadas como suspensivas y corren en [Dispatchers.IO].
  */
-class TagBackupRepository(context: Context) {
-
-    private val appContext = context.applicationContext
+class TagBackupRepository(
+    context: Context,
+    private val snapshotStore: TagSnapshotStore = TagSnapshotStore(context)
+) {
 
     /** Último fallo de decodificación de importación (solo motivo; para mostrarlo al usuario). */
     var lastFailure: TagBackupDecodeResult? = null
@@ -54,7 +54,7 @@ class TagBackupRepository(context: Context) {
         private set
 
     /** Snapshots de tags previos a la última restauración aplicada (para [undoLastRestore]). */
-    var lastUndo: List<TagUndoSnapshot>? = null
+    var lastUndo: List<TagSnapshot>? = null
         private set
 
     /** Fallos de la última restauración aplicada (ruta + motivo). */
@@ -65,6 +65,11 @@ class TagBackupRepository(context: Context) {
     val undoAvailable: Boolean
         get() = lastUndo?.isNotEmpty() == true
 
+    suspend fun reloadUndoState(): Int = withContext(Dispatchers.IO) {
+        lastUndo = snapshotStore.latest()
+        lastUndo?.size ?: 0
+    }
+
     /** Lectura y escritura de texto por URI de SAF, tope 50 MB, sin archivo parcial. */
 
     /**
@@ -74,17 +79,57 @@ class TagBackupRepository(context: Context) {
     suspend fun exportToUri(context: Context, uri: Uri, songs: List<Song>): Int =
         withContext(Dispatchers.IO) {
             withTimeoutOrNull(EXPORT_TIMEOUT_MS) {
-                val validSongs = songs.asSequence()
-                    .filter { !VaultCryptoStore.isVaultFile(context, File(it.data)) }
-                    .map { songToBackupSong(it) }
-                    .mapNotNull { sanitizeSong(it) }
-                    .take(TAG_BACKUP_MAX_SONGS)
-                    .toList()
+                val validSongs = validBackupSongs(context, songs)
                 val backup = TagBackup(count = validSongs.size, songs = validSongs)
                 writeTextToUri(context, uri, encode(backup))
                 validSongs.size
             } ?: throw IOException("La exportación de etiquetas agotó el tiempo de espera")
         }
+
+    /**
+     * G7 — Igual que [exportToUri] pero escribe el JSON en un archivo propio de la app
+     * (usado por `BackupHelper` para incluirlo como entrada del ZIP de backup).
+     * Regla 8: descarta pistas del baúl privado antes de exportar.
+     */
+    suspend fun exportToFile(context: Context, file: File, songs: List<Song>): Int =
+        withContext(Dispatchers.IO) {
+            withTimeoutOrNull(EXPORT_TIMEOUT_MS) {
+                val validSongs = validBackupSongs(context, songs)
+                val backup = TagBackup(count = validSongs.size, songs = validSongs)
+                file.parentFile?.mkdirs()
+                file.writeText(encode(backup), StandardCharsets.UTF_8)
+                validSongs.size
+            } ?: throw IOException("La exportación de etiquetas agotó el tiempo de espera")
+        }
+
+    /**
+     * G7 — Restaura etiquetas desde el texto JSON de un backup (entrada `data/tags.json` del
+     * ZIP de [BackupHelper]). Aplica las mismas reglas que [restoreFromUri]: valida, guarda
+     * snapshots para undo, descarta el baúl y no borra archivos inexistentes.
+     */
+    suspend fun importFromText(context: Context, text: String): RestoreReport =
+        withContext(Dispatchers.IO) {
+            withTimeoutOrNull(RESTORE_TIMEOUT_MS) {
+                when (val decoded = decode(text)) {
+                    is TagBackupDecodeResult.Invalid -> {
+                        lastFailure = decoded
+                        RestoreReport(0, 0, 0, false)
+                    }
+                    is TagBackupDecodeResult.Success -> {
+                        lastFailure = null
+                        restoreDecoded(context, decoded.backup)
+                    }
+                }
+            } ?: throw IOException("La restauración de etiquetas agotó el tiempo de espera")
+        }
+
+    private fun validBackupSongs(context: Context, songs: List<Song>): List<TagBackupSong> =
+        songs.asSequence()
+            .filter { !VaultCryptoStore.isVaultFile(context, File(it.data)) }
+            .map { songToBackupSong(it) }
+            .mapNotNull { sanitizeSong(it) }
+            .take(TAG_BACKUP_MAX_SONGS)
+            .toList()
 
     /**
      * Importa un backup de etiquetas desde el URI de SAF [uri] solo para vista previa:
@@ -105,7 +150,7 @@ class TagBackupRepository(context: Context) {
      * 1. Decodifica y valida el JSON (límite 50 MB, máx 20 000 canciones).
      * 2. Descarta pistas del baúl privado ([skippedVault]) y archivos ya inexistentes ([failed]).
      * 3. Para cada archivo existente: snapshot de solo lectura de las etiquetas actuales
-     *    ([AudioFileIO.read(file).tag]) y escritura de las nuevas con [TagWriter.writeTagFields].
+     *    ([TagSnapshotCapture.capture]) y escritura de las nuevas con [TagWriter.writeTagFields].
      *    NO se borra nada.
      * 4. Si se restauró ≥ 1 archivo, guarda los snapshots para [undoLastRestore].
      */
@@ -138,17 +183,47 @@ class TagBackupRepository(context: Context) {
      */
     suspend fun undoLastRestore(context: Context): Int =
         withContext(Dispatchers.IO) {
-            val snapshots = lastUndo ?: return@withContext 0
+            val snapshots = lastUndo ?: snapshotStore.latest()
+            if (snapshots.isEmpty()) {
+                lastUndo = emptyList()
+                return@withContext 0
+            }
+            val remaining = mutableListOf<TagSnapshot>()
             var restored = 0
             for (snapshot in snapshots) {
-                val file = snapshot.file
-                if (file.exists() && !VaultCryptoStore.isVaultFile(context, file)) {
-                    if (TagWriter.writeTagFields(context, file, snapshot.previousTags)) {
-                        restored++
-                    }
+                if (snapshot.artworkCaptured && snapshot.artworkBytes() == null) {
+                    remaining += snapshot
+                    continue
+                }
+                val file = File(snapshot.path)
+                if (!file.exists() || VaultCryptoStore.isVaultFile(context, file)) {
+                    remaining += snapshot
+                    continue
+                }
+                val info = code.name.monkey.retromusic.model.AudioTagInfo(
+                    filePaths = listOf(snapshot.path),
+                    fieldKeyValueMap = snapshot.standardValues(),
+                    artworkInfo = null,
+                    replayGainExtraValues = snapshot.replayGainValues(),
+                    replayGainDeleteMissing = true,
+                    extraFieldValues = snapshot.extraValues(),
+                    extraFieldDeleteMissing = true,
+                    artworkBytes = snapshot.artworkBytes(),
+                    artworkMimeTypes = snapshot.artworkMimeTypes(),
+                    artworkReplace = snapshot.artworkCaptured
+                )
+                if (TagWriter.writeTagsToFiles(context, info)) {
+                    restored++
+                } else {
+                    remaining += snapshot
                 }
             }
-            lastUndo = null
+            lastUndo = remaining
+            if (remaining.isEmpty()) {
+                snapshotStore.clear()
+            } else {
+                snapshotStore.save(remaining)
+            }
             lastRestoreFailures = emptyList()
             restored
         }
@@ -160,36 +235,41 @@ class TagBackupRepository(context: Context) {
         var failed = 0
         var skippedVault = 0
         val failures = mutableListOf<RestoreFailure>()
-        val snapshots = mutableListOf<TagUndoSnapshot>()
+        val plan = mutableListOf<Pair<TagBackupSong, TagSnapshot>>()
 
         for (song in backup.songs) {
             val file = File(song.path)
-
-            // Regla 8: nunca se toca el baúl privado.
             if (VaultCryptoStore.isVaultFile(context, file)) {
                 skippedVault++
                 continue
             }
-
             if (!file.exists()) {
                 failed++
                 failures += RestoreFailure(song.path, "El archivo ya no existe en el dispositivo")
                 continue
             }
-
-            // Snapshot de solo lectura de las etiquetas actuales, antes de sobrescribir.
-            val previous = readTagSnapshot(file)
+            val previous = TagSnapshotCapture.capture(file)
             if (previous == null) {
                 failed++
                 failures += RestoreFailure(song.path, "No se pudo leer la etiqueta actual")
                 continue
             }
+            plan += song to previous
+        }
 
-            val fields = fieldsDe(song)
-            val ok = TagWriter.writeTagFields(context, file, fields)
+        if (plan.isNotEmpty() && !snapshotStore.save(plan.map { it.second })) {
+            failed += plan.size
+            plan.forEach { failures += RestoreFailure(it.first.path, "No se pudo guardar el backup previo") }
+            lastRestoreFailures = failures.toList()
+            return RestoreReport(0, failed, skippedVault, undoAvailable)
+        }
+
+        val snapshots = mutableListOf<TagSnapshot>()
+        for ((song, previous) in plan) {
+            val ok = TagWriter.writeTagFields(context, File(song.path), fieldsDe(song))
             if (ok) {
                 restored++
-                snapshots += TagUndoSnapshot(file, previous)
+                snapshots += previous
             } else {
                 failed++
                 failures += RestoreFailure(song.path, "No se pudo escribir la etiqueta")
@@ -199,6 +279,7 @@ class TagBackupRepository(context: Context) {
         lastRestoreFailures = failures.toList()
         if (restored > 0) {
             lastUndo = snapshots.toList()
+            snapshotStore.save(snapshots)
         }
         return RestoreReport(
             restored = restored,
@@ -206,21 +287,6 @@ class TagBackupRepository(context: Context) {
             skippedVault = skippedVault,
             undoAvailable = lastUndo?.isNotEmpty() == true
         )
-    }
-
-    /**
-     * Lee de solo lectura las etiquetas actuales de [file] para poder revertir después.
-     * Nunca usa `tagOrCreateDefault`.
-     */
-    private fun readTagSnapshot(file: File): Map<FieldKey, String>? {
-        return try {
-            val tag = AudioFileIO.read(file).tag
-            TAG_FIELDS.associateWith { key ->
-                try { tag.getFirst(key) ?: "" } catch (_: Exception) { "" }
-            }
-        } catch (e: Exception) {
-            null
-        }
     }
 
     /** Mapea una [TagBackupSong] al mapa de campos que [TagWriter] escribe. */
@@ -273,7 +339,7 @@ class TagBackupRepository(context: Context) {
                     }
                     output.write(buffer, 0, count)
                 }
-                output.toString(StandardCharsets.UTF_8)
+                output.toString(StandardCharsets.UTF_8.name())
             }
         }
 
@@ -286,19 +352,6 @@ class TagBackupRepository(context: Context) {
                 writer.flush()
             }
         }
-
-    data class TagUndoSnapshot(val file: File, val previousTags: Map<FieldKey, String>)
-
-    private val TAG_FIELDS = listOf(
-        FieldKey.TITLE,
-        FieldKey.ARTIST,
-        FieldKey.ALBUM,
-        FieldKey.ALBUM_ARTIST,
-        FieldKey.COMPOSER,
-        FieldKey.YEAR,
-        FieldKey.GENRE,
-        FieldKey.TRACK
-    )
 
     private companion object {
         private const val MAX_JSON_BYTES = 50 * 1024 * 1024 // 50 MB (Int: 52.428.800 < Int.MAX)

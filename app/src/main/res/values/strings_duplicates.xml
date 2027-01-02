@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicate_choose_reference">Elegir canción de referencia</string>
+    <string name="duplicate_best_bitrate">Mejor bitrate: %1$d kbps</string>
+    <string name="duplicate_bitrate_value">%1$d kbps</string>
+    <string name="duplicate_bitrate_unknown">Bitrate desconocido</string>
+    <string name="duplicate_reference_updated">Referencia del grupo actualizada</string>
+    <string name="duplicate_reference_error">No se pudo actualizar la referencia</string>
+    <string name="duplicate_merge_metadata">Fusionar metadatos</string>
+    <string name="duplicate_remove_from_index">Eliminar del índice</string>
+    <string name="duplicate_merging">Fusionando metadatos…</string>
+    <string name="duplicate_merge_success">Metadatos fusionados correctamente</string>
+    <string name="duplicate_merge_error">No se pudieron fusionar los metadatos</string>
+    <string name="duplicate_remove_confirm_title">Eliminar del índice</string>
+    <string name="duplicate_remove_confirm_message">Se removerán %1$d duplicado(s) del índice de la biblioteca. Los archivos no se borrarán. ¿Continuar?</string>
+    <string name="duplicate_remove_confirm">Eliminar</string>
+    <string name="duplicate_removing">Removiendo del índice…</string>
+    <string name="duplicate_remove_success">%1$d duplicado(s) removido(s) del índice</string>
+    <string name="duplicate_remove_error">No se pudieron remover los duplicados</string>
+    <string name="duplicate_no_duplicates_to_remove">No hay duplicados para remover</string>
+</resources>

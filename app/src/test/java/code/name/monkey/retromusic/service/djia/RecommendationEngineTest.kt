@@ -177,6 +177,20 @@ class RecommendationEngineTest {
     }
 
     @Test
+    fun fatigaDeArtistaPenalizaSinExcluir() {
+        val seed = TrackSimilarity.Profile(bpm = 120, artistId = 1)
+        val recent = RecCandidate(1, TrackSimilarity.Profile(bpm = 120, artistId = 2))
+        val other = RecCandidate(2, TrackSimilarity.Profile(bpm = 120, artistId = 3))
+        val result = RecommendationEngine.recommend(
+            seed,
+            listOf(recent, other),
+            RecOptions(recentlyPlayedArtistIds = setOf(2L), artistFatigue = true)
+        )
+        assertEquals(listOf(2L, 1L), result.map { it.songId })
+        assertTrue(result[1].score < result[0].score)
+    }
+
+    @Test
     fun tasteSeedConGenerosDevuelveProfileConGenero() {
         val profile = RecommendationEngine.tasteSeed(
             listOf(TasteWeight("rock", 3.0f), TasteWeight("jazz", 1.0f)),

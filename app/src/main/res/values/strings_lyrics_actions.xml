@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- B6 — Traductor de letras LRC preservando timestamps (LyricsTranslator). -->
+    <string name="lyrics_action_translate">Traducir letra</string>
+    <string name="lyrics_action_translate_title">Traducir letra sincronizada</string>
+    <string name="lyrics_action_translate_lang">Idioma destino (ej: es, en, fr)</string>
+    <string name="lyrics_action_translate_error">No se pudo traducir la letra</string>
+    <string name="lyrics_cloud_consent_title">Enviar letra a NVIDIA AI</string>
+    <string name="lyrics_cloud_consent_message">La letra se enviará a NVIDIA AI para traducirla. No se enviará audio, ruta ni contenido del baúl. Configura tu API key en Preferencias → DJ IA antes de continuar.</string>
+    <string name="lyrics_cloud_allow">Entendido, traducir</string>
+    <string name="lyrics_cloud_key_missing">Configura la API key de NVIDIA en Preferencias → DJ IA.</string>
+    <string name="lyrics_cloud_translating">Traduciendo con NVIDIA AI…</string>
+    <string name="lyrics_translate_provider_title">¿Dónde quieres traducir la letra?</string>
+    <string name="lyrics_translate_local">Offline con el modelo GGUF local</string>
+    <string name="lyrics_translate_cloud">NVIDIA AI (envía la letra a la nube)</string>
+    <string name="lyrics_local_translating">Traduciendo offline con el modelo local…</string>
+
+    <!-- B4 — Desfase global de letras LRC (LrcOffsetAdjuster). -->
+    <string name="lyrics_action_adjust_offset">Ajustar desfase</string>
+    <string name="lyrics_action_adjust_offset_title">Ajustar desfase de letra sincronizada</string>
+    <string name="lyrics_action_adjust_offset_ms">Desfase en milisegundos (+ = adelantar, − = atrasar)</string>
+    <string name="lyrics_action_adjust_offset_saved">Desfase aplicado a la letra</string>
+    <string name="lyrics_action_adjust_offset_error">No se pudo aplicar el desfase</string>
+    <string name="lyrics_action_sync_lines">Sincronizar líneas una por una</string>
+    <string name="lyrics_action_sync_lines_title">Sincronizar letra línea por línea</string>
+    <string name="lyrics_action_sync_lines_message">Elegí la línea y se marcará con la posición actual de reproducción: %1$s</string>
+    <string name="lyrics_action_sync_lines_apply">Usar posición actual</string>
+
+    <!-- B1 — Aviso de letra corta o basura (LyricsQuality). -->
+    <string name="lyrics_quality_warning_short">Letra muy corta o incompleta. Probá buscar otra en línea.</string>
+    <string name="lyrics_quality_warning_ad">La letra menciona enlaces o sitios web; puede estar incompleta.</string>
+    <string name="lyrics_quality_warning_mojibake">La letra tiene caracteres dañados (codificación).</string>
+    <string name="lyrics_quality_warning_placeholder">La letra es un texto de relleno.</string>
+    <string name="lyrics_quality_warning_repeated">La letra repite demasiado el mismo texto.</string>
+
+    <!-- B4 — Validación LRC antes de guardar (LrcValidator). -->
+    <string name="lyrics_lrc_invalid_title">LRC con problemas</string>
+    <string name="lyrics_lrc_invalid_message">La letra sincronizada tiene errores (sin marcas de tiempo, marcas mal formadas o fuera de la duración). Podés corregirla automáticamente o guardarla igual.</string>
+    <string name="lyrics_lrc_autofix">Corregir automáticamente</string>
+    <string name="lyrics_lrc_save_anyway">Guardar igual</string>
+
+    <!-- B2 — Importar letra desde LRC/Lyricsfile/TTML (LyricsFormats). -->
+    <string name="lyrics_action_import">Importar letra (LRC, TTML, Lyricsfile)</string>
+    <string name="lyrics_import_error">No se pudo leer el archivo elegido.</string>
+    <string name="lyrics_import_empty">El archivo no tiene letra con tiempos (LRC, LRC mejorado, Lyricsfile o TTML).</string>
+    <string name="lyrics_import_success">Letra importada y guardada</string>
+
+    <string name="lyrics_action_share_verse">Compartir verso actual</string>
+    <string name="lyrics_action_share_card">Compartir verso como tarjeta</string>
+    <string name="lyrics_share_card_action">Compartir imagen</string>
+    <string name="lyrics_share_card_error">No se pudo crear la tarjeta de imagen.</string>
+    <string name="lyrics_share_cover_description">Carátula de la canción</string>
+    <string name="lyrics_share_empty">No hay una línea para compartir.</string>
+    <string name="lyrics_share_verse_selector">Verso o texto</string>
+    <string name="lyrics_share_style">Estilo</string>
+    <string name="lyrics_share_theme">Tema</string>
+    <string name="lyrics_share_color">Color del texto</string>
+    <string name="lyrics_action_toggle_translation">Comparar traducción</string>
+    <string name="lyrics_translation_empty">Todavía no hay una traducción para mostrar.</string>
+    <string name="lyrics_translation_shown">Traducción mostrada sin modificar la letra original.</string>
+</resources>

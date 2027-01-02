@@ -7,6 +7,7 @@
     android:orientation="vertical">
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_menu_button"
         android:id="@+id/playerMenu"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -16,7 +17,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/titleContainer"
         app:srcCompat="@drawable/ic_more_vert"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <LinearLayout
         android:id="@+id/titleContainer"
@@ -68,6 +69,7 @@
     </LinearLayout>
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_favorite_button"
         android:id="@+id/songFavourite"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -77,7 +79,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@+id/titleContainer"
         app:srcCompat="@drawable/ic_favorite_border"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
 
     <com.google.android.material.textview.MaterialTextView
@@ -124,6 +126,7 @@
 
 
     <androidx.appcompat.widget.AppCompatImageButton
+        android:contentDescription="@string/accessibility_previous_button"
         android:id="@+id/previousButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -135,9 +138,10 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_previous"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
+        android:contentDescription="@string/accessibility_play_pause_button"
         android:id="@+id/playPauseButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -148,9 +152,10 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/progressSlider"
         app:srcCompat="@drawable/ic_pause_sharp_white_64dp"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
+        android:contentDescription="@string/accessibility_next_button"
         android:id="@+id/nextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -162,7 +167,7 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_next"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <FrameLayout
         android:id="@+id/volumeFragmentContainer"

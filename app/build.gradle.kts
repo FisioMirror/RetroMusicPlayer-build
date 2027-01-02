@@ -30,6 +30,20 @@ android {
         versionName = "7.0.3"
 
         buildConfigField("String", "GOOGLE_PLAY_LICENSING_KEY", "\"${getProperty(getProperties("../public.properties"), "GOOGLE_PLAY_LICENSE_KEY")}\"")
+
+        // Claves de APIs opcionales inyectadas por CI desde GitHub Actions Secrets.
+        // Nunca se versionan en el repo: sin secretos quedan vacías y la app usa la UI
+        // de configuración del usuario (Preferencias / editor de etiquetas).
+        buildConfigField("String", "AUDD_API_TOKEN_DEFAULT", "\"${envSecret("RETRO_AUDD_TOKEN")}\"")
+        buildConfigField("String", "ACOUSTID_APP_KEY_DEFAULT", "\"${envSecret("RETRO_ACOUSTID_APP_KEY")}\"")
+        buildConfigField("String", "ACOUSTID_USER_KEY_DEFAULT", "\"${envSecret("RETRO_ACOUSTID_USER_KEY")}\"")
+        buildConfigField("String", "FANART_TV_API_KEY_DEFAULT", "\"${envSecret("RETRO_FANART_TV_API_KEY")}\"")
+        buildConfigField("String", "NVIDIA_API_KEY_DEFAULT", "\"${envSecret("RETRO_NVIDIA_API_KEY")}\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_SPOTIFY_CLIENT_ID")}\"")
+        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_GOOGLE_CLIENT_ID")}\"")
+        buildConfigField("String", "DRIVE_OAUTH_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_DRIVE_CLIENT_ID")}\"")
+        buildConfigField("String", "DEEZER_APP_ID_DEFAULT", "\"${envSecret("RETRO_DEEZER_APP_ID")}\"")
+        buildConfigField("String", "TIDAL_CLIENT_ID_DEFAULT", "\"${envSecret("RETRO_TIDAL_CLIENT_ID")}\"")
     }
     val signingProperties = getProperties("retro.properties")
     val theSigningConfig = if (signingProperties != null) {
@@ -130,6 +144,9 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
@@ -160,6 +177,9 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+
+    // C5 — reintento periódico de candidatos pendientes, sin escritura automática de tags.
+    implementation("androidx.work:work-runtime:2.9.1")
 
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.livedata.ktx)
@@ -203,7 +223,7 @@ dependencies {
     implementation(libs.org.eclipse.egit.github.core)
     implementation(libs.jaudiotagger)
     // C1 — huella acústica: Chromaprint/fpcalc precompilado (arm64/armeabi), sin compilar NDK.
-    implementation("com.github.QuickLyric:fpcalc-android:1.0.0")
+    implementation("com.github.QuickLyric:fpcalc-android:1.0.2b")
     // C2 — clasificación local de audio (YAMNet). Versión 1.5.0 verificada en el metadata de
     // Google Maven: https://maven.google.com/com/google/mediapipe/tasks-audio/maven-metadata.xml
     implementation("com.google.mediapipe:tasks-audio:1.5.0")
@@ -211,6 +231,7 @@ dependencies {
     // Verificado: https://repo1.maven.org/maven2/dev/ffmpegkit-maintained/llama-android/0.1.1/
     // El AAR ya trae jni/arm64-v8a/, no hace falta sourceSets ni NDK local.
     implementation("dev.ffmpegkit-maintained:llama-android:0.1.1")
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     implementation(libs.slidableactivity)
     implementation(libs.material.intro)
     implementation(libs.fastscroll.library)
@@ -219,11 +240,13 @@ dependencies {
 
     implementation(libs.androidx.exoplayer)
 
-    // B6 — YouTube downloader: NewPipe Extractor para búsqueda sin API key (GPLv3, vía JitPack).
+    // B6/N4 — YouTube downloader (solo flavor `normal`; `fdroid` no incluye la dependencia).
+    // NewPipe Extractor para búsqueda/extracción sin API key (GPLv3, vía JitPack).
     // Coordenada verificada: com.github.teamnewpipe:NewPipeExtractor:v0.27.1 (JitPack)
     // o net.newpipe:extractor:0.27.1 (Maven Central). Requiere coreLibraryDesugaring para minSdk 24.
+    // Si se actualiza la versión, actualizar también YouTubeExtractorInfo.VERSION.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    "normalImplementation"("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
 }
 
 fun getProperties(fileName: String): Properties? {
@@ -239,3 +262,11 @@ fun getProperties(fileName: String): Properties? {
 
 fun getProperty(properties: Properties?, name: String): String =
     properties?.getProperty(name) ?: "$name missing"
+
+/** Lee un secreto de entorno para BuildConfig, vacío si no está configurado, escapando comillas. */
+fun envSecret(name: String): String =
+    System.getenv(name)
+        ?.trim()
+        .orEmpty()
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")

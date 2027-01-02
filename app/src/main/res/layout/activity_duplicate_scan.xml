@@ -30,7 +30,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/duplicate_scan_button"
-                android:layout_marginBottom="8dp" />
+                android:layout_marginBottom="8dp" android:minWidth="48dp" android:minHeight="48dp" />
+
+            <Button
+                android:id="@+id/btn_background_scan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/duplicate_scan_background_button"
+                android:layout_marginBottom="8dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp" />
 
             <Button
                 android:id="@+id/btn_cancel"
@@ -38,7 +47,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/duplicate_scan_cancel"
                 android:layout_marginBottom="16dp"
-                android:enabled="false" />
+                android:enabled="false" android:minWidth="48dp" android:minHeight="48dp" />
 
             <TextView
                 android:id="@+id/tv_status"
@@ -74,6 +83,23 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/list_audio_clusters"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_canonical_works_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceBody2"
+                android:textColor="?attr/colorOnSurface"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="8dp"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/list_canonical_works"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"

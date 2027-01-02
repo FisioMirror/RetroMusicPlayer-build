@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="download_policy">never</string>
+    <!-- N4: el menú principal y pref_advanced viven en `main` y referencian estos títulos;
+         en fdroid el ítem/preferencia quedan ocultos y la descarga de YouTube no existe.
+         Stubs necesarios para compilar el flavor fdroid. -->
+    <string name="action_youtube_download">Descargar de YouTube</string>
+    <string name="yt_pref_enabled_title">Habilitar descarga de YouTube</string>
+    <string name="yt_pref_enabled_summary">No disponible en esta versión.</string>
 </resources>

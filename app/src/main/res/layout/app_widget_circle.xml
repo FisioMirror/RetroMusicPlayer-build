@@ -13,7 +13,8 @@
         android:adjustViewBounds="true"
         android:scaleType="fitCenter"
         android:src="@drawable/default_audio_art"
-        tools:src="@tools:sample/backgrounds/scenic[0]" />
+        tools:src="@tools:sample/backgrounds/scenic[0]"
+        android:contentDescription="@string/accessibility_album_art" />
 
     <ImageButton
         android:id="@+id/button_toggle_favorite"
@@ -27,7 +28,8 @@
         android:clickable="false"
         android:padding="14dp"
         android:scaleType="centerInside"
-        android:src="@drawable/ic_favorite_border" />
+        android:src="@drawable/ic_favorite_border"
+        android:contentDescription="@string/action_toggle_favorite" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/button_toggle_play_pause"
@@ -41,5 +43,6 @@
         android:clickable="false"
         android:padding="18dp"
         android:scaleType="centerInside"
-        android:src="@drawable/ic_play_arrow" />
+        android:src="@drawable/ic_play_arrow"
+        android:contentDescription="@string/action_play_pause" android:minWidth="48dp" android:minHeight="48dp" />
 </RelativeLayout>

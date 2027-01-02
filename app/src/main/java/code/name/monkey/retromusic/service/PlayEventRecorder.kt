@@ -15,19 +15,34 @@
 package code.name.monkey.retromusic.service
 
 import android.media.MediaMetadataRetriever
+import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.PlayEventDao
 import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.ScrobbleDispatcher
+import code.name.monkey.retromusic.service.djia.MoodConfidence
+import code.name.monkey.retromusic.service.djia.TasteLearningSink
+import code.name.monkey.retromusic.service.vault.isVaultContent
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
+import java.io.File
 
 /**
- * Registra eventos de reproducción en `play_events` para estadísticas offline tipo Wrapped.
+ * Registra un [PlayEventEntity] por reproducción significativa.
  *
- * Un evento se abre al iniciar una pista y se cierra al pausar, cambiar de pista o terminar.
- * Si se abre una pista nueva mientras otra está abierta, la anterior se cierra como `skipped`
- * (cambio antes de completar).
+ * D1/J2 (Room v30):
+ * - La pausa **no** cierra el evento: suma una pausa ([PlayEventEntity.pauseCount]) y deja un
+ *   checkpoint persistido (`ended_at = 0` mientras siga abierto) para no perder la escucha si el
+ *   proceso muere. Al reanudar se sigue contando sobre el mismo evento.
+ * - `ms_played` sale de [PlayClock] (tiempo real en reproducción), así un salto registra lo
+ *   escuchado de verdad en lugar de 0.
+ * - [PlayEventEntity.origin] se toma de [PlaybackOriginTag] o del PoC de YouTube.
+ * - `in_vault`/`source` siguen viniendo de [PlaybackOrigin], nunca del path.
  *
- * [inVault] y [source] provienen de [PlaybackOrigin]; este recorder nunca los infiere del path.
+ * Todas las operaciones se serializan con un [Mutex] porque `MusicService` las lanza en
+ * corrutinas de IO independientes.
  */
 class PlayEventRecorder(
     private val dao: PlayEventDao,
@@ -37,65 +52,79 @@ class PlayEventRecorder(
      * scrobbler no está disponible (o el usuario nunca cargó sus claves), la
      * grabación de estadísticas sigue funcionando igual.
      */
-    private val scrobbleDispatcher: ScrobbleDispatcher? = null
+    private val scrobbleDispatcher: ScrobbleDispatcher? = null,
+    /** D3 — features locales (BPM/energía/loudness) para refinar el mood. Opcional. */
+    private val audioFeaturesDao: DjAudioFeaturesDao? = null,
+    /** N8 — aprendizaje local por saltos/repite. Opcional (sin sink no aprende). */
+    private val tasteSink: TasteLearningSink? = null,
+    private val clockSource: () -> Long = { System.currentTimeMillis() }
 ) {
     /** Origen de reproducción actual (mutable para cambiar entre cola normal y baúl). */
+    @Volatile
     var currentOrigin: PlaybackOrigin = origin
 
-    /** Último evento abierto (pista sonando ahora) o null si no hay reproducción activa. */
+    private val mutex = Mutex()
+    private val clock = PlayClock()
+
+    /** Último evento abierto (pista sonando o pausada) o null si no hay evento activo. */
     @Volatile
     private var current: PlayEventEntity? = null
 
-    /** Marca de apertura del evento actual (epoch ms). */
-    @Volatile
-    private var openedAt: Long = 0L
-
-    /** Abre (o abre tras cerrar la anterior) el evento de una pista. Llama al iniciar cada pista. */
-    suspend fun trackStarted(song: Song) {
-        val startedAt = System.currentTimeMillis()
-        val source = currentOrigin.currentSource
-        val inVault = currentOrigin.isCurrentInVault
-
-        // Si hay una pista previa abierta (cambio de pista), ciérrala como skipped.
-        val previous = current
-        current = null
-        openedAt = 0L
-        if (previous != null) {
-            val skipped = true
-            val finished = previous.copy(
-                endedAt = startedAt,
-                msPlayed = 0L, // no se conoce el progreso real del cambio; se marca skipped
-                completed = false,
-                skipped = skipped,
-                source = source
-            )
-            dao.insert(finished)
+    /** Abre el evento de una pista; si había otro abierto, lo cierra como salteado. */
+    suspend fun trackStarted(song: Song, playing: Boolean = true) {
+        val tags = resolveTags(song)
+        val genre = tags.first
+        val lyrics = tags.second
+        // D3 — señales de audio locales ya calculadas (si existen) para refinar el mood.
+        val audioSignals = try {
+            audioFeaturesDao?.getForSong(song.id)?.let { MoodConfidence.AudioSignals.fromFeature(it) }
+        } catch (e: Exception) {
+            null
         }
-
-        current = PlayEventEntity(
-            songId = song.id,
-            title = song.title,
-            artist = song.artistName,
-            album = song.albumName,
-            // D2/D3: el género alimenta «Top géneros» y el mapeo género→emoción.
-            // Se lee del tag al abrir el evento (ya estamos en IO); si no hay, queda "".
-            genre = resolveGenre(song),
-            startedAt = startedAt,
-            durationMs = song.duration,
-            source = source,
-            inVault = inVault
-        )
-        openedAt = startedAt
+        val mood = MoodConfidence.analyze(song.title, genre, lyrics, audioSignals)
+        var closed: PlayEventEntity? = null
+        mutex.withLock {
+            val now = clockSource()
+            closed = closeCurrentLocked(now, completed = false, skipped = true, progressMs = -1L)
+            val source = currentOrigin.currentSource
+            val inVault = currentOrigin.isCurrentInVault
+            current = PlayEventEntity(
+                songId = song.id,
+                title = song.title,
+                artist = song.artistName,
+                album = song.albumName,
+                // D2/D3: el género alimenta «Top géneros» y el mapeo género→emoción.
+                genre = genre,
+                startedAt = now,
+                durationMs = song.duration,
+                source = source,
+                inVault = inVault,
+                origin = PlayOriginResolver.resolve(PlaybackOriginTag.queueOrigin, song.data),
+                mood = mood.mood.name.lowercase(),
+                moodConfidence = mood.confidence
+            )
+            clock.start(now, playing)
+        }
+        closed?.let { finished ->
+            notifyScrobbler(finished)
+            // N8: repetir la misma pista (volver a empezarla) es una señal positiva.
+            notifyTasteLearning(finished, repeated = finished.songId == song.id)
+        }
+        // E2/E3: «sonando ahora» solo si de verdad arrancó a sonar (dedupe en el dispatcher).
+        if (playing) current?.let { scrobbleDispatcher?.onNowPlaying(it) }
     }
 
     /**
-     * Lee el género del archivo vía MediaMetadataRetriever. Devuelve "" si el archivo no
-     * tiene tag de género, no es legible o el formato no lo expone: nunca rompe el registro.
+     * Lee género (vía [MediaMetadataRetriever]) y letra embebida (vía jaudiotagger, frame USLT/LYRICS)
+     * del archivo. Devuelve pares vacíos si el archivo no tiene tags, no es legible o el formato no
+     * los expone: nunca rompe el registro. `MediaMetadataRetriever` no expone la letra (no existe
+     * `METADATA_KEY_LYRICS` en el SDK), por eso la letra se lee con jaudiotagger como en el resto de
+     * la app.
      */
-    private fun resolveGenre(song: Song): String {
+    private fun resolveTags(song: Song): Pair<String, String> {
         val path = song.data
-        if (path.isBlank()) return ""
-        return try {
+        if (path.isBlank()) return "" to ""
+        val genre = try {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(path)
@@ -108,51 +137,148 @@ class PlayEventRecorder(
         } catch (e: Exception) {
             ""
         }
+        // Regla 9: lectura pura. `tag` (no `tagOrCreateDefault`) no crea ni modifica nada.
+        val lyrics = runCatching {
+            AudioFileIO.read(File(path))
+                .tag
+                ?.getFirst(FieldKey.LYRICS)
+                ?.trim()
+                .orEmpty()
+        }.getOrDefault("")
+        return genre to lyrics
     }
 
-    /** Cierra el evento actual por pausa. Llama cuando la reproducción se detiene voluntariamente. */
-    suspend fun trackPaused(msPlayed: Long) {
-        val event = current ?: return
-        val endedAt = System.currentTimeMillis()
-        val finished = event.copy(
-            endedAt = endedAt,
-            msPlayed = msPlayed.coerceAtLeast(0),
-            completed = false,
-            skipped = false
+    /**
+     * Pausa voluntaria: suma una pausa y persiste un checkpoint. El evento sigue abierto;
+     * [trackResumed] retoma el conteo. [progressMs] es la posición, solo como respaldo.
+     */
+    suspend fun trackPaused(progressMs: Long) {
+        mutex.withLock {
+            val event = current ?: return
+            val now = clockSource()
+            if (!clock.pause(now)) return // ya estaba pausado: no contar dos veces
+            val played = playedMs(now, progressMs)
+            current = persistLocked(
+                event.copy(
+                    msPlayed = played,
+                    pauseCount = event.pauseCount + 1
+                )
+            )
+        }
+    }
+
+    /** Reanudación tras pausa (o primer play de una pista abierta sin reproducir). */
+    suspend fun trackResumed() {
+        val event = mutex.withLock {
+            val event = current ?: return
+            clock.resume(clockSource())
+            event
+        }
+        // Primer play de una pista restaurada pausada: «sonando ahora» (el dispatcher deduplica).
+        scrobbleDispatcher?.onNowPlaying(event)
+    }
+
+    /**
+     * E2/E3 — el reproductor informó el estado de favorito de [song]. El dispatcher decide si
+     * fue un cambio real y si corresponde sincronizarlo (opt-in, nunca el baúl).
+     */
+    fun onFavoriteState(song: Song, loved: Boolean) {
+        if (song.id < 0) return
+        scrobbleDispatcher?.onFavoriteChanged(
+            songId = song.id,
+            title = song.title,
+            artist = song.artistName,
+            loved = loved,
+            inVault = song.isVaultContent() || currentOrigin.isCurrentInVault
         )
-        dao.insert(finished)
-        current = null
-        openedAt = 0L
     }
 
     /** Cierra el evento actual como completado (fin natural de pista). */
-    suspend fun trackCompleted(msPlayed: Long) {
-        val event = current ?: return
-        val endedAt = System.currentTimeMillis()
-        val duration = event.durationMs.coerceAtLeast(msPlayed)
-        val completed = msPlayed >= duration * 0.9 || msPlayed >= 30_000L
-        val finished = event.copy(
-            endedAt = endedAt,
-            msPlayed = msPlayed.coerceAtLeast(0),
-            durationMs = duration,
-            completed = completed,
-            skipped = false
-        )
-        dao.insert(finished)
-        current = null
-        openedAt = 0L
-
-        // E2/E3/E4 — push al scrobbler. Solo se avisa cuando la pista se completó de
-        // verdad: pausar o saltear no scrobblea. El propio dispatcher filtra el baúl
+    suspend fun trackCompleted(progressMs: Long) {
+        var closed: PlayEventEntity? = null
+        mutex.withLock {
+            closed = closeCurrentLocked(clockSource(), completed = true, skipped = false, progressMs = progressMs)
+        }
+        // E2/E3/E4 — push al scrobbler. El propio dispatcher filtra el baúl
         // (ScrobbleRepository.shouldScrobble) y degrada solo si no hay red ni claves.
-        scrobbleDispatcher?.onTrackFinished(finished)
+        closed?.let {
+            notifyScrobbler(it)
+            notifyTasteLearning(it, repeated = false)
+        }
     }
 
-    /** Devuelve true si hay un evento abierto (pista sonando ahora). */
+    /** Devuelve true si hay un evento abierto (pista sonando o pausada). */
     fun hasCurrent(): Boolean = current != null
+
+    private suspend fun closeCurrentLocked(
+        now: Long,
+        completed: Boolean,
+        skipped: Boolean,
+        progressMs: Long
+    ): PlayEventEntity? {
+        val event = current ?: return null
+        clock.pause(now)
+        val played = playedMs(now, progressMs)
+        val finished = if (completed) {
+            val duration = event.durationMs.coerceAtLeast(0L)
+            val reallyCompleted = PlayEventRules.isCompleted(played, duration)
+            event.copy(
+                endedAt = now,
+                msPlayed = played,
+                durationMs = if (duration > 0) duration else played,
+                completed = reallyCompleted,
+                skipped = false
+            )
+        } else {
+            event.copy(
+                endedAt = now,
+                msPlayed = played,
+                completed = false,
+                skipped = skipped
+            )
+        }
+        current = null
+        return persistLocked(finished)
+    }
+
+    private fun playedMs(now: Long, progressMs: Long): Long {
+        val real = clock.elapsed(now)
+        return if (real > 0L) real else progressMs.coerceAtLeast(0L)
+    }
+
+    private suspend fun persistLocked(event: PlayEventEntity): PlayEventEntity =
+        if (event.id == 0L) {
+            event.copy(id = dao.insert(event))
+        } else {
+            dao.update(event)
+            event
+        }
+
+    private suspend fun notifyScrobbler(event: PlayEventEntity) {
+        scrobbleDispatcher?.onTrackFinished(event)
+    }
+
+    private suspend fun notifyTasteLearning(event: PlayEventEntity, repeated: Boolean) {
+        val sink = tasteSink ?: return
+        try {
+            sink.onPlaybackClosed(event, repeated)
+        } catch (e: Exception) {
+            // El aprendizaje nunca debe interferir con la reproducción.
+        }
+    }
 
     companion object {
         const val SOURCE_QUEUE = PlayEventEntity.SOURCE_QUEUE
         const val SOURCE_VAULT = PlayEventEntity.SOURCE_VAULT
     }
+}
+
+/** Reglas puras de cierre de evento (testeables). */
+object PlayEventRules {
+    /**
+     * Fin natural de pista: completada si se escuchó ≥ 90 % o ≥ 30 s (misma regla que antes
+     * de v30, para no cambiar la tasa de completadas histórica).
+     */
+    fun isCompleted(playedMs: Long, durationMs: Long): Boolean =
+        playedMs >= 30_000L || (durationMs > 0 && playedMs >= (durationMs * 0.9).toLong())
 }

@@ -15,8 +15,8 @@
     <string name="tag_backup_import">Importar etiquetas</string>
     <string name="tag_backup_import_summary">Restaura etiquetas desde un backup JSON previo, con vista previa y deshacer</string>
 
-    <string name="tag_backup_undo">Deshacer última restauración</string>
-    <string name="tag_backup_undo_summary">Vuelve a escribir las etiquetas previas de la última restauración aplicada</string>
+    <string name="tag_backup_undo">Deshacer últimos cambios de etiquetas</string>
+    <string name="tag_backup_undo_summary">Restaura los tags y portadas previos de la última edición, importación o automatización</string>
 
     <string name="tag_backup_exported">%1$d etiquetas exportadas</string>
     <string name="tag_backup_error_export">No se pudo exportar etiquetas: %1$s</string>
@@ -34,7 +34,7 @@
 
     <string name="tag_backup_undo_available">Deshacer disponible: %1$d archivos se pueden revertir</string>
     <string name="tag_backup_undo_not_available">No hay restauración que deshacer</string>
-    <string name="tag_backup_undo_confirm">¿Revertir las etiquetas de la última restauración?</string>
+    <string name="tag_backup_undo_confirm">¿Revertir los tags y portadas de la última edición?</string>
     <string name="tag_backup_undo_done">%1$d archivos revertidos a las etiquetas previas</string>
     <string name="tag_backup_undo_nothing">No hay nada que deshacer</string>
 

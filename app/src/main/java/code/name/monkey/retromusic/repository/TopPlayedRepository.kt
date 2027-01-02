@@ -24,6 +24,7 @@ import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.providers.HistoryStore
 import code.name.monkey.retromusic.providers.SongPlayCountStore
+import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 
@@ -132,35 +133,23 @@ class RealTopPlayedRepository(
     ): SortedLongCursor? {
 
         if (cursor != null && cursor.moveToFirst()) {
-            // create the list of ids to select against
-            val selection = StringBuilder()
-            selection.append(BaseColumns._ID)
-            selection.append(" IN (")
+            val publicIds = mutableListOf<Long>()
+            do {
+                val id = cursor.getLong(idColumn)
+                if (!VaultSong.isVaultId(id)) publicIds += id
+            } while (cursor.moveToNext())
+            if (publicIds.isEmpty()) return null
 
-            // this tracks the order of the ids
-            val order = LongArray(cursor.count)
-
-            var id = cursor.getLong(idColumn)
-            selection.append(id)
-            order[cursor.position] = id
-
-            while (cursor.moveToNext()) {
-                selection.append(",")
-
-                id = cursor.getLong(idColumn)
-                order[cursor.position] = id
-                selection.append(id.toString())
-            }
-
-            selection.append(")")
-
-            // get a list of songs with the data given the selection statement
-            val songCursor = songRepository.makeSongCursor(selection.toString(), null)
+            val selection = publicIds.joinToString(
+                separator = ",",
+                prefix = "${BaseColumns._ID} IN (",
+                postfix = ")"
+            )
+            val songCursor = songRepository.makeSongCursor(selection, null)
             if (songCursor != null) {
-                // now return the wrapped TopTracksCursor to handle sorting given order
                 return SortedLongCursor(
                     songCursor,
-                    order,
+                    publicIds.toLongArray(),
                     BaseColumns._ID
                 )
             }

@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
@@ -179,6 +180,7 @@ suspend fun scanLibraryHealth(
             currentCoroutineContext().ensureActive()
             if (onProgress != null && index > 0 && index % HEALTH_PROGRESS_STEP == 0) {
                 onProgress(index, total)
+                yield()
             }
             val file = File(song.data)
             if (!file.isFile || !file.canRead()) {

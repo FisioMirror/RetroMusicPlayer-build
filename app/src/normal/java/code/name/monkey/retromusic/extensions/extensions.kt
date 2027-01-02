@@ -1,9 +1,11 @@
 package code.name.monkey.retromusic.extensions
 
 import android.content.Context
+import android.content.Intent
 import android.view.Menu
 import androidx.fragment.app.FragmentActivity
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.youtube.YouTubeDownloadActivity
 import com.google.android.gms.cast.framework.CastButtonFactory
 import com.google.android.play.core.splitcompat.SplitCompat
 import com.google.android.play.core.splitinstall.SplitInstallManagerFactory
@@ -52,4 +54,17 @@ fun FragmentActivity.installLanguageAndRecreate(code: String, onInstallComplete:
 
 fun Context.installSplitCompat() {
     SplitCompat.install(this)
+}
+
+/** N4: el flavor `normal` incluye el POC de descarga de YouTube. */
+fun Context.isYouTubeDownloadAvailable(): Boolean = true
+
+/** Abre la pantalla de descarga de YouTube (sólo existe en `normal`). */
+fun Context.launchYouTubeDownload(source: String? = null): Boolean {
+    val intent = Intent(this, YouTubeDownloadActivity::class.java)
+    if (!source.isNullOrBlank()) {
+        intent.putExtra(YouTubeDownloadActivity.EXTRA_SOURCE_TEXT, source)
+    }
+    startActivity(intent)
+    return true
 }

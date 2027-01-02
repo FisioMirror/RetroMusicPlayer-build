@@ -5,7 +5,6 @@
  */
 package code.name.monkey.retromusic.activities.djia
 
-import android.graphics.Typeface
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -14,14 +13,15 @@ import android.media.AudioManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import android.text.InputType
+import code.name.monkey.retromusic.service.tts.TtsEngine
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -31,54 +31,98 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.InternalAudioEffectsActivity
 import code.name.monkey.retromusic.activities.MainActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjIntroOutroMarkerDao
 import code.name.monkey.retromusic.db.DjIntroOutroMarkerEntity
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
+import code.name.monkey.retromusic.db.PlaylistEntity
+import code.name.monkey.retromusic.db.SongEntity
 import code.name.monkey.retromusic.databinding.ActivityDjSessionBinding
+import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.applyDjCardSurface
+import code.name.monkey.retromusic.extensions.applyDjChips
+import code.name.monkey.retromusic.extensions.applyDjHeroSurface
+import code.name.monkey.retromusic.extensions.applyDjOutlined
+import code.name.monkey.retromusic.extensions.applyDjPrimary
+import code.name.monkey.retromusic.extensions.applyDjTonal
+import code.name.monkey.retromusic.extensions.djCrossfadeText
+import code.name.monkey.retromusic.extensions.djConfirmPulse
+import code.name.monkey.retromusic.extensions.djRotateChevron
+import code.name.monkey.retromusic.extensions.djSetExpanded
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.dpToPx
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
+import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
 import code.name.monkey.retromusic.repository.IdentifyRepository
 import code.name.monkey.retromusic.repository.MetadataRepository
+import code.name.monkey.retromusic.repository.PendingTagItem
+import code.name.monkey.retromusic.repository.PendingTagQueueRepository
+import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.repository.StatsRepository
 import code.name.monkey.retromusic.repository.TrackMetadata
 import code.name.monkey.retromusic.service.djia.AudioDspAnalyzer
+import code.name.monkey.retromusic.service.djia.DjAssistantCommand
+import code.name.monkey.retromusic.service.djia.DjAssistantCommandParser
+import code.name.monkey.retromusic.service.djia.DjContextualCommand
+import code.name.monkey.retromusic.service.djia.DjContextualLibraryPlanner
 import code.name.monkey.retromusic.service.djia.ArtistFatigueDecay
+import code.name.monkey.retromusic.service.djia.DjAction
+import code.name.monkey.retromusic.service.djia.DjActionRequest
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjAssistantPolicy
+import code.name.monkey.retromusic.service.djia.DjAuthorization
+import code.name.monkey.retromusic.service.djia.DjSurface
+import code.name.monkey.retromusic.service.djia.updateSong
 import code.name.monkey.retromusic.service.djia.AudioPcmDecoder
 import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.djia.SilenceEdgeMerger
+import code.name.monkey.retromusic.service.djia.SmartMixPlaylistBuilder
 import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.service.djia.AudioTagFeatureParser
 import code.name.monkey.retromusic.service.djia.BlockNarratorLlm
 import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.DjBlockNarrator
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
+import code.name.monkey.retromusic.service.djia.LearnedTasteWeights
+import code.name.monkey.retromusic.service.djia.LearnedWeight
 import code.name.monkey.retromusic.service.djia.DayPartMixPlanner
+import code.name.monkey.retromusic.service.djia.DjBlockCurator
 import code.name.monkey.retromusic.service.djia.DjIaEngine
 import code.name.monkey.retromusic.service.djia.DjNoteGenerator
 import code.name.monkey.retromusic.service.djia.RescueSessionPlanner
+import code.name.monkey.retromusic.service.djia.DjFreeTextParser
 import code.name.monkey.retromusic.service.djia.DjVoiceCommands
 import code.name.monkey.retromusic.service.djia.DjVoiceElevenLabs
 import code.name.monkey.retromusic.service.djia.LanguageHeuristic
 import code.name.monkey.retromusic.service.djia.NvidiaAiMetadataAssistant
 import code.name.monkey.retromusic.service.djia.TrackSimilarity
+import code.name.monkey.retromusic.service.djia.EnergyBpmAntiFatigue
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import code.name.monkey.retromusic.service.identify.YamnetLabelMap
-import code.name.monkey.retromusic.service.vault.VaultCryptoStore
-import code.name.monkey.retromusic.util.IdentifyKeyProvider
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
+import code.name.monkey.retromusic.util.IdentifyKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
+import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +155,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val metadataRepository by inject<MetadataRepository>()
     private val identifyRepository by inject<IdentifyRepository>()
     private val identifyKeys by inject<IdentifyKeyProvider>()
+    private val pendingTags by inject<PendingTagQueueRepository>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiAssistant by inject<NvidiaAiMetadataAssistant>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
@@ -118,6 +163,7 @@ class DjSessionActivity : AppCompatActivity() {
     private val djVoiceElevenLabs by inject<DjVoiceElevenLabs>()
     private val djAdapter by inject<LlmDjAdapter>()
     private val statsRepository by inject<StatsRepository>()
+    private val repository by inject<Repository>()
     private val adapter = DjSessionAdapter()
     private var librarySongs: List<Song> = emptyList()
     private var mixBlocks: List<DjIaEngine.MixBlock> = emptyList()
@@ -126,13 +172,35 @@ class DjSessionActivity : AppCompatActivity() {
     private var enrichmentJob: Job? = null
     private var healthScanJob: Job? = null
     private var pendingTagEditorSong: Song? = null
+    private val tagEditorLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val song = pendingTagEditorSong
+        pendingTagEditorSong = null
+        binding.btnOpenTagEditor.visibility = View.GONE
+        if (song != null) {
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) { pendingTags.remove(song.id) }
+                librarySongs = emptyList()
+                audioFeatures = emptyMap()
+                identifyRepository.clearCache()
+                rebuild()
+            }
+        }
+    }
     private var audioFeatures = emptyMap<Long, DjIaEngine.MixAudioFeatures>()
     private var rescuePlan: RescueSessionPlanner.RescuePlan? = null
+    /** Último mix calculado por la sesión, para guardarlo como playlist (DJ-B1/B2). */
+    private var currentMixResult: DjIaEngine.MixResult? = null
+    private var mixVariationSeed: Long = DEFAULT_MIX_SEED
+    private var mixVariationCounter: Int = 0
     /** IDs de deep cuts y throwbacks de la sesión actual (calculadas en [rebuild]). */
     private var deepCutIds: Set<Long> = emptySet()
     private var throwbackIds: Set<Long> = emptySet()
-    private var textToSpeech: TextToSpeech? = null
-    private var textToSpeechReady = false
+    /** Pesos de gusto aprendidos (N8/DJ-D1). Vacíos por defecto; se pueden ajustar con [adjustLearnedWeight]. */
+    private var learnedWeights: Map<String, LearnedWeight> = emptyMap()
+    private val ttsEngine by inject<TtsEngine>()
+    private var updatingVoiceControls = false
     private val djVoiceInput = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -210,34 +278,75 @@ class DjSessionActivity : AppCompatActivity() {
         binding.chipModes.setOnCheckedStateChangeListener { _, checkedIds ->
             if (checkedIds.isEmpty()) return@setOnCheckedStateChangeListener
             when (checkedIds.first()) {
-                R.id.chipEnergy -> setRules(DjIaEngine.Mood.ENERGETIC, 0.85f)
-                R.id.chipCalm -> setRules(DjIaEngine.Mood.CALM, 0.25f)
-                R.id.chipHappy -> setRules(DjIaEngine.Mood.HAPPY, 0.65f)
-                R.id.chipRomantic -> setRules(DjIaEngine.Mood.ROMANTIC, 0.65f)
-                R.id.chipAggressive -> setRules(DjIaEngine.Mood.AGGRESSIVE, 0.9f)
+                R.id.chipEnergy -> {
+                    setRules(DjIaEngine.Mood.ENERGETIC, 0.85f)
+                    updateEnergyArc(0.85f, animate = true)
+                }
+                R.id.chipCalm -> {
+                    setRules(DjIaEngine.Mood.CALM, 0.25f)
+                    updateEnergyArc(0.25f, animate = true)
+                }
+                R.id.chipHappy -> {
+                    setRules(DjIaEngine.Mood.HAPPY, 0.65f)
+                    updateEnergyArc(0.65f, animate = true)
+                }
+                R.id.chipRomantic -> {
+                    setRules(DjIaEngine.Mood.ROMANTIC, 0.65f)
+                    updateEnergyArc(0.65f, animate = true)
+                }
+                R.id.chipAggressive -> {
+                    setRules(DjIaEngine.Mood.AGGRESSIVE, 0.9f)
+                    updateEnergyArc(0.9f, animate = true)
+                }
             }
         }
         binding.btnMoreEnergy.setOnClickListener {
             currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
-            rebuild()
+            rebuild(newVariation = true)
         }
         binding.btnLowerPace.setOnClickListener {
             currentRules = DjIaEngine.applyLiveCommand(currentRules, "baja el ritmo")
-            rebuild()
+            rebuild(newVariation = true)
         }
         binding.btnChangeVibe.setOnClickListener {
             currentRules = DjIaEngine.applyLiveCommand(currentRules, "cambia de vibra")
-            rebuild()
+            rebuild(newVariation = true)
         }
         binding.btnNextBlock.setOnClickListener {
             playNextBlock()
         }
         binding.btnDjMic.setOnClickListener { startDjVoiceInput() }
         binding.btnDjVoiceSend.setOnClickListener { applyTypedDjCommand() }
+        binding.btnOpenAssistant.setOnClickListener {
+            startActivity(Intent(this, DjAssistantActivity::class.java))
+        }
+        binding.btnAudioEffects.setOnClickListener {
+            startActivity(Intent(this, InternalAudioEffectsActivity::class.java))
+        }
         binding.etDjCommand.setOnEditorActionListener { _, _, _ ->
             applyTypedDjCommand()
             true
         }
+        binding.switchDjVoiceEnabled.setOnCheckedChangeListener { _, checked ->
+            if (updatingVoiceControls) return@setOnCheckedChangeListener
+            PreferenceUtil.djVoiceEnabled = checked
+            if (checked) initDjVoice() else ttsEngine.stop()
+            updateDjVoiceControls()
+        }
+        binding.btnDjPiper.setOnClickListener {
+            val piperEnabled = !PreferenceUtil.djVoicePiperEnabled
+            PreferenceUtil.djVoicePiperEnabled = piperEnabled
+            if (piperEnabled && !PreferenceUtil.djVoiceEnabled) {
+                PreferenceUtil.djVoiceEnabled = true
+            }
+            ttsEngine.stop()
+            updateDjVoiceControls()
+            showToast(
+                if (piperEnabled) R.string.dj_voice_piper_selected
+                else R.string.dj_voice_piper_off
+            )
+        }
+        updateDjVoiceControls()
         if (PreferenceUtil.djVoiceEnabled) initDjVoice()
         binding.btnPlay.setOnClickListener {
             val songs = adapter.itemsSnapshot()
@@ -245,7 +354,352 @@ class DjSessionActivity : AppCompatActivity() {
             binding.btnNextBlock.isEnabled = mixBlocks.size > 1
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
+        binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
+        binding.btnRemix.setOnClickListener { rebuild(newVariation = true) }
+        binding.btnAdjustLearnedWeights.setOnClickListener { showLearnedWeightEditor() }
+        binding.btnResetLearnedWeights.setOnClickListener { confirmResetLearnedWeights() }
+        learnedWeights = loadLearnedWeights()
+        setupUiPolish()
         rebuild()
+        refreshAudioFeaturesIfNeeded()
+    }
+
+    /**
+     * Lovable-UI-DJ: capa visual de la sesión. Sin degradados: superficies sólidas teñidas
+     * con el acento de Retro Music. Entrada escalonada corta, arco y curva de energía que
+     * siguen al ánimo elegido y herramientas técnicas plegadas para dar aire a la mezcla.
+     */
+    private fun setupUiPolish() {
+        binding.djHero.applyDjHeroSurface()
+        listOf(binding.djAdjustCard, binding.djVoiceCard, binding.djToolsCard)
+            .forEach { it.applyDjCardSurface() }
+        binding.btnPlay.applyDjPrimary()
+        binding.btnSavePlaylist.applyDjOutlined()
+        listOf(
+            binding.btnMoreEnergy,
+            binding.btnLowerPace,
+            binding.btnChangeVibe,
+            binding.btnNextBlock,
+            binding.btnAnalyzeTags,
+            binding.btnAnalyzeSilence
+        ).forEach { it.applyDjTonal() }
+        listOf(
+            binding.btnProfiles,
+            binding.btnFilters,
+            binding.btnRemix,
+            binding.btnEnrichMetadata,
+            binding.btnLibraryHealth,
+            binding.btnSimilarCurrent,
+            binding.btnOpenTagEditor
+        ).forEach { it.applyDjOutlined() }
+        binding.chipModes.applyDjChips()
+
+        val accent = DjPalette.accent(this)
+        binding.djHeroOverline.setTextColor(accent)
+        binding.djToolsIcon.setColorFilter(accent)
+        binding.btnOpenAssistant.iconTint = android.content.res.ColorStateList.valueOf(accent)
+        binding.btnOpenAssistant.setTextColor(DjPalette.onSurface(this))
+        binding.btnAdjustLearnedWeights.iconTint = android.content.res.ColorStateList.valueOf(accent)
+        binding.btnAdjustLearnedWeights.setTextColor(accent)
+        binding.tvAnalysisStatus.background = roundedBg(
+            DjPalette.tint(this, 0.09f),
+            dpToPx(16).toFloat(),
+            dpToPx(1),
+            DjPalette.hairline(this)
+        )
+        binding.tvAnalysisStatus.compoundDrawablesRelative.firstOrNull()?.mutate()?.setTint(accent)
+
+        // Herramientas plegadas por defecto; se abren solas si una tarea necesita el editor.
+        binding.djToolsHeader.setOnClickListener { setToolsExpanded(!toolsExpanded) }
+        binding.btnOpenTagEditor.viewTreeObserver.addOnGlobalLayoutListener {
+            if (binding.btnOpenTagEditor.visibility == View.VISIBLE && !toolsExpanded) {
+                setToolsExpanded(true)
+            }
+        }
+
+        binding.djEnergyArc.popIn(80L)
+        binding.djHeroBars.popIn(140L)
+        updateEnergyArc(0.85f, animate = true)
+        listOf(
+            binding.djHero,
+            binding.chipModes,
+            binding.djAdjustCard,
+            binding.djVoiceCard,
+            binding.djToolsCard,
+            binding.listSongs
+        ).forEachIndexed { index, view ->
+            view.fadeSlideIn(60L + index * 45L, 12f, 320L)
+        }
+        listOf(
+            binding.btnPlay,
+            binding.btnSavePlaylist,
+            binding.btnOpenAssistant,
+            binding.btnAnalyzeTags,
+            binding.btnAnalyzeSilence,
+            binding.btnProfiles,
+            binding.btnFilters,
+            binding.btnRemix,
+            binding.btnEnrichMetadata,
+            binding.btnLibraryHealth,
+            binding.btnSimilarCurrent,
+            binding.btnMoreEnergy,
+            binding.btnLowerPace,
+            binding.btnChangeVibe,
+            binding.btnNextBlock,
+            binding.btnAdjustLearnedWeights,
+            binding.btnResetLearnedWeights,
+            binding.btnDjMic,
+            binding.btnDjVoiceSend,
+            binding.btnOpenTagEditor
+        ).forEach { it.installPressSpring() }
+
+        adapter.onTrackClick = { index ->
+            val songs = adapter.itemsSnapshot()
+            if (index in songs.indices) {
+                binding.btnNextBlock.isEnabled = mixBlocks.size > 1
+                MusicPlayerRemote.openQueue(songs, index, true)
+                adapter.setNowPlaying(songs[index].id)
+                binding.djEnergyCurve.setHighlight(index)
+            }
+        }
+        adapter.energyOf = { song -> songEnergyForUi(song) }
+        adapter.blockMeta = { block ->
+            getString(
+                R.string.dj_ui_block_meta,
+                block.songs.size,
+                (block.songs.sumOf { it.duration } / 60_000L).toInt()
+            )
+        }
+    }
+
+    private var toolsExpanded = false
+
+    private fun setToolsExpanded(expanded: Boolean) {
+        if (toolsExpanded == expanded) return
+        toolsExpanded = expanded
+        binding.djToolsContent.djSetExpanded(expanded)
+        binding.djToolsChevron.djRotateChevron(expanded)
+        binding.djToolsHeader.stateDescriptionCompat(expanded)
+    }
+
+    private fun View.stateDescriptionCompat(expanded: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            stateDescription = getString(
+                if (expanded) R.string.dj_ui_state_expanded else R.string.dj_ui_state_collapsed
+            )
+        }
+    }
+
+    /** Energía 0..1 para la UI: la analizada si existe; si no, la objetivo de su fase. */
+    private fun songEnergyForUi(song: Song): Float {
+        audioFeatures[song.id]?.energy?.takeIf { it > 0f }?.let { return it.coerceIn(0f, 1f) }
+        val phase = mixBlocks.firstOrNull { block -> block.songs.any { it.id == song.id } }?.phase
+        val target = currentRules.targetEnergy
+        return when (phase) {
+            DjIaEngine.MixPhase.WARM_UP -> (target * 0.65f).coerceIn(0.2f, 0.65f)
+            DjIaEngine.MixPhase.WIND_DOWN -> (target * 0.55f).coerceIn(0.15f, 0.6f)
+            else -> target
+        }
+    }
+
+    /** Refresca curva, contador y estado vacío después de cada rebuild. */
+    private fun renderMixOverview(result: DjIaEngine.MixResult) {
+        val songs = result.blocks.flatMap { it.songs }
+        val starts = mutableListOf<Int>()
+        var acc = 0
+        result.blocks.forEach { block ->
+            if (acc > 0) starts += acc
+            acc += block.songs.size
+        }
+        binding.djEnergyCurve.setCurve(songs.map(::songEnergyForUi), starts, animate = true)
+        val currentIndex = songs.indexOfFirst { it.id == MusicPlayerRemote.currentSong.id }
+        binding.djEnergyCurve.setHighlight(currentIndex)
+        adapter.setNowPlaying(MusicPlayerRemote.currentSong.id)
+        binding.djMixCount.djCrossfadeText(
+            if (songs.isEmpty()) "" else getString(
+                R.string.dj_ui_mix_count,
+                songs.size,
+                (songs.sumOf { it.duration } / 60_000L).toInt()
+            )
+        )
+        binding.djMixEmpty.visibility = if (songs.isEmpty()) View.VISIBLE else View.GONE
+        if (songs.isNotEmpty()) binding.btnPlay.djConfirmPulse()
+        updateEnergyArc(currentRules.targetEnergy, animate = true)
+    }
+
+    private fun updateEnergyArc(target: Float, animate: Boolean) {
+        binding.djEnergyArc.setEnergy(target, animate)
+        binding.djHeroBars.setIntensity(target)
+    }
+
+
+
+    /** DJ-B1/B2: guarda el mix actual como playlist persistente (nombre editable). */
+    private fun saveMixToPlaylist() {
+        val mix = currentMixResult ?: run {
+            showToast(R.string.dj_session_save_playlist_empty)
+            return
+        }
+        val error = SmartMixPlaylistBuilder.validateMixForPlaylist(mix)
+        if (error != null) {
+            showToast(error)
+            return
+        }
+        val defaultName = SmartMixPlaylistBuilder.defaultPlaylistName(mix)
+        val input = EditText(this).apply {
+            setText(defaultName)
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_save_playlist_title)
+            .setMessage(R.string.dj_session_save_playlist_name)
+            .setView(input)
+            .setPositiveButton(R.string.dj_session_save_playlist_save) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val playlistEntity = SmartMixPlaylistBuilder.buildPlaylistEntity(name, mix)
+                        val songEntities = SmartMixPlaylistBuilder.buildSongEntities(mix.songs, 0L)
+                        if (songEntities.isEmpty()) {
+                            showToast(R.string.dj_session_save_playlist_empty)
+                            return@launch
+                        }
+                        withContext(Dispatchers.IO) {
+                            repository.createPlaylistWithSongs(playlistEntity, songEntities)
+                        }
+                        showToast(getString(R.string.dj_session_save_playlist_saved, name, songEntities.size))
+                    } catch (_: Exception) {
+                        showToast(R.string.dj_session_save_playlist_error)
+                    }
+                }
+            }
+            .setNeutralButton(R.string.dj_session_share_mix) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                shareMix(name, mix)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** DJ-B1/B2: comparte el mix actual como texto (nombre + lista de canciones). */
+    private fun shareMix(name: String, mix: DjIaEngine.MixResult) {
+        val songList = mix.songs.joinToString("\n") { song ->
+            "• ${song.title} — ${song.artistName}"
+        }
+        val shareText = "$name\n\n$songList\n\n${mix.totalMinutes} min · ${mix.songs.size} canciones"
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, shareText)
+            putExtra(android.content.Intent.EXTRA_SUBJECT, name)
+        }
+        startActivity(android.content.Intent.createChooser(intent, getString(R.string.dj_session_share_mix)))
+    }
+
+    /** N8/DJ-D1: ajusta el peso aprendido de un artista (delta en -1..1). Influye en futuros mixes. */
+    fun adjustLearnedWeight(artist: String, delta: Float) {
+        if (artist.isBlank()) return
+        learnedWeights = LearnedTasteWeights.adjust(
+            current = learnedWeights,
+            key = artist,
+            displayName = artist,
+            delta = delta.coerceIn(-1f, 1f)
+        )
+        saveLearnedWeights()
+        rebuild()
+    }
+
+    private fun showLearnedWeightEditor() {
+        val artists = (currentMixResult?.songs ?: adapter.itemsSnapshot())
+            .map { it.artistName }
+            .filter { it.isNotBlank() }
+            .distinctBy { LearnedTasteWeights.normalizeKey(it) }
+            .sorted()
+        if (artists.isEmpty()) {
+            showToast(R.string.dj_session_weight_empty)
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_adjust_weights_title)
+            .setItems(artists.toTypedArray()) { _, index ->
+                showLearnedWeightActions(artists[index])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun showLearnedWeightActions(artist: String) {
+        val current = learnedWeights[LearnedTasteWeights.normalizeKey(artist)]?.weight ?: 0f
+        MaterialAlertDialogBuilder(this)
+            .setTitle(artist)
+            .setMessage(getString(R.string.dj_session_weight_current, (current * 100).roundToInt()))
+            .setItems(
+                arrayOf(
+                    getString(R.string.dj_session_weight_more),
+                    getString(R.string.dj_session_weight_less),
+                    getString(R.string.dj_session_weight_remove)
+                )
+            ) { _, which ->
+                when (which) {
+                    0 -> adjustLearnedWeight(artist, 0.2f)
+                    1 -> adjustLearnedWeight(artist, -0.2f)
+                    else -> removeLearnedWeight(artist)
+                }
+                showToast(R.string.dj_session_weight_updated)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun removeLearnedWeight(artist: String) {
+        learnedWeights = LearnedTasteWeights.remove(learnedWeights, artist)
+        saveLearnedWeights()
+        rebuild()
+    }
+
+    private fun confirmResetLearnedWeights() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_reset_weights)
+            .setMessage(R.string.dj_session_reset_weights_confirm)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.dj_session_reset_weights) { _, _ ->
+                learnedWeights = LearnedTasteWeights.reset()
+                getSharedPreferences("dj_learned_weights", MODE_PRIVATE)
+                    .edit()
+                    .remove("weights")
+                    .apply()
+                rebuild()
+                showToast(R.string.dj_session_reset_weights_done)
+            }
+            .show()
+            .colorButtons()
+    }
+
+    private fun loadLearnedWeights(): Map<String, LearnedWeight> {
+        val prefs = getSharedPreferences("dj_learned_weights", MODE_PRIVATE)
+        val json = prefs.getString("weights", "{}") ?: "{}"
+        return LearnedTasteWeights.fromJson(json)
+    }
+
+    private fun saveLearnedWeights() {
+        val prefs = getSharedPreferences("dj_learned_weights", MODE_PRIVATE)
+        prefs.edit().putString("weights", LearnedTasteWeights.toJson(learnedWeights)).apply()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateAssistantContext()
+        val storedWeights = loadLearnedWeights()
+        if (LearnedTasteWeights.toMap(storedWeights) != LearnedTasteWeights.toMap(learnedWeights)) {
+            learnedWeights = storedWeights
+            rebuild()
+        }
+        // Lovable-UI-DJ: al volver del reproductor, resalta lo que suena en lista y curva.
+        val playingId = MusicPlayerRemote.currentSong.id
+        adapter.setNowPlaying(playingId)
+        binding.djEnergyCurve.setHighlight(
+            adapter.itemsSnapshot().indexOfFirst { it.id == playingId }
+        )
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
@@ -258,7 +712,7 @@ class DjSessionActivity : AppCompatActivity() {
 
     private fun setRules(mood: DjIaEngine.Mood, energy: Float) {
         currentRules = currentRules.copy(targetMood = mood, targetEnergy = energy)
-        rebuild()
+        rebuild(newVariation = true)
     }
 
     private fun showProfiles() {
@@ -311,7 +765,7 @@ class DjSessionActivity : AppCompatActivity() {
                         DayPartMixPlanner.apply(currentRules, suggestion.dayPart)
                     }
                 }
-                rebuild()
+                rebuild(newVariation = true)
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
@@ -326,12 +780,48 @@ class DjSessionActivity : AppCompatActivity() {
         DayPart.NOCHE -> getString(R.string.dj_session_daypart_noche)
     }
 
-    private fun rebuild() {
+    private fun updateAssistantContext() {
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.DJ_SESSION,
+                mood = currentRules.targetMood.name,
+                audioUploadAuthorized = identifyKeys.canUploadAudioForIdentification(),
+                networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
+            )
+        }
+        DjAssistantContextStore.updateSong(
+            MusicPlayerRemote.currentSong,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
+    }
+
+    private fun authorizeAssistant(action: DjAction, song: Song): DjAuthorization {
+        DjAssistantContextStore.updateSong(
+            song,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
+        return DjAssistantPolicy.authorize(
+            DjActionRequest(action),
+            DjAssistantContextStore.snapshot()
+        )
+    }
+
+    private fun rebuild(newVariation: Boolean = false) {
+        if (newVariation) {
+            mixVariationCounter += 1
+            mixVariationSeed = DEFAULT_MIX_SEED + mixVariationCounter * 0x9E3779B9L
+        }
+        updateAssistantContext()
         lifecycleScope.launch(Dispatchers.Main) {
+            val pendingCount = withContext(Dispatchers.IO) { pendingTags.count() }
+            DjAssistantContextStore.update { it.copy(pendingTags = pendingCount) }
             val inputs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
-                    audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
+                    audioFeatures = audioFeaturesDao.getAll().filter { it.analyzerVersion == ANALYZER_VERSION }
+                        .associate { it.toMixAudioFeatures() }
                 }
                 val now = System.currentTimeMillis()
                 // DJ-B4: penalización suave por artista escuchado en las últimas horas.
@@ -347,7 +837,7 @@ class DjSessionActivity : AppCompatActivity() {
                     includeVault = false
                 )
                 MixInputs(
-                    candidates = librarySongs,
+                    candidates = librarySongs.filterNot { it.isVaultContent(applicationContext) },
                     features = audioFeatures,
                     fatigue = ArtistFatigueDecay.penalties(recentEvents, now),
                     songPlayCounts = historyEvents.groupingBy { it.songId }.eachCount(),
@@ -361,19 +851,6 @@ class DjSessionActivity : AppCompatActivity() {
             // de la mezcla)): con ~1500 temas en Main bloqueaba >8 s y disparaba ANR
             // (Poco X4 Pro, 25-dic). Se calcula completo en IO.
             val computed = withContext(Dispatchers.IO) {
-                val result = DjIaEngine.buildMix(
-                    inputs.candidates,
-                    currentRules,
-                    playCountByName = inputs.artistPlayCounts,
-                    featuresBySongId = inputs.features,
-                    artistFatigue = inputs.fatigue,
-                    playCountBySongId = inputs.songPlayCounts
-                )
-                // DJ-B1: narrativa de bloques (título + justificación) en paralelo a mixBlocks.
-                // dayPart se pasa null: no hay franja horaria en el contexto de rebuild;
-                // el narrador la trata como neutra y nunca rompe la narrativa.
-                // DJ-B1 v2: se intenta el LLM local (si está instalado y no hay modo bajo RAM)
-                // con timeout corto en Dispatchers.IO; ante cualquier fallo cae en plantilla v1.
                 val currentYear = Calendar.getInstance().get(Calendar.YEAR)
                 val cuts = inputs.candidates
                     .filter { (inputs.songPlayCounts[it.id] ?: 0) <= 0 }
@@ -383,7 +860,20 @@ class DjSessionActivity : AppCompatActivity() {
                     .filter { it.year > 0 && it.year <= currentYear - 10 }
                     .map { it.id }
                     .toSet()
-                Triple(result, cuts, throwbacks)
+                val curated = DjBlockCurator.curate(
+                    candidates = inputs.candidates,
+                    rules = currentRules,
+                    featuresBySongId = inputs.features,
+                    artistFatigue = inputs.fatigue,
+                    playCountBySongId = inputs.songPlayCounts,
+                    deepCutIds = if (currentRules.deepCuts) cuts else emptySet(),
+                    throwbackIds = if (currentRules.throwbacks) throwbacks else emptySet(),
+                    playCountByName = inputs.artistPlayCounts,
+                    learnedWeights = learnedWeights,
+                    applyDayPart = false,
+                    seed = mixVariationSeed
+                )
+                Triple(curated.mixResult, cuts, throwbacks)
             }
             val result = computed.first
             deepCutIds = computed.second
@@ -432,6 +922,8 @@ class DjSessionActivity : AppCompatActivity() {
             }
             binding.btnPlay.isEnabled = result.songs.isNotEmpty()
             binding.btnNextBlock.isEnabled = result.blocks.size > 1
+            currentMixResult = result
+            renderMixOverview(result)
 
             // DJ-D3: Sesión de rescate cuando la mezcla normal está vacía o muy corta
             // y hay biblioteca. Nunca se reproduce automáticamente; es una oferta explícita.
@@ -557,7 +1049,7 @@ class DjSessionActivity : AppCompatActivity() {
             showToast(getString(R.string.dj_a4_no_song))
             return
         }
-        if (VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) {
+        if (song.isVaultContent(applicationContext)) {
             showToast(getString(R.string.dj_a4_vault_skip))
             return
         }
@@ -600,6 +1092,7 @@ class DjSessionActivity : AppCompatActivity() {
                 }
             }
             result.onSuccess { merged ->
+                code.name.monkey.retromusic.service.djia.CrossfadeMarkerStore.invalidate(song.id)
                 binding.tvAnalysisStatus.text = ""
                 showSilenceResultDialog(song, merged)
             }.onFailure {
@@ -685,6 +1178,7 @@ class DjSessionActivity : AppCompatActivity() {
                                 editedAt = System.currentTimeMillis()
                             )
                         }
+                        code.name.monkey.retromusic.service.djia.CrossfadeMarkerStore.invalidate(song.id)
                         showToast(getString(R.string.dj_a4_saved))
                     }
                 }
@@ -779,7 +1273,7 @@ class DjSessionActivity : AppCompatActivity() {
                     deepCuts = false,
                     throwbacks = false
                 )
-                rebuild()
+                rebuild(newVariation = true)
             }
             .setPositiveButton(R.string.dj_session_filter_apply, null)
             .show()
@@ -819,7 +1313,7 @@ class DjSessionActivity : AppCompatActivity() {
                 throwbacks = throwbacksBox.isChecked
             )
             dialog.dismiss()
-            rebuild()
+            rebuild(newVariation = true)
         }
     }
 
@@ -834,13 +1328,18 @@ class DjSessionActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.dj_session_similar_none_playing, Toast.LENGTH_SHORT).show()
             return
         }
+        if (current.isVaultContent(applicationContext)) {
+            Toast.makeText(this, R.string.dj_session_vault_blocked, Toast.LENGTH_LONG).show()
+            return
+        }
         lifecycleScope.launch(Dispatchers.Main) {
             val (songs, features) = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
                 if (audioFeatures.isEmpty()) {
-                    audioFeatures = audioFeaturesDao.getAll().associate { it.toMixAudioFeatures() }
+                    audioFeatures = audioFeaturesDao.getAll().filter { it.analyzerVersion == ANALYZER_VERSION }
+                        .associate { it.toMixAudioFeatures() }
                 }
-                librarySongs to audioFeatures
+                librarySongs.filterNot { it.isVaultContent(applicationContext) } to audioFeatures
             }
             fun profileOf(song: Song): TrackSimilarity.Profile {
                 val f = features[song.id]
@@ -858,7 +1357,12 @@ class DjSessionActivity : AppCompatActivity() {
             val candidates = songs
                 .filter { it.id != current.id }
                 .map { profileOf(it) to it }
-            val similar = TrackSimilarity.rankSimilar(seed, candidates, SIMILAR_QUEUE_LIMIT)
+            val similar = TrackSimilarity.rankSimilar(
+                seed,
+                candidates,
+                SIMILAR_QUEUE_LIMIT,
+                embeddingWeight = 0.10f
+            )
             if (similar.isEmpty()) {
                 Toast.makeText(
                     this@DjSessionActivity,
@@ -867,14 +1371,31 @@ class DjSessionActivity : AppCompatActivity() {
                 ).show()
                 return@launch
             }
-            MusicPlayerRemote.openQueue(similar, 0, true)
+            val currentFeatures = features[current.id]?.let {
+                EnergyBpmAntiFatigue.TrackFeatures(current.id, it.bpm, it.energy)
+            }
+            val candidateFeatures = similar.map { song ->
+                val feature = features[song.id]
+                EnergyBpmAntiFatigue.TrackFeatures(
+                    songId = song.id,
+                    bpm = feature?.bpm ?: -1,
+                    energy = feature?.energy ?: -1f
+                )
+            }
+            val pick = EnergyBpmAntiFatigue.pick(candidateFeatures, currentFeatures)
+            val ordered = similar.firstOrNull { it.id == pick.songId }?.let { first ->
+                listOf(first) + similar.filterNot { it.id == first.id }
+            } ?: similar
+            MusicPlayerRemote.openQueue(ordered, 0, true)
             binding.tvAnalysisStatus.text =
-                getString(R.string.dj_session_similar_done, similar.size)
+                getString(R.string.dj_session_similar_done, ordered.size)
         }
     }
 
     private fun selectSongForEnrichment() {
-        val songs = adapter.itemsSnapshot().filter(::needsMetadata)
+        val songs = adapter.itemsSnapshot()
+            .filterNot { it.isVaultContent(applicationContext) }
+            .filter(::needsMetadata)
         if (songs.isEmpty()) {
             pendingTagEditorSong = null
             binding.btnOpenTagEditor.visibility = View.GONE
@@ -929,13 +1450,13 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun searchOnlineMetadata(song: Song) {
+        if (authorizeAssistant(DjAction.NETWORK_METADATA, song) == DjAuthorization.DENIED) {
+            showTagEditorFallback(song, getString(R.string.dj_session_vault_blocked))
+            return
+        }
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val metadata = withContext(Dispatchers.IO) {
-                metadataRepository.searchByText(
-                    TitleCleaner.clean(song.title),
-                    song.artistName,
-                    (song.duration / 1000L).toInt().takeIf { it > 0 }
-                )
+                metadataRepository.searchByText(song)
             }
             if (metadata == null) {
                 showTagEditorFallback(song, getString(R.string.dj_session_enrich_no_match))
@@ -947,10 +1468,15 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun identifyByFingerprint(song: Song) {
-        if (!identifyKeys.hasAppKey()) {
+        val authorization = authorizeAssistant(DjAction.IDENTIFY_AUDIO, song)
+        if (authorization == DjAuthorization.DENIED) {
             showTagEditorFallback(
                 song,
-                getString(R.string.dj_session_enrich_fingerprint_key)
+                if (song.isVaultContent(applicationContext)) {
+                    getString(R.string.dj_session_vault_blocked)
+                } else {
+                    getString(R.string.dj_session_enrich_fingerprint_key)
+                }
             )
             return
         }
@@ -969,12 +1495,12 @@ class DjSessionActivity : AppCompatActivity() {
             val details = buildString {
                 appendLine("${track.title ?: song.title} — ${track.artist ?: song.artistName}")
                 appendLine("${track.album ?: song.albumName} · ${track.year ?: song.year}")
-                append("${track.genre ?: "—"} · ${track.score.toInt()}% AcoustID")
+                append("${track.genre ?: "—"} · ${track.score.toInt()}% · ${track.source}")
             }
             updateSessionFeatures(song.id, genre = track.genre, year = track.year)
             showProposal(
                 song = song,
-                source = "AcoustID + MusicBrainz",
+                source = track.source,
                 details = details,
                 title = track.title,
                 artist = track.artist,
@@ -1036,7 +1562,11 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun requestNvidiaAi(song: Song) {
-        if (!nvidiaAiKeyProvider.hasApiKey()) {
+        if (isVaultSong(song)) return
+        if (nvidiaAiAssistant.requiresNvidiaKey() &&
+            !nvidiaAiKeyProvider.hasApiKey() &&
+            !nvidiaAiAssistant.hasCloudFallback()
+        ) {
             showNvidiaKeyDialog { requestNvidiaAi(song) }
             return
         }
@@ -1049,7 +1579,10 @@ class DjSessionActivity : AppCompatActivity() {
                 ?.let { "Género: $it" },
             song.year.takeIf { it > 0 }?.let { "Año: $it" }
         ).filterNotNull().joinToString("\n")
-        val consentMessage = getString(R.string.dj_session_enrich_cloud_consent) +
+        val consentMessage = getString(
+            R.string.dj_session_enrich_cloud_consent,
+            nvidiaAiAssistant.currentProviderName()
+        ) +
             "\n\n$sentFields"
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.dj_session_enrich_cloud_ai)
@@ -1102,6 +1635,7 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun suggestWithNvidia(song: Song) {
+        if (isVaultSong(song)) return
         runEnrichment(song, R.string.dj_session_enrich_working) {
             val suggestion = withContext(Dispatchers.IO) {
                 nvidiaAiAssistant.suggest(
@@ -1114,7 +1648,7 @@ class DjSessionActivity : AppCompatActivity() {
                 appendLine("Artista: ${suggestion.artist ?: "—"}")
                 appendLine("Álbum: ${suggestion.album ?: "—"}")
                 appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
-                append(getString(R.string.dj_session_enrich_cloud_unverified))
+                append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.lastProviderName()))
             }
             updateSessionFeatures(
                 song.id,
@@ -1123,7 +1657,7 @@ class DjSessionActivity : AppCompatActivity() {
             )
             showProposal(
                 song = song,
-                source = "NVIDIA AI",
+                source = nvidiaAiAssistant.lastProviderName(),
                 details = details,
                 title = suggestion.title,
                 artist = suggestion.artist,
@@ -1161,6 +1695,7 @@ class DjSessionActivity : AppCompatActivity() {
         mood: String? = null,
         year: Int? = null
     ) {
+        if (VaultSong.isVaultId(songId)) return
         val previous = audioFeatures[songId] ?: DjIaEngine.MixAudioFeatures()
         audioFeatures = audioFeatures + (
             songId to previous.copy(
@@ -1176,22 +1711,162 @@ class DjSessionActivity : AppCompatActivity() {
     private fun applyTypedDjCommand() {
         val command = binding.etDjCommand.text?.toString()?.trim().orEmpty()
         if (command.isBlank()) return
-        val parsed = DjVoiceCommands.parse(command)
-
-        if (parsed is DjVoiceCommands.Command.PlayQuery) {
-            binding.etDjCommand.setText("")
-            playSongByQuery(parsed.query)
-            return
+        when (val parsed = DjAssistantCommandParser.parse(command)) {
+            is DjAssistantCommand.Tool -> {
+                binding.etDjCommand.setText("")
+                MusicToolsLauncher.launch(this, parsed.tool)
+                return
+            }
+            is DjAssistantCommand.Contextual -> {
+                binding.etDjCommand.setText("")
+                executeContextualCommand(parsed.command)
+                return
+            }
+            is DjAssistantCommand.Voice -> {
+                val voice = parsed.command
+                if (voice is DjVoiceCommands.Command.PlayQuery) {
+                    binding.etDjCommand.setText("")
+                    playSongByQuery(voice.query)
+                    return
+                }
+                val feedback = executeDjVoiceCommand(voice)
+                if (feedback != null) {
+                    binding.etDjCommand.setText("")
+                    binding.tvAnalysisStatus.text = feedback.first
+                    speakDjNote(feedback.second)
+                    return
+                }
+                forwardToAssistant(command)
+                return
+            }
+            is DjAssistantCommand.Rules -> {
+                currentRules = parsed.result.rules
+                rebuild()
+                binding.etDjCommand.setText("")
+                val summary = getString(R.string.dj_session_freetext_applied, parsed.result.summary)
+                binding.tvAnalysisStatus.text = summary
+                speakDjNote("Sesión ajustada: $summary")
+                return
+            }
+            is DjAssistantCommand.Playlist,
+            is DjAssistantCommand.MetadataChange,
+            is DjAssistantCommand.SessionState,
+            DjAssistantCommand.Stats,
+            is DjAssistantCommand.Comment,
+            is DjAssistantCommand.Text,
+            is DjAssistantCommand.Search,
+            is DjAssistantCommand.PlayArtist,
+            DjAssistantCommand.ListPlaylists,
+            is DjAssistantCommand.OpenPlaylist,
+            is DjAssistantCommand.DeletePlaylist,
+            is DjAssistantCommand.RenamePlaylist,
+            DjAssistantCommand.FavoriteToggle,
+            DjAssistantCommand.QueueList,
+            DjAssistantCommand.QueueClear,
+            is DjAssistantCommand.StatsPeriod,
+            DjAssistantCommand.TopArtists,
+            DjAssistantCommand.TopSongs,
+            DjAssistantCommand.TopGenres,
+            DjAssistantCommand.Help,
+            is DjAssistantCommand.ShuffleMode,
+            is DjAssistantCommand.RepeatMode,
+            is DjAssistantCommand.RenameCurrent,
+            DjAssistantCommand.Unknown -> {
+                forwardToAssistant(command)
+                return
+            }
         }
+    }
 
-        val feedback = executeDjVoiceCommand(parsed)
-        if (feedback == null) {
-            binding.tvAnalysisStatus.text = getString(R.string.dj_session_voice_unknown)
-            return
-        }
+    private fun forwardToAssistant(raw: String) {
         binding.etDjCommand.setText("")
-        binding.tvAnalysisStatus.text = feedback.first
-        speakDjNote(feedback.second)
+        startActivity(
+            Intent(this, DjAssistantActivity::class.java)
+                .putExtra(DjAssistantActivity.EXTRA_INITIAL_COMMAND, raw)
+        )
+    }
+
+    private fun executeContextualCommand(command: DjContextualCommand) {
+        binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_searching)
+        lifecycleScope.launch {
+            try {
+                val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+                val input = withContext(Dispatchers.IO) {
+                    val songs = songRepository.songs().filterNot {
+                        it.isVaultContent(applicationContext) && !vaultUnlocked
+                    }
+                    val features = audioFeaturesDao.getAll().associate { entity ->
+                        entity.songId to DjContextualLibraryPlanner.Features(entity.genre, entity.mood)
+                    }
+                    songs to features
+                }
+                val result = DjContextualLibraryPlanner.select(command, input.first, input.second)
+                when (command) {
+                    is DjContextualCommand.PlayArtists -> {
+                        if (result.songs.isEmpty()) {
+                            binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_not_found)
+                            speakDjNote(getString(R.string.dj_contextual_not_found))
+                            return@launch
+                        }
+                        MusicPlayerRemote.openQueue(result.songs, 0, true)
+                        val message = getString(R.string.dj_contextual_playing, result.songs.size)
+                        binding.tvAnalysisStatus.text = message
+                        speakDjNote(message)
+                    }
+                    is DjContextualCommand.CreatePlaylist -> {
+                        if (result.songs.isEmpty()) {
+                            binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_not_found)
+                            return@launch
+                        }
+                        withContext(Dispatchers.Main) {
+                            confirmContextualPlaylist(command.prompt, result.songs)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_error)
+            }
+        }
+    }
+
+    private fun confirmContextualPlaylist(prompt: String, songs: List<Song>) {
+        val input = EditText(this).apply {
+            setText(getString(R.string.dj_assistant_playlist_name, prompt.take(60)))
+            setSelection(text.length)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.dj_session_save_playlist_title)
+            .setMessage(getString(R.string.dj_assistant_playlist_confirm, songs.size))
+            .setView(input)
+            .setPositiveButton(R.string.dj_session_save_playlist_save) { _, _ ->
+                val name = input.text?.toString()?.trim().orEmpty()
+                lifecycleScope.launch {
+                    try {
+                        val entities = SmartMixPlaylistBuilder.buildSongEntities(songs, 0L)
+                        if (entities.isEmpty()) {
+                            binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_not_found)
+                            return@launch
+                        }
+                        withContext(Dispatchers.IO) {
+                            repository.createPlaylistWithSongs(
+                                PlaylistEntity(playlistName = name),
+                                entities
+                            )
+                        }
+                        binding.tvAnalysisStatus.text = getString(
+                            R.string.dj_session_save_playlist_saved,
+                            name,
+                            entities.size
+                        )
+                    } catch (_: Exception) {
+                        binding.tvAnalysisStatus.text = getString(R.string.dj_contextual_error)
+                    }
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /**
@@ -1267,9 +1942,13 @@ class DjSessionActivity : AppCompatActivity() {
             }
             DjVoiceCommands.Command.NowPlaying -> {
                 val song = MusicPlayerRemote.currentSong
+                val authorization = authorizeAssistant(DjAction.NOW_PLAYING, song)
                 if (song == Song.emptySong) {
                     val none = getString(R.string.dj_session_voice_nothing_playing)
                     none to none
+                } else if (authorization == DjAuthorization.DENIED && song.isVaultContent(applicationContext)) {
+                    val title = getString(R.string.vault_notification_title)
+                    title to "Suena contenido del baúl privado."
                 } else {
                     getString(
                         R.string.dj_session_voice_now_playing,
@@ -1283,21 +1962,21 @@ class DjSessionActivity : AppCompatActivity() {
                     Intent(this, MainActivity::class.java)
                         .putExtra(MainActivity.OPEN_VAULT, true)
                 )
-                applied("abrir el baúl", "Abriendo el baúl.")
+                applied("abrir el baúl", "Solicitaré confirmación antes de abrir el baúl.")
             }
             DjVoiceCommands.Command.MoreEnergy -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
-                rebuild()
+                rebuild(newVariation = true)
                 applied("más energía", "Subiendo la energía.")
             }
             DjVoiceCommands.Command.CalmDown -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "baja el ritmo")
-                rebuild()
+                rebuild(newVariation = true)
                 applied("baja el ritmo", "Bajando el ritmo.")
             }
             DjVoiceCommands.Command.ChangeVibe -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "cambia de vibra")
-                rebuild()
+                rebuild(newVariation = true)
                 applied("cambia de vibra", "Cambiando de vibra.")
             }
             DjVoiceCommands.Command.NextBlock -> {
@@ -1315,10 +1994,11 @@ class DjSessionActivity : AppCompatActivity() {
             val direct = withContext(Dispatchers.IO) {
                 runCatching { songRepository.songs(query) }.getOrDefault(emptyList())
             }
-            val matches = if (direct.isNotEmpty()) direct else librarySongs.filter {
+            val vaultUnlocked = DjAssistantContextStore.snapshot().vaultUnlocked
+            val matches = (if (direct.isNotEmpty()) direct else librarySongs.filter {
                 it.title.contains(query, ignoreCase = true) ||
                     it.artistName.contains(query, ignoreCase = true)
-            }
+            }).filterNot { it.isVaultContent(applicationContext) && !vaultUnlocked }
             if (matches.isEmpty()) {
                 binding.tvAnalysisStatus.text =
                     getString(R.string.dj_session_voice_not_found, query)
@@ -1360,6 +2040,8 @@ class DjSessionActivity : AppCompatActivity() {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            // DJ-V-STT offline: pedir reconocimiento local cuando el dispositivo lo tenga instalado.
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(
                 RecognizerIntent.EXTRA_PROMPT,
                 getString(R.string.dj_session_voice_hint)
@@ -1373,11 +2055,23 @@ class DjSessionActivity : AppCompatActivity() {
     }
 
     private fun initDjVoice() {
-        textToSpeech = TextToSpeech(this) { status ->
-            textToSpeechReady = status == TextToSpeech.SUCCESS
-            if (textToSpeechReady) {
-                textToSpeech?.language = Locale.getDefault()
-            }
+        // TtsEngine se inicializa automáticamente vía Koin (single). No hay nada que hacer aquí.
+    }
+
+    private fun updateDjVoiceControls() {
+        updatingVoiceControls = true
+        try {
+            binding.switchDjVoiceEnabled.isChecked = PreferenceUtil.djVoiceEnabled
+            binding.btnDjPiper.setText(
+                if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_on
+                else R.string.dj_voice_piper_off
+            )
+            binding.btnDjPiper.contentDescription = getString(
+                if (PreferenceUtil.djVoicePiperEnabled) R.string.dj_voice_piper_on
+                else R.string.dj_voice_piper_off
+            )
+        } finally {
+            updatingVoiceControls = false
         }
     }
 
@@ -1394,13 +2088,8 @@ class DjSessionActivity : AppCompatActivity() {
                 )
                 if (spoke) return@launch
             }
-            if (!PreferenceUtil.djVoiceEnabled || !textToSpeechReady) return@launch
-            textToSpeech?.speak(
-                note,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "dj-command-${System.currentTimeMillis()}"
-            )
+            if (!PreferenceUtil.djVoiceEnabled || !ttsEngine.isReady) return@launch
+            ttsEngine.speak(note)
         }
     }
 
@@ -1414,6 +2103,7 @@ class DjSessionActivity : AppCompatActivity() {
         year: Int? = null,
         genre: String? = null
     ) {
+        if (isVaultSong(song)) return
         recordActivity(AppActivityKind.METADATA_SUGGESTION_READY)
         val suggestion = listOfNotNull(title, artist, album, year?.toString(), genre).isNotEmpty()
         MaterialAlertDialogBuilder(this)
@@ -1478,9 +2168,7 @@ class DjSessionActivity : AppCompatActivity() {
             var unreadable = 0
             val songs = withContext(Dispatchers.IO) {
                 if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
-                librarySongs.filter {
-                    !VaultCryptoStore.isVaultFile(applicationContext, File(it.data))
-                }
+                librarySongs.filterNot { it.isVaultContent(applicationContext) }
             }
 
             try {
@@ -1549,6 +2237,9 @@ class DjSessionActivity : AppCompatActivity() {
             return
         }
         pendingTagEditorSong = song
+        lifecycleScope.launch(Dispatchers.IO) {
+            pendingTags.enqueue(PendingTagItem.from(song, reason))
+        }
         binding.tvAnalysisStatus.text = getString(
             R.string.dj_session_enrich_editor_hint,
             reason
@@ -1564,6 +2255,7 @@ class DjSessionActivity : AppCompatActivity() {
         year: Int? = null,
         genre: String? = null
     ) {
+        if (isVaultSong(song)) return
         val intent = Intent(this, SongTagEditorActivity::class.java)
             .putExtra(AbsTagEditorActivity.EXTRA_ID, song.id)
         title?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_TITLE, it) }
@@ -1571,16 +2263,32 @@ class DjSessionActivity : AppCompatActivity() {
         album?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_ALBUM, it) }
         year?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_YEAR, it) }
         genre?.let { intent.putExtra(SongTagEditorActivity.EXTRA_SUGGESTED_GENRE, it) }
-        startActivity(intent)
+        pendingTagEditorSong = song
+        tagEditorLauncher.launch(intent)
     }
 
     private fun isVaultSong(song: Song): Boolean {
-        if (!VaultCryptoStore.isVaultFile(applicationContext, File(song.data))) return false
-        binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
-        return true
+        val isVault = song.isVaultContent(applicationContext)
+        if (isVault) {
+            binding.tvAnalysisStatus.text = getString(R.string.dj_session_vault_blocked)
+        }
+        return isVault
     }
 
-    private fun analyzeAudioTags() {
+    private fun refreshAudioFeaturesIfNeeded() {
+        if (featureScanJob?.isActive == true) return
+        lifecycleScope.launch {
+            val outdated = withContext(Dispatchers.IO) {
+                audioFeaturesDao.getAll().count { it.analyzerVersion != ANALYZER_VERSION }
+            }
+            if (outdated > 0) {
+                binding.tvAnalysisStatus.text = getString(R.string.dj_session_analysis_outdated, outdated)
+                analyzeAudioTags(onlyOutdated = true)
+            }
+        }
+    }
+
+    private fun analyzeAudioTags(onlyOutdated: Boolean = false) {
         featureScanJob = lifecycleScope.launch {
             binding.btnAnalyzeTags.text = getString(R.string.dj_session_cancel_analysis)
             binding.btnEnrichMetadata.isEnabled = false
@@ -1589,28 +2297,38 @@ class DjSessionActivity : AppCompatActivity() {
             try {
                 val songs = withContext(Dispatchers.IO) {
                     if (librarySongs.isEmpty()) librarySongs = songRepository.songs()
-                    librarySongs
+                    librarySongs.filterNot { it.isVaultContent(applicationContext) }
+                }
+                val targetSongs = withContext(Dispatchers.IO) {
+                    if (!onlyOutdated) return@withContext songs
+                    val versions = audioFeaturesDao.getAll().associateBy { it.songId }
+                    songs.filter { versions[it.id]?.analyzerVersion != ANALYZER_VERSION }
+                }
+                if (targetSongs.isEmpty()) {
+                    binding.tvAnalysisStatus.text = getString(R.string.dj_session_analysis_none)
+                    return@launch
                 }
                 val result = withContext(Dispatchers.IO) {
                     val pending = mutableListOf<DjAudioFeaturesEntity>()
-                    for ((index, song) in songs.withIndex()) {
+                    for ((index, song) in targetSongs.withIndex()) {
                         currentCoroutineContext().ensureActive()
                         try {
                             // Regla 9: solo lectura. `tag` (no `tagOrCreateDefault`) evita que
                             // jaudiotagger cree o modifique etiquetas en archivos del usuario.
                             val tag = AudioFileIO.read(File(song.data)).tag
+                            val lyricSample = runCatching { tag?.getFirst(FieldKey.LYRICS) }
+                                .getOrNull().orEmpty()
                             val parsed = AudioTagFeatureParser.parse(
                                 bpmValue = tag?.getFirst(FieldKey.BPM),
                                 keyValue = firstAvailableTag(tag, "INITIALKEY", "INITIAL_KEY", "KEY"),
                                 trackGain = firstAvailableTag(tag, "REPLAYGAIN_TRACK_GAIN"),
                                 r128TrackGain = firstAvailableTag(tag, "R128_TRACK_GAIN"),
                                 genreValue = tag?.getFirst(FieldKey.GENRE),
-                                title = song.title
+                                title = song.title,
+                                lyricsValue = lyricSample
                             )
                             // DJ-B2: idioma local por stopwords (letra si existe; si no, título/artista/álbum).
                             // Vacío = neutral; nunca excluye pistas de la mezcla.
-                            val lyricSample = runCatching { tag?.getFirst(FieldKey.LYRICS) }
-                                .getOrNull().orEmpty()
                             val language = LanguageHeuristic.detect(lyricSample).ifEmpty {
                                 LanguageHeuristic.detect(
                                     "${song.title} ${song.artistName} ${song.albumName}"
@@ -1628,7 +2346,7 @@ class DjSessionActivity : AppCompatActivity() {
                             var source = if (hasAudioTags) "tags" else "heuristic"
                             val needsDsp = (bpm <= 0 || loudness == -999f) &&
                                 song.data.isNotBlank() &&
-                                !VaultCryptoStore.isVaultFile(applicationContext, File(song.data))
+                                !song.isVaultContent(applicationContext)
                             if (needsDsp) {
                                 currentCoroutineContext().ensureActive()
                                 val decoded = AudioPcmDecoder.decodeToPcm16(
@@ -1661,31 +2379,33 @@ class DjSessionActivity : AppCompatActivity() {
                                 genre = parsed.genre,
                                 language = language,
                                 source = source,
-                                analyzedAt = System.currentTimeMillis()
+                                analyzedAt = System.currentTimeMillis(),
+                                analyzerVersion = ANALYZER_VERSION
                             )
                         } catch (e: Exception) {
                             android.util.Log.w(TAG, "Could not analyze audio tags for song ${song.id}", e)
                         }
-                        if (pending.size >= BATCH_SIZE || index == songs.lastIndex) {
+                        if (pending.size >= BATCH_SIZE || index == targetSongs.lastIndex) {
                             if (pending.isNotEmpty()) {
                                 audioFeaturesDao.upsertAll(pending)
                                 pending.clear()
                             }
                         }
-                        if ((index + 1) % BATCH_SIZE == 0 || index == songs.lastIndex) {
+                        if ((index + 1) % BATCH_SIZE == 0 || index == targetSongs.lastIndex) {
                             withContext(Dispatchers.Main) {
                                 binding.tvAnalysisStatus.text = getString(
                                     R.string.dj_session_analysis_progress,
                                     index + 1,
-                                    songs.size
+                                    targetSongs.size
                                 )
                             }
                         }
                     }
                     audioFeaturesDao.getAll()
                 }
-                audioFeatures = result.associate { it.toMixAudioFeatures() }
-                val scannedSongIds = songs.mapTo(mutableSetOf()) { it.id }
+                audioFeatures = result.filter { it.analyzerVersion == ANALYZER_VERSION }
+                    .associate { it.toMixAudioFeatures() }
+                val scannedSongIds = targetSongs.mapTo(mutableSetOf()) { it.id }
                 val taggedCount = result.count { it.songId in scannedSongIds && (it.source == "tags" || it.source == "dsp") }
                 binding.tvAnalysisStatus.text = if (taggedCount > 0) {
                     getString(R.string.dj_session_analysis_done, taggedCount)
@@ -1744,9 +2464,12 @@ class DjSessionActivity : AppCompatActivity() {
         featureScanJob?.cancel()
         enrichmentJob?.cancel()
         healthScanJob?.cancel()
-        textToSpeech?.stop()
-        textToSpeech?.shutdown()
-        textToSpeech = null
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.HOME,
+                audioUploadAuthorized = false
+            )
+        }
         super.onDestroy()
     }
 
@@ -1760,7 +2483,9 @@ class DjSessionActivity : AppCompatActivity() {
     )
 
     private companion object {
+        const val DEFAULT_MIX_SEED = 0xC0FFEEL
         const val BATCH_SIZE = 50
+        const val ANALYZER_VERSION = 1
         const val DSP_ANALYSIS_SECONDS = 20
         const val SIMILAR_QUEUE_LIMIT = 25
         const val PLAY_COUNT_WINDOW_MS = 30L * 24L * 60L * 60L * 1000L
@@ -1771,29 +2496,56 @@ class DjSessionActivity : AppCompatActivity() {
     }
 }
 
+/**
+ * Lovable-UI-DJ: lista de la mezcla. Cabeceras de bloque con fase, justificación y duración;
+ * filas planas con número, portada redondeada, barra de energía y "sonando ahora" en vivo.
+ * Tocar una fila reproduce la sesión desde esa canción.
+ */
 private class DjSessionAdapter :
     RecyclerView.Adapter<DjSessionAdapter.ViewHolder>() {
 
     private sealed interface Row {
-        data class Header(val title: String) : Row
-        data class Track(val song: Song) : Row
+        data class Header(val title: String, val block: DjIaEngine.MixBlock) : Row
+        data class Track(val song: Song, val number: Int, val queueIndex: Int) : Row
     }
 
     private val rows = mutableListOf<Row>()
+    private val animatePositions = HashSet<Int>()
+    private var nowPlayingId: Long = -1L
+
+    var onTrackClick: ((Int) -> Unit)? = null
+    var energyOf: ((Song) -> Float)? = null
+    var blockMeta: ((DjIaEngine.MixBlock) -> String)? = null
 
     fun submit(
         blocks: List<DjIaEngine.MixBlock>,
         blockTitle: (DjIaEngine.MixBlock, Int) -> String
     ) {
         rows.clear()
+        var queueIndex = 0
         blocks.forEachIndexed { index, block ->
-            rows += Row.Header(blockTitle(block, index))
-            block.songs.forEach { rows += Row.Track(it) }
+            rows += Row.Header(blockTitle(block, index), block)
+            block.songs.forEachIndexed { n, song ->
+                rows += Row.Track(song, n + 1, queueIndex++)
+            }
         }
+        animatePositions.clear()
+        rows.indices.forEach { animatePositions.add(it) }
         notifyDataSetChanged()
     }
 
     fun itemsSnapshot(): List<Song> = rows.filterIsInstance<Row.Track>().map { it.song }
+
+    fun setNowPlaying(songId: Long) {
+        if (songId == nowPlayingId) return
+        val old = nowPlayingId
+        nowPlayingId = songId
+        rows.forEachIndexed { index, row ->
+            if (row is Row.Track && (row.song.id == old || row.song.id == songId)) {
+                notifyItemChanged(index, PAYLOAD_NOW_PLAYING)
+            }
+        }
+    }
 
     override fun getItemCount(): Int = rows.size
 
@@ -1802,9 +2554,9 @@ private class DjSessionAdapter :
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val layout = if (viewType == TYPE_HEADER) {
-            android.R.layout.simple_list_item_1
+            R.layout.item_dj_session_header
         } else {
-            android.R.layout.simple_list_item_2
+            R.layout.item_dj_session_track
         }
         return ViewHolder(
             LayoutInflater.from(parent.context).inflate(layout, parent, false),
@@ -1812,29 +2564,116 @@ private class DjSessionAdapter :
         )
     }
 
+    override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
+        val row = rows[position]
+        if (payloads.contains(PAYLOAD_NOW_PLAYING) && row is Row.Track) {
+            bindNowPlaying(holder, row)
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val context = holder.itemView.context
+        val accent = DjPalette.accent(context)
         when (val row = rows[position]) {
             is Row.Header -> {
-                holder.title.text = row.title
-                holder.title.setTypeface(null, Typeface.BOLD)
-                holder.detail?.text = null
+                // El texto llega como "título — justificación" (narrador) o con la fase fija.
+                val parts = row.title.split(" — ", limit = 2)
+                holder.title.text = parts[0]
+                holder.title.setTextColor(accent)
+                holder.subtitle?.let { sub ->
+                    val why = parts.getOrNull(1).orEmpty()
+                    sub.text = why
+                    sub.visibility = if (why.isBlank()) View.GONE else View.VISIBLE
+                }
+                holder.meta?.text = if (parts.size > 1) blockMeta?.invoke(row.block).orEmpty() else ""
             }
             is Row.Track -> {
                 holder.title.text = row.song.title
-                holder.title.setTypeface(null, Typeface.NORMAL)
                 holder.detail?.text = "${row.song.artistName} · ${row.song.albumName}"
+                holder.index?.text = row.number.toString()
+                holder.cover?.let { cover ->
+                    Glide.with(holder.itemView)
+                        .load(RetroGlideExtension.getSongModel(row.song))
+                        .songCoverOptions(row.song)
+                        .into(cover)
+                }
+                holder.energy?.let { bar ->
+                    bar.setIndicatorColor(accent)
+                    bar.trackColor = DjPalette.tint(context, 0.16f)
+                    val value = ((energyOf?.invoke(row.song) ?: 0f) * 100).toInt().coerceIn(4, 100)
+                    bar.setProgressCompat(value, animatePositions.contains(position))
+                }
+                holder.itemView.contentDescription = context.getString(
+                    R.string.dj_ui_track_play_from_here,
+                    row.song.title
+                ) + ". " + row.song.artistName
+                holder.itemView.setOnClickListener { onTrackClick?.invoke(row.queueIndex) }
+                holder.itemView.installPressSpring(0.98f)
+                bindNowPlaying(holder, row)
             }
+        }
+        if (animatePositions.remove(position)) {
+            holder.itemView.fadeSlideIn(
+                delayMs = position.coerceAtMost(10) * 30L,
+                fromDp = 10f,
+                duration = 280L
+            )
         }
     }
 
+    private fun bindNowPlaying(holder: ViewHolder, row: Row.Track) {
+        val context = holder.itemView.context
+        val playing = row.song.id == nowPlayingId
+        val accent = DjPalette.accent(context)
+        holder.title.setTextColor(if (playing) accent else DjPalette.onSurface(context))
+        holder.index?.setTextColor(if (playing) accent else DjPalette.onSurfaceVariant(context))
+        holder.play?.setColorFilter(if (playing) accent else DjPalette.onSurfaceVariant(context))
+        holder.play?.setImageResource(
+            if (playing) R.drawable.ic_equalizer else R.drawable.ic_play_arrow
+        )
+        holder.itemView.background = if (playing) {
+            context.roundedBg(DjPalette.tint(context, 0.10f), context.dpToPx(14).toFloat())
+        } else {
+            androidx.core.content.ContextCompat.getDrawable(
+                context,
+                context.selectableItemBackgroundRes()
+            )
+        }
+    }
+
+    private fun Context.selectableItemBackgroundRes(): Int {
+        val value = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, value, true)
+        return value.resourceId
+    }
+
     class ViewHolder(view: View, isHeader: Boolean) : RecyclerView.ViewHolder(view) {
-        val title: TextView = view.findViewById(android.R.id.text1)
+        val title: TextView = if (isHeader) {
+            view.findViewById(R.id.dj_header_title)
+        } else {
+            view.findViewById(R.id.dj_track_title)
+        }
         val detail: TextView? =
-            if (isHeader) null else view.findViewById(android.R.id.text2)
+            if (isHeader) null else view.findViewById(R.id.dj_track_detail)
+        val cover: ImageView? =
+            if (isHeader) null else view.findViewById(R.id.iv_dj_track_cover)
+        val index: TextView? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_index)
+        val energy: com.google.android.material.progressindicator.LinearProgressIndicator? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_energy)
+        val play: ImageView? =
+            if (isHeader) null else view.findViewById(R.id.dj_track_play)
+        val subtitle: TextView? =
+            if (isHeader) view.findViewById(R.id.dj_header_subtitle) else null
+        val meta: TextView? =
+            if (isHeader) view.findViewById(R.id.dj_header_meta) else null
     }
 
     private companion object {
         const val TYPE_HEADER = 0
         const val TYPE_TRACK = 1
+        const val PAYLOAD_NOW_PLAYING = "now_playing"
     }
 }

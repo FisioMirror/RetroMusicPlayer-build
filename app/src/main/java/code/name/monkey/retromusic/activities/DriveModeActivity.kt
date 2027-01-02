@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.helper.PlayPauseButtonOnClickHandler
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.vault.forExternalPresentation
 import code.name.monkey.retromusic.util.MusicUtil
 import com.bumptech.glide.Glide
 import com.google.android.material.slider.Slider
@@ -236,7 +237,7 @@ class DriveModeActivity : AbsMusicServiceActivity(), Callback {
     }
 
     private fun updateSong() {
-        val song = MusicPlayerRemote.currentSong
+        val song = MusicPlayerRemote.currentSong.forExternalPresentation(this)
 
         binding.songTitle.text = song.title
         binding.songText.text = song.artistName

@@ -16,7 +16,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/player_image"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

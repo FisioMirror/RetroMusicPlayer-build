@@ -171,6 +171,63 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun addToVault_reutilizaMetadataYRechazaContenidoCambiado() = runBlocking {
+        val bytes = "audio precalculado".toByteArray()
+        val uri = Uri.parse("content://test/audio/precalculado")
+        shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(bytes))
+        val metadata = VaultImportMetadata(
+            sha256 = VaultStore.sha256Of(bytes.inputStream()),
+            sizeBytes = bytes.size.toLong(),
+            durationMs = 1_234L,
+            mimeType = "audio/custom",
+            displayName = "Canción.mp3"
+        )
+
+        val item = repository.addToVault(uri, deleteOriginal = false, metadata = metadata)!!
+
+        assertEquals(1_234L, item.durationMs)
+        assertEquals("audio/custom", item.mimeType)
+        assertEquals("Canción", item.customTitle)
+        assertEquals(1, cipher.decryptCalls)
+
+        val changedUri = Uri.parse("content://test/audio/cambiado")
+        shadowOf(context.contentResolver).registerInputStream(
+            changedUri,
+            ByteArrayInputStream("contenido distinto".toByteArray())
+        )
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                repository.addToVault(
+                    changedUri,
+                    deleteOriginal = false,
+                    metadata = metadata.copy(sha256 = "0".repeat(64))
+                )
+            }
+        }
+        assertEquals(1, dao.listAll().size)
+    }
+
+    @Test
+    fun addToVault_duplicadoMoverNoDescifraDeNuevoElBlobExistente() = runBlocking {
+        val bytes = "mismo audio para mover".toByteArray()
+        val firstUri = Uri.parse("content://test/audio/duplicado-uno")
+        val secondUri = Uri.parse("content://test/audio/duplicado-dos")
+        shadowOf(context.contentResolver).registerInputStreamSupplier(firstUri) {
+            ByteArrayInputStream(bytes)
+        }
+        shadowOf(context.contentResolver).registerInputStreamSupplier(secondUri) {
+            ByteArrayInputStream(bytes)
+        }
+        repository.addToVault(firstUri, deleteOriginal = false)
+        val callsBeforeDuplicate = cipher.decryptCalls
+
+        val result = repository.addToVault(secondUri, deleteOriginal = true)
+
+        assertTrue(result?.originalDeleted == true)
+        assertEquals(callsBeforeDuplicate + 1, cipher.decryptCalls)
+    }
+
+    @Test
     fun addToVault_deleteOriginal_borraSoloTrasVerificarYMarcaBandera() = runBlocking {
         val uri = Uri.parse("content://test/audio/mover")
         shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream("mover".toByteArray()))
@@ -230,6 +287,43 @@ class VaultRepositoryTest {
     }
 
     @Test
+    fun restoreToOriginal_documentoEliminadoCreaCopiaEnCarpetaElegida() = runBlocking {
+        val bytes = "audio restaurado en carpeta".toByteArray()
+        val sourceUri = Uri.parse("content://test/audio/origen-eliminado")
+        shadowOf(context.contentResolver).registerInputStream(sourceUri, ByteArrayInputStream(bytes))
+        val item = repository.addToVault(sourceUri, deleteOriginal = false)!!
+        val deletedUri = Uri.parse("content://test/audio/documento-eliminado")
+        val itemWithDeletedUri = dao.findById(item.id)!!.copy(
+            uri = deletedUri.toString(),
+            mimeType = "audio/mpeg"
+        )
+        val treeUri = Uri.parse("content://test/tree/restore")
+        val restoredUri = Uri.parse("content://test/tree/restore/nuevo.mp3")
+        val output = ByteArrayOutputStream()
+        shadowOf(context.contentResolver).registerOutputStream(restoredUri, output)
+        var createdName: String? = null
+        val fallbackRepository = VaultRepository(
+            context,
+            dao,
+            cipher,
+            documentCreator = { _, tree, mime, name ->
+                assertEquals(treeUri, tree)
+                assertEquals("audio/mpeg", mime)
+                createdName = name
+                restoredUri
+            }
+        )
+
+        val result = fallbackRepository.restoreToOriginal(itemWithDeletedUri, treeUri)
+
+        assertTrue(result.restored)
+        assertTrue(result.usedFallback)
+        assertArrayEquals(bytes, output.toByteArray())
+        assertTrue(createdName.orEmpty().endsWith(".mp3"))
+        assertFalse("La copia descifrada temporal debe borrarse", cipher.lastPlaybackCopy?.exists() == true)
+    }
+
+    @Test
     fun markOriginalRestored_actualizaLaBanderaEnDao() = runBlocking {
         dao.insert(entity(sha = "s1", originalDeleted = true))
         repository.markOriginalRestored(1L)
@@ -256,6 +350,7 @@ class VaultRepositoryTest {
     private class FakeVaultCipher : VaultCipher {
         var migrateCalls = 0
         var encryptCalls = 0
+        var decryptCalls = 0
         var corruptVerification = false
         var lastPlaybackCopy: File? = null
 
@@ -280,6 +375,7 @@ class VaultRepositoryTest {
             output: OutputStream,
             digest: MessageDigest?
         ): VaultCryptoStore.DigestResult {
+            decryptCalls++
             val bytes = encryptedFile.readBytes()
             output.write(bytes)
             digest?.update(bytes)

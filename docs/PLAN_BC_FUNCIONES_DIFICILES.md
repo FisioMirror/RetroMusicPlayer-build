@@ -207,6 +207,8 @@
 
 **Decisión transversal recomendada:** definir una interfaz `TagStore` (read/write por path y por URI) con implementaciones `JaudiotaggerFileStore` (A/C) y, cuando se validé, `JaudiotaggerKtStore` (B). Así el plan B no bloquea nada y se puede activar por preferencia.
 
+**Decisión adoptada en `vibe/dj-features-0cc467`:** se conserva `jaudiotagger` y el flujo SAF copy-back actual. No se introduce `TagStore` ni se migra a `jaudiotagger-kt` en este lote: la escritura, los snapshots, ReplayGain, SYLT y las pruebas ya dependen de la implementación actual, y un fork novo agregaría riesgo sin resolver un fallo demostrado. La interfaz queda como evolución futura si se mide una necesidad real de edición in-place y se validan los formatos en dispositivo.
+
 ---
 
 ## E2/E3 — Scrobbling nativo Last.fm / ListenBrainz

@@ -20,6 +20,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.db.PlaylistEntity
 import code.name.monkey.retromusic.db.toSongEntity
 import code.name.monkey.retromusic.db.toSongsEntity
@@ -27,6 +28,7 @@ import code.name.monkey.retromusic.dialogs.RemoveSongFromPlaylistDialog
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.PlaybackOriginTag
 import code.name.monkey.retromusic.util.ViewUtil
 import com.h6ah4i.android.widget.advrecyclerview.draggable.DraggableItemAdapter
 import com.h6ah4i.android.widget.advrecyclerview.draggable.ItemDraggableRange
@@ -107,6 +109,7 @@ class OrderablePlaylistSongAdapter(
                 super.onClick(v)
             } else {
                 val position = fullDataSet.indexOf(dataSet.get(layoutPosition))
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openQueueKeepShuffleMode(fullDataSet, position, true)
             }
         }

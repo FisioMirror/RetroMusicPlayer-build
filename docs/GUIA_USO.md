@@ -1,5 +1,7 @@
 # Guía de uso — funciones nuevas (RetroMusicPlayer fork)
 
+> Guía histórica revisada el 31-dic-2026. Las reglas generales vigentes están en `PROJECT_RULES.md`.
+
 **Actualizada:** 21-dic-2026. Esta guía describe cómo se llega a cada función en la app real,
 con las entradas exactas (menú, gesto o pantalla) y las limitaciones honestas de cada una.
 
@@ -193,5 +195,5 @@ Para que no los busques:
 - Campos avanzados en el editor de tags: ReplayGain, BPM y comentario (el editor por lotes sí tiene preview y deshacer, y limpieza de títulos basura).
 - Deshacer en el editor de una sola canción (por ahora el deshacer está en el editor por lotes).
 - Letras sincronizadas en el frame ID3 **SYLT** embebido (sí funcionan los archivos `.lrc` y la letra con timestamps dentro del tag de letra).
-- Ecualizador interno (hoy delega en el panel del sistema).
+- Ecualizador interno (decisión reabierta el 31-dic; todavía no implementado; el panel del sistema sigue como alternativa).
 - Paridad visual completa entre el baúl y el reproductor público.

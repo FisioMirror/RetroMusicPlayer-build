@@ -31,6 +31,7 @@ import code.name.monkey.retromusic.extensions.textColorSecondary
 import code.name.monkey.retromusic.fragments.base.AbsPlayerControlsFragment
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.PlayPauseButtonOnClickHandler
+import code.name.monkey.retromusic.service.vault.forExternalPresentation
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
 import com.google.android.material.slider.Slider
@@ -73,7 +74,7 @@ class LockScreenControlsFragment :
     }
 
     private fun updateSong() {
-        val song = MusicPlayerRemote.currentSong
+        val song = MusicPlayerRemote.currentSong.forExternalPresentation(requireContext())
         binding.title.text = song.title
         binding.text.text = String.format("%s - %s", song.artistName, song.albumName)
     }

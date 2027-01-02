@@ -9,6 +9,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import code.name.monkey.retromusic.BuildConfig
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -24,7 +25,9 @@ class NvidiaAiKeyProvider(context: Context) {
 
     var apiKey: String
         get() = synchronized(lock) {
-            val encrypted = preferences.getString(KEY_VALUE, null) ?: return@synchronized ""
+            if (preferences.getBoolean(KEY_DEFAULT_DISABLED, false)) return@synchronized ""
+            val encrypted = preferences.getString(KEY_VALUE, null)
+                ?: return@synchronized BuildConfig.NVIDIA_API_KEY_DEFAULT.trim()
             decrypt(encrypted)
         }
         set(value) {
@@ -35,7 +38,12 @@ class NvidiaAiKeyProvider(context: Context) {
                     clearStoredKey()
                 } else {
                     val stored = encrypt(trimmed)
-                    check(preferences.edit().putString(KEY_VALUE, stored).commit()) {
+                    check(
+                        preferences.edit()
+                            .putString(KEY_VALUE, stored)
+                            .remove(KEY_DEFAULT_DISABLED)
+                            .commit()
+                    ) {
                         "Could not save NVIDIA API key"
                     }
                 }
@@ -43,16 +51,25 @@ class NvidiaAiKeyProvider(context: Context) {
         }
 
     fun hasApiKey(): Boolean = synchronized(lock) {
-        if (!preferences.contains(KEY_VALUE)) return@synchronized false
+        if (preferences.getBoolean(KEY_DEFAULT_DISABLED, false)) return@synchronized false
+        if (!preferences.contains(KEY_VALUE)) {
+            return@synchronized BuildConfig.NVIDIA_API_KEY_DEFAULT.isNotBlank()
+        }
         KeyStore.getInstance(ANDROID_KEY_STORE)
             .apply { load(null) }
             .containsAlias(KEY_ALIAS)
     }
 
+    /** Borra la clave guardada y desactiva la clave por defecto del build hasta que se cargue otra. */
     fun clear() = synchronized(lock) { clearStoredKey() }
 
     private fun clearStoredKey() {
-        check(preferences.edit().remove(KEY_VALUE).commit()) {
+        check(
+            preferences.edit()
+                .remove(KEY_VALUE)
+                .putBoolean(KEY_DEFAULT_DISABLED, true)
+                .commit()
+        ) {
             "Could not remove NVIDIA API key"
         }
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
@@ -105,6 +122,7 @@ class NvidiaAiKeyProvider(context: Context) {
     private companion object {
         const val PREFERENCES = "retro_nvidia_ai_key"
         const val KEY_VALUE = "encrypted_api_key"
+        const val KEY_DEFAULT_DISABLED = "default_api_key_disabled"
         const val KEY_ALIAS = "retromusic.nvidia.metadata.aes"
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val CIPHER = "AES/GCM/NoPadding"

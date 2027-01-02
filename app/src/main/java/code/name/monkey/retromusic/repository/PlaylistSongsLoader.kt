@@ -16,6 +16,7 @@
 
 package code.name.monkey.retromusic.repository
 
+import android.content.ContentResolver
 import android.content.Context
 import android.database.Cursor
 import android.provider.MediaStore.Audio.AudioColumns
@@ -38,28 +39,27 @@ object PlaylistSongsLoader {
     @JvmStatic
     fun getPlaylistSongList(context: Context, playlistId: Long): List<Song> {
         val songs = mutableListOf<Song>()
-        val cursor =
-            makePlaylistSongCursor(
-                context,
-                playlistId
-            )
-
-        if (cursor != null && cursor.moveToFirst()) {
-            do {
-                songs.add(
-                    getPlaylistSongFromCursorImpl(
-                        cursor,
-                        playlistId
+        val cursor = makePlaylistSongCursor(context.contentResolver, playlistId) ?: return songs
+        cursor.use {
+            if (it.moveToFirst()) {
+                do {
+                    songs.add(
+                        getPlaylistSongFromCursor(
+                            it,
+                            playlistId
+                        )
                     )
-                )
-            } while (cursor.moveToNext())
+                } while (it.moveToNext())
+            }
         }
-        cursor?.close()
         return songs
     }
 
-    // TODO duplicated in [PlaylistRepository.kt]
-    private fun getPlaylistSongFromCursorImpl(cursor: Cursor, playlistId: Long): PlaylistSong {
+    internal fun getPlaylistSongFromCursor(
+        cursor: Cursor,
+        playlistId: Long,
+        composerFallback: String? = null
+    ): PlaylistSong {
         val id = cursor.getLong(Members.AUDIO_ID)
         val title = cursor.getString(AudioColumns.TITLE)
         val trackNumber = cursor.getInt(AudioColumns.TRACK)
@@ -72,7 +72,7 @@ object PlaylistSongsLoader {
         val artistId = cursor.getLong(AudioColumns.ARTIST_ID)
         val artistName = cursor.getString(AudioColumns.ARTIST)
         val idInPlaylist = cursor.getLong(Members._ID)
-        val composer = cursor.getStringOrNull(AudioColumns.COMPOSER)
+        val composer = cursor.getStringOrNull(AudioColumns.COMPOSER) ?: composerFallback
         val albumArtist = cursor.getStringOrNull("album_artist")
         return PlaylistSong(
             id,
@@ -93,29 +93,37 @@ object PlaylistSongsLoader {
         )
     }
 
-    private fun makePlaylistSongCursor(context: Context, playlistId: Long): Cursor? {
-        try {
-            return context.contentResolver.query(
+    internal fun playlistSongProjection(): Array<String> = arrayOf(
+        Members.AUDIO_ID, // 0
+        AudioColumns.TITLE, // 1
+        AudioColumns.TRACK, // 2
+        AudioColumns.YEAR, // 3
+        AudioColumns.DURATION, // 4
+        Constants.DATA, // 5
+        AudioColumns.DATE_MODIFIED, // 6
+        AudioColumns.ALBUM_ID, // 7
+        AudioColumns.ALBUM, // 8
+        AudioColumns.ARTIST_ID, // 9
+        AudioColumns.ARTIST, // 10
+        Members._ID,//11
+        AudioColumns.COMPOSER,//12
+        "album_artist"//13
+    )
+
+    internal fun makePlaylistSongCursor(
+        contentResolver: ContentResolver,
+        playlistId: Long
+    ): Cursor? {
+        return try {
+            contentResolver.query(
                 Members.getContentUri("external", playlistId),
-                arrayOf(
-                    Members.AUDIO_ID, // 0
-                    AudioColumns.TITLE, // 1
-                    AudioColumns.TRACK, // 2
-                    AudioColumns.YEAR, // 3
-                    AudioColumns.DURATION, // 4
-                    Constants.DATA, // 5
-                    AudioColumns.DATE_MODIFIED, // 6
-                    AudioColumns.ALBUM_ID, // 7
-                    AudioColumns.ALBUM, // 8
-                    AudioColumns.ARTIST_ID, // 9
-                    AudioColumns.ARTIST, // 10
-                    Members._ID,//11
-                    AudioColumns.COMPOSER,//12
-                    "album_artist"//13
-                ), IS_MUSIC, null, Members.DEFAULT_SORT_ORDER
+                playlistSongProjection(),
+                IS_MUSIC,
+                null,
+                Members.DEFAULT_SORT_ORDER
             )
-        } catch (e: SecurityException) {
-            return null
+        } catch (_: SecurityException) {
+            null
         }
     }
 }

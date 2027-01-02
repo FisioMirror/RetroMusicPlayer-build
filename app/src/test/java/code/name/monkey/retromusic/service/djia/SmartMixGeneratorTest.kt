@@ -164,6 +164,22 @@ class SmartMixGeneratorTest {
     }
 
     @Test
+    fun generate_semillasDistintasProducenVariantesConFeaturesIguales() {
+        val candidates = (1..12).map { i ->
+            song(id = i.toLong(), title = "T$i", duration = 60_000L)
+        }
+        val variants = (1L..8L).map { seed ->
+            SmartMixGenerator.generate(
+                candidates = candidates,
+                rules = rules(maxMinutes = 1),
+                seed = seed
+            ).songs.map { it.id }
+        }
+
+        assertTrue("las semillas deben producir al menos dos variantes", variants.distinct().size > 1)
+    }
+
+    @Test
     fun generate_listaVacia_devuelveVacia() {
         val result = SmartMixGenerator.generate(emptyList(), rules())
         assertTrue("mezcla vacía", result.songs.isEmpty())

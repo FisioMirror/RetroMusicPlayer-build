@@ -110,6 +110,16 @@ class VaultItemDaoTest {
     }
 
     @Test
+    fun findBySha256In_devuelveTodosLosHashesSolicitados() = runBlocking {
+        dao.insertAll(listOf(item("a"), item("b"), item("c")))
+
+        val result = dao.findBySha256In(listOf("a", "c", "missing"))
+
+        assertEquals(setOf("a", "c"), result.map { it.sha256 }.toSet())
+        assertTrue(dao.findBySha256In(emptyList()).isEmpty())
+    }
+
+    @Test
     fun listByIds_devuelveSoloLosPedidos() = runBlocking {
         val id1 = dao.insert(item("a", 1))
         val id2 = dao.insert(item("b", 2))

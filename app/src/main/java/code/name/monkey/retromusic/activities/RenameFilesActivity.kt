@@ -39,7 +39,9 @@ import code.name.monkey.retromusic.adapter.rename.RenamePreviewAdapter
 import code.name.monkey.retromusic.databinding.ActivityRenameFilesBinding
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.RenamePatterns
 import code.name.monkey.retromusic.repository.RenamePreview
+import code.name.monkey.retromusic.repository.RenameResult
 import code.name.monkey.retromusic.repository.RenameService
 import code.name.monkey.retromusic.repository.RenameStatus
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -54,6 +56,7 @@ class RenameFilesActivity : AppCompatActivity() {
     private lateinit var binding: ActivityRenameFilesBinding
     private val adapter = RenamePreviewAdapter()
     private var songs: List<Song> = emptyList()
+    private var lastApplied: List<RenamePreview>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,9 +79,14 @@ class RenameFilesActivity : AppCompatActivity() {
         binding.previewList.adapter = adapter
 
         binding.applyButton.setOnClickListener { onApplyClicked() }
+        binding.undoButton.setOnClickListener { confirmUndo() }
+        binding.savePatternButton.setOnClickListener { saveFavoritePattern() }
+        binding.choosePatternButton.setOnClickListener { showPatternPicker() }
 
         // Regenera el preview cada vez que cambie el patrón.
         binding.patternEdit.doAfterTextChanged {
+            lastApplied = null
+            binding.undoButton.isEnabled = false
             buildPreview()
         }
 
@@ -142,6 +150,11 @@ class RenameFilesActivity : AppCompatActivity() {
                         // DJ-D4: guarda el último patrón aplicado para el Modo Cápsula.
                         val pattern = binding.patternEdit.text.toString()
                         if (pattern.isNotBlank()) PreferenceUtil.renameLastPattern = pattern
+                        lastApplied = result.applied
+                        binding.undoButton.isEnabled = true
+                    } else {
+                        lastApplied = null
+                        binding.undoButton.isEnabled = false
                     }
                     adapter.submitList(emptyList())
                     binding.applyButton.isEnabled = false
@@ -155,10 +168,65 @@ class RenameFilesActivity : AppCompatActivity() {
         }
     }
 
-    private fun showSummary(result: code.name.monkey.retromusic.repository.RenameResult) {
+    private fun saveFavoritePattern() {
+        val pattern = binding.patternEdit.text.toString().trim()
+        if (!esPatronSimpleySeguro(pattern)) {
+            showToast(R.string.rename_pattern_invalid, Toast.LENGTH_LONG)
+            return
+        }
+        val favorites = PreferenceUtil.renameFavoritePatterns.toMutableList()
+        if (pattern !in favorites) favorites.add(pattern)
+        PreferenceUtil.renameFavoritePatterns = favorites
+        showToast(R.string.rename_pattern_saved, Toast.LENGTH_SHORT)
+    }
+
+    private fun showPatternPicker() {
+        val patterns = (RenamePatterns.presets + PreferenceUtil.renameFavoritePatterns).distinct()
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.rename_choose_pattern)
+            .setItems(patterns.toTypedArray()) { _, index ->
+                binding.patternEdit.setText(patterns[index])
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun confirmUndo() {
+        val pending = lastApplied?.takeIf { it.isNotEmpty() } ?: return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.rename_undo_title)
+            .setMessage(getString(R.string.rename_undo_message, pending.size))
+            .setPositiveButton(R.string.rename_undo) { _, _ -> undoRenames(pending) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun undoRenames(pending: List<RenamePreview>) {
+        lifecycleScope.launch {
+            try {
+                val result = renameService.undo(pending)
+                runOnUiThread {
+                    val failedPaths = result.errors.map { it.currentPath }.toSet()
+                    lastApplied = pending.filterNot { it.currentPath in failedPaths }
+                    binding.undoButton.isEnabled = !lastApplied.isNullOrEmpty()
+                    showSummary(result, undo = true)
+                }
+            } catch (e: Exception) {
+                logE(e)
+                runOnUiThread { showToast(R.string.rename_error_general, Toast.LENGTH_LONG) }
+            }
+        }
+    }
+
+    private fun showSummary(result: RenameResult, undo: Boolean = false) {
         val parts = mutableListOf<String>()
         if (result.applied.isNotEmpty()) {
-            parts.add(getString(R.string.rename_result_renamed, result.applied.size))
+            parts.add(
+                getString(
+                    if (undo) R.string.rename_result_undone else R.string.rename_result_renamed,
+                    result.applied.size
+                )
+            )
         }
         if (result.skipped.isNotEmpty()) {
             parts.add(getString(R.string.rename_result_skipped, result.skipped.size))

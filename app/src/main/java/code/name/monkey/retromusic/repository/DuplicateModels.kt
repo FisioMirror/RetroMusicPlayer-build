@@ -26,7 +26,9 @@ data class DuplicateSongInfo(
     val fingerprintBase64: String,
     val durationSeconds: Int,
     /** Similitud al representante del grupo (1.0 = idéntica al representante). */
-    val similarityToRepresentative: Float = 1.0f
+    val similarityToRepresentative: Float = 1.0f,
+    /** Bitrate en kbps; -1 cuando MediaMetadataRetriever no lo puede leer. */
+    val bitrateKbps: Int = -1
 )
 
 /**
@@ -51,6 +53,18 @@ data class DuplicateGroup(
     /** Cantidad total de canciones en el grupo. */
     val size: Int
         get() = allSongs.size
+
+    /** Devuelve el grupo con otra canción como referencia, sin alterar los archivos. */
+    fun withRepresentative(songId: Long): DuplicateGroup? {
+        val all = allSongs
+        val index = all.indexOfFirst { it.song.id == songId }
+        if (index < 0) return null
+        if (index == 0) return this
+        return copy(
+            representative = all[index],
+            members = all.filterIndexed { memberIndex, _ -> memberIndex != index }
+        )
+    }
 }
 
 /**
@@ -77,7 +91,8 @@ data class CachedFingerprint(
     val path: String,
     val lastModified: Long,
     val durationSeconds: Int,
-    val fingerprintBase64: String
+    val fingerprintBase64: String,
+    val rawFingerprint: String? = null
 )
 
 /**

@@ -42,6 +42,7 @@ import code.name.monkey.retromusic.extensions.elevatedAccentColor
 import code.name.monkey.retromusic.extensions.setUpMediaRouteButton
 import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
+import code.name.monkey.retromusic.fragments.stats.VaultUnlockDialogFragment
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.profileBannerOptions
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
@@ -89,6 +90,11 @@ class HomeFragment :
         libraryViewModel.getHome().observe(viewLifecycleOwner) {
             homeAdapter.swapData(it)
         }
+        libraryViewModel.vaultUnlocked.observe(viewLifecycleOwner) { unlocked ->
+            binding.quickVault.setText(
+                if (unlocked) R.string.vault_lock_action else R.string.vault_unlock_action
+            )
+        }
 
         loadProfile()
         setupTitle()
@@ -105,7 +111,10 @@ class HomeFragment :
             listOf(binding.history, binding.lastAdded),
             listOf(binding.topPlayed, binding.actionShuffle),
             listOf(binding.quickIdentify, binding.quickDjSessions),
-            listOf(binding.quickDuplicates, binding.quickStats)
+            listOf(binding.quickDuplicates, binding.quickStats),
+            listOf(binding.quickVault, binding.quickTagTools),
+            listOf(binding.quickAssistant, binding.quickJam),
+            listOf(binding.quickDriveCloud, binding.quickAudioEffects)
         ).forEach { row ->
             row.maxOf { it.lineCount }.let { maxLineCount ->
                 row.forEach { button ->
@@ -138,6 +147,21 @@ class HomeFragment :
         binding.quickDjSessions.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DJ_SESSIONS)
         }
+        binding.quickAssistant.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ASSISTANT)
+        }
+        binding.quickJam.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.JAM)
+        }
+        binding.quickDriveCloud.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DRIVE_CLOUD)
+        }
+        binding.quickAudioEffects.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_EFFECTS)
+        }
+        binding.quickAudioOutput.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_OUTPUT)
+        }
         binding.quickDuplicates.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DUPLICATES)
         }
@@ -146,6 +170,15 @@ class HomeFragment :
         }
         binding.quickActivity.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ACTIVITY)
+        }
+        binding.quickReleaseRadar.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.RELEASE_RADAR)
+        }
+        binding.quickVault.setOnClickListener {
+            VaultUnlockDialogFragment.show(this)
+        }
+        binding.quickTagTools.setOnClickListener {
+            findNavController().navigate(R.id.tag_tools_fragment)
         }
 
         binding.topPlayed.setOnClickListener {
@@ -215,6 +248,12 @@ class HomeFragment :
         binding.quickDuplicates.elevatedAccentColor()
         binding.quickStats.elevatedAccentColor()
         binding.quickActivity.elevatedAccentColor()
+        binding.quickVault.elevatedAccentColor()
+        binding.quickTagTools.elevatedAccentColor()
+        binding.quickAssistant.elevatedAccentColor()
+        binding.quickJam.elevatedAccentColor()
+        binding.quickDriveCloud.elevatedAccentColor()
+        binding.quickAudioEffects.elevatedAccentColor()
     }
 
     private fun checkForMargins() {
@@ -227,6 +266,8 @@ class HomeFragment :
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.menu_main, menu)
+        menu.findItem(R.id.action_youtube_download)?.isVisible =
+            MusicToolsLauncher.isAvailable(requireContext(), MusicToolsLauncher.Tool.YOUTUBE_DOWNLOAD)
         menu.removeItem(R.id.action_grid_size)
         menu.removeItem(R.id.action_layout_type)
         menu.removeItem(R.id.action_sort_order)

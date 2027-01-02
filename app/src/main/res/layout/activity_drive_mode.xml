@@ -27,7 +27,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
         android:id="@+id/image"
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -54,12 +54,13 @@
         android:layout_margin="16dp"
         android:background="@drawable/color_circle_gradient"
         android:backgroundTint="@color/semi_transparent"
+        android:contentDescription="@string/accessibility_close_button"
         android:padding="8dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/status_bar"
-        app:srcCompat="@drawable/ic_close" />
+        app:srcCompat="@drawable/ic_close" android:minWidth="48dp" android:minHeight="48dp" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@null" android:importantForAccessibility="no"
         android:layout_width="52dp"
         android:layout_height="52dp"
         android:layout_margin="16dp"
@@ -72,6 +73,7 @@
         app:srcCompat="@drawable/ic_car" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_favorite_button"
         android:id="@+id/songFavourite"
         android:layout_width="52dp"
         android:layout_height="52dp"
@@ -81,9 +83,10 @@
         android:padding="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/status_bar"
-        app:srcCompat="@drawable/ic_favorite_border" />
+        app:srcCompat="@drawable/ic_favorite_border" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_play_pause_button"
         android:id="@+id/playPauseButton"
         android:layout_width="112dp"
         android:layout_height="112dp"
@@ -93,9 +96,10 @@
         app:layout_constraintBottom_toTopOf="@+id/repeatButton"
         app:layout_constraintEnd_toStartOf="@+id/nextButton"
         app:layout_constraintHorizontal_bias="0.5"
-        app:layout_constraintStart_toEndOf="@+id/previousButton" />
+        app:layout_constraintStart_toEndOf="@+id/previousButton" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_next_button"
         android:id="@+id/nextButton"
         android:layout_width="72dp"
         android:layout_height="72dp"
@@ -105,9 +109,10 @@
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toEndOf="@+id/playPauseButton"
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
-        app:srcCompat="@drawable/ic_skip_next" />
+        app:srcCompat="@drawable/ic_skip_next" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_previous_button"
         android:id="@+id/previousButton"
         android:layout_width="72dp"
         android:layout_height="72dp"
@@ -117,9 +122,10 @@
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
-        app:srcCompat="@drawable/ic_skip_previous" />
+        app:srcCompat="@drawable/ic_skip_previous" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_repeat_button"
         android:id="@+id/repeatButton"
         android:layout_width="72dp"
         android:layout_height="72dp"
@@ -129,10 +135,11 @@
         app:layout_constraintEnd_toStartOf="@+id/shuffleButton"
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
-        app:srcCompat="@drawable/ic_repeat" />
+        app:srcCompat="@drawable/ic_repeat" android:minWidth="48dp" android:minHeight="48dp" />
 
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_shuffle_button"
         android:id="@+id/shuffleButton"
         android:layout_width="72dp"
         android:layout_height="72dp"
@@ -142,7 +149,7 @@
         app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toEndOf="@+id/repeatButton"
         app:layout_constraintTop_toTopOf="@+id/repeatButton"
-        app:srcCompat="@drawable/ic_shuffle" />
+        app:srcCompat="@drawable/ic_shuffle" android:minWidth="48dp" android:minHeight="48dp" />
 
     <LinearLayout
         android:id="@+id/titleContainer"

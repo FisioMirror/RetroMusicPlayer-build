@@ -21,6 +21,7 @@ import androidx.fragment.app.FragmentActivity
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import code.name.monkey.retromusic.dialogs.NowPlayingInsightDialog
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicPlayerRemote.isPlaying
 import code.name.monkey.retromusic.helper.MusicPlayerRemote.playNextSong
@@ -165,6 +166,18 @@ class PlayingQueueAdapter(
             when (item.itemId) {
                 R.id.action_remove_from_playing_queue -> {
                     removeFromQueue(layoutPosition)
+                    return true
+                }
+                R.id.action_why_playing -> {
+                    NowPlayingInsightDialog.newInstance(dataSet[layoutPosition].id)
+                        .show(activity.supportFragmentManager, NowPlayingInsightDialog.TAG)
+                    return true
+                }
+                R.id.action_more_like_this -> {
+                    NowPlayingInsightDialog.newInstance(
+                        dataSet[layoutPosition].id,
+                        autoPlaySimilar = true
+                    ).show(activity.supportFragmentManager, NowPlayingInsightDialog.TAG)
                     return true
                 }
             }

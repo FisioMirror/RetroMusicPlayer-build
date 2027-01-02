@@ -42,15 +42,22 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.db.VaultItemEntity
 import code.name.monkey.retromusic.databinding.FragmentVaultPickerBinding
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.fragments.LibraryViewModel
+import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import code.name.monkey.retromusic.service.vault.VaultLockManager
 import code.name.monkey.retromusic.service.vault.VaultPinHasher
 import code.name.monkey.retromusic.service.vault.VaultSafAccess
+import code.name.monkey.retromusic.service.vault.VaultScreenSecurity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import java.io.File
 
 /**
@@ -67,9 +74,11 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     private val vaultRepository: VaultRepository by inject()
     private val vaultBackupRepository: VaultBackupRepository by inject()
+    private val libraryViewModel: LibraryViewModel by activityViewModel()
 
     /** Estado de desbloqueo en memoria; se pierde al salir o ir a segundo plano. */
     private var unlocked = false
+    private var unlockedByVaultScreen = false
     private var biometricPrompt: BiometricPrompt? = null
 
     /** Ítem pendiente de restaurar al original cuando el usuario vuelve a conceder permiso SAF. */
@@ -105,7 +114,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             context?.let { ctx ->
                 uris.forEach { VaultSafAccess.requestPersistableAccess(ctx, it) }
             }
-            addFiles(uris.toList())
+            ImportAssistantDialogFragment.show(this, uris.toList())
         }
     }
 
@@ -142,6 +151,15 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        parentFragmentManager.setFragmentResultListener(
+            ImportAssistantDialogFragment.REQUEST_KEY,
+            viewLifecycleOwner
+        ) { _, result ->
+            val vaultCount = result.getInt(ImportAssistantDialogFragment.RESULT_VAULT_COUNT)
+            val libraryCount = result.getInt(ImportAssistantDialogFragment.RESULT_LIBRARY_COUNT)
+            if (vaultCount > 0) reloadVault()
+            if (libraryCount > 0) reloadLibrary()
+        }
         binding.btnPickFolder.setOnClickListener {
             pickFolder.launch(null)
         }
@@ -159,6 +177,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
 
         // F4/N12: bloqueo con PIN y biometría opcional.
         binding.btnVaultLockSettings.setOnClickListener { showLockSettingsDialog() }
+        binding.btnVaultSessionOptions.setOnClickListener {
+            VaultUnlockDialogFragment.show(this)
+        }
+        // F2: rotación de clave y borrado criptográfico irreversible.
+        binding.btnVaultRotateKey.setOnClickListener { confirmRotateKey() }
+        binding.btnVaultCryptoErase.setOnClickListener { confirmCryptoErase() }
         binding.btnVaultUnlock.setOnClickListener { attemptPinUnlock() }
         binding.btnVaultBiometric.setOnClickListener { launchBiometricUnlock() }
         binding.etVaultPin.setOnEditorActionListener { _, _, _ ->
@@ -177,6 +201,9 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         super.onResume()
         // N12: sin capturas ni miniatura en Recientes mientras el baúl está abierto.
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (VaultLockManager.isLockEnabled(requireContext())) {
+            unlocked = libraryViewModel.vaultUnlocked.value == true
+        }
         applyLockState()
         updateSafNotice()
     }
@@ -184,13 +211,26 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
     override fun onStop() {
         super.onStop()
         // Al salir o mandar la app a segundo plano se vuelve a pedir el bloqueo.
+        val lockLibrarySession = unlockedByVaultScreen
         unlocked = false
+        unlockedByVaultScreen = false
+        if (lockLibrarySession) libraryViewModel.lockVault()
         _binding?.etVaultPin?.text?.clear()
+        DjAssistantContextStore.update { it.copy(vaultUnlocked = false) }
     }
 
     override fun onDestroyView() {
-        activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // F4: al salir del baúl sólo se quita FLAG_SECURE si la pista actual no es del baúl.
+        activity?.let {
+            VaultScreenSecurity.apply(
+                it,
+                VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong, it)
+            )
+        }
         biometricPrompt = null
+        DjAssistantContextStore.update {
+            it.copy(surface = DjSurface.HOME, vaultUnlocked = false)
+        }
         super.onDestroyView()
         _binding = null
     }
@@ -200,6 +240,12 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         val b = _binding ?: return
         val lockEnabled = VaultLockManager.isLockEnabled(requireContext())
         val locked = lockEnabled && !unlocked
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = DjSurface.VAULT,
+                vaultUnlocked = !lockEnabled || unlocked
+            )
+        }
         b.vaultLockContainer.visibility = if (locked) View.VISIBLE else View.GONE
         b.vaultContent.visibility = if (locked) View.GONE else View.VISIBLE
         if (locked) {
@@ -222,11 +268,17 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
         )
     }
 
+    private fun markUnlocked() {
+        unlocked = true
+        unlockedByVaultScreen = true
+        libraryViewModel.unlockVault()
+    }
+
     private fun attemptPinUnlock() {
         val b = _binding ?: return
         val pin = b.etVaultPin.text.toString()
         if (VaultLockManager.verifyPin(requireContext(), pin)) {
-            unlocked = true
+            markUnlocked()
             b.etVaultPin.text.clear()
             applyLockState()
         } else {
@@ -244,7 +296,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                     result: BiometricPrompt.AuthenticationResult
                 ) {
                     if (!isAdded) return
-                    unlocked = true
+                    markUnlocked()
                     applyLockState()
                 }
 
@@ -343,9 +395,10 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                     context,
                     biometricSwitch.isChecked && biometricAvailable
                 )
-                unlocked = true
+                markUnlocked()
                 dialog.dismiss()
                 updateLockSettingsLabel()
+                applyLockState()
                 showToast(getString(R.string.vault_lock_saved))
             }
             if (lockEnabled) {
@@ -357,7 +410,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                             return@setOnClickListener
                         }
                         VaultLockManager.clearPin(context)
-                        unlocked = true
+                        markUnlocked()
                         dialog.dismiss()
                         updateLockSettingsLabel()
                         applyLockState()
@@ -366,6 +419,70 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             }
         }
         dialog.show()
+    }
+
+    // ── F2: rotación de clave y borrado criptográfico ───────────────────────
+
+    /** F2 — confirma y rota la clave AES del baúl recifrando todos los archivos. */
+    private fun confirmRotateKey() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_rotate_title)
+            .setMessage(R.string.vault_rotate_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_rotate_action) { _, _ -> rotateVaultKey() }
+            .show()
+            .colorButtons()
+    }
+
+    private fun rotateVaultKey() {
+        val appContext = requireContext().applicationContext
+        val progress = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_rotate_title)
+            .setMessage(R.string.vault_rotate_working)
+            .setCancelable(false)
+            .show()
+        lifecycleScope.launch {
+            try {
+                val rotated = withContext(Dispatchers.IO) {
+                    VaultCryptoStore.rotateKey(appContext)
+                }
+                progress.dismiss()
+                if (isAdded) showToast(getString(R.string.vault_rotate_done, rotated))
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                progress.dismiss()
+                Log.e(TAG, "Vault key rotation failed: ${e.javaClass.simpleName}", e)
+                if (isAdded) showToast(getString(R.string.vault_rotate_failed))
+            }
+        }
+    }
+
+    /** F2 — pide confirmación explícita antes del borrado criptográfico irreversible. */
+    private fun confirmCryptoErase() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.vault_crypto_erase_title)
+            .setMessage(R.string.vault_crypto_erase_confirm)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_crypto_erase_action) { _, _ -> cryptoEraseVault() }
+            .show()
+            .colorButtons()
+    }
+
+    private fun cryptoEraseVault() {
+        val previousIds = vaultAdapter.currentIds()
+        lifecycleScope.launch {
+            try {
+                val removed = withContext(Dispatchers.IO) { vaultRepository.wipeAll() }
+                // Purga la cola de reproducción de cualquier pista del baúl eliminada.
+                previousIds.forEach { MusicPlayerRemote.onVaultItemDeleted(it) }
+                if (isAdded) showToast(getString(R.string.vault_crypto_erase_done, removed))
+                reloadVault()
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "Vault crypto erase failed: ${e.javaClass.simpleName}", e)
+                if (isAdded) showToast(getString(R.string.vault_crypto_erase_failed))
+            }
+        }
     }
 
     // ── F3: metadatos genéricos del baúl ────────────────────────────────────
@@ -395,11 +512,14 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             runCatching { Uri.parse(it) }.getOrNull()
         }
         if (uri == null || !isSafDocument(uri)) {
-            // Ítems restaurados desde un respaldo o sin URI SAF: explicar por qué no se puede.
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.vault_restore_no_original_title)
-                .setMessage(R.string.vault_restore_no_original)
-                .setPositiveButton(android.R.string.ok, null)
+                .setMessage(R.string.vault_restore_no_original_folder)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
+                    pendingRestoreItemId = item.id
+                    pickFolder.launch(null)
+                }
                 .show()
                 .colorButtons()
             return
@@ -423,58 +543,71 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
      * A8 — escribe una copia descifrada en el documento SAF original. Si Android revocó el
      * permiso persistido, pide volver a elegir la carpeta que lo contiene y reintenta.
      */
-    private fun startRestoreToOriginal(item: VaultItemEntity) {
+    private fun startRestoreToOriginal(item: VaultItemEntity, fallbackTreeUri: Uri? = null) {
         val ctx = context ?: return
         val uri = item.uri?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        if (uri == null) {
-            MaterialAlertDialogBuilder(ctx)
-                .setTitle(R.string.vault_restore_no_original_title)
-                .setMessage(R.string.vault_restore_no_original)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-                .colorButtons()
+        if (uri == null && fallbackTreeUri == null) {
+            requestRestoreFolder(item, R.string.vault_restore_no_original_folder)
             return
         }
-        val access = VaultSafAccess.persistedAccess(ctx, uri)
-        if (!access.read || !access.write) {
-            MaterialAlertDialogBuilder(ctx)
-                .setTitle(R.string.vault_saf_permission_dialog_title)
-                .setMessage(R.string.vault_saf_permission_needed)
-                .setNegativeButton(R.string.action_cancel, null)
-                .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
-                    pendingRestoreItemId = item.id
-                    pickFolder.launch(null)
-                }
-                .show()
-                .colorButtons()
-            return
+        if (uri != null) {
+            val access = VaultSafAccess.persistedAccess(ctx, uri)
+            if (!access.read || !access.write) {
+                requestRestoreFolder(item, R.string.vault_saf_permission_needed)
+                return
+            }
         }
         lifecycleScope.launch {
-            val ok = try {
-                withContext(Dispatchers.IO) { vaultRepository.restoreToOriginal(item) }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    vaultRepository.restoreToOriginal(item, fallbackTreeUri)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.e(
                     TAG,
-                    "Could not restore a vault copy to its original URI: ${e.javaClass.simpleName}",
+                    "Could not restore a vault copy: ${e.javaClass.simpleName}",
                     e
                 )
-                false
+                null
             }
             if (!isAdded) return@launch
-            if (ok) {
-                try {
-                    withContext(Dispatchers.IO) { vaultRepository.markOriginalRestored(item.id) }
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    Log.e(TAG, "Could not clear originalDeleted: ${e.javaClass.simpleName}", e)
+            if (result?.restored == true) {
+                if (!result.usedFallback) {
+                    try {
+                        withContext(Dispatchers.IO) { vaultRepository.markOriginalRestored(item.id) }
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        Log.e(TAG, "Could not clear originalDeleted: ${e.javaClass.simpleName}", e)
+                    }
                 }
-                showToast(getString(R.string.vault_restore_done))
+                showToast(
+                    getString(
+                        if (result.usedFallback) R.string.vault_restore_folder_done
+                        else R.string.vault_restore_done
+                    )
+                )
                 reloadVault()
+            } else if (fallbackTreeUri == null) {
+                requestRestoreFolder(item, R.string.vault_restore_original_unavailable)
             } else {
                 showToast(getString(R.string.vault_restore_failed))
             }
         }
+    }
+
+    private fun requestRestoreFolder(item: VaultItemEntity, message: Int) {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.vault_saf_permission_dialog_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.vault_pick_folder) { _, _ ->
+                pendingRestoreItemId = item.id
+                pickFolder.launch(null)
+            }
+            .show()
+            .colorButtons()
     }
 
     /** Aviso visible cuando se perdió el permiso persistido del último árbol SAF elegido. */
@@ -565,6 +698,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
             }
             if (!isAdded) return@launch
             vaultAdapter.submit(items)
+            libraryViewModel.refreshVaultLibrary()
             val empty = items.isEmpty()
             binding.tvVaultEmpty.visibility = if (empty) View.VISIBLE else View.GONE
             binding.btnPlayAll.isEnabled = !empty
@@ -637,7 +771,7 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 if (item == null) {
                     showToast(getString(R.string.vault_restore_failed))
                 } else {
-                    startRestoreToOriginal(item)
+                    startRestoreToOriginal(item, treeUri)
                 }
             }
         } else {
@@ -663,40 +797,25 @@ class VaultPickerFragment : Fragment(R.layout.fragment_vault_picker) {
                 updateSafNotice()
                 return@launch
             }
-            val (added, failed) = addUris(scan.uris)
             if (!isAdded) return@launch
-            val base = getString(R.string.vault_import_result, added, failed)
-            val message = if (scan.truncated) {
-                "$base ${getString(R.string.vault_saf_depth_truncated)}"
+            if (scan.uris.isEmpty()) {
+                showToast(getString(R.string.vault_import_result, 0, 0))
             } else {
-                base
+                if (scan.truncated) {
+                    showToast(getString(R.string.vault_saf_depth_truncated))
+                }
+                ImportAssistantDialogFragment.show(this@VaultPickerFragment, scan.uris)
             }
-            showToast(message)
-            reloadVault()
         }
     }
 
-    private fun addFiles(uris: List<Uri>) {
-        lifecycleScope.launch {
-            val (added, failed) = addUris(uris)
-            showToast(getString(R.string.vault_import_result, added, failed))
-            reloadVault()
-        }
-    }
-
-    private suspend fun addUris(uris: List<Uri>): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        var added = 0
-        var failed = 0
-        uris.forEach { uri ->
-            try {
-                if (vaultRepository.addToVault(uri) != null) added++ else failed++
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                Log.e(TAG, "Could not securely add an audio file: ${e.javaClass.simpleName}", e)
-                failed++
-            }
-        }
-        added to failed
+    private fun reloadLibrary() {
+        libraryViewModel.forceReload(ReloadType.Songs)
+        libraryViewModel.forceReload(ReloadType.Albums)
+        libraryViewModel.forceReload(ReloadType.Artists)
+        libraryViewModel.forceReload(ReloadType.HomeSections)
+        libraryViewModel.forceReload(ReloadType.Genres)
+        libraryViewModel.forceReload(ReloadType.Suggestions)
     }
 
     private fun requestBackupPassword(uri: Uri, exporting: Boolean) {

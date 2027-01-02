@@ -17,6 +17,7 @@
         android:visibility="gone" />
 
     <androidx.appcompat.widget.AppCompatImageButton
+        android:contentDescription="@string/accessibility_repeat_button"
         android:id="@+id/repeatButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -25,9 +26,10 @@
         android:scaleType="fitCenter"
         app:srcCompat="@drawable/ic_repeat"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
+        android:contentDescription="@string/accessibility_shuffle_button"
         android:id="@+id/shuffleButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -36,5 +38,5 @@
         android:scaleType="fitCenter"
         app:srcCompat="@drawable/ic_shuffle"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 </LinearLayout>

@@ -83,14 +83,16 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:scaleType="centerCrop"
-            tools:srcCompat="@tools:sample/backgrounds/scenic[6]" />
+            tools:srcCompat="@tools:sample/backgrounds/scenic[6]"
+            android:contentDescription="@string/accessibility_album_art" />
 
         <code.name.monkey.retromusic.views.RetroShapeableImageView
             android:id="@+id/album_cover_overlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:alpha="0.5"
-            android:scaleType="centerCrop" />
+            android:scaleType="centerCrop"
+            android:contentDescription="@null" />
     </FrameLayout>
 
     <me.tankery.lib.circularseekbar.CircularSeekBar
@@ -121,7 +123,8 @@
         app:layout_constraintEnd_toEndOf="@id/volumeSeekBar"
         app:layout_constraintStart_toStartOf="@id/volumeSeekBar"
         app:layout_constraintTop_toTopOf="@id/volumeSeekBar"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000"
+        android:contentDescription="@string/action_play_pause" />
 
     <ImageButton
         android:id="@+id/nextButton"
@@ -135,7 +138,8 @@
         app:layout_constraintStart_toEndOf="@+id/playPauseButton"
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_next"
-        tools:tint="@color/md_white_1000" />
+        tools:tint="@color/md_white_1000"
+        android:contentDescription="@string/action_next" android:minWidth="48dp" android:minHeight="48dp" />
 
     <ImageButton
         android:id="@+id/previousButton"
@@ -149,7 +153,8 @@
         app:layout_constraintEnd_toStartOf="@+id/playPauseButton"
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_previous"
-        tools:tint="@color/md_white_1000" />
+        tools:tint="@color/md_white_1000"
+        android:contentDescription="@string/action_previous" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/materialTextView3"

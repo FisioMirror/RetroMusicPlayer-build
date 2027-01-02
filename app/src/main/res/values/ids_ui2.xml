@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kit UI/UX Parte 2 (UiFx): tags de animadores para cancelarlos sin fugas -->
+    <item name="ui2_count_tag" type="id" />
+    <item name="ui2_breath_tag" type="id" />
+    <item name="ui2_float_tag" type="id" />
+</resources>

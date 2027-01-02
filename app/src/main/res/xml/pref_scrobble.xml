@@ -31,6 +31,12 @@
             android:layout="@layout/list_item_view"
             android:summary="@string/stats_remote_configure_user_summary"
             android:title="@string/stats_remote_configure_user" />
+        <!-- J6: revocar sin perder la cola del otro servicio -->
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lb_revoke"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/scrobble_revoke_summary"
+            android:title="@string/scrobble_revoke_lb" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
@@ -61,8 +67,46 @@
             android:layout="@layout/list_item_view"
             android:summary="@string/scrobble_lastfm_login_summary"
             android:title="@string/scrobble_lastfm_login" />
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_lfm_revoke"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/scrobble_revoke_summary"
+            android:title="@string/scrobble_revoke_lfm" />
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
+    <!-- E1: scrobble de otras apps -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scrobble_other_apps_category">
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_other_apps_enabled"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_other_apps_summary"
+            android:title="@string/scrobble_other_apps_title" />
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="scrobble_other_apps_access"
+            android:layout="@layout/list_item_view"
+            android:title="@string/scrobble_other_apps_access" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <!-- E2/E3: opt-in, nunca para el baúl -->
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/scrobble_extras_title">
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_now_playing"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_now_playing_summary"
+            android:title="@string/scrobble_now_playing" />
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATESwitchPreference
+            android:defaultValue="false"
+            android:key="scrobble_love_sync"
+            android:layout="@layout/list_item_view_switch"
+            android:summary="@string/scrobble_love_sync_summary"
+            android:title="@string/scrobble_love_sync" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
         android:title="@string/scrobble_privacy_title">
@@ -109,7 +153,6 @@
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="scrobble_pending"
             android:layout="@layout/list_item_view"
-            android:selectable="false"
             android:title="@string/scrobble_pending_title" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference

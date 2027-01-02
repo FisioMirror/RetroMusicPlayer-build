@@ -22,8 +22,11 @@ import code.name.monkey.retromusic.model.CategoryInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.*
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import java.lang.ref.WeakReference
 
 
@@ -37,7 +40,8 @@ class AutoMusicProvider(
     private val artistsRepository: ArtistRepository,
     private val genresRepository: GenreRepository,
     private val playlistsRepository: PlaylistRepository,
-    private val topPlayedRepository: TopPlayedRepository
+    private val topPlayedRepository: TopPlayedRepository,
+    private val scrobbleKeys: ScrobbleKeyProvider
 ) {
     private var mMusicService: WeakReference<MusicService>? = null
 
@@ -106,13 +110,7 @@ class AutoMusicProvider(
                     ?.let {
                         for (song in it) {
                             mediaItems.add(
-                                AutoMediaItem.with(mContext)
-                                    .asPlayable()
-                                    .path(mediaId, song.id)
-                                    .title(song.title)
-                                    .subTitle(song.artistName)
-                                    .icon(MusicUtil.getMediaStoreAlbumCoverUri(song.albumId))
-                                    .build()
+                                getPlayableSong(AutoMediaIDHelper.MEDIA_ID_MUSICS_BY_QUEUE, song)
                             )
                         }
                     }
@@ -272,12 +270,19 @@ class AutoMusicProvider(
     }
 
     private fun getPlayableSong(mediaId: String?, song: Song): MediaBrowserCompat.MediaItem {
+        val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
+            song.isVaultContent(),
+            scrobbleKeys.vaultPanoScrobbleOptIn
+        )
         return AutoMediaItem.with(mContext)
             .asPlayable()
             .path(mediaId, song.id)
-            .title(song.title)
-            .subTitle(song.artistName)
-            .icon(MusicUtil.getMediaStoreAlbumCoverUri(song.albumId))
+            .title(
+                if (allowRealMetadata) song.title
+                else mContext.getString(R.string.vault_notification_title)
+            )
+            .subTitle(if (allowRealMetadata) song.artistName else "")
+            .icon(if (allowRealMetadata) MusicUtil.getMediaStoreAlbumCoverUri(song.albumId) else null)
             .build()
     }
 }

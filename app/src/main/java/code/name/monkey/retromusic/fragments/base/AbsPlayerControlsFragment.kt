@@ -39,6 +39,7 @@ import code.name.monkey.retromusic.service.MusicService
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
+import code.name.monkey.retromusic.util.respectReducedMotion
 import com.google.android.material.slider.Slider
 
 /**
@@ -94,6 +95,7 @@ abstract class AbsPlayerControlsFragment(@LayoutRes layout: Int) : AbsMusicServi
                     ObjectAnimator.ofInt(seekBar, "progress", progress).apply {
                         duration = SLIDER_ANIMATION_TIME
                         interpolator = LinearInterpolator()
+                        respectReducedMotion(requireContext())
                         start()
                     }
 

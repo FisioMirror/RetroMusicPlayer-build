@@ -38,7 +38,8 @@ interface DeezerService {
 
         fun createDefaultOkHttpClient(
             context: Context
-        ): OkHttpClient.Builder = OkHttpClient.Builder()
+        ): OkHttpClient.Builder = HttpClientProvider.default.newBuilder()
+            .withNetworkPolicy()
             .cache(createDefaultCache(context))
             .addInterceptor(createCacheControlInterceptor())
 

@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.util
 import android.util.Log
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.model.lyrics.AbsSynchronizedLyrics
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.id3.AbstractID3v2Frame
@@ -60,6 +61,7 @@ object LyricUtil {
     //So in Retro, Lrc file can be same folder as Music File or in RetroMusic Folder
     // In this case we pass location of the file and Contents to write to file
     fun writeLrc(song: Song, lrcContext: String) {
+        if (song.isVaultContent()) return
         var writer: FileWriter? = null
         val location: File?
         try {
@@ -154,6 +156,7 @@ object LyricUtil {
     }
 
     fun getSyncedLyricsFile(song: Song): File? {
+        if (song.isVaultContent()) return null
         return when {
             isLrcOriginalFileExist(song.data) -> {
                 getLocalLyricOriginalFile(song.data)
@@ -166,6 +169,9 @@ object LyricUtil {
             }
         }
     }
+
+    fun getEmbeddedSyncedLyrics(song: Song): String? =
+        if (song.isVaultContent()) null else getEmbeddedSyncedLyrics(song.data)
 
     fun getEmbeddedSyncedLyrics(data: String): String? {
         val audioFile = try {

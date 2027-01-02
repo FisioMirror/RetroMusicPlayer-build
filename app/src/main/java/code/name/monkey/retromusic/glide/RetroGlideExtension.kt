@@ -15,6 +15,7 @@ import code.name.monkey.retromusic.glide.audiocover.AudioFileCover
 import code.name.monkey.retromusic.glide.palette.BitmapPaletteWrapper
 import code.name.monkey.retromusic.model.Artist
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ArtistSignatureUtil
 import code.name.monkey.retromusic.util.CustomArtistImageUtil.Companion.getFile
 import code.name.monkey.retromusic.util.CustomArtistImageUtil.Companion.getInstance
@@ -51,6 +52,13 @@ object RetroGlideExtension {
     private val DEFAULT_DISK_CACHE_STRATEGY_ARTIST = DiskCacheStrategy.RESOURCE
     private val DEFAULT_DISK_CACHE_STRATEGY = DiskCacheStrategy.NONE
 
+    /** N12: portadas públicas en caché binaria de disco; el baúl se mantiene sin caché persistente. */
+    internal fun coverDiskCacheStrategy(isVault: Boolean): DiskCacheStrategy =
+        if (isVault) DiskCacheStrategy.NONE else DiskCacheStrategy.RESOURCE
+
+    private fun coverStrategy(song: Song): DiskCacheStrategy =
+        coverDiskCacheStrategy(song.isVaultContent(getContext()))
+
     private const val DEFAULT_ANIMATION = android.R.anim.fade_in
 
     fun RequestManager.asBitmapPalette(): RequestBuilder<BitmapPaletteWrapper> {
@@ -66,6 +74,11 @@ object RetroGlideExtension {
     }
 
     fun getSongModel(song: Song): Any {
+        return getSongModel(song, getContext())
+    }
+
+    fun getSongModel(song: Song, context: Context): Any {
+        if (song.isVaultContent(context)) return DEFAULT_SONG_IMAGE
         return getSongModel(song, PreferenceUtil.isIgnoreMediaStoreArtwork)
     }
 
@@ -111,7 +124,7 @@ object RetroGlideExtension {
     fun <T> RequestBuilder<T>.songCoverOptions(
         song: Song
     ): RequestBuilder<T> {
-        return diskCacheStrategy(DEFAULT_DISK_CACHE_STRATEGY)
+        return diskCacheStrategy(coverStrategy(song))
             .error(getDrawable(DEFAULT_SONG_IMAGE))
             .placeholder(getDrawable(DEFAULT_SONG_IMAGE))
             .signature(createSignature(song))
@@ -120,14 +133,14 @@ object RetroGlideExtension {
     fun <T> RequestBuilder<T>.simpleSongCoverOptions(
         song: Song
     ): RequestBuilder<T> {
-        return diskCacheStrategy(DEFAULT_DISK_CACHE_STRATEGY)
+        return diskCacheStrategy(coverStrategy(song))
             .signature(createSignature(song))
     }
 
     fun <T> RequestBuilder<T>.albumCoverOptions(
         song: Song
     ): RequestBuilder<T> {
-        return diskCacheStrategy(DEFAULT_DISK_CACHE_STRATEGY)
+        return diskCacheStrategy(coverStrategy(song))
             .error(ContextCompat.getDrawable(getContext(), DEFAULT_ALBUM_IMAGE))
             .placeholder(ContextCompat.getDrawable(getContext(), DEFAULT_ALBUM_IMAGE))
             .signature(createSignature(song))

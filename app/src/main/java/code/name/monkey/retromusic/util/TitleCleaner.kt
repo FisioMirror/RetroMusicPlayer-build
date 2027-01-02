@@ -14,51 +14,45 @@
  */
 package code.name.monkey.retromusic.util
 
+import code.name.monkey.retromusic.service.tagclean.CleanResult
+import code.name.monkey.retromusic.service.tagclean.TagCleanPrefs
+import code.name.monkey.retromusic.service.tagclean.TitleCleanEngine
+import code.name.monkey.retromusic.service.tagclean.TitleCleanRules
+
 /**
  * A1 — Limpieza de sufijos basura en títulos ("Official Video", "320K", "HD", etc.).
  *
- * Reglas conservadoras para no mutilar títulos legítimos:
- *  - entre paréntesis/corchetes se quita cualquiera de los marcadores conocidos;
- *  - con separador (`-`, `–`, `—`, `|`) se quita el marcador final;
- *  - sin separador sólo se quitan indicadores técnicos inequívocos (HD, HQ, 4K, 320K, kbps).
+ * Fachada estable sobre [TitleCleanEngine] (la usan identificación, metadatos, DJ, salud de
+ * biblioteca e importación):
+ *  - [clean] quita sólo basura (históricos + los opcionales «no versión» que el usuario active
+ *    + sus frases propias) y respeta excepciones. Nunca quita remix/en vivo/nightcore ni toca
+ *    «feat.», para no fusionar versiones distintas en DJ/duplicados.
+ *  - [cleanForTag] aplica TODAS las reglas del usuario (incluye versiones y «feat.»): es lo que
+ *    usa el botón «Limpiar títulos» del editor por lotes, siempre con preview + undo.
  * Si la limpieza dejaría el título vacío, se devuelve el original.
  */
 object TitleCleaner {
 
-    /** Marcadores basura habituales (case-insensitive). */
-    private const val TAG =
-        "(?:official\\s+(?:music\\s+)?video|official\\s+lyric\\s+video|official\\s+audio" +
-            "|lyric\\s+video|music\\s+video|visualizer|videoclip\\s+oficial|video\\s+oficial" +
-            "|audio\\s+oficial|letra\\s+oficial|lyrics|letra|audio|hd|hq|4k|8k" +
-            "|\\d{2,3}\\s?kbps|\\d{3}\\s?k)"
+    @Volatile
+    private var cached: TitleCleanRules? = null
 
-    /** Sin separador sólo lo técnico inequívoco (evita recortar "Mi Audio", "La Letra", etc.). */
-    private const val SAFE_TAG = "(?:hd|hq|4k|8k|\\d{2,3}\\s?kbps|\\d{3}\\s?k)"
-
-    private val BRACKETED = Regex("\\s*[\\(\\[\\{]\\s*$TAG\\s*[\\)\\]\\}]\\s*$", RegexOption.IGNORE_CASE)
-    private val DASHED = Regex("\\s*[-–—|]\\s*$TAG\\s*$", RegexOption.IGNORE_CASE)
-    private val TRAILING = Regex("\\s+$SAFE_TAG\\s*$", RegexOption.IGNORE_CASE)
-    private val SPACES = Regex("\\s+")
-
-    fun clean(title: String): String {
-        val original = title.trim()
-        if (original.isEmpty()) return original
-
-        var current = original
-        while (true) {
-            val next = TRAILING.replace(
-                DASHED.replace(BRACKETED.replace(current, ""), ""),
-                ""
-            ).trim()
-            if (next == current) break
-            current = next
-            if (current.isEmpty()) return original
+    /**
+     * Reglas activas. Se leen perezosamente de [TagCleanPrefs]; en tests JVM (sin `App`)
+     * caen a [TitleCleanRules.DEFAULT] sin cachear.
+     */
+    var rules: TitleCleanRules
+        get() = cached ?: try {
+            TagCleanPrefs.read(code.name.monkey.retromusic.App.getContext()).also { cached = it }
+        } catch (t: Throwable) {
+            TitleCleanRules.DEFAULT
+        }
+        set(value) {
+            cached = value
         }
 
-        val collapsed = SPACES.replace(current, " ")
-            .trim()
-            .trim('-', '–', '—', '|')
-            .trim()
-        return collapsed.ifEmpty { original }
-    }
+    fun clean(title: String): String =
+        TitleCleanEngine.clean(title, rules, includeVersionMarkers = false).title
+
+    fun cleanForTag(title: String, customRules: TitleCleanRules = rules): CleanResult =
+        TitleCleanEngine.clean(title, customRules, includeVersionMarkers = true)
 }

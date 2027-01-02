@@ -100,7 +100,9 @@ data class TasteProfile(
             timeZone: TimeZone = TimeZone.getDefault(),
             includeVault: Boolean = false,
             limit: Int = DEFAULT_LIMIT,
-            dismissedIds: Set<Long> = PreferenceUtil.dismissedSongIds
+            // En tests JVM puros no hay Application/context: sin descartes persistidos.
+            dismissedIds: Set<Long> = runCatching { PreferenceUtil.dismissedSongIds }
+                .getOrDefault(emptySet())
         ): TasteProfile {
             val visible = if (includeVault) events else events.filterNot { it.inVault }
             val notDismissed = visible.filterNot { dismissedIds.contains(it.songId) }

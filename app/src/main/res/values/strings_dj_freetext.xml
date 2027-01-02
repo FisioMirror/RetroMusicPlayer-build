@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_session_freetext_applied">Sesión ajustada: %1$s</string>
+    <string name="dj_session_freetext_summary">Pedí: %1$s</string>
+    <string name="dj_session_freetext_hint">Probá con: «una hora para estudiar», «rock de los 80», «30 minutos de jazz», «música intensa».</string>
+</resources>

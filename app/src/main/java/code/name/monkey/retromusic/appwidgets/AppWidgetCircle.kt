@@ -33,6 +33,7 @@ import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.glide.palette.BitmapPaletteWrapper
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.vault.forExternalPresentation
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
 import code.name.monkey.retromusic.util.PreferenceUtil
@@ -87,7 +88,7 @@ class AppWidgetCircle : BaseAppWidget() {
         val appWidgetView = RemoteViews(service.packageName, R.layout.app_widget_circle)
 
         val isPlaying = service.isPlaying
-        val song = service.currentSong
+        val song = service.currentSong.forExternalPresentation(service)
 
         // Set correct drawable for pause state
         val playPauseRes =

@@ -168,7 +168,9 @@ object DjIaEngine {
         playCountByName: Map<String, Int> = emptyMap(),
         featuresBySongId: Map<Long, MixAudioFeatures> = emptyMap(),
         artistFatigue: Map<String, Float> = emptyMap(),
-        playCountBySongId: Map<Long, Int> = emptyMap()
+        playCountBySongId: Map<Long, Int> = emptyMap(),
+        learnedWeights: Map<String, LearnedWeight> = emptyMap(),
+        variationSeed: Long = 0L
     ): MixResult {
         var lastArtist = -1L
         var lastAlbum = -1L
@@ -198,9 +200,17 @@ object DjIaEngine {
         val orderedCache = HashMap<Float, List<Song>>()
         fun ordered(targetEnergy: Float): List<Song> = orderedCache.getOrPut(targetEnergy) {
             remaining.map { song ->
-                song to (song.mixScore(rules, targetEnergy, featuresBySongId[song.id]) -
+                val features = featuresBySongId[song.id]
+                val baseScore = song.mixScore(rules, targetEnergy, features) -
                     ArtistFatigueDecay.penaltyFor(artistFatigue, song.artistName) -
-                    deepCutBonus(song))
+                    deepCutBonus(song) +
+                    variationScore(variationSeed, song.id)
+                val artistMult = LearnedTasteWeights.multiplierFor(learnedWeights, song.artistName)
+                val genreMult = LearnedTasteWeights.multiplierFor(
+                    learnedWeights,
+                    LearnedTasteWeights.genreKey(features?.genre.orEmpty())
+                )
+                song to ((baseScore * artistMult * genreMult).coerceIn(0f, 2f))
             }.sortedWith(
                 compareBy<Pair<Song, Float>> { -it.second }
                     .thenBy { pair ->
@@ -282,6 +292,18 @@ object DjIaEngine {
             },
             blocks
         )
+    }
+
+    private fun variationScore(seed: Long, songId: Long): Float {
+        if (seed == 0L) return 0f
+        var value = seed xor (songId * 0x9E3779B97F4A7C15uL.toLong())
+        value = value xor (value ushr 30)
+        value *= 0xBF58476D1CE4E5B9uL.toLong()
+        value = value xor (value ushr 27)
+        value *= 0x94D049BB133111EBuL.toLong()
+        value = value xor (value ushr 31)
+        val unit = (value ushr 11).toDouble() / (1L shl 53).toDouble()
+        return (unit * 0.08 - 0.04).toFloat()
     }
 
     /** Distancia al objetivo de energía (para ordenar con `compareBy` decreciente). */

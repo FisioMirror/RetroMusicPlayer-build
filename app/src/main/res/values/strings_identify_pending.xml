@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identify_pending_retry">Reintentar búsqueda</string>
+    <string name="identify_pending_retrying">Buscando coincidencias para %1$s…</string>
+    <string name="identify_pending_retry_wait">Espera %1$d s antes de reintentar esta canción.</string>
+    <string name="identify_pending_retry_no_match">No hay coincidencias textuales compatibles con la duración.</string>
+    <string name="identify_pending_retry_error">No se pudo reintentar la búsqueda.</string>
+    <string name="identify_pending_retry_candidates">Candidatas textuales para revisión</string>
+    <string name="identify_pending_retry_review">Revisa las candidatas. Ningún cambio se guardará hasta confirmar en el editor.</string>
+    <string name="identify_pending_retry_candidate">%1$s — %2$s · %3$d puntos · %4$s</string>
+    <string name="identify_pending_attempts">intento %1$d</string>
+    <string name="identify_pending_open_editor">Abrir editor</string>
+    <string name="identify_pending_review_ready">Candidato listo para revisar: %1$s</string>
+</resources>

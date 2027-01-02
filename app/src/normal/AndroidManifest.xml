@@ -11,5 +11,28 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="code.name.monkey.retromusic.cast.CastOptionsProvider" />
+
+        <!-- YouTube downloader (N4: solo flavor normal; fdroid no incluye código ni dependencia).
+             FOREGROUND_SERVICE_DATA_SYNC para descargas largas de audio. -->
+        <service
+            android:name=".youtube.YouTubeDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:label="@string/yt_notif_title" />
+
+        <!-- N2: acepta enlaces compartidos desde otras apps (ACTION_SEND text/plain). -->
+        <activity
+            android:name=".youtube.YouTubeDownloadActivity"
+            android:exported="true"
+            android:label="@string/yt_activity_title">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".youtube.PlaylistTransferGuideActivity"
+            android:exported="false" />
     </application>
 </manifest>

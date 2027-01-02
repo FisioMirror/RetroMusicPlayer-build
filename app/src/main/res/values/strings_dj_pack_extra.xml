@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-PACK: reanudación Range, sólo-Wi-Fi y rollback de packs DJ-LLM. -->
+<resources>
+    <string name="dj_ia_pack_wifi_only_title">Descargar packs sólo con Wi-Fi</string>
+    <string name="dj_ia_pack_wifi_only_summary">Evita gastar datos móviles con packs de hasta 1 GB. Si se corta la descarga, se reanuda desde donde quedó.</string>
+    <string name="dj_ia_pack_wifi_required">Conectate a una red Wi-Fi o desactivá «Descargar packs sólo con Wi-Fi» para bajar el pack.</string>
+    <string name="dj_ia_pack_validate">Verificar integridad del pack</string>
+    <string name="dj_ia_pack_validate_summary">Calcula tamaño, cabecera GGUF y SHA-256 sin cargar el modelo en memoria.</string>
+    <string name="dj_ia_pack_validating">Verificando integridad del pack…</string>
+    <string name="dj_ia_pack_valid">Pack válido: tamaño, cabecera y SHA-256 coinciden.</string>
+    <string name="dj_ia_pack_invalid_missing">No hay un pack instalado para verificar.</string>
+    <string name="dj_ia_pack_invalid_size">El pack no coincide con el tamaño esperado.</string>
+    <string name="dj_ia_pack_invalid_header">El archivo no tiene una cabecera GGUF válida.</string>
+    <string name="dj_ia_pack_invalid_checksum">El SHA-256 del pack no coincide.</string>
+    <string name="dj_ia_pack_validation_error">No se pudo verificar el pack.</string>
+</resources>

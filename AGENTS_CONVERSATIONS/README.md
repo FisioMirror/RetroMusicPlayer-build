@@ -1,5 +1,7 @@
 # AGENTS_CONVERSATIONS — Registro de conversaciones de agentes
 
+> Las notas de sesiones son bitácoras históricas: no se reescriben. Si contradicen el código o las reglas actuales, manda `PROJECT_RULES.md` + `docs/RECONCILIACION_DOCUMENTAL.md`.
+
 **Fecha:** 27-dic-2026  
 **Propósito:** Este directorio almacena las conversaciones/sesiones de cada agente que trabaje en el repositorio. Cada agente debe registrar aquí sus conversaciones importantes para que el resto del equipo (y futuros agentes) tengan contexto de lo que se conversó, se decidió y se implementó.
 

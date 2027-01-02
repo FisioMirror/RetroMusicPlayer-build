@@ -42,7 +42,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/card6">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image4"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -62,7 +62,7 @@
         app:layout_constraintStart_toEndOf="@id/card1"
         app:layout_constraintTop_toBottomOf="@id/card6">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image5"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -82,7 +82,7 @@
         app:layout_constraintStart_toEndOf="@id/card2"
         app:layout_constraintTop_toBottomOf="@id/card6">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image6"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -102,7 +102,7 @@
         app:layout_constraintStart_toEndOf="@id/card3"
         app:layout_constraintTop_toBottomOf="@id/card6">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image7"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -122,7 +122,7 @@
         app:layout_constraintStart_toEndOf="@id/card4"
         app:layout_constraintTop_toBottomOf="@id/card6">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image8"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -173,7 +173,7 @@
         app:layout_constraintStart_toEndOf="@id/card6"
         app:layout_constraintTop_toTopOf="@id/card6">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image1"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -193,7 +193,7 @@
         app:layout_constraintStart_toEndOf="@id/card7"
         app:layout_constraintTop_toTopOf="@id/card7">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image2"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -212,7 +212,7 @@
         app:layout_constraintStart_toEndOf="@id/card6"
         app:layout_constraintTop_toBottomOf="@id/card7">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image3"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

@@ -23,7 +23,7 @@
     android:paddingBottom="24dp"
     tools:ignore="PrivateResource">
 
-    <code.name.monkey.retromusic.views.RetroShapeableImageView
+    <code.name.monkey.retromusic.views.RetroShapeableImageView android:contentDescription="@string/accessibility_artist_image"
         android:id="@+id/icon"
         android:layout_width="72dp"
         android:layout_height="72dp"

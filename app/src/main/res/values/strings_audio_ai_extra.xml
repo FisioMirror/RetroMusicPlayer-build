@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- C2 — confianza visible y voz/instrumental en el análisis con YAMNet. -->
+<resources>
+    <string name="audio_ai_label_scored">%1$s (%2$d%%)</string>
+    <string name="audio_ai_voice_detected">Voz detectada: %1$d%% de confianza</string>
+    <string name="audio_ai_instrumental">Sin voz clara: suena instrumental</string>
+    <string name="audio_ai_validate">Verificar integridad del modelo</string>
+    <string name="audio_ai_validate_summary">Comprueba tamaño, cabecera TFLite y SHA-256 sin cargar el modelo.</string>
+    <string name="audio_ai_validating">Verificando integridad del modelo…</string>
+    <string name="audio_ai_valid">Modelo válido: tamaño, cabecera y SHA-256 coinciden.</string>
+    <string name="audio_ai_invalid_missing">No hay un modelo YAMNet instalado para verificar.</string>
+    <string name="audio_ai_invalid_size">El modelo no coincide con el tamaño esperado.</string>
+    <string name="audio_ai_invalid_header">El archivo no tiene una cabecera TFLite válida.</string>
+    <string name="audio_ai_invalid_checksum">El SHA-256 del modelo no coincide.</string>
+    <string name="audio_ai_validation_error">No se pudo verificar el modelo.</string>
+</resources>

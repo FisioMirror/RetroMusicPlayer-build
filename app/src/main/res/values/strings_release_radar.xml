@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_radar_title">Radar de lanzamientos</string>
+    <string name="release_radar_pref_title">Radar de lanzamientos</string>
+    <string name="release_radar_pref_summary">Consulta MusicBrainz los lanzamientos recientes de artistas públicos de tu biblioteca.</string>
+    <string name="release_radar_open_pref_title">Abrir radar de lanzamientos</string>
+    <string name="release_radar_open_pref_summary">Buscar nuevos álbumes y singles de tus artistas.</string>
+    <string name="release_radar_enabled">Consultas en línea de lanzamientos</string>
+    <string name="release_radar_enabled_summary">Envía sólo nombres de artistas públicos a MusicBrainz. El baúl queda excluido.</string>
+    <string name="release_radar_select_artists">Elegir artistas</string>
+    <plurals name="release_radar_artists_selected">
+        <item quantity="one">Artista seleccionado: %1$d</item>
+        <item quantity="other">Artistas seleccionados: %1$d</item>
+    </plurals>
+    <string name="release_radar_search">Buscar lanzamientos</string>
+    <string name="release_radar_searching">Consultando MusicBrainz…</string>
+    <string name="release_radar_loading_artists">Cargando artistas de la biblioteca…</string>
+    <string name="release_radar_no_artists">No hay artistas públicos disponibles en la biblioteca.</string>
+    <string name="release_radar_select_required">Elegí al menos un artista.</string>
+    <string name="release_radar_opt_in_required">Activá las consultas en línea para usar el radar.</string>
+    <string name="release_radar_network_disabled">Las conexiones en línea están desactivadas en Ajustes.</string>
+    <string name="release_radar_confirm_title">Confirmar consulta</string>
+    <plurals name="release_radar_confirm_message">
+        <item quantity="one">Se enviará el nombre de %1$d artista público a MusicBrainz. No se enviarán archivos, rutas ni contenido del baúl. ¿Continuar?</item>
+        <item quantity="other">Se enviarán los nombres de %1$d artistas públicos a MusicBrainz. No se enviarán archivos, rutas ni contenido del baúl. ¿Continuar?</item>
+    </plurals>
+    <string name="release_radar_confirm">Consultar</string>
+    <plurals name="release_radar_results">
+        <item quantity="one">%1$d lanzamiento en los últimos 30 días.</item>
+        <item quantity="other">%1$d lanzamientos en los últimos 30 días.</item>
+    </plurals>
+    <plurals name="release_radar_results_with_errors">
+        <item quantity="one">%1$d lanzamiento en los últimos 30 días.\n%2$s</item>
+        <item quantity="other">%1$d lanzamientos en los últimos 30 días.\n%2$s</item>
+    </plurals>
+    <string name="release_radar_no_releases">No se encontraron lanzamientos recientes.</string>
+    <string name="release_radar_partial_error">Algunos artistas no pudieron consultarse. Revisá la conexión e intentá de nuevo.</string>
+    <string name="release_radar_error">No se pudo completar la consulta de MusicBrainz.</string>
+    <string name="release_radar_open_release">Abrir en MusicBrainz</string>
+    <string name="release_radar_date_unknown">Fecha no disponible</string>
+</resources>

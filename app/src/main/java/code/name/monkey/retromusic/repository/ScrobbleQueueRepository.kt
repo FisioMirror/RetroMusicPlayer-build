@@ -15,6 +15,8 @@
 package code.name.monkey.retromusic.repository
 
 import android.content.Context
+import code.name.monkey.retromusic.service.scrobble.ScrobbleFailureKind
+import code.name.monkey.retromusic.service.scrobble.ScrobbleService
 import code.name.monkey.retromusic.util.logE
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -59,8 +61,29 @@ data class ScrobbleQueueItem(
     val listenBrainzSent: Boolean = false,
     val lastFmSent: Boolean = false,
     /** true si el elemento se descartó definitivamente (fails duros agotados o expirado). */
-    val dropped: Boolean = false
+    val dropped: Boolean = false,
+    /** E4 — epoch ms del último fallo (0 = nunca falló). */
+    val lastFailedAt: Long = 0L,
+    /** E4 — cuántas veces el usuario forzó el reintento. */
+    val forcedRetries: Int = 0
 ) {
+    /** E4 — motivo legible del último fallo (null si no falló). Derivado: Gson no lo persiste. */
+    val lastFailedReason: ScrobbleFailureKind?
+        get() = ScrobbleFailureKind.fromCode(lastError)
+
+    /**
+     * E4 — se puede forzar el reintento si falló y está esperando backoff o fue descartado
+     * tras varios intentos. Un ítem sin fallos ya se manda solo en el próximo flush.
+     */
+    fun canForceRetry(now: Long = System.currentTimeMillis()): Boolean =
+        lastError != null && (dropped || nextAttemptAt > now)
+
+    /** ¿Le falta llegar a [service]? */
+    fun pendingFor(service: ScrobbleService): Boolean = when (service) {
+        ScrobbleService.LISTENBRAINZ -> !listenBrainzSent
+        ScrobbleService.LASTFM -> !lastFmSent
+    }
+
     companion object {
         fun idOf(songId: Long, startedAt: Long): String = "$songId:$startedAt"
     }
@@ -197,6 +220,73 @@ class ScrobbleQueueRepository(context: Context) {
         }
 
     /** Snapshot completo (vivo + descartados) para depuración / UI de "pendientes". */
+    /**
+     * E4 — reintento forzado: limpia backoff y descarte de los ítems indicados (o de todos los
+     * que [ScrobbleQueueItem.canForceRetry] si [ids] es null). Devuelve cuántos se reactivaron.
+     */
+    suspend fun forceRetry(ids: Set<String>? = null): Int = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val s = loadStateLocked()
+            val now = System.currentTimeMillis()
+            var count = 0
+            s.items.forEachIndexed { index, item ->
+                val selected = if (ids == null) item.canForceRetry(now) else item.id in ids
+                if (selected) {
+                    s.items[index] = item.copy(
+                        dropped = false,
+                        attempts = 0,
+                        netFails = 0,
+                        nextAttemptAt = 0L,
+                        forcedRetries = item.forcedRetries + 1
+                    )
+                    count++
+                }
+            }
+            if (count > 0) saveStateLocked(s)
+            publishCountLocked(s)
+            count
+        }
+    }
+
+    /** E4 — descarta un único ítem (con confirmación en la UI). */
+    suspend fun discard(id: String): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val s = loadStateLocked()
+            val removed = s.items.removeAll { it.id == id }
+            if (removed) saveStateLocked(s)
+            publishCountLocked(s)
+            removed
+        }
+    }
+
+    /** J6 — cuántos ítems vivos le faltan a [service]. */
+    suspend fun pendingCountFor(service: ScrobbleService): Int = withContext(Dispatchers.IO) {
+        mutex.withLock { loadStateLocked().items.count { !it.dropped && it.pendingFor(service) } }
+    }
+
+    /**
+     * J6 — el usuario decidió no mandar a [service] lo acumulado (revocación o «no enviar» al
+     * reactivar). Solo marca ese destino como resuelto: lo pendiente para el otro servicio queda.
+     */
+    suspend fun resolveService(service: ScrobbleService): Int = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val s = loadStateLocked()
+            var count = 0
+            s.items.forEachIndexed { index, item ->
+                if (item.pendingFor(service)) {
+                    s.items[index] = when (service) {
+                        ScrobbleService.LISTENBRAINZ -> item.copy(listenBrainzSent = true)
+                        ScrobbleService.LASTFM -> item.copy(lastFmSent = true)
+                    }
+                    count++
+                }
+            }
+            if (count > 0) saveStateLocked(s)
+            publishCountLocked(s)
+            count
+        }
+    }
+
     suspend fun snapshot(): List<ScrobbleQueueItem> = withContext(Dispatchers.IO) {
         mutex.withLock { loadStateLocked().items.toList() }
     }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A3 — Selector manual de edición/release en el editor de tags. -->
+<resources>
+    <string name="release_edition">Edición del release</string>
+    <string name="release_edition_original">Original</string>
+    <string name="release_edition_remaster">Remaster</string>
+    <string name="release_edition_deluxe">Deluxe</string>
+    <string name="release_edition_expanded">Expanded</string>
+    <string name="release_edition_live">Live</string>
+    <string name="release_edition_acoustic">Acústico</string>
+
+    <string-array name="release_edition_options">
+        <item>@string/release_edition_original</item>
+        <item>@string/release_edition_remaster</item>
+        <item>@string/release_edition_deluxe</item>
+        <item>@string/release_edition_expanded</item>
+        <item>@string/release_edition_live</item>
+        <item>@string/release_edition_acoustic</item>
+    </string-array>
+</resources>

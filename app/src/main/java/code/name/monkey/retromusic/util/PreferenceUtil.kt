@@ -93,6 +93,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.RECENTLY_PLAYED_CUTOFF
 import code.name.monkey.retromusic.REMEMBER_LAST_TAB
 import code.name.monkey.retromusic.RENAME_LAST_PATTERN
+import code.name.monkey.retromusic.RENAME_FAVORITE_PATTERNS
 import code.name.monkey.retromusic.SAF_SDCARD_URI
 import code.name.monkey.retromusic.SAVE_LAST_DIRECTORY
 import code.name.monkey.retromusic.SCREEN_ON_LYRICS
@@ -158,7 +159,13 @@ object PreferenceUtil {
         PreferenceManager.getDefaultSharedPreferences(App.getContext())
     }
 
-    val djVoiceEnabled get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
+    var djVoiceEnabled
+        get() = sharedPreferences.getBoolean("dj_ia_voice_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("dj_ia_voice_enabled", value) }
+
+    var djVoicePiperEnabled
+        get() = sharedPreferences.getBoolean("dj_voice_piper_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("dj_voice_piper_enabled", value) }
 
     /** Opt-in: usa ElevenLabs (API de nube) para las notas de voz del DJ en lugar del TTS del sistema. Default: false. */
     val djVoiceElevenLabsEnabled get() = sharedPreferences.getBoolean("dj_voice_elevenlabs_enabled", false)
@@ -166,8 +173,15 @@ object PreferenceUtil {
     /** Opt-in: fuerza el modo determinista del DJ IA aunque haya RAM suficiente (sin cargar el LLM). */
     val djIaLowRam get() = sharedPreferences.getBoolean(DJ_IA_LOW_RAM, false)
 
+    /** DJ-PACK: descargar packs DJ-LLM sólo con Wi-Fi/Ethernet (default ON). */
+    val djIaPackWifiOnly get() = sharedPreferences.getBoolean("dj_ia_pack_wifi_only", true)
+
     /** C3 — Escena de sonido ambiente: opt-in, default OFF. Se lee de prefs (nunca se hardcodea). */
     val sceneAmbientEnabled get() = sharedPreferences.getBoolean("scene_ambient_enabled", false)
+
+    var scenePlaybackCaptureEnabled
+        get() = sharedPreferences.getBoolean("scene_playback_capture_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("scene_playback_capture_enabled", value) }
 
     /**
      * DJ-A1 — Crossfade adaptativo: ajusta la duración del fade-in/fade-out según los
@@ -176,12 +190,39 @@ object PreferenceUtil {
      */
     val djA1AdaptiveCrossfade get() = sharedPreferences.getBoolean(DJ_A1_ADAPTIVE_CROSSFADE, false)
 
+    /** DJ-A1: analizar en segundo plano intro/outro de la pista actual y la siguiente (nunca baúl). */
+    val djA1AutoAnalyze get() = sharedPreferences.getBoolean("dj_a1_auto_analyze", true)
+
+    /** DJ-A1: empezar el crossfade al inicio del silencio final y saltar el silencio inicial. */
+    val djA1TrimSilence get() = sharedPreferences.getBoolean("dj_a1_trim_silence", true)
+
     /**
      * B5 — Letras remotas: opt-in, default OFF. Si está activado, se buscan letras
      * en LRCLIB (primario) y, como fallback opcional, en NetEase (traducción).
      * Nunca se hardcodean claves de API.
      */
     val lyricsRemoteEnabled get() = sharedPreferences.getBoolean("lyrics_remote_enabled", false)
+
+    /** B6 — consentimiento explícito para enviar letras a un motor cloud. Default OFF. */
+    var lyricsCloudTranslationEnabled: Boolean
+        get() = sharedPreferences.getBoolean("lyrics_cloud_translation_enabled", false)
+        set(value) = sharedPreferences.edit {
+            putBoolean("lyrics_cloud_translation_enabled", value)
+        }
+
+    /** N14: corta las conexiones HTTP de metadatos, identificación, letras, scrobbling, IA y modelos. */
+    val networkMetadataEnabled get() = sharedPreferences.getBoolean("network_metadata_enabled", true)
+
+    var releaseRadarEnabled: Boolean
+        get() = sharedPreferences.getBoolean("release_radar_enabled", false)
+        set(value) = sharedPreferences.edit { putBoolean("release_radar_enabled", value) }
+
+    val coverArtMinResolution: Int
+        get() = when (sharedPreferences.getString("cover_art_min_resolution", "500")?.toIntOrNull()) {
+            1000 -> 1000
+            1200 -> 1200
+            else -> 500
+        }
 
     /**
      * B5 — NetEase como fallback para letras + traducción: opt-in, default OFF.
@@ -239,6 +280,30 @@ object PreferenceUtil {
         set(value) = sharedPreferences.edit {
             if (value.isNullOrBlank()) remove(RENAME_LAST_PATTERN)
             else putString(RENAME_LAST_PATTERN, value.trim())
+        }
+
+    /** H3 — patrones favoritos, persistidos como JSON y limitados a 20 entradas. */
+    var renameFavoritePatterns: List<String>
+        get() {
+            val json = sharedPreferences.getString(RENAME_FAVORITE_PATTERNS, null) ?: return emptyList()
+            return try {
+                val parsed: List<String?>? = Gson().fromJson(
+                    json,
+                    object : TypeToken<List<String?>>() {}.type
+                )
+                parsed.orEmpty()
+                    .mapNotNull { it?.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(20)
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        set(value) = sharedPreferences.edit {
+            val safe = value.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20)
+            if (safe.isEmpty()) remove(RENAME_FAVORITE_PATTERNS)
+            else putString(RENAME_FAVORITE_PATTERNS, Gson().toJson(safe))
         }
 
     val defaultCategories = listOf(

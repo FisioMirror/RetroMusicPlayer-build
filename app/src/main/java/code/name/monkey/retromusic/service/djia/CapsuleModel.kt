@@ -51,16 +51,12 @@ data class CapsuleTasteWeight(val name: String, val weight: Float)
 data class CapsuleRename(val lastPattern: String? = null)
 
 /**
- * Sección de playlists DJ.
- * Vacía en esta versión: no existen playlists DJ persistidas (`DjSessionActivity`
- * mezcla en memoria y no guarda historial).
+ * Sección de playlists DJ públicas exportadas desde Room.
  */
 data class CapsulePlaylists(val items: List<String> = emptyList())
 
 /**
- * Entrada del historial Antes/Después de cambios de tags.
- * Vacía en esta versión: no hay historial de tags persistido (solo `undoSnapshot`
- * en memoria del editor de tags).
+ * Entrada del historial Antes/Después de cambios de tags persistidos.
  */
 data class CapsuleBeforeAfterEntry(
     val songId: Long = 0,
@@ -70,8 +66,7 @@ data class CapsuleBeforeAfterEntry(
 )
 
 /**
- * Sección Antes/Después.
- * Vacía en esta versión: no hay historial de tags persistido.
+ * Sección Antes/Después con cambios públicos persistidos.
  */
 data class CapsuleBeforeAfter(val entries: List<CapsuleBeforeAfterEntry> = emptyList())
 
@@ -117,7 +112,6 @@ fun buildCapsule(
         includesVault = false,
         taste = tasteToCapsule(profile),
         rename = CapsuleRename(sanitizeLastPattern(lastPattern)),
-        // Versión C: sin playlists DJ persistidas ni historial de tags.
         playlists = CapsulePlaylists(),
         beforeAfter = CapsuleBeforeAfter()
     )

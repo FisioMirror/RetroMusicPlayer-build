@@ -46,6 +46,13 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
     @Volatile
     private var loudnessGain = 1f
     private var requestedVolume = 1f
+
+    /** C3 — factor de la escena ambiente (1.0 = sin atenuación), lo fija [AmbientSceneRuntime]. */
+    var ambientVolumeFactor: Float = 1f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            runCatching { player.volume = requestedVolume * loudnessGain * field }
+        }
     private var currentSong: Song? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -63,7 +70,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
             mainHandler.post {
                 if (currentSong?.id == song.id) {
                     loudnessGain = factor
-                    runCatching { player.volume = requestedVolume * loudnessGain }
+                    runCatching { player.volume = requestedVolume * loudnessGain * ambientVolumeFactor }
                 }
             }
         }.apply { name = "loudness-resolve"; isDaemon = true }.start()
@@ -224,7 +231,7 @@ class RetroExoPlayer(context: Context) : AudioManagerPlayback(context), Player.L
     override fun setVolume(vol: Float): Boolean {
         return try {
             requestedVolume = vol
-            player.volume = vol * loudnessGain
+            player.volume = vol * loudnessGain * ambientVolumeFactor
             true
         } catch (e: Exception) {
             false

@@ -204,7 +204,7 @@ object DjVoiceCommands {
             .any { normalized.contains(it) }) {
             return Command.NowPlaying
         }
-        if (listOf("abri el baul", "abre el baul", "open vault", "mostra el baul")
+        if (listOf("abri el baul", "abrir el baul", "abrir baul", "abre el baul", "open vault", "mostra el baul")
             .any { normalized.contains(it) }) {
             return Command.OpenVault
         }

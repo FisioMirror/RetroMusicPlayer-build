@@ -26,6 +26,8 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.util.MusicUtil
+import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.extensions.showToast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,6 +41,18 @@ object SongsMenuHelper : KoinComponent {
         songs: List<Song>,
         menuItemId: Int
     ): Boolean {
+        if (songs.any { it.isVaultContent() }) {
+            when (menuItemId) {
+                R.id.action_add_to_playlist,
+                R.id.action_delete_from_device,
+                R.id.action_batch_tag_editor,
+                R.id.action_rename_files,
+                R.id.action_move_to_vault -> {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
+            }
+        }
         when (menuItemId) {
             R.id.action_play_next -> {
                 MusicPlayerRemote.playNext(songs)
@@ -59,6 +73,10 @@ object SongsMenuHelper : KoinComponent {
                 return true
             }
             R.id.action_share -> {
+                if (songs.any { it.isVaultContent() }) {
+                    activity.showToast(R.string.vault_share_blocked)
+                    return true
+                }
                 activity.startActivity(
                     Intent.createChooser(
                         MusicUtil.createShareMultipleSongIntent(activity, songs),
@@ -73,11 +91,12 @@ object SongsMenuHelper : KoinComponent {
                 return true
             }
             R.id.action_batch_tag_editor -> {
-                val paths = songs.mapNotNull { it.data }
-                val titles = songs.map { it.title ?: "" }
-                if (paths.isNotEmpty()) {
+                val editableSongs = songs.filter { !it.data.isNullOrBlank() }
+                if (editableSongs.isNotEmpty()) {
+                    val paths = editableSongs.map { it.data }
+                    val titles = editableSongs.map { it.title ?: "" }
                     // A8: pasar también los URIs de MediaStore para escribir por SAF en Android 11+.
-                    val uris = songs.filter { it.data != null }.map {
+                    val uris = editableSongs.map {
                         MusicUtil.getSongFileUri(it.id)
                     }
                     activity.startActivity(

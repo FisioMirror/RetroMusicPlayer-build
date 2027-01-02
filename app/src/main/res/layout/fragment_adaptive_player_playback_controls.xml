@@ -25,6 +25,7 @@
         style="@style/Widget.Retro.Slider"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:contentDescription="@string/accessibility_progress_bar"
         android:maxHeight="2dp"
         app:layout_constraintEnd_toStartOf="@id/songTotalTime"
         app:layout_constraintStart_toEndOf="@id/songCurrentProgress"
@@ -49,6 +50,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="?attr/roundSelector"
+        android:contentDescription="@string/accessibility_repeat_button"
         android:padding="16dp"
         android:scaleType="fitCenter"
         app:layout_constraintBottom_toBottomOf="@+id/previousButton"
@@ -58,13 +60,14 @@
         app:layout_constraintTop_toTopOf="@+id/previousButton"
         app:srcCompat="@drawable/ic_repeat"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/previousButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="?attr/roundSelector"
+        android:contentDescription="@string/accessibility_previous_button"
         android:padding="16dp"
         android:scaleType="fitCenter"
         app:layout_constraintBottom_toBottomOf="@+id/playPauseButton"
@@ -73,7 +76,7 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_previous"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/playPauseButton"
@@ -82,6 +85,7 @@
         android:layout_marginTop="16dp"
         android:layout_marginBottom="16dp"
         android:background="?attr/roundSelector"
+        android:contentDescription="@string/accessibility_play_button"
         app:layout_constraintBottom_toTopOf="@+id/volumeFragmentContainer"
         app:layout_constraintEnd_toStartOf="@+id/nextButton"
         app:layout_constraintHorizontal_bias="0.5"
@@ -95,6 +99,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="?attr/roundSelector"
+        android:contentDescription="@string/accessibility_next_button"
         android:padding="16dp"
         android:scaleType="fitCenter"
         app:layout_constraintBottom_toBottomOf="@+id/playPauseButton"
@@ -103,13 +108,14 @@
         app:layout_constraintTop_toTopOf="@+id/playPauseButton"
         app:srcCompat="@drawable/ic_skip_next"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/shuffleButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="?attr/roundSelector"
+        android:contentDescription="@string/accessibility_shuffle_button"
         android:padding="16dp"
         android:scaleType="fitCenter"
         app:layout_constraintBottom_toBottomOf="@+id/nextButton"
@@ -118,7 +124,7 @@
         app:layout_constraintTop_toTopOf="@+id/nextButton"
         app:srcCompat="@drawable/ic_shuffle"
         tools:ignore="MissingPrefix"
-        tools:tint="@color/md_black_1000" />
+        tools:tint="@color/md_black_1000" android:minWidth="48dp" android:minHeight="48dp" />
 
     <FrameLayout
         android:id="@+id/volumeFragmentContainer"

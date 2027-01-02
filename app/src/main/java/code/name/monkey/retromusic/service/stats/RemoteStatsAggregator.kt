@@ -39,6 +39,15 @@ object RemoteStatsAggregator {
         Calendar.getInstance(TimeZone.getTimeZone("UTC"), Locale.ROOT)
     }
 
+    fun deduplicate(listens: List<RemoteListen>): List<RemoteListen> = listens.distinctBy { listen ->
+        listOf(
+            listen.listenedAtEpochSec,
+            listen.artist,
+            listen.track,
+            listen.album
+        )
+    }
+
     /**
      * Agrega [listens] en estadísticas.
      *

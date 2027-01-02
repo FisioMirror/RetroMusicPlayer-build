@@ -13,3 +13,9 @@ fun FragmentActivity.installLanguageAndRecreate(code: String, onInstallComplete:
 }
 
 fun Context.installSplitCompat() {}
+
+/** N4: el flavor `fdroid` (foss) no incluye descarga de YouTube. */
+fun Context.isYouTubeDownloadAvailable(): Boolean = false
+
+/** No-op: la descarga de YouTube no existe en `fdroid`. */
+fun Context.launchYouTubeDownload(source: String? = null): Boolean = false

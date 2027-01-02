@@ -1,5 +1,7 @@
 # CONTEXTO DEL PROYECTO — RetroMusicPlayer + TagFlow
 
+> Las reglas generales vigentes están en `PROJECT_RULES.md` y las contradicciones resueltas en `docs/RECONCILIACION_DOCUMENTAL.md`. Las secciones históricas de este archivo son referencia punto-en-el-tiempo.
+
 **Fecha:** 27-dic-2026  
 **Rama:** `copilot-integracion`  
 **Repositorio:** `FisioMirror/RetroMusicPlayer` (fork) + espejo `FisioMirror/RetroMusicPlayer-build` (CI)  
@@ -30,7 +32,7 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | **Regla 9** | Nada se borra sin confirmación explícita del usuario. Los archivos originales nunca se eliminan sin verificación SHA-256 previa. |
 | **Regla 8** | Los eventos del baúl (in_vault) se excluyen de las estadísticas públicas y del scrobbling salvo opt-in explícito. |
 | **Regla C2** | Credenciales y preferencias sensibles nunca se escriben en código fuente ni se loguean. |
-| **CI único** | Compilación solo por GitHub Actions. No hay build local (falta SDK 36/aapt2 x86-64/JDK 21). |
+| **Build local/CI** | Build local o CI según el entorno: local con JDK 21/SDK disponible; GitHub Actions cuando falte toolchain. |
 | **Identidad de commit** | `FisioMirror <FisioMirror@users.noreply.github.com>` |
 | **Token GitHub** | En `/public/projects/.infra/secrets.env` (no imprimir en logs ni chat) |
 | **Token ntfy** | En `/public/.config/opencode/.env` (para avisos push) |
@@ -41,11 +43,11 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 
 ## 3. ESTADO DE FUNCIONALIDADES (Fuente de verdad: FEATURE_INVENTORY.md)
 
-### ✅ Fase 1 — COMPLETADA (100%)
+### ✅ Fase 1 — base completada; cambios recientes pendientes de verificación
 
 | ID | Función | Estado | Evidencia |
 |----|---------|--------|-----------|
-| N13 | Singleton `TaskCenter` en memoria con `TaskHandle.awaitActive()` | ✅ | Commit `bed28eb`, verificado en dispositivo |
+| N13 | Singleton `TaskCenter` en memoria con `TaskHandle.awaitActive()` | 🚧 | Base `bed28eb` verificada históricamente; los fixes `198da8d` y `74be962` evitan bloqueos y cancelan cooperativamente el trabajo al finalizar externamente, con regresiones en `TaskCenterTest`. Requiere CI/dispositivo para validar la iteración |
 | F6 | Backup/export del baúl cifrado (PBKDF2 + AES-GCM, `.rmvault`) | ✅ | Verificado 100% en dispositivo: export 1938 B, restore correcto/incorrecto, sin duplicados |
 | A8 | Restaurar original al archivo SAF (copia descifrada en documento original) | ✅ | Implementado y cableado. `VaultPickerFragment.startRestoreToOriginal()`, diálogos de permiso/confirmación, `TreeScan` profundidad 32+anti-ciclos, `pendingRestoreItemId`, excluye `vault_saf.xml` de backup/data_extraction |
 | I3 | Suite de tests JVM con Robolectric 4.16.1 (547 tests, 0 fallos) | ✅ | CI verde run 52074140189. Tests: TaskCenter (11), ScrobbleRepository (5), ScrobbleDispatcher, ScrobbleKeyProvider, VaultItemDao (9), RoomMigration (23→29), VaultRepository (10), VaultSafAccess, TitleCleaner (7), ScrobbleProtocol |
@@ -60,7 +62,7 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | A8 | Restaurar original al archivo SAF | ✅ Hecho | Validación pendiente en dispositivo tras CI verde |
 | I3 | Tests JVM (Robolectric 4.16.1) | ✅ Hecho | CI verde 547 tests |
 | J7 | Baúl: almacenamiento, importación, acceso oculto | 🚧 | A8 implementado; pendiente paridad visual completa |
-| DJ-A1 | Crossfade adaptativo (SilenceDetector) | 🚧 | `DjAdaptiveCrossfade.kt` implementado, cableado parcial en `CrossFadePlayer` |
+| DJ-A1 | Crossfade adaptativo (SilenceDetector) | 🚧 | `CrossFadePlayer` ya aplica `DjAdaptiveCrossfade.plan()` con opt-in; faltan validación en dispositivo y cableado de `AmbientSceneController` |
 | DJ-A4 | Silencios/intro-outro | ✅ | Verificado CI run 51260313365 (251 tests) |
 | DJ-B1 | Sesiones por bloques | ✅ | Verificado CI run 51241222394 (166 tests) |
 | DJ-B2 | Smart Mixes (idioma + similitud offline) | ✅ | Verificado CI run 51232131847 (107 tests) |
@@ -74,16 +76,17 @@ Cerrar RetroMusicPlayer + TagFlow al 100%: integrar DJ IA, baúl, inventario com
 | DJ-D4 | Modo Cápsula | ✅ | Verificado CI run 51243138633 (186 tests) |
 | E1 | Aviso doble scrobble (Pano instalado + nativo activo) | 🚧 | `PanoScrobblerDetector`, `hasDoubleScrobbleRisk()`, `avoid_double_scrobble`, UI en `ScrobbleSettingsFragment` |
 | A2 | Persistir descartes (skip/dismiss) | 🚧 | `PreferenceUtil.dismissedSongIds`, `TasteProfile.fromEvents()` filtra descartados |
-| K1-K3/N3 | Importación asistida (bloque Y) | 🚧 | `StagingAssetDraft`, `ImportAssistant`, `ImportAssistantDialogFragment` creados; solo diseño en docs, falta UI completa y batch import real |
+| K1-K3/N3 | Importación asistida (bloque Y) | 🚧 | `ImportAssistant`, diálogo conectado a `VaultPickerFragment`, selección/progreso/resultados, duplicados SHA-256 y destino baúl/biblioteca implementados en `30aeba2`; faltan build/tests CI y validación en dispositivo |
+| N14 | Corte de conexiones HTTP de la app | 🚧 | `NetworkPolicy` y `withNetworkPolicy()` aplicadas a los clientes HTTP fuera del POC de YouTube, incluido scrobbling, IA y modelos; `LrcUtils` bloquea `HttpURLConnection`. Falta CI/JUnit/dispositivo y auditoría de SDKs de terceros |
 
 ### ⛔ Bloqueados / Descartados
 
 | ID | Función | Estado | Motivo |
 |----|---------|--------|--------|
-| G5 | Ecualizador interno | ⛔ | Descartado por usuario (23-dic); delega en panel del sistema |
+| G5 | Ecualizador interno | 🟡 Reabierto | La decisión de no implementar queda reabierta; se puede implementar con las reglas técnicas y de privacidad aplicables |
 | I2 | Build local aarch64 | ⛔ | Faltan SDK 36/aapt2 x86-64/JDK 21; solo CI de GitHub |
 | C3 | Reconocimiento del entorno | 🚧 | Requiere RECORD_AUDIO + spec; no en manifest |
-| DJ-V-B | TTS neuronal local (Piper/Kokoro) | 🚧 | `piper-jni 1.4.1` no trae binarios Android; TTS del sistema opt-in, apagado por defecto |
+| DJ-V-B | TTS neuronal local (Piper/sherpa-onnx) | 🚧 | AAR y assets empaquetados; fallback al TTS del sistema; falta validar síntesis real en dispositivo. Kokoro no está implementado |
 | DJ-V-C | ElevenLabs API | ✅ | Opt-in, desactivada por defecto, API key del usuario |
 | C3 | Recomendación del entorno | 🚧 | Requiere permiso RECORD_AUDIO |
 

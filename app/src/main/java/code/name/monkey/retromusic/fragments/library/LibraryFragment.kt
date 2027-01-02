@@ -90,6 +90,8 @@ class LibraryFragment : AbsMainActivityFragment(R.layout.fragment_library) {
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         inflater.inflate(R.menu.menu_main, menu)
+        menu.findItem(R.id.action_youtube_download)?.isVisible =
+            MusicToolsLauncher.isAvailable(requireContext(), MusicToolsLauncher.Tool.YOUTUBE_DOWNLOAD)
         ToolbarContentTintHelper.handleOnCreateOptionsMenu(
             requireContext(),
             binding.toolbar,

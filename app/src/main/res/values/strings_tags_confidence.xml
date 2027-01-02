@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A2/C6 — Score de confianza multi-señal (área Lovable-Tags). -->
+<resources>
+    <string name="tag_confidence_line">Confianza combinada: %1$d/100 (%2$s)</string>
+    <string name="tag_confidence_high">alta</string>
+    <string name="tag_confidence_medium">media</string>
+    <string name="tag_confidence_low">baja</string>
+    <string name="tag_confidence_sig_fingerprint">Huella</string>
+    <string name="tag_confidence_sig_title">Título</string>
+    <string name="tag_confidence_sig_artist">Artista</string>
+    <string name="tag_confidence_sig_duration">Duración</string>
+    <string name="tag_confidence_sig_siblings">Álbum en la carpeta</string>
+    <string name="tag_confidence_sig_folder">Nombre de carpeta</string>
+    <string name="tag_confidence_sig_cover">Portada</string>
+    <string name="tag_confidence_sig_lyrics">Letra sincronizada</string>
+    <string name="tag_confidence_veto_duration">⚠ La duración difiere más de 15 s: puede ser otra versión.</string>
+    <string name="tag_confidence_veto_fingerprint">⚠ La huella coincide poco (menos de 50).</string>
+    <string name="tag_confidence_below">⚠ Está por debajo de tu umbral (%1$d): revisalo antes de aplicar.</string>
+    <string name="tag_confidence_apply_anyway">Aplicar igual</string>
+    <string name="tag_confidence_threshold_button">Umbral…</string>
+    <string name="tag_confidence_threshold_title">Umbral de confianza</string>
+    <string name="tag_confidence_threshold_note">Por debajo de este puntaje combinado (huella, título, artista, duración, álbum de la carpeta, portada y letra) la automatización no aplica sola y el editor te avisa.</string>
+    <string name="tag_confidence_threshold_value">Umbral: %1$d/100</string>
+    <string name="tag_confidence_pending_reason">Confianza combinada %1$d/100, por debajo de tu umbral (%2$d)</string>
+    <string name="tag_confidence_preview_score">Confianza %1$d/100</string>
+</resources>

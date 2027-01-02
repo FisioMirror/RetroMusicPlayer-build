@@ -92,10 +92,10 @@ class TaskCenterActivity : AppCompatActivity() {
 
             fun bind(task: TaskInfo) {
                 val context = binding.root.context
-                binding.tvTaskTitle.text = task.title
 
                 val status = context.getString(
                     when (task.state) {
+                        TaskState.PENDING -> R.string.task_state_pending
                         TaskState.RUNNING -> R.string.task_state_running
                         TaskState.PAUSED -> R.string.task_state_paused
                         TaskState.COMPLETED -> R.string.task_state_completed
@@ -108,8 +108,12 @@ class TaskCenterActivity : AppCompatActivity() {
                         TaskKind.ANALYSIS -> R.string.task_kind_analysis
                         TaskKind.DOWNLOAD -> R.string.task_kind_download
                         TaskKind.MODEL -> R.string.task_kind_model
+                        TaskKind.DJ -> R.string.task_kind_dj
+                        TaskKind.RECOMMENDATION -> R.string.task_kind_recommendation
+                        TaskKind.LIBRARY_HEALTH -> R.string.task_kind_library_health
                     }
                 )
+                binding.tvTaskTitle.text = task.title.ifBlank { kind }
                 binding.tvTaskStatus.text = context.getString(
                     R.string.task_status_kind_format, kind, status
                 )
@@ -121,8 +125,8 @@ class TaskCenterActivity : AppCompatActivity() {
                 val showProgress = progress != null && task.state != TaskState.FAILED &&
                     task.state != TaskState.CANCELLED
                 binding.progressTask.visibility = if (showProgress) View.VISIBLE else View.GONE
-                if (showProgress && progress != null) {
-                    binding.progressTask.progress = (progress * 100).toInt().coerceIn(0, 100)
+                if (showProgress) {
+                    binding.progressTask.progress = ((progress ?: 0f) * 100).toInt().coerceIn(0, 100)
                 }
 
                 val active = task.isActive

@@ -5,4 +5,5 @@
     <string name="audio_preview_playing">Reproduciendo preview (30 s)</string>
     <string name="audio_preview_error">Error al previsualizar: %1$s</string>
     <string name="audio_preview_error_unknown">Error desconocido</string>
+    <string name="identify_cover_description">Carátula de la coincidencia</string>
 </resources>

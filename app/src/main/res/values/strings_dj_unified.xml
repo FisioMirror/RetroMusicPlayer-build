@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_unified_tag_tools">Etiquetas</string>
+    <string name="dj_unified_identify">Identificar</string>
+    <string name="dj_unified_duplicates">Duplicados</string>
+    <string name="dj_unified_recommendations">Recomendaciones</string>
+    <string name="dj_unified_vault">Baúl</string>
+    <string name="dj_unified_dj_session">Sesión DJ</string>
+    <string name="dj_unified_activity">Actividad</string>
+    <string name="dj_unified_search">Buscar</string>
+    <string name="dj_unified_playlists">Playlists</string>
+</resources>

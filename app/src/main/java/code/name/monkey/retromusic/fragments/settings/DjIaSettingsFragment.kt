@@ -17,17 +17,20 @@ package code.name.monkey.retromusic.fragments.settings
 import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ResultReceiver
 import android.text.InputType
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.os.bundleOf
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -35,24 +38,36 @@ import code.name.monkey.retromusic.DJ_A4_MIN_SILENCE_MS
 import code.name.monkey.retromusic.DJ_A4_THRESHOLD_DB
 import code.name.monkey.retromusic.DJ_CAPSULA_EXPORT
 import code.name.monkey.retromusic.DJ_CAPSULA_IMPORT
+import code.name.monkey.retromusic.EXTRA_PLAYLIST_TYPE
+import code.name.monkey.retromusic.FAVOURITES
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.colorButtons
+import code.name.monkey.retromusic.extensions.findActivityNavController
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.repository.AppActivityKind
 import code.name.monkey.retromusic.repository.AppActivityRepository
+import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.StatsRepository
+import code.name.monkey.retromusic.service.djia.AiProviderId
+import code.name.monkey.retromusic.service.djia.AiProviderKeyStore
+import code.name.monkey.retromusic.service.djia.AiProviderSettingsStore
 import code.name.monkey.retromusic.service.djia.CapsuleDecodeResult
 import code.name.monkey.retromusic.service.djia.CapsuleExport
 import code.name.monkey.retromusic.service.djia.CapsuleInvalidReason
 import code.name.monkey.retromusic.service.djia.LlmDjAdapter
 import code.name.monkey.retromusic.service.djia.LlmPackConfig
+import code.name.monkey.retromusic.service.djia.GgufValidationIssue
 import code.name.monkey.retromusic.service.djia.LlmPackManager
 import code.name.monkey.retromusic.service.djia.CAPSULE_FILE_NAME
 import code.name.monkey.retromusic.service.djia.exportCapsuleToUri
 import code.name.monkey.retromusic.service.djia.importCapsuleFromUri
 import code.name.monkey.retromusic.service.djia.mergeLastPattern
 import code.name.monkey.retromusic.service.identify.AudioModelDownloader
+import code.name.monkey.retromusic.service.identify.AudioModelValidationIssue
+import code.name.monkey.retromusic.service.scene.PlaybackCaptureService
 import code.name.monkey.retromusic.service.tasks.TaskCenter
+import code.name.monkey.retromusic.service.tasks.TaskHandle
+import code.name.monkey.retromusic.service.tasks.TaskNotificationManager
 import code.name.monkey.retromusic.service.tasks.TaskKind
 import code.name.monkey.retromusic.util.ElevenLabsKeyProvider
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
@@ -83,17 +98,83 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private val djAdapter by inject<LlmDjAdapter>()
     private val audioModelDownloader by inject<AudioModelDownloader>()
     private val nvidiaAiKeyProvider by inject<NvidiaAiKeyProvider>()
+    private val aiProviderSettingsStore by inject<AiProviderSettingsStore>()
+    private val aiProviderKeyStore by inject<AiProviderKeyStore>()
     private val elevenLabsKeyProvider by inject<ElevenLabsKeyProvider>()
     private val appActivityRepository by inject<AppActivityRepository>()
+    private val taskNotifications by lazy { TaskNotificationManager(requireContext()) }
     private val statsRepository by inject<StatsRepository>()
+    private val repository by inject<Repository>()
 
     /** Lanza el selector de guardado para exportar la cápsula (ACTION_CREATE_DOCUMENT). */
+    /** C3: pedir el micrófono al activar la escena ambiente; si se niega, se apaga el switch. */
+    private val sceneMicPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_ambient_enabled")?.isChecked = false
+                Toast.makeText(requireContext(), R.string.scene_ambient_permission_denied, Toast.LENGTH_LONG).show()
+            }
+            code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
+        }
+
+    private fun clearPlaybackCapture() {
+        PreferenceUtil.scenePlaybackCaptureEnabled = false
+        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.clearPlaybackProjection()
+        PlaybackCaptureService.stop(requireContext())
+    }
+
+    private val playbackCaptureResultReceiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
+        override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
+            if (!isAdded) return
+            val enabled = resultCode == Activity.RESULT_OK
+            findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = enabled
+            if (enabled) {
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_enabled, Toast.LENGTH_LONG).show()
+            } else {
+                val detail = resultData?.getString(PlaybackCaptureService.EXTRA_ERROR)
+                val message = getString(R.string.scene_playback_capture_error) +
+                    if (detail.isNullOrBlank()) "" else " ($detail)"
+                Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private val scenePlaybackCaptureLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val resultData = result.data
+            if (result.resultCode != Activity.RESULT_OK || resultData == null) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_denied, Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
+            try {
+                PlaybackCaptureService.start(
+                    requireContext(),
+                    result.resultCode,
+                    resultData,
+                    playbackCaptureResultReceiver
+                )
+            } catch (e: Exception) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.scene_playback_capture_error) + " (${e.javaClass.simpleName})",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
     private val exportCapsuleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.let { uri ->
                 viewLifecycleOwner.lifecycleScope.launch {
                     try {
-                        exportCapsuleToUri(requireContext(), statsRepository, uri)
+                        exportCapsuleToUri(
+                            requireContext(),
+                            statsRepository,
+                            uri,
+                            repository = repository
+                        )
                         showToast(getString(R.string.dj_capsula_exported, CAPSULE_FILE_NAME))
                     } catch (e: Exception) {
                         showToast(getString(R.string.dj_capsula_error_write, e.message ?: "?"))
@@ -151,6 +232,13 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     }
 
     override fun invalidateSettings() {
+        if (PreferenceUtil.scenePlaybackCaptureEnabled &&
+            !code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.hasPlaybackProjection()
+        ) {
+            PreferenceUtil.scenePlaybackCaptureEnabled = false
+            findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+            PlaybackCaptureService.stop(requireContext())
+        }
         updatePackStatus()
         updateFallbackStatus()
 
@@ -158,8 +246,65 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         findPreference<Preference>(KEY_NOTE)?.isSelectable = false
         findPreference<Preference>(KEY_FALLBACK_STATUS)?.isSelectable = false
 
+        findPreference<Preference>("scene_ambient_enabled")?.setOnPreferenceChangeListener { _, value ->
+            if (value == true) {
+                findPreference<androidx.preference.TwoStatePreference>("scene_playback_capture_enabled")?.isChecked = false
+                clearPlaybackCapture()
+            }
+            if (value == true && androidx.core.content.ContextCompat.checkSelfPermission(
+                    requireContext(), android.Manifest.permission.RECORD_AUDIO
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                sceneMicPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+            Handler(Looper.getMainLooper()).post {
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.reevaluate()
+            }
+            true
+        }
+
+        findPreference<Preference>("scene_playback_capture_enabled")?.setOnPreferenceChangeListener { _, value ->
+            if (value != true) {
+                clearPlaybackCapture()
+                return@setOnPreferenceChangeListener true
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_unsupported, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceChangeListener false
+            }
+            val manager = requireContext().getSystemService(
+                android.content.Context.MEDIA_PROJECTION_SERVICE
+            ) as? MediaProjectionManager
+            if (manager == null) {
+                Toast.makeText(requireContext(), R.string.scene_playback_capture_denied, Toast.LENGTH_LONG).show()
+                return@setOnPreferenceChangeListener false
+            }
+            findPreference<androidx.preference.TwoStatePreference>("scene_ambient_enabled")?.isChecked = false
+            clearPlaybackCapture()
+            scenePlaybackCaptureLauncher.launch(manager.createScreenCaptureIntent())
+            false
+        }
+
+        findPreference<Preference>(KEY_SCENE_SEARCH_LIBRARY)?.setOnPreferenceClickListener {
+            findActivityNavController(R.id.fragment_container).navigate(R.id.action_search)
+            true
+        }
+
+        findPreference<Preference>(KEY_SCENE_FAVORITES)?.setOnPreferenceClickListener {
+            findActivityNavController(R.id.fragment_container).navigate(
+                R.id.detailListFragment,
+                bundleOf(EXTRA_PLAYLIST_TYPE to FAVOURITES)
+            )
+            true
+        }
+
         findPreference<Preference>(KEY_DOWNLOAD)?.setOnPreferenceClickListener {
             if (!packManager.isDownloading) startDownload()
+            true
+        }
+
+        findPreference<Preference>(KEY_VALIDATE)?.setOnPreferenceClickListener {
+            validateInstalledPack()
             true
         }
 
@@ -208,7 +353,9 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         }
 
         setupAudioAi()
+        setupLibraryHealth()
         setupNvidiaAi()
+        setupCloudAiProvider()
         setupElevenLabs()
     }
 
@@ -282,12 +429,18 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private fun resumenImportado(model: CapsuleExport): String {
         val artistas = model.taste.topArtists.map { it.name }.joinToString(", ").takeIf { it.isNotEmpty() } ?: "—"
         val generos = model.taste.topGenres.map { it.name }.joinToString(", ").takeIf { it.isNotEmpty() } ?: "—"
-        return getString(
+        val detail = getString(
             R.string.dj_capsula_imported_detail,
             artistas,
             generos,
             model.taste.longestStreakDays
         )
+        val sections = getString(
+            R.string.dj_capsula_imported_sections,
+            model.playlists.items.size,
+            model.beforeAfter.entries.size
+        )
+        return "$detail\n$sections"
     }
 
     private fun mensajeError(reason: CapsuleInvalidReason): Int = when (reason) {
@@ -296,6 +449,18 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         CapsuleInvalidReason.UNSUPPORTED_SCHEMA -> R.string.dj_capsula_error_schema
         CapsuleInvalidReason.VAULT_FORBIDDEN -> R.string.dj_capsula_error_vault_forbidden
         CapsuleInvalidReason.MISSING_FIELDS -> R.string.dj_capsula_error_missing_fields
+    }
+
+    /** DJ-D2 — abre el scanner adicional de solo lectura de la biblioteca. */
+    private fun setupLibraryHealth() {
+        findPreference<Preference>(KEY_LIBRARY_HEALTH_OPEN)?.setOnPreferenceClickListener {
+            startActivity(
+                code.name.monkey.retromusic.activities.LibraryHealthActivity.intent(
+                    requireContext()
+                )
+            )
+            true
+        }
     }
 
     /**
@@ -307,7 +472,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     private fun setupAudioAi() {
         val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
         findPreference<PreferenceCategory>(KEY_CATEGORY_AUDIO_AI)?.isVisible = supported
-        for (key in listOf(KEY_AUDIO_STATUS, KEY_AUDIO_DOWNLOAD, KEY_AUDIO_REMOVE)) {
+        for (key in listOf(KEY_AUDIO_STATUS, KEY_AUDIO_DOWNLOAD, KEY_AUDIO_VALIDATE, KEY_AUDIO_REMOVE)) {
             findPreference<Preference>(key)?.isVisible = supported
         }
 
@@ -316,6 +481,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         updateAudioAiStatus()
         findPreference<Preference>(KEY_AUDIO_DOWNLOAD)?.setOnPreferenceClickListener {
             if (!audioModelDownloader.isDownloading) startAudioAiDownload()
+            true
+        }
+        findPreference<Preference>(KEY_AUDIO_VALIDATE)?.setOnPreferenceClickListener {
+            validateAudioModel()
             true
         }
         findPreference<Preference>(KEY_AUDIO_REMOVE)?.setOnPreferenceClickListener {
@@ -331,6 +500,129 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             configureNvidiaAiKey()
             true
         }
+    }
+
+    private fun setupCloudAiProvider() {
+        val preference = findPreference<Preference>(KEY_CLOUD_AI_PROVIDER) ?: return
+        updateCloudAiProviderStatus(preference)
+        preference.setOnPreferenceClickListener {
+            showCloudAiProviderSelector()
+            true
+        }
+    }
+
+    private fun updateCloudAiProviderStatus(preference: Preference) {
+        val settings = aiProviderSettingsStore.snapshot()
+        preference.summary = when {
+            settings.provider == AiProviderId.NVIDIA -> getString(R.string.cloud_ai_provider_nvidia_summary)
+            settings.enabled && settings.consent -> getString(
+                R.string.cloud_ai_provider_configured,
+                settings.provider.displayName
+            )
+            else -> getString(R.string.cloud_ai_provider_disabled, settings.provider.displayName)
+        }
+    }
+
+    private fun showCloudAiProviderSelector() {
+        val ctx = context ?: return
+        val providers = AiProviderId.entries
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.cloud_ai_provider_select)
+            .setItems(providers.map { it.displayName }.toTypedArray()) { _, which ->
+                val provider = providers[which]
+                if (provider == AiProviderId.NVIDIA) {
+                    aiProviderSettingsStore.select(provider)
+                    findPreference<Preference>(KEY_CLOUD_AI_PROVIDER)?.let(::updateCloudAiProviderStatus)
+                } else {
+                    showCloudAiProviderConfig(provider)
+                }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+            .colorButtons()
+    }
+
+    private fun showCloudAiProviderConfig(provider: AiProviderId) {
+        val ctx = context ?: return
+        val current = aiProviderSettingsStore.snapshot()
+        val keyInput = EditText(ctx).apply {
+            hint = getString(R.string.cloud_ai_provider_key_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val modelInput = EditText(ctx).apply {
+            hint = getString(R.string.cloud_ai_provider_model_hint)
+            setSingleLine(true)
+            setText(if (current.provider == provider) current.model else provider.defaultModel)
+        }
+        val accountInput = EditText(ctx).apply {
+            hint = getString(R.string.cloud_ai_provider_account_hint)
+            setSingleLine(true)
+            setText(if (current.provider == provider) current.accountId else "")
+            visibility = if (provider.requiresAccountId) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = resources.getDimensionPixelSize(R.dimen.pref_title_padding)
+            setPadding(padding, padding, padding, padding)
+            addView(keyInput)
+            addView(modelInput)
+            addView(accountInput)
+        }
+        val dialog = MaterialAlertDialogBuilder(ctx)
+            .setTitle(provider.displayName)
+            .setMessage(R.string.cloud_ai_provider_config_message)
+            .setView(container)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.cloud_ai_provider_save, null)
+        if (aiProviderKeyStore.has(provider)) {
+            dialog.setNeutralButton(R.string.cloud_ai_provider_remove) { _, _ ->
+                aiProviderKeyStore.clear(provider)
+                aiProviderSettingsStore.select(provider)
+                findPreference<Preference>(KEY_CLOUD_AI_PROVIDER)?.let(::updateCloudAiProviderStatus)
+            }
+        }
+        dialog.show().apply {
+            getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val key = keyInput.text.toString()
+                val model = modelInput.text.toString().trim()
+                val accountId = accountInput.text.toString().trim()
+                when {
+                    key.isBlank() -> keyInput.error = getString(R.string.cloud_ai_provider_key_required)
+                    model.isBlank() -> modelInput.error = getString(R.string.cloud_ai_provider_model_required)
+                    provider.requiresAccountId && accountId.isBlank() ->
+                        accountInput.error = getString(R.string.cloud_ai_provider_account_required)
+                    else -> {
+                        try {
+                            aiProviderKeyStore.set(provider, key)
+                            aiProviderSettingsStore.configure(provider, model, accountId)
+                            dismiss()
+                            showCloudAiConsent(provider)
+                        } catch (e: Exception) {
+                            keyInput.error = getString(
+                                R.string.cloud_ai_provider_error,
+                                e.javaClass.simpleName
+                            )
+                        }
+                    }
+                }
+            }
+        }.colorButtons()
+    }
+
+    private fun showCloudAiConsent(provider: AiProviderId) {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.cloud_ai_provider_consent_title)
+            .setMessage(getString(R.string.cloud_ai_provider_consent_message, provider.displayName))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.cloud_ai_provider_activate) { _, _ ->
+                aiProviderSettingsStore.setEnabled(true, consent = true)
+                findPreference<Preference>(KEY_CLOUD_AI_PROVIDER)?.let(::updateCloudAiProviderStatus)
+                showToast(R.string.cloud_ai_provider_activated, Toast.LENGTH_LONG)
+            }
+            .show()
+            .colorButtons()
     }
 
     private fun updateNvidiaAiStatus(preference: Preference) {
@@ -570,6 +862,29 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         }
     }
 
+    private fun validateAudioModel() {
+        if (!isAdded) return
+        showToast(R.string.audio_ai_validating, Toast.LENGTH_SHORT)
+        workScope.launch {
+            try {
+                val result = audioModelDownloader.validateInstalled()
+                if (!isAdded) return@launch
+                val message = when (result.issue) {
+                    AudioModelValidationIssue.NONE -> R.string.audio_ai_valid
+                    AudioModelValidationIssue.MISSING -> R.string.audio_ai_invalid_missing
+                    AudioModelValidationIssue.SIZE_MISMATCH -> R.string.audio_ai_invalid_size
+                    AudioModelValidationIssue.INVALID_HEADER -> R.string.audio_ai_invalid_header
+                    AudioModelValidationIssue.CHECKSUM_MISMATCH -> R.string.audio_ai_invalid_checksum
+                }
+                showToast(message, Toast.LENGTH_LONG)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isAdded) showToast(R.string.audio_ai_validation_error, Toast.LENGTH_LONG)
+            }
+        }
+    }
+
     private fun startAudioAiDownload() {
         val ctx = context ?: return
         val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -584,38 +899,54 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .setCancelable(false)
             .show()
             .colorButtons()
+        val title = getString(R.string.task_model_audio_title)
+        val runningDetail = getString(R.string.task_state_running)
         val task = TaskCenter.start(
             kind = TaskKind.MODEL,
-            title = getString(R.string.task_model_audio_title),
-            detail = getString(R.string.task_state_running),
+            title = title,
+            detail = runningDetail,
             canPause = true
         )
+        notifyTaskProgress(task, title, runningDetail)
         workScope.launch {
             try {
                 // El progreso llega desde Dispatchers.IO: la UI va al hilo principal.
+                var lastPercent = -1
                 val result = audioModelDownloader.download(task = task) { fraction ->
                     val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                    mainHandler.post { progressBar.progress = percent }
+                    mainHandler.post {
+                        if (!task.isActive) return@post
+                        progressBar.progress = percent
+                        if (percent != lastPercent) {
+                            lastPercent = percent
+                            notifyTaskProgress(task, title, runningDetail, percent)
+                        }
+                    }
                 }
                 dialog.dismiss()
                 if (result.isSuccess) {
-                    task.complete()
+                    val detail = getString(R.string.audio_ai_downloaded)
+                    task.complete(detail)
+                    notifyTaskResult(task, title, detail)
                     showToast(R.string.audio_ai_downloaded, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
                 } else if (!task.isCancelled) {
                     val message = result.exceptionOrNull()?.message ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.audio_ai_download_error, message),
-                        Toast.LENGTH_LONG
-                    )
+                    val detail = getString(R.string.audio_ai_download_error, message)
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                    showToast(detail, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
                 }
                 updateAudioAiStatus()
             } finally {
                 // Si la pantalla se destruyó y canceló el scope, la tarea no queda "En curso".
                 if (task.isActive) {
-                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                    val detail = context?.getString(R.string.task_interrupted).orEmpty()
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                } else if (task.isCancelled) {
+                    notifyTaskResult(task, title, context?.getString(R.string.task_state_cancelled).orEmpty())
                 }
                 dialog.dismiss()
             }
@@ -638,6 +969,29 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .colorButtons()
     }
 
+    private fun validateInstalledPack() {
+        if (!isAdded) return
+        showToast(R.string.dj_ia_pack_validating, Toast.LENGTH_SHORT)
+        workScope.launch {
+            try {
+                val result = packManager.validateInstalledPack()
+                if (!isAdded) return@launch
+                val message = when (result.issue) {
+                    GgufValidationIssue.NONE -> R.string.dj_ia_pack_valid
+                    GgufValidationIssue.MISSING -> R.string.dj_ia_pack_invalid_missing
+                    GgufValidationIssue.SIZE_MISMATCH -> R.string.dj_ia_pack_invalid_size
+                    GgufValidationIssue.INVALID_HEADER -> R.string.dj_ia_pack_invalid_header
+                    GgufValidationIssue.CHECKSUM_MISMATCH -> R.string.dj_ia_pack_invalid_checksum
+                }
+                showToast(message, Toast.LENGTH_LONG)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (isAdded) showToast(R.string.dj_ia_pack_validation_error, Toast.LENGTH_LONG)
+            }
+        }
+    }
+
     /** Muestra qué pack hay instalado y cuánto ocupa, sin cargar el modelo. */
     private fun updatePackStatus() {
         val status = findPreference<Preference>(KEY_STATUS) ?: return
@@ -651,6 +1005,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
 
     private fun startDownload() {
         val ctx = context ?: return
+        if (PreferenceUtil.djIaPackWifiOnly && !packManager.isOnWifiOrEthernet()) {
+            showToast(R.string.dj_ia_pack_wifi_required, Toast.LENGTH_LONG)
+            return
+        }
         val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
             max = 100
@@ -677,21 +1035,32 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
+        val title = getString(R.string.task_model_llm_primary_title)
+        val runningDetail = getString(R.string.task_state_running)
         val task = TaskCenter.start(
             kind = TaskKind.MODEL,
-            title = getString(R.string.task_model_llm_primary_title),
-            detail = getString(R.string.task_state_running),
+            title = title,
+            detail = runningDetail,
             canPause = true
         )
+        notifyTaskProgress(task, title, runningDetail)
         workScope.launch {
             try {
+                var lastPercent = -1
                 val result = packManager.downloadPack(
                     url = LlmPackConfig.PRIMARY_URL,
                     task = task,
                     onProgress = { fraction ->
                         // El callback llega desde Dispatchers.IO: la UI va al hilo principal.
                         val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                        mainHandler.post { progressBar.progress = percent }
+                        mainHandler.post {
+                            if (!task.isActive) return@post
+                            progressBar.progress = percent
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                notifyTaskProgress(task, title, runningDetail, percent)
+                            }
+                        }
                     },
                     expectedSize = LlmPackConfig.PRIMARY_SIZE,
                     expectedSha256 = LlmPackConfig.PRIMARY_SHA256,
@@ -701,22 +1070,27 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
                 if (result.isSuccess) {
-                    task.complete()
+                    val detail = getString(R.string.dj_ia_pack_ok)
+                    task.complete(detail)
+                    notifyTaskResult(task, title, detail)
                     showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
                 } else if (!task.isCancelled) {
                     val message = result.exceptionOrNull()?.message ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.dj_ia_pack_error, message),
-                        Toast.LENGTH_LONG
-                    )
+                    val detail = getString(R.string.dj_ia_pack_error, message)
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                    showToast(detail, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
                 }
                 updatePackStatus()
             } finally {
                 if (task.isActive) {
-                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                    val detail = context?.getString(R.string.task_interrupted).orEmpty()
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                } else if (task.isCancelled) {
+                    notifyTaskResult(task, title, context?.getString(R.string.task_state_cancelled).orEmpty())
                 }
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
@@ -748,6 +1122,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
      */
     private fun startFallbackDownload() {
         val ctx = context ?: return
+        if (PreferenceUtil.djIaPackWifiOnly && !packManager.isOnWifiOrEthernet()) {
+            showToast(R.string.dj_ia_pack_wifi_required, Toast.LENGTH_LONG)
+            return
+        }
         val progressBar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
             max = 100
@@ -773,20 +1151,31 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             return
         }
 
+        val title = getString(R.string.task_model_llm_fallback_title)
+        val runningDetail = getString(R.string.task_state_running)
         val task = TaskCenter.start(
             kind = TaskKind.MODEL,
-            title = getString(R.string.task_model_llm_fallback_title),
-            detail = getString(R.string.task_state_running),
+            title = title,
+            detail = runningDetail,
             canPause = true
         )
+        notifyTaskProgress(task, title, runningDetail)
         workScope.launch {
             try {
+                var lastPercent = -1
                 val result = packManager.downloadPack(
                     url = LlmPackConfig.FALLBACK_URL,
                     task = task,
                     onProgress = { fraction ->
                         val percent = (fraction * 100).toInt().coerceIn(0, 100)
-                        mainHandler.post { progressBar.progress = percent }
+                        mainHandler.post {
+                            if (!task.isActive) return@post
+                            progressBar.progress = percent
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                notifyTaskProgress(task, title, runningDetail, percent)
+                            }
+                        }
                     },
                     expectedSize = LlmPackConfig.FALLBACK_SIZE,
                     expectedSha256 = LlmPackConfig.FALLBACK_SHA256,
@@ -795,23 +1184,28 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
                 if (result.isSuccess) {
-                    task.complete()
+                    val detail = getString(R.string.dj_ia_pack_ok)
+                    task.complete(detail)
+                    notifyTaskResult(task, title, detail)
                     showToast(R.string.dj_ia_pack_ok, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_COMPLETED)
                 } else if (!task.isCancelled) {
                     val message = result.exceptionOrNull()?.message ?: "?"
-                    task.fail(message)
-                    showToast(
-                        getString(R.string.dj_ia_pack_error, message),
-                        Toast.LENGTH_LONG
-                    )
+                    val detail = getString(R.string.dj_ia_pack_error, message)
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                    showToast(detail, Toast.LENGTH_LONG)
                     recordActivity(AppActivityKind.MODEL_DOWNLOAD_FAILED)
                 }
                 updatePackStatus()
                 updateFallbackStatus()
             } finally {
                 if (task.isActive) {
-                    task.fail(context?.getString(R.string.task_interrupted).orEmpty())
+                    val detail = context?.getString(R.string.task_interrupted).orEmpty()
+                    task.fail(detail)
+                    notifyTaskResult(task, title, detail)
+                } else if (task.isCancelled) {
+                    notifyTaskResult(task, title, context?.getString(R.string.task_state_cancelled).orEmpty())
                 }
                 dialog.dismiss()
                 if (progressDialog === dialog) progressDialog = null
@@ -837,6 +1231,20 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
             .colorButtons()
     }
 
+    private fun notifyTaskProgress(task: TaskHandle, title: String, detail: String, progress: Int? = null) {
+        taskNotifications.showProgress(
+            task.id,
+            title,
+            detail,
+            progress,
+            openClass = activity?.javaClass
+        )
+    }
+
+    private fun notifyTaskResult(task: TaskHandle, title: String, detail: String) {
+        taskNotifications.showResult(task.id, title, detail, openClass = activity?.javaClass)
+    }
+
     private suspend fun recordActivity(kind: AppActivityKind) {
         try {
             appActivityRepository.record(kind)
@@ -851,10 +1259,10 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
     /** Al salir de la pantalla liberamos la memoria nativa del modelo si estaba cargada. */
     override fun onDestroyView() {
         super.onDestroyView()
-        // Aborta la descarga en curso: el .part queda y se limpia al reintentar.
+        // Aborta la descarga en curso: el .part queda para reanudar con Range al reintentar.
         workScope.cancel()
         if (progressDialog?.isShowing == true) {
-            // La descarga queda abortada; el .part se limpia al reintentar.
+            // La descarga queda abortada; el .part se conserva para reanudar al reintentar.
             progressDialog?.dismiss()
             progressDialog = null
         }
@@ -865,6 +1273,7 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val TAG = "DjIaSettingsFragment"
         const val KEY_STATUS = "dj_ia_pack_status"
         const val KEY_DOWNLOAD = "dj_ia_pack_download"
+        const val KEY_VALIDATE = "dj_ia_pack_validate"
         const val KEY_DELETE = "dj_ia_pack_delete"
         const val KEY_FALLBACK_STATUS = "dj_ia_pack_fallback_status"
         const val KEY_FALLBACK_DOWNLOAD = "dj_ia_pack_fallback_download"
@@ -874,8 +1283,13 @@ class DjIaSettingsFragment : AbsSettingsFragment() {
         const val KEY_CATEGORY_AUDIO_AI = "audio_ai_category"
         const val KEY_AUDIO_STATUS = "audio_ai_status"
         const val KEY_AUDIO_DOWNLOAD = "audio_ai_download"
+        const val KEY_AUDIO_VALIDATE = "audio_ai_validate"
         const val KEY_AUDIO_REMOVE = "audio_ai_remove"
+        const val KEY_LIBRARY_HEALTH_OPEN = "library_health_open"
         const val KEY_NVIDIA_AI = "nvidia_ai_metadata"
+        const val KEY_CLOUD_AI_PROVIDER = "cloud_ai_provider"
+        const val KEY_SCENE_SEARCH_LIBRARY = "scene_search_library"
+        const val KEY_SCENE_FAVORITES = "scene_favorites"
 
         // DJ-V-C — ElevenLabs (opt-in, API de nube).
         const val KEY_ELEVENLABS_ENABLED = "dj_voice_elevenlabs_enabled"

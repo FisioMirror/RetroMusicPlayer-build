@@ -113,6 +113,18 @@ object StatsDataExporter {
             summary.put("activeDays", metrics.activeDays)
             summary.put("skipRate", metrics.skipRate)
             root.put("summary", summary)
+            metrics.previousPeriod?.let { previous ->
+                root.put(
+                    "previousPeriod",
+                    JSONObject()
+                        .put("events", previous.countEvents)
+                        .put("minutes", previous.totalMinutes)
+                        .put("distinctSongs", previous.distinctSongs)
+                        .put("distinctArtists", previous.distinctArtists)
+                        .put("activeDays", previous.activeDays)
+                        .put("skipRate", previous.skipRate)
+                )
+            }
 
             root.put("topSongs", JSONArray().apply {
                 metrics.topSongs.forEach {
@@ -123,6 +135,8 @@ object StatsDataExporter {
                             .put("album", it.album)
                             .put("plays", it.plays)
                             .put("minutes", it.minutes)
+                            .put("mood", it.mood)
+                            .put("moodConfidence", it.moodConfidence)
                     )
                 }
             })
@@ -163,6 +177,8 @@ object StatsDataExporter {
                         .put("skipped", e.skipped)
                         .put("source", e.source)
                         .put("inVault", e.inVault)
+                        .put("mood", e.mood)
+                        .put("moodConfidence", e.moodConfidence)
                 )
             }
         })

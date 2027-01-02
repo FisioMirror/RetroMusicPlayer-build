@@ -18,6 +18,16 @@
         android:layout="@layout/list_item_view"
         android:title="@string/pref_title_auto_download_artist_images" />
 
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
+        android:defaultValue="500"
+        android:entries="@array/cover_art_min_resolution_titles"
+        android:entryValues="@array/cover_art_min_resolution_values"
+        android:key="cover_art_min_resolution"
+        android:layout="@layout/list_item_view"
+        android:summary="@string/cover_art_min_resolution_summary"
+        android:title="@string/cover_art_min_resolution_title"
+        app:icon="@drawable/ic_image" />
+
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:layout="@layout/preference_category_title"
         android:title="@string/artist_img_sources_title">

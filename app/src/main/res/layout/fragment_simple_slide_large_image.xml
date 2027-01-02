@@ -23,7 +23,7 @@
     android:orientation="vertical"
     android:padding="@dimen/mi_baseline">
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
         android:id="@id/mi_image"
         android:layout_width="wrap_content"
         android:layout_height="0dp"

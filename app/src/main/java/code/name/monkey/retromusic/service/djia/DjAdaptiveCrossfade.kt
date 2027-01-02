@@ -13,8 +13,6 @@ package code.name.monkey.retromusic.service.djia
  *  - Las rampas nunca bajan de [MIN_FADE_MS] ni superan [MAX_FADE_MS].
  *  - Nunca se recorta ni modifica el audio (Regla 9): solo se elige la duración de la rampa.
  *
- * Cableado pendiente: usar [plan] en `CrossFadePlayer.crossFade()` cuando el opt-in
- * esté activo; validar en dispositivo midiendo RAM y escuchando el fade.
  */
 data class CrossfadePlan(
     val enabled: Boolean,

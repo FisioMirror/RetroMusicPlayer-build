@@ -122,6 +122,39 @@
                     android:textSize="12sp" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnWrappedReplay"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="@string/wrapped_open" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPrivateMode"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="@string/stats_show_private" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenVault"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="@string/vault_unlock_action" />
+
+            <TextView
+                android:id="@+id/tv_period_comparison"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:textAppearance="?attr/textAppearanceCaption"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
             <!-- Tarjetas de resumen (una por métrica) -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -160,7 +193,7 @@
                                 android:id="@+id/tv_total_minutes"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 min"
+                                android:text="@string/stats_placeholder_minutes"
                                 android:textAppearance="?attr/textAppearanceHeadline6"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -168,6 +201,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:importantForAccessibility="no"
                             android:text="⏱"
                             android:textSize="32sp" />
                     </LinearLayout>
@@ -205,7 +239,7 @@
                                 android:id="@+id/tv_songs"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 canciones"
+                                android:text="@string/stats_placeholder_songs"
                                 android:textAppearance="?attr/textAppearanceHeadline6"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -238,7 +272,7 @@
                                 android:id="@+id/tv_artists"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 artistas"
+                                android:text="@string/stats_placeholder_artists"
                                 android:textAppearance="?attr/textAppearanceHeadline6"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -270,7 +304,7 @@
                                 android:id="@+id/tv_days"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 días"
+                                android:text="@string/stats_placeholder_days"
                                 android:textAppearance="?attr/textAppearanceHeadline6"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -314,6 +348,23 @@
                 android:layout_marginBottom="24dp"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
+            <TextView
+                android:id="@+id/tv_section_top_albums"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/stats_top_albums"
+                android:textAppearance="?android:attr/textAppearanceMedium"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_top_albums"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false"
+                android:layout_marginBottom="24dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
             <!-- Skip rate -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_skip"
@@ -339,7 +390,7 @@
                         android:id="@+id/tv_skip_rate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0%"
+                        android:text="@string/stats_placeholder_percent"
                         android:textAppearance="?attr/textAppearanceHeadline6"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -540,9 +591,11 @@
         android:layout_width="96dp"
         android:layout_height="96dp"
         android:layout_gravity="top|end"
+        android:layout_marginTop="?attr/actionBarSize"
         android:background="@android:color/transparent"
         android:clickable="true"
         android:focusable="true"
+        android:importantForAccessibility="no"
         android:contentDescription="@null" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

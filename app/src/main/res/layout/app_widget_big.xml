@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
-        tools:ignore="ContentDescription" />
+        android:contentDescription="@string/accessibility_album_art" />
 
     <LinearLayout
         android:id="@+id/media_actions"
@@ -28,9 +28,9 @@
             android:layout_weight="1"
             android:background="@drawable/widget_selector_dark"
             android:padding="22dp"
-            tools:ignore="ContentDescription"
             tools:src="@drawable/ic_skip_previous"
-            tools:tint="@color/ate_primary_text_dark" />
+            tools:tint="@color/ate_primary_text_dark"
+            android:contentDescription="@string/action_previous" android:minWidth="48dp" android:minHeight="48dp" />
 
         <ImageButton
             android:id="@+id/button_toggle_play_pause"
@@ -39,9 +39,9 @@
             android:layout_weight="1"
             android:background="@drawable/widget_selector_dark"
             android:padding="22dp"
-            tools:ignore="ContentDescription"
             tools:src="@drawable/ic_play_arrow_white_32dp"
-            tools:tint="@color/ate_primary_text_dark" />
+            tools:tint="@color/ate_primary_text_dark"
+            android:contentDescription="@string/action_play_pause" android:minWidth="48dp" android:minHeight="48dp" />
 
         <ImageButton
             android:id="@+id/button_next"
@@ -50,9 +50,9 @@
             android:layout_weight="1"
             android:background="@drawable/widget_selector_dark"
             android:padding="22dp"
-            tools:ignore="ContentDescription"
             tools:src="@drawable/ic_skip_next"
-            tools:tint="@color/ate_primary_text_dark" />
+            tools:tint="@color/ate_primary_text_dark"
+            android:contentDescription="@string/action_next" android:minWidth="48dp" android:minHeight="48dp" />
 
 
     </LinearLayout>

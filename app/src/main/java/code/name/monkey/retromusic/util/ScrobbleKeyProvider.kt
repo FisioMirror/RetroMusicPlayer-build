@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.util
 
 import android.content.Context
+import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
 
 enum class VaultNotificationMode(val value: String) {
     DISCREET("discreet"),
@@ -140,14 +141,76 @@ class ScrobbleKeyProvider(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_AVOID_DOUBLE_SCROBBLE, value).apply()
 
     var vaultNotificationMode: VaultNotificationMode
-        get() = VaultNotificationMode.from(prefs.getString(KEY_VAULT_NOTIFICATION_MODE, null))
-        set(value) = prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
+        get() {
+            val options = VaultSessionPreferences(context).options
+            return when {
+                !options.showInNotifications ||
+                    (!options.showTitle && !options.showArtist && !options.showAlbum && !options.showArtwork) ->
+                    VaultNotificationMode.DISCREET
+                options.showArtwork -> VaultNotificationMode.COMPLETE
+                else -> VaultNotificationMode.BALANCED
+            }
+        }
+        set(value) {
+            prefs.edit().putString(KEY_VAULT_NOTIFICATION_MODE, value.value).apply()
+            VaultSessionPreferences(context).options = VaultSessionPreferences.optionsForMode(value)
+        }
+
+    // ---- E1: scrobble de reproducciones de otras apps (MediaSessionManager) ----
+
+    /**
+     * Opt-in para scrobblear lo que reproducen otras apps (Spotify, YouTube Music, etc.)
+     * leyendo su MediaSession. Requiere además «Acceso a notificaciones» en el sistema.
+     * Default: false.
+     */
+    var otherAppsScrobbleEnabled: Boolean
+        get() = prefs.getBoolean(KEY_OTHER_APPS_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(KEY_OTHER_APPS_ENABLED, value).apply()
+
+    /** Paquetes de otras apps que el usuario decidió ignorar (por defecto ninguno). */
+    var blockedOtherAppsPackages: Set<String>
+        get() = prefs.getStringSet(KEY_OTHER_APPS_BLOCKED, emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet(KEY_OTHER_APPS_BLOCKED, value).apply()
+
+    /** true si el scrobble de otras apps está activo y hay algún destino configurado. */
+    fun hasOtherAppsScrobble(): Boolean = otherAppsScrobbleEnabled && hasAnyDestination()
 
     private val legacyVaultScrobbleOptIn: Boolean
         get() = prefs.getBoolean(KEY_VAULT_OPT_IN, false)
 
     /** true si al menos un destino de scrobbling está listo para enviar. */
     fun hasAnyDestination(): Boolean = hasListenBrainz() || hasLastFm()
+
+    // ---- E2/E3: «sonando ahora» y favoritos (opt-in, nunca para el baúl) ----
+
+    var nowPlayingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_NOW_PLAYING, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOW_PLAYING, value).apply()
+
+    var loveSyncEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOVE_SYNC, false)
+        set(value) = prefs.edit().putBoolean(KEY_LOVE_SYNC, value).apply()
+
+    // ---- J6: credenciales guardadas aunque el servicio esté pausado ----
+
+    /** Hay token aunque el switch esté apagado (pausa): la cola de ese servicio se conserva. */
+    fun hasListenBrainzCredentials(): Boolean = listenBrainzToken.isNotBlank()
+
+    fun hasLastFmCredentials(): Boolean =
+        lastFmApiKey.isNotBlank() && lastFmApiSecret.isNotBlank() && lastFmSessionKey.isNotBlank()
+
+    /** J6 — revoca un servicio: borra sus credenciales y lo apaga, sin tocar la cola del otro. */
+    fun revokeListenBrainz() {
+        prefs.edit().remove(KEY_LB_TOKEN).putBoolean(KEY_LB_ENABLED, false).apply()
+    }
+
+    fun revokeLastFm() {
+        prefs.edit()
+            .remove(KEY_LFM_SESSION_KEY)
+            .remove(KEY_LFM_USERNAME)
+            .putBoolean(KEY_LFM_ENABLED, false)
+            .apply()
+    }
 
     /**
      * E1 — true si hay riesgo de doble scrobble: Pano Scrobbler está instalado
@@ -160,7 +223,10 @@ class ScrobbleKeyProvider(context: Context) {
     }
 
     /** Borra TODAS las credenciales y preferencias (la UI lo expone como "Desconfigurar scrobbling"). */
-    fun clear() = prefs.edit().clear().apply()
+    fun clear() {
+        prefs.edit().clear().apply()
+        VaultSessionPreferences(context).resetNotificationOptions()
+    }
 
     private companion object {
         const val KEY_LB_TOKEN = "listenbrainz_token"
@@ -179,5 +245,9 @@ class ScrobbleKeyProvider(context: Context) {
 
         /** E1: usuario fue advertido del riesgo de doble scrobble y eligió continuar. */
         const val KEY_AVOID_DOUBLE_SCROBBLE = "avoid_double_scrobble"
+        const val KEY_NOW_PLAYING = "scrobble_now_playing"
+        const val KEY_LOVE_SYNC = "scrobble_love_sync"
+        const val KEY_OTHER_APPS_ENABLED = "scrobble_other_apps_enabled"
+        const val KEY_OTHER_APPS_BLOCKED = "scrobble_other_apps_blocked"
     }
 }

@@ -6,4 +6,42 @@
         android:icon="@drawable/ic_search"
         android:title="@string/action_search"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_lyrics_candidates"
+        android:icon="@drawable/ic_search"
+        android:title="@string/lyrics_choose_candidates"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_force_refresh"
+        android:icon="@drawable/ic_refresh"
+        android:title="@string/lyrics_force_refresh"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_translate"
+        android:title="@string/lyrics_action_translate"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_adjust_offset"
+        android:title="@string/lyrics_action_adjust_offset"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_sync_lines"
+        android:title="@string/lyrics_action_sync_lines"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_share_verse"
+        android:title="@string/lyrics_action_share_verse"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_share_card"
+        android:title="@string/lyrics_action_share_card"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_toggle_translation"
+        android:title="@string/lyrics_action_toggle_translation"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lyrics_import"
+        android:title="@string/lyrics_action_import"
+        app:showAsAction="never" />
 </menu>

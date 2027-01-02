@@ -181,11 +181,20 @@ interface LastFmScrobbleService {
     @POST("2.0/")
     suspend fun getMobileSession(@FieldMap fields: Map<String, String>): Response<ResponseBody>
 
+    /**
+     * E2/E3 — métodos firmados de `track.*` que no son scrobble: `track.updateNowPlaying`,
+     * `track.love` y `track.unlove`. Mismo contrato que [scrobble]: [fields] ya firmado.
+     */
+    @FormUrlEncoded
+    @POST("2.0/")
+    suspend fun trackMethod(@FieldMap fields: Map<String, String>): Response<ResponseBody>
+
     companion object {
         operator fun invoke(): LastFmScrobbleService {
             // Cliente propio: el global de la app (provideOkHttp) tiene timeouts de 1 s y
             // logging de BODY en debug — vetado acá porque el body lleva credenciales.
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
+                .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS)

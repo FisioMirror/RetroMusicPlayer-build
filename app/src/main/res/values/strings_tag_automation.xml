@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tag_automation_title">Edición automática de etiquetas</string>
+    <string name="tag_automation_threshold_hint">Umbral de coincidencia (%)</string>
+    <string name="tag_automation_threshold_default">85</string>
+    <string name="tag_automation_automatic">Automático</string>
+    <string name="tag_automation_semi">Semiautomático: elegir candidata</string>
+    <string name="tag_automation_choose">Elegir candidata</string>
+    <string name="tag_automation_undo">Deshacer</string>
+    <string name="tag_automation_pending">Cola de pendientes</string>
+    <string name="tag_automation_pending_empty">No hay canciones pendientes.</string>
+    <string name="tag_automation_skip">Saltar</string>
+    <string name="tag_automation_include_tagged">Incluir canciones previamente etiquetadas</string>
+    <string name="tag_automation_current">%1$s — %2$s · %3$s</string>
+    <string name="tag_automation_progress">Canción %1$d de %2$d</string>
+    <string name="tag_automation_filter_all">Todas las canciones</string>
+    <string name="tag_automation_filter_missing_cover">Falta la portada del álbum</string>
+    <string name="tag_automation_filter_missing_tag">Faltan título, artista o álbum</string>
+    <string-array name="tag_automation_filters">
+        <item>@string/tag_automation_filter_all</item>
+        <item>@string/tag_automation_filter_missing_cover</item>
+        <item>@string/tag_automation_filter_missing_tag</item>
+    </string-array>
+    <string name="tag_automation_keys_missing">Configurá un proveedor de identificación o usá la búsqueda textual.</string>
+    <string name="tag_automation_configure">Configurar identificación</string>
+    <string name="tag_automation_app_key">Key legada de aplicación</string>
+    <string name="tag_automation_user_key">Key legada de usuario (opcional)</string>
+    <string name="tag_automation_keys_saved">Keys guardadas.</string>
+    <string name="tag_automation_invalid_threshold">Ingresá un porcentaje entre 0 y 100.</string>
+    <string name="tag_automation_scanning">Escaneando %1$d de %2$d…</string>
+    <string name="tag_automation_cancelled">Escaneo cancelado.</string>
+    <string name="tag_automation_error">No se pudo completar el escaneo: %1$s</string>
+    <string name="tag_automation_no_songs">No hay canciones con metadatos incompletos.</string>
+    <string name="tag_automation_no_matches">No hay candidatas sobre el umbral.</string>
+    <string name="tag_automation_found">%1$d canciones con candidatas.</string>
+    <string name="tag_automation_confirm_automatic">Aplicar %1$d cambios automáticamente?</string>
+    <string name="tag_automation_confirm_message">Se guardará un backup previo y se aplicarán los metadatos de las coincidencias sobre %1$d%%.</string>
+    <string name="tag_automation_apply">Aplicar</string>
+    <string name="tag_automation_apply_reviewed">Aplicar después de revisarla</string>
+    <string name="tag_automation_applied">%1$d canciones actualizadas, %2$d con errores.</string>
+    <string name="tag_automation_apply_failed">No se pudo aplicar la sugerencia.</string>
+    <string name="tag_automation_backup_error">No se pudo guardar el backup previo; no se modificaron archivos.</string>
+    <string name="tag_automation_candidate">%1$d%% · %2$s — %3$s</string>
+    <string name="tag_automation_candidate_ai">IA · %1$s — %2$s</string>
+    <string name="tag_automation_ai_short">Sugerir con IA</string>
+    <string name="tag_automation_ai_title">Sugerencia de metadatos con IA</string>
+    <string name="tag_automation_ai_working">Consultando IA… revisarás la propuesta antes de guardarla.</string>
+    <string name="tag_automation_ai_error">No se pudo obtener una sugerencia: %1$s</string>
+    <string name="tag_automation_candidate_detail">%1$s · %2$s</string>
+    <string name="tag_automation_row_detail">%1$s · %2$s</string>
+    <string name="tag_automation_no_candidates">Sin candidatas: se agrego a pendientes.</string>
+    <string name="tag_automation_confirm_one">¿Aplicar esta sugerencia a “%1$s”?</string>
+    <string name="tag_automation_undo_confirm">¿Revertir la última aplicación automática?</string>
+    <string name="tag_automation_undone">%1$d archivos revertidos.</string>
+    <string name="tag_automation_undo_nothing">No hay cambios para deshacer.</string>
+    <string name="tag_automation_saf_cancelled">La aplicación SAF fue cancelada; no se copiaron cambios.</string>
+    <string name="tag_auto_write_switch">Escribir etiquetas automáticamente en segundo plano</string>
+    <string name="tag_auto_write_confirm_title">Activar escritura automática de etiquetas</string>
+    <string name="tag_auto_write_confirm_message">La búsqueda periódica completará solo los campos vacíos (título, artista, álbum, género y año) cuando la coincidencia llegue a %1$d%% o más.\n\n• Nunca escribe sugerencias de IA ni archivos del baúl.\n• Guarda un backup previo para poder deshacer.\n• En Android 11 o superior puede fallar si el sistema no permite modificar el archivo; en ese caso la canción queda para revisión manual y no se reintenta en bucle.\n\n¿Activar?</string>
+    <string name="tag_auto_write_enabled_status">Escritura automática activa: coincidencias ≥ %1$d%% · hasta %2$d canciones por corrida · solo campos vacíos. %3$s</string>
+    <string name="tag_auto_write_disabled_status">Escritura automática desactivada: el reintento en segundo plano solo busca candidatos para que los revises.</string>
+    <string name="tag_auto_write_last_run">Última corrida: %1$d escritas, %2$d para revisar y %3$d con error.</string>
+    <string name="tag_auto_write_never_run">Todavía no se escribieron etiquetas automáticamente.</string>
+    <string name="tag_auto_write_review_error_write">No se pudieron escribir las etiquetas automáticamente (en Android 11+ puede requerir permiso SAF); revisala en el editor.</string>
+    <string name="tag_auto_write_review_error_backup">No se pudo guardar el backup previo; no se modificó el archivo. Revisala en el editor.</string>
+    <string name="tag_auto_write_review_error_snapshot">No se pudo leer el archivo para respaldarlo; no se modificó. Revisala en el editor.</string>
+    <string name="tag_auto_write_review_rejected">La coincidencia encontrada no cumple las reglas de escritura automática; revisala en el editor.</string>
+</resources>

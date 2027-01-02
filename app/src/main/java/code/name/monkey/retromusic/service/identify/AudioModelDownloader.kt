@@ -17,10 +17,12 @@ package code.name.monkey.retromusic.service.identify
 import android.content.Context
 import android.os.StatFs
 import android.util.Log
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -31,6 +33,7 @@ import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 /**
  * C2 — Descarga y valida el modelo de clasificación de audio (YAMNet) que consume
@@ -58,7 +61,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class AudioModelDownloader(private val context: Context) {
 
-    private val client = OkHttpClient.Builder()
+    private val client = HttpClientProvider.default.newBuilder()
+        .withNetworkPolicy()
         .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -80,6 +84,34 @@ class AudioModelDownloader(private val context: Context) {
      *         estable para mostrar en la UI (nunca incluye la URL).
      */
     suspend fun download(
+        task: TaskHandle? = null,
+        onProgress: (Float) -> Unit
+    ): Result<File> {
+        // C2 — reintento acotado ante fallos transitorios de red (IOException o HTTP 429/5xx).
+        // Un chequeo de tamaño/SHA-256 inválido no se reintenta: el archivo vino corrupto.
+        var last: Result<File> = Result.failure(IllegalStateException("Descarga no iniciada"))
+        repeat(MAX_DOWNLOAD_ATTEMPTS) { attempt ->
+            last = downloadOnce(task, onProgress)
+            val error = last.exceptionOrNull()
+            if (last.isSuccess || error == null || !isRetryable(error) ||
+                attempt == MAX_DOWNLOAD_ATTEMPTS - 1
+            ) {
+                return last
+            }
+            delay(RETRY_BASE_DELAY_MS * (attempt + 1))
+        }
+        return last
+    }
+
+    private fun isRetryable(error: Throwable): Boolean {
+        if (error is java.io.IOException) return true
+        val message = error.message.orEmpty()
+        if (!message.startsWith("Descarga fallida: HTTP ")) return false
+        val code = message.substringAfterLast(' ').toIntOrNull() ?: return false
+        return code == 429 || code in 500..599
+    }
+
+    private suspend fun downloadOnce(
         task: TaskHandle? = null,
         onProgress: (Float) -> Unit
     ): Result<File> =
@@ -205,8 +237,14 @@ class AudioModelDownloader(private val context: Context) {
         .asSequence()
         .map { File(context.filesDir, it) }
         .firstOrNull { file ->
-            file.exists() && file.length() > 0L && hasValidHeader(file)
+            isValidModelArtifact(file)
         }
+
+    suspend fun validateInstalled(): AudioModelValidationResult = withContext(Dispatchers.IO) {
+        val file = File(context.filesDir, MODEL_FILE_NAME)
+        if (!file.isFile) return@withContext AudioModelValidationResult(AudioModelValidationIssue.MISSING)
+        AudioModelArtifactValidator.validate(file, EXPECTED_SIZE, EXPECTED_SHA256)
+    }
 
     /** true si hay un modelo válido instalado (AudioTagService podrá clasificar). */
     fun isAvailable(): Boolean = installed() != null
@@ -236,25 +274,6 @@ class AudioModelDownloader(private val context: Context) {
         0L
     }
 
-    /**
-     * Chequeo barato de cabecera: evita tratar como modelo un archivo corrupto o un `.part`
-     * renombrado a mano. El flatbuffer TFLite trae un offset de 4 bytes y luego el
-     * identificador ASCII "TFL3". Para otros nombres (`.task`) sólo se exige no vacío.
-     */
-    private fun hasValidHeader(file: File): Boolean {
-        if (!file.name.endsWith(".tflite")) return true
-        if (file.length() <= MAGIC_OFFSET + MAGIC.length) return false
-        return try {
-            val header = ByteArray(MAGIC_OFFSET + MAGIC.length)
-            FileInputStream(file).use { input ->
-                if (input.read(header) != header.size) return false
-            }
-            String(header, MAGIC_OFFSET, MAGIC.length, Charsets.US_ASCII) == MAGIC
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     /** El progreso es UI: un fallo del callback no debe arruinar la descarga. */
     private fun safeProgress(onProgress: (Float) -> Unit, value: Float) {
         try {
@@ -265,6 +284,25 @@ class AudioModelDownloader(private val context: Context) {
     }
 
     companion object {
+        fun isValidModelArtifact(file: File): Boolean {
+            if (!file.isFile || file.length() <= 0L) return false
+            if (!file.name.endsWith(".tflite")) return true
+            return file.length() == EXPECTED_SIZE && hasValidModelHeader(file)
+        }
+
+        private fun hasValidModelHeader(file: File): Boolean {
+            if (file.length() <= MAGIC_OFFSET + MAGIC.length) return false
+            return try {
+                val header = ByteArray(MAGIC_OFFSET + MAGIC.length)
+                FileInputStream(file).use { input ->
+                    if (input.read(header) != header.size) return false
+                }
+                String(header, MAGIC_OFFSET, MAGIC.length, Charsets.US_ASCII) == MAGIC
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         private const val TAG = "AudioModelDownloader"
 
         /**
@@ -299,13 +337,17 @@ class AudioModelDownloader(private val context: Context) {
          * la fuente que usa Google para verificar este mismo archivo. Re-verificado localmente
          * contra el archivo descargado del bucket de Google el 21-12-2026: coincide.
          */
-        private const val EXPECTED_SHA256 =
+        internal const val EXPECTED_SHA256 =
             "4d8b4a53282dc83ef04e3e7dbc4fbc98082e34e44ed798e16c3a0cdd4c584faf"
 
         private const val BUFFER_BYTES = 64 * 1024
 
         /** Margen mínimo de espacio libre antes de descargar (el modelo son ~4,1 MB). */
         private const val MIN_FREE_BYTES = 16L * 1024 * 1024
+
+        // C2 — reintentos de descarga (solo errores transitorios).
+        private const val MAX_DOWNLOAD_ATTEMPTS = 3
+        private const val RETRY_BASE_DELAY_MS = 1_500L
 
         // Timeouts exigidos para la descarga: 15 s de conexión, 60 s de lectura/escritura.
         private const val CONNECT_TIMEOUT_SECONDS = 15L

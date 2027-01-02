@@ -13,8 +13,6 @@ package code.name.monkey.retromusic.service.djia
  *  - Campos ausentes (BPM=-1, energía=-1) son neutrales: no excluyen.
  *  - Los saltos nunca exceden [maxBpmDelta] / [maxEnergyDelta] si se proveen.
  *
- * Cableado pendiente: usar [pick] como filtro post-scoring en `DjIaEngine.buildMix`
- * después de elegir el candidato por `mixScore`; validar en dispositivo.
  */
 object EnergyBpmAntiFatigue {
 

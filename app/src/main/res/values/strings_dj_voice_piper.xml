@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dj_voice_piper_title">Motor local Piper</string>
+    <string name="dj_voice_piper_summary">Usa la voz neuronal offline empaquetada. Si no está disponible, la app usa Android TTS. La síntesis real requiere validación en dispositivo.</string>
+    <string name="dj_voice_piper_on">Piper: activado</string>
+    <string name="dj_voice_piper_off">Piper: desactivado (Android TTS)</string>
+    <string name="dj_voice_piper_selected">Piper seleccionado para las próximas notas de voz.</string>
+    <string name="dj_voice_piper_not_ready">Piper no está listo; se usará Android TTS.</string>
+</resources>

@@ -1,5 +1,7 @@
 # ESTRATEGIA DE COORDINACIÓN — MÚLTIPLES AGENTES
 
+> Las reglas generales vigentes están en `PROJECT_RULES.md`. La entrega actual es sólo `vibe/dj-features-0cc467` + PR #1; no crear ramas/PR nuevos para cada tarea.
+
 **Fecha:** 27-dic-2026  
 **Propósito:** Permitir que varios agentes/subagentes trabajen en paralelo sobre el mismo repositorio sin pisarse entre sí.
 
@@ -65,19 +67,9 @@ git diff HEAD origin/copilot-integracion --name-only
 
 ---
 
-## 4. ESTRATEGIA DE RAMAS POR FUNCIONALIDAD
+## 4. ENTREGA ACTUAL
 
-Cada agente puede trabajar en su propia rama temporal derivada de `copilot-integracion`:
-
-```bash
-git checkout copilot-integracion
-git checkout -b feature/T4-destino-importacion
-# ... trabajar ...
-git commit -m "feat(T4): elección de destino en importación"
-git push fork feature/T4-destino-importacion
-```
-
-Cuando termine, hacer PR o merge directo a `copilot-integracion` si no hay conflictos.
+Trabajar sólo en `vibe/dj-features-0cc467` y actualizar el PR #1 existente. Hacer commits lógicos separados y push con stage explícito de rutas. No crear ramas/PR nuevos para cada tarea, no force-push y no reescribir historial remoto.
 
 ---
 

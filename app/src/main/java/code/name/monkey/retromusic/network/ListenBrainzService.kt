@@ -165,6 +165,32 @@ data class ArtistInfo(
  * Verificado el 21-dic-2026 con curl: `POST /1/submit-listens` sin token responde
  * HTTP 401 `{"code":401,"error":"You need to provide an Authorization header."}`.
  */
+/**
+ * E2/E3 — «sonando ahora» de ListenBrainz: mismo endpoint que submit-listens con
+ * `listen_type = playing_now` y **sin** `listened_at` (doc oficial).
+ */
+data class ListenBrainzPlayingNowListen(
+    @SerializedName("track_metadata") val trackMetadata: ListenBrainzTrackMetadata
+)
+
+data class ListenBrainzPlayingNowRequest(
+    @SerializedName("listen_type") val listenType: String = "playing_now",
+    @SerializedName("payload") val payload: List<ListenBrainzPlayingNowListen>
+)
+
+/** E2/E3 — respuesta de `GET 1/metadata/lookup/` (todos los campos tolerantes). */
+data class ListenBrainzMetadataLookup(
+    @SerializedName("recording_mbid") val recordingMbid: String? = null,
+    @SerializedName("recording_name") val recordingName: String? = null,
+    @SerializedName("artist_credit_name") val artistCreditName: String? = null
+)
+
+/** E2/E3 — favorito: `score = 1` ama, `score = 0` quita el feedback. */
+data class ListenBrainzFeedbackRequest(
+    @SerializedName("recording_mbid") val recordingMbid: String,
+    @SerializedName("score") val score: Int
+)
+
 interface ListenBrainzService {
 
     /**
@@ -181,6 +207,28 @@ interface ListenBrainzService {
      * D6 — Historial de listens del usuario (requiere Authorization: Token <token>).
      * Paginación con max_ts (solo listens anteriores a ese timestamp, epoch segundos).
      */
+    /** E2/E3 — «sonando ahora». Best-effort: no se encola ni se reintenta. */
+    @POST("1/submit-listens")
+    suspend fun submitPlayingNow(
+        @Header("Authorization") authorization: String,
+        @Body request: ListenBrainzPlayingNowRequest
+    ): Response<ListenBrainzSubmitResponse>
+
+    /** E2/E3 — busca el MBID de la grabación para poder marcarla como favorita. */
+    @GET("1/metadata/lookup/")
+    suspend fun lookupRecording(
+        @Header("Authorization") authorization: String,
+        @Query("artist_name") artistName: String,
+        @Query("recording_name") recordingName: String
+    ): Response<ListenBrainzMetadataLookup>
+
+    /** E2/E3 — favorito (love) o quitarlo (score 0). */
+    @POST("1/feedback/recording-feedback")
+    suspend fun recordingFeedback(
+        @Header("Authorization") authorization: String,
+        @Body request: ListenBrainzFeedbackRequest
+    ): Response<ListenBrainzSubmitResponse>
+
     @GET("1/user/{username}/listens")
     suspend fun getListens(
         @Header("Authorization") authorization: String,
@@ -214,7 +262,8 @@ interface ListenBrainzService {
                 }
                 chain.proceed(request)
             }
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
+                .withNetworkPolicy()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)
                 .writeTimeout(20, TimeUnit.SECONDS)

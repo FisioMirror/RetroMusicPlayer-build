@@ -32,4 +32,12 @@
         android:id="@+id/action_save_playlist"
         android:title="@string/save_playlist_title"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_send_to_spotify"
+        android:title="@string/spotify_sync_menu"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_send_to_connectors"
+        android:title="@string/connector_sync_menu"
+        app:showAsAction="never" />
 </menu>

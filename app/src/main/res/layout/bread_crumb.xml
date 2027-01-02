@@ -22,7 +22,7 @@
         tools:text="Storage"
         tools:textColor="#000" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@null" android:importantForAccessibility="no"
         android:layout_width="24dp"
         android:layout_height="24dp"
         android:scaleType="fitXY"

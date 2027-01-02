@@ -9,4 +9,24 @@
     <string name="dj_rec_score">%1$d%%</string>
     <string name="dj_rec_score_reason">%1$d%% · %2$s</string>
     <string name="dj_rec_error">No se pudieron cargar las recomendaciones. Intentá de nuevo.</string>
+    <string name="dj_rec_online">Recomendaciones online</string>
+    <string name="dj_rec_online_seed">Reproducí una canción local para usarla como semilla online.</string>
+    <string name="dj_rec_online_vault_blocked">Por privacidad, no se pueden usar metadatos del baúl para recomendaciones online.</string>
+    <string name="dj_rec_online_empty_fallback">No hay previews online para esta semilla; muestro recomendaciones locales.</string>
+    <string name="dj_rec_online_error_fallback">No se pudieron cargar las opciones online; muestro recomendaciones locales.</string>
+    <string name="dj_rec_preview">Preview</string>
+    <string name="dj_rec_download">Descargar</string>
+    <string name="dj_rec_download_unavailable">La descarga YouTube no está disponible en esta variante.</string>
+    <string name="dj_rec_preview_unavailable">Este candidato no tiene una preview válida.</string>
+    <string name="dj_rec_preview_playing">Reproduciendo preview de 30 segundos…</string>
+    <string name="dj_rec_preview_error">No se pudo reproducir el preview: %1$s</string>
+    <string name="dj_rec_cover_description">Carátula de la recomendación</string>
+    <string name="dj_rec_task_started">Buscando recomendaciones online…</string>
+    <string name="dj_rec_task_completed">Recomendaciones online listas: %1$d</string>
+    <string name="dj_rec_task_cancelled">Búsqueda de recomendaciones cancelada</string>
+    <string name="dj_rec_task_error">No se pudo completar la búsqueda online</string>
+    <string name="dj_rec_local_title">Recomendaciones locales</string>
+    <string name="dj_rec_local_started">Analizando tu biblioteca…</string>
+    <string name="dj_rec_local_completed">Recomendaciones locales listas: %1$d</string>
+    <string name="dj_rec_local_cancelled">Carga de recomendaciones cancelada</string>
 </resources>

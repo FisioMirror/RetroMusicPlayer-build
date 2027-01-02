@@ -1,8 +1,10 @@
 package code.name.monkey.retromusic.service.sleep
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.view.animation.DecelerateInterpolator
 import androidx.core.animation.doOnEnd
+import code.name.monkey.retromusic.util.respectReducedMotion
 
 /**
  * N7 — Fundido de salida del temporizador. Curva desacelerada: el volumen baja rápido al
@@ -11,6 +13,7 @@ import androidx.core.animation.doOnEnd
 class SleepFadeOut(
     private val setVolume: (Float) -> Unit,
     private val onFinished: () -> Unit,
+    private val context: Context? = null,
 ) {
     private var animator: ValueAnimator? = null
     private var cancelled = false
@@ -34,6 +37,7 @@ class SleepFadeOut(
                     setVolume(1f)
                 }
             }
+            if (context != null) respectReducedMotion(context)
             start()
         }
     }

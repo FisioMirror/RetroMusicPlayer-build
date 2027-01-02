@@ -77,7 +77,9 @@ data class StagingAssetDraft(
     /** Momento de creación en epoch-millis. */
     val createdAt: Long,
     /** Momento de expiración en epoch-millis. Después de esto se considera expirado. */
-    val expiresAt: Long
+    val expiresAt: Long,
+    /** Indica que el origen no se pudo leer y el borrador no debe importarse. */
+    val validationFailed: Boolean = false
 ) {
 
     companion object {

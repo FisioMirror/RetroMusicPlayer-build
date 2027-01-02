@@ -16,17 +16,16 @@ package code.name.monkey.retromusic.fragments.stats
 
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
@@ -39,11 +38,19 @@ import code.name.monkey.retromusic.service.djia.DayPart
 import code.name.monkey.retromusic.service.djia.TasteProfile
 import code.name.monkey.retromusic.service.djia.TasteWeight
 import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.repository.TopAlbumRow
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.LibraryHealthPriority
 import code.name.monkey.retromusic.util.LibraryHealthReport
+import code.name.monkey.retromusic.util.MotionPreferences
 import code.name.monkey.retromusic.util.scanLibraryHealth
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.bumptech.glide.Glide
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,8 +69,7 @@ import java.util.TimeZone
  * Pantalla de estadísticas tipo Wrapped (MVP + D2 géneros + D3 emociones).
  *
  * - pública por defecto (sin canciones del baúl);
- * - privada con el gesto de tres toques sobre la zona designada (esquina superior derecha,
- *   sin botón visible, indicador sutil);
+ * - privada con el gesto de tres toques o el botón visible de alternativa accesible;
  * - FAB para exportar la tarjeta como imagen PNG;
  * - overflow CSV/JSON (D5);
  * - selector de período (hoy/semana/mes/año) con transiciones entre tarjetas;
@@ -85,6 +91,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     private val songsAdapter = SimpleTextAdapter()
     private val artistsAdapter = SimpleTextAdapter()
+    private val albumsAdapter = AlbumAdapter()
     private val genresAdapter = GenreAdapter()
     private val emotionsAdapter = EmotionAdapter()
 
@@ -118,12 +125,16 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        mainActivity.setSupportActionBar(binding.toolbar)
         binding.collapsingToolbar.title = getString(R.string.stats_title)
 
         binding.rvTopSongs.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopSongs.adapter = songsAdapter
         binding.rvTopArtists.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopArtists.adapter = artistsAdapter
+        binding.rvTopAlbums.layoutManager = LinearLayoutManager(requireContext())
+        binding.rvTopAlbums.adapter = albumsAdapter
+        loadAlbumCovers()
 
         binding.rvTopGenres.layoutManager = LinearLayoutManager(requireContext())
         binding.rvTopGenres.adapter = genresAdapter
@@ -150,13 +161,36 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
             false // dejamos que la View procese también el long-press
         }
         binding.viewGestureZone.setOnLongClickListener {
-            findNavController().navigate(R.id.action_stats_to_vault)
+            mainActivity.requestOpenVault()
             true
         }
 
         // FAB: exportar y compartir la tarjeta como imagen.
         binding.fabShare.setOnClickListener {
             StatsCardExporter.exportAndShare(requireActivity(), binding.root)
+        }
+        binding.btnPrivateMode.setOnClickListener {
+            statsViewModel.togglePrivateMode()
+        }
+        binding.btnOpenVault.setOnClickListener {
+            mainActivity.requestOpenVault()
+        }
+        binding.btnWrappedReplay.setOnClickListener {
+            val period = when (binding.groupPeriod.checkedButtonId) {
+                R.id.btn_period_day -> StatsViewModel.Period.DAY
+                R.id.btn_period_week -> StatsViewModel.Period.WEEK
+                R.id.btn_period_month -> StatsViewModel.Period.MONTH
+                else -> StatsViewModel.Period.YEAR
+            }
+            startActivity(
+                WrappedReplayActivity.newIntent(
+                    requireContext(),
+                    statsViewModel.fromMs.value ?: 0L,
+                    statsViewModel.toMs.value ?: System.currentTimeMillis(),
+                    period,
+                    statsViewModel.includeVault.value ?: false
+                )
+            )
         }
 
         statsViewModel.metrics.observe(viewLifecycleOwner) { metrics ->
@@ -177,12 +211,34 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
             binding.tvSkipRate.text =
                 getString(R.string.stats_skip_rate, (metrics.skipRate * 100).toInt())
 
+            val previous = metrics.previousPeriod
+            binding.tvPeriodComparison.visibility = if (previous == null) View.GONE else View.VISIBLE
+            if (previous != null) {
+                binding.tvPeriodComparison.text = getString(
+                    R.string.stats_period_comparison,
+                    previous.countEvents,
+                    previous.totalMinutes,
+                    previous.distinctSongs,
+                    metrics.countEvents,
+                    metrics.totalMinutes,
+                    metrics.distinctSongs
+                )
+            }
+
             songsAdapter.submit(
-                metrics.topSongs.map { "${it.title} — ${it.artist} (${it.plays}x)" }
+                metrics.topSongs.map { song ->
+                    val mood = if (song.mood.isBlank() || song.moodConfidence <= 0f) {
+                        ""
+                    } else {
+                        " · ${song.mood} ${(song.moodConfidence * 100).toInt()}%"
+                    }
+                    "${song.title} — ${song.artist} (${song.plays}x)$mood"
+                }
             )
             artistsAdapter.submit(
                 metrics.topArtists.map { "${it.artist} (${it.plays}x)" }
             )
+            albumsAdapter.submit(metrics.topAlbums)
 
             // D2: top géneros.
             genresAdapter.submit(metrics.topGenres)
@@ -202,6 +258,9 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         statsViewModel.includeVault.observe(viewLifecycleOwner) { isPrivate ->
             binding.viewPrivateIndicator.visibility =
                 if (isPrivate == true) View.VISIBLE else View.GONE
+            binding.btnPrivateMode.setText(
+                if (isPrivate == true) R.string.stats_show_public else R.string.stats_show_private
+            )
             // Cambiar de modo público↔privado también implica transición de tarjetas.
             animateContentChange()
         }
@@ -218,12 +277,12 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
                 else -> StatsViewModel.Period.YEAR
             }
             val (from, to) = StatsViewModel.rangeFor(period)
-            statsViewModel.setRange(from, to)
+            statsViewModel.setRange(from, to, period)
         }
 
         // Rango predeterminado: último año.
         val (from, to) = StatsViewModel.defaultRange()
-        statsViewModel.setRange(from, to)
+        statsViewModel.setRange(from, to, StatsViewModel.Period.YEAR)
 
         // Panel de salud: análisis explícito, nunca automático al abrir.
         binding.btnAnalyzeHealth.setOnClickListener { runHealthScan() }
@@ -243,7 +302,7 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
      * de accesibilidad del usuario. No hay librerías nuevas.
      */
     private fun animateContentChange() {
-        val reduceMotion = shouldReduceMotion()
+        val reduceMotion = MotionPreferences.shouldReduceMotion(requireContext())
         val duration = if (reduceMotion) 0 else 300L
         val target = binding.root
         target.animate().cancel()
@@ -257,27 +316,11 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
     }
 
     /**
-     * Devuelve true si el usuario pidió reducir/quitar animaciones del sistema.
-     * Lee la escala global de animación sin requerir permisos especiales.
-     */
-    private fun shouldReduceMotion(): Boolean {
-        return try {
-            Settings.Global.getFloat(
-                requireContext().contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    /**
      * Gesto de tres toques: activa/desactiva el modo privado.
      *
      * La zona ya está garantizada por [binding.viewGestureZone]; aquí solo se cuenta
-     * la ráfaga dentro de una ventana de 1200 ms. No hay botón visible: el único
-     * indicador es el punto sutil al activarse.
+     * la ráfaga dentro de una ventana de 1200 ms. El botón visible ofrece la misma acción
+     * de forma accesible y el indicador sutil muestra el estado activo.
      */
     private fun handleTap() {
         val now = SystemClock.uptimeMillis()
@@ -345,6 +388,20 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         _binding = null
     }
 
+    private fun loadAlbumCovers() {
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val songs = withContext(Dispatchers.IO) {
+                songRepository.songs().filterNot { it.isVaultContent(appContext) }
+            }
+            val byAlbum = songs
+                .filter { it.albumName.isNotBlank() }
+                .groupBy { it.albumName }
+                .mapValues { it.value.first() }
+            albumsAdapter.setSongs(byAlbum)
+        }
+    }
+
     /**
      * Ejecuta el análisis de salud de la biblioteca a petición explícita del usuario.
      *
@@ -361,50 +418,60 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
         // viewLifecycleOwner: si el usuario sale de la pantalla, la corrutina se cancela
         // y no se toca un binding ya destruido.
         viewLifecycleOwner.lifecycleScope.launch {
-            val report = withContext(Dispatchers.IO) {
-                val songs = songRepository.songs()
-                scanLibraryHealth(appContext, songs) { done, total ->
-                    // El callback llega desde IO: el binding solo se toca en el hilo principal
-                    // y únicamente si la vista sigue viva (al salir se cancela el escaneo).
-                    activity?.runOnUiThread {
-                        _binding?.tvHealthStatus?.text =
-                            appContext.getString(R.string.stats_health_progress, done, total)
+            try {
+                val report = withContext(Dispatchers.IO) {
+                    val songs = songRepository.songs()
+                    scanLibraryHealth(appContext, songs) { done, total ->
+                        // El callback llega desde IO: el binding solo se toca en el hilo principal
+                        // y únicamente si la vista sigue viva (al salir se cancela el escaneo).
+                        activity?.runOnUiThread {
+                            _binding?.tvHealthStatus?.text =
+                                appContext.getString(R.string.stats_health_progress, done, total)
+                        }
                     }
                 }
-            }
-            binding.tvHealthStatus.text = getString(R.string.stats_health_ready)
-            binding.tvHealthResult.text = getString(
-                R.string.stats_health_result,
-                report.totalSongs,
-                report.missingYear,
-                report.duplicateCount,
-                report.missingMetadata,
-                report.missingGenre,
-                report.missingBpm,
-                report.missingLyrics,
-                report.missingCover,
-                report.unreadable,
-                report.dirtyTitleCount,
-                report.cleanDuplicateCount,
-                report.versionCount
-            )
-            val priority = LibraryHealthPriority.priorities(report)
-            val topPriority = priority.items.firstOrNull()?.let { priorityItemLabel(it.id) }
-                ?: getString(R.string.stats_priority_none)
-            binding.tvHealthResult.append(
-                "\n" + getString(
-                    R.string.stats_priority_summary,
-                    priority.scorePercent,
-                    topPriority
+                binding.tvHealthStatus.text = getString(R.string.stats_health_ready)
+                binding.tvHealthResult.text = getString(
+                    R.string.stats_health_result,
+                    report.totalSongs,
+                    report.missingYear,
+                    report.duplicateCount,
+                    report.missingMetadata,
+                    report.missingGenre,
+                    report.missingBpm,
+                    report.missingLyrics,
+                    report.missingCover,
+                    report.unreadable,
+                    report.dirtyTitleCount,
+                    report.cleanDuplicateCount,
+                    report.versionCount
                 )
-            )
-            val hasSamples = report.dirtyTitleSamples.isNotEmpty() ||
-                report.versionSamples.isNotEmpty() ||
-                report.duplicateSamples.isNotEmpty()
-            binding.btnHealthDetails.visibility =
-                if (hasSamples || priority.items.isNotEmpty()) View.VISIBLE else View.GONE
-            binding.btnHealthDetails.setOnClickListener { showHealthSamples(report) }
-            binding.btnAnalyzeHealth.isEnabled = true
+                val priority = LibraryHealthPriority.priorities(report)
+                val topPriority = priority.items.firstOrNull()?.let { priorityItemLabel(it.id) }
+                    ?: getString(R.string.stats_priority_none)
+                binding.tvHealthResult.append(
+                    "\n" + getString(
+                        R.string.stats_priority_summary,
+                        priority.scorePercent,
+                        topPriority
+                    )
+                )
+                val hasSamples = report.dirtyTitleSamples.isNotEmpty() ||
+                    report.versionSamples.isNotEmpty() ||
+                    report.duplicateSamples.isNotEmpty()
+                binding.btnHealthDetails.visibility =
+                    if (hasSamples || priority.items.isNotEmpty()) View.VISIBLE else View.GONE
+                binding.btnHealthDetails.setOnClickListener { showHealthSamples(report) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _binding?.let {
+                    it.tvHealthStatus.setText(R.string.library_health_analysis_error)
+                    it.tvHealthResult.text = ""
+                }
+            } finally {
+                _binding?.btnAnalyzeHealth?.isEnabled = true
+            }
         }
     }
 
@@ -623,6 +690,56 @@ class StatsFragment : AbsMainActivityFragment(R.layout.fragment_stats) {
 
     // Adapters internos (una fila por ítem, colores del tema, sin hardcodear).
     // ════════════════════════════════════════════════════════════════════════════════
+
+    private class AlbumAdapter : RecyclerView.Adapter<AlbumAdapter.RowHolder>() {
+        private val items = mutableListOf<TopAlbumRow>()
+        private var songsByAlbum: Map<String, Song> = emptyMap()
+
+        fun submit(newItems: List<TopAlbumRow>) {
+            items.clear()
+            items.addAll(newItems)
+            notifyDataSetChanged()
+        }
+
+        fun setSongs(newSongs: Map<String, Song>) {
+            songsByAlbum = newSongs
+            notifyDataSetChanged()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_stat_album, parent, false)
+            return RowHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: RowHolder, position: Int) {
+            val row = items[position]
+            val context = holder.itemView.context
+            holder.title.text = row.album
+            holder.artist.text = row.artist
+            holder.plays.text = context.getString(R.string.stats_album_plays, row.plays, row.minutes)
+            val song = songsByAlbum[row.album]
+            if (song == null) {
+                Glide.with(context)
+                    .load(R.drawable.default_album_art)
+                    .into(holder.cover)
+            } else {
+                Glide.with(context)
+                    .load(RetroGlideExtension.getSongModel(song))
+                    .songCoverOptions(song)
+                    .into(holder.cover)
+            }
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val cover: ImageView = view.findViewById(R.id.iv_album_cover)
+            val title: TextView = view.findViewById(R.id.tv_album_title)
+            val artist: TextView = view.findViewById(R.id.tv_album_artist)
+            val plays: TextView = view.findViewById(R.id.tv_album_plays)
+        }
+    }
 
     /** Adapter mínimo de una columna de texto para las listas "Top". */
     private class SimpleTextAdapter : RecyclerView.Adapter<SimpleTextAdapter.RowHolder>() {

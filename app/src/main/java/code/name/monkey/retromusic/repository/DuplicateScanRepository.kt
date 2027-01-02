@@ -15,18 +15,24 @@
 package code.name.monkey.retromusic.repository
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import code.name.monkey.retromusic.activities.tageditor.TagWriter
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.djia.AudioCluster
 import code.name.monkey.retromusic.service.identify.FingerprintDecoder
 import code.name.monkey.retromusic.service.identify.FingerprintService
+import code.name.monkey.retromusic.util.filterPublicSongs
+import code.name.monkey.retromusic.util.isPublicSongPath
 import code.name.monkey.retromusic.util.logE
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
 import java.io.File
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
@@ -52,6 +58,7 @@ class DuplicateScanRepository(
 ) {
 
     private val mutex = Mutex()
+    private val scanMutex = Mutex()
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     private val fingerprintsFile = File(context.applicationContext.filesDir, "duplicate_fingerprints.json")
@@ -88,13 +95,21 @@ class DuplicateScanRepository(
         threshold: Float = FingerprintDecoder.DEFAULT_HAMMING_THRESHOLD,
         progress: ((processed: Int, total: Int) -> Unit)? = null,
         job: kotlinx.coroutines.Job? = null
+    ): DuplicateScanResult = scanMutex.withLock {
+        scanInternal(threshold, progress, job)
+    }
+
+    private suspend fun scanInternal(
+        threshold: Float,
+        progress: ((processed: Int, total: Int) -> Unit)?,
+        job: kotlinx.coroutines.Job?
     ): DuplicateScanResult = withContext(Dispatchers.IO) {
         val start = System.currentTimeMillis()
         lastThreshold = threshold
 
         ensureNotCancelled(job)
 
-        val songs = songRepository.songs()
+        val songs = filterPublicSongs(songRepository.songs(), context)
         val total = songs.size
         var processed = 0
 
@@ -117,21 +132,27 @@ class DuplicateScanRepository(
             if (!file.exists() || !file.canRead()) continue
 
             val cachedEntry = cached[data]
-            val fingerprint = if (cachedEntry != null && cachedEntry.lastModified == file.lastModified()) {
-                cachedEntry
+            val cachedRaw = cachedEntry?.rawFingerprint?.let(FingerprintDecoder::parseRawFingerprint)
+            val fingerprint = if (cachedEntry != null &&
+                cachedEntry.lastModified == file.lastModified() && cachedRaw != null
+            ) {
+                cachedEntry to cachedRaw
             } else {
-                val generated = fingerprintService.generateFingerprint(file, lengthSeconds = 120)
+                val generated = fingerprintService.generateRawFingerprint(file, lengthSeconds = 120)
                     ?: continue
+                val raw = generated.second
                 CachedFingerprint(
                     path = data,
                     lastModified = file.lastModified(),
                     durationSeconds = generated.first,
-                    fingerprintBase64 = generated.second
-                )
+                    fingerprintBase64 = "",
+                    rawFingerprint = raw.joinToString(",")
+                ) to raw
             }
 
-            val bits = FingerprintDecoder.decode(fingerprint.fingerprintBase64) ?: continue
-            fingerprinted.add(FingerprintedSong(song, fingerprint, bits))
+            fingerprinted.add(
+                FingerprintedSong(song, fingerprint.first, fingerprint.second, readBitrateKbps(song))
+            )
         }
 
         ensureNotCancelled(job)
@@ -166,6 +187,115 @@ class DuplicateScanRepository(
         loadScanStateLocked()?.toGroups() ?: emptyList()
     }
 
+    /** Cambia la referencia de un grupo persistido sin modificar los archivos de audio. */
+    suspend fun selectRepresentative(groupId: String, songId: Long): DuplicateGroup? =
+        withContext(Dispatchers.IO) {
+            val state = loadScanStateLocked() ?: return@withContext null
+            val group = state.toGroups().firstOrNull { it.id == groupId }
+                ?: return@withContext null
+            val updated = group.withRepresentative(songId) ?: return@withContext null
+            if (updated === group) return@withContext group
+            val updatedState = state.copy(
+                groups = state.groups.map { snapshot ->
+                    if (snapshot.id == groupId) {
+                        snapshot.copy(
+                            representativeSongId = updated.representative.song.id,
+                            memberSongIds = updated.members.map { it.song.id }
+                        )
+                    } else snapshot
+                }
+            )
+            mutex.withLock { writeScanStateLocked(updatedState) }
+            updated
+        }
+
+    /**
+     * C4 — Fusiona metadatos faltantes del representante con los de los duplicados.
+     *
+     * Para cada campo (álbum, año, género): si el representante está vacío pero algún
+     * duplicado tiene valor, copia ese valor al representante y escribe los tags en el
+     * archivo de audio. No borra ni modifica los duplicados.
+     *
+     * @param groupId ID del grupo de duplicados.
+     * @return El grupo actualizado, o null si falló.
+     */
+    suspend fun mergeGroupMetadata(groupId: String): DuplicateGroup? =
+        withContext(Dispatchers.IO) {
+            val state = loadScanStateLocked() ?: return@withContext null
+            val group = state.toGroups().firstOrNull { it.id == groupId } ?: return@withContext null
+            val representative = group.representative.song
+            val duplicates = group.members.map { it.song }
+
+            val mergedFields = mutableMapOf<FieldKey, String>()
+
+            // Álbum: si el representante no tiene, tomar del primer duplicado que lo tenga
+            if (representative.albumName.isNullOrBlank()) {
+                duplicates.firstOrNull { !it.albumName.isNullOrBlank() }?.albumName?.let {
+                    mergedFields[FieldKey.ALBUM] = it
+                }
+            }
+
+            // Año: si el representante no tiene (0), tomar del primer duplicado que lo tenga
+            if (representative.year <= 0) {
+                duplicates.firstOrNull { it.year > 0 }?.year?.let {
+                    mergedFields[FieldKey.YEAR] = it.toString()
+                }
+            }
+
+            // Género: si el representante no tiene, tomar del primer duplicado que lo tenga
+            if (readGenre(representative.data).isNullOrBlank()) {
+                duplicates.mapNotNull { readGenre(it.data) }
+                    .firstOrNull { it.isNotBlank() }?.let {
+                        mergedFields[FieldKey.GENRE] = it
+                    }
+            }
+
+            if (mergedFields.isEmpty()) return@withContext group
+
+            // Escribir los tags fusionados en el archivo del representante
+            val file = File(representative.data)
+            if (!file.exists()) return@withContext null
+            val success = TagWriter.writeTagFields(context, file, mergedFields)
+            if (!success) return@withContext null
+
+            group
+        }
+
+    /**
+     * C4 — Remueve songs del índice de la biblioteca (no borra archivos físicos).
+     *
+     * Marca las songs como eliminadas en la base de datos para que no aparezcan
+     * en la biblioteca. Los archivos quedan en el disco.
+     *
+     * @param groupId ID del grupo (para validar que las songs pertenezcan al grupo).
+     * @param songIds IDs de las songs a remover.
+     * @return true si se removieron correctamente.
+     */
+    suspend fun removeFromIndex(groupId: String, songIds: List<Long>): Boolean =
+        withContext(Dispatchers.IO) {
+            val state = loadScanStateLocked() ?: return@withContext false
+            val group = state.toGroups().firstOrNull { it.id == groupId } ?: return@withContext false
+            val groupSongIds = group.allSongs.map { it.song.id }.toSet()
+            if (!songIds.all { it in groupSongIds }) return@withContext false
+
+            // Remover del estado persistido
+            val updatedState = state.copy(
+                groups = state.groups.map { snapshot ->
+                    if (snapshot.id == groupId) {
+                        val remainingMembers = snapshot.memberSongIds.filter { it !in songIds }
+                        if (remainingMembers.isEmpty()) {
+                            // Si no quedan miembros, remover el grupo completamente
+                            null
+                        } else {
+                            snapshot.copy(memberSongIds = remainingMembers)
+                        }
+                    } else snapshot
+                }.filterNotNull()
+            )
+            mutex.withLock { writeScanStateLocked(updatedState) }
+            true
+        }
+
     /** Umbral del último escaneo (útil para mostrarlo en la UI). */
     fun lastThreshold(): Float = lastThreshold
 
@@ -181,7 +311,7 @@ class DuplicateScanRepository(
         songs: List<Song>,
         threshold: Float = AudioCluster.DEFAULT_THRESHOLD
     ): List<AudioCluster.Cluster> = withContext(Dispatchers.IO) {
-        val vectors = songs.map { song ->
+        val vectors = filterPublicSongs(songs, context).map { song ->
             AudioCluster.trackVector(
                 songId = song.id,
                 title = song.title,
@@ -211,7 +341,12 @@ class DuplicateScanRepository(
                     emptyMap()
                 } else {
                     val state = gson.fromJson(fingerprintsFile.readText(), CachedFingerprintState::class.java)
-                    (state?.items ?: emptyList()).associateBy { it.path }
+                    val items = state?.items ?: emptyList()
+                    val publicItems = items.filter { isPublicSongPath(context, it.path) }
+                    if (publicItems.size != items.size) {
+                        fingerprintsFile.delete()
+                    }
+                    publicItems.associateBy { it.path }
                 }
             } catch (e: Exception) {
                 logE("caché de huellas ilegible, se reinicia (${e.javaClass.simpleName})")
@@ -253,7 +388,8 @@ class DuplicateScanRepository(
     private data class FingerprintedSong(
         val song: Song,
         val cached: CachedFingerprint,
-        val bits: BooleanArray
+        val rawFingerprint: IntArray,
+        val bitrateKbps: Int
     )
 
     /**
@@ -274,14 +410,15 @@ class DuplicateScanRepository(
         for (fs in songs) {
             var placed = false
             for (builder in groups) {
-                val dist = FingerprintDecoder.hammingDistance(fs.bits, builder.representativeBits)
+                val dist = FingerprintDecoder.hammingDistance(fs.rawFingerprint, builder.representativeRaw)
                 if (dist != null && dist <= threshold) {
                     val sim = 1.0f - dist
                     builder.members.add(DuplicateSongInfo(
                         song = fs.song,
                         fingerprintBase64 = fs.cached.fingerprintBase64,
                         durationSeconds = fs.cached.durationSeconds,
-                        similarityToRepresentative = sim
+                        similarityToRepresentative = sim,
+                        bitrateKbps = fs.bitrateKbps
                     ))
                     placed = true
                     break
@@ -293,10 +430,11 @@ class DuplicateScanRepository(
                         song = fs.song,
                         fingerprintBase64 = fs.cached.fingerprintBase64,
                         durationSeconds = fs.cached.durationSeconds,
-                        similarityToRepresentative = 1.0f
+                        similarityToRepresentative = 1.0f,
+                        bitrateKbps = fs.bitrateKbps
                     ),
                     members = mutableListOf(),
-                    representativeBits = fs.bits
+                    representativeRaw = fs.rawFingerprint
                 ))
             }
         }
@@ -317,7 +455,7 @@ class DuplicateScanRepository(
     private class DuplicateGroupBuilder(
         val representative: DuplicateSongInfo,
         val members: MutableList<DuplicateSongInfo>,
-        val representativeBits: BooleanArray
+        val representativeRaw: IntArray
     )
 
     // ========================================================================
@@ -356,18 +494,22 @@ class DuplicateScanRepository(
                 cancelled = result.cancelled,
                 groups = groupsSnapshot
             )
-            try {
-                val tmp = File(scanStateFile.parentFile, scanStateFile.name + ".tmp")
-                tmp.writeText(gson.toJson(state))
-                if (!tmp.renameTo(scanStateFile)) {
-                    scanStateFile.writeText(gson.toJson(state))
-                    tmp.delete()
-                }
-            } catch (e: Exception) {
-                logE("no se pudo persistir el estado del escaneo de duplicados (${e.javaClass.simpleName})")
-            }
-            lastScanState = state
+            writeScanStateLocked(state)
         }
+    }
+
+    private fun writeScanStateLocked(state: DuplicateScanState) {
+        try {
+            val tmp = File(scanStateFile.parentFile, scanStateFile.name + ".tmp")
+            tmp.writeText(gson.toJson(state))
+            if (!tmp.renameTo(scanStateFile)) {
+                scanStateFile.writeText(gson.toJson(state))
+                tmp.delete()
+            }
+        } catch (e: Exception) {
+            logE("no se pudo persistir el estado del escaneo de duplicados (${e.javaClass.simpleName})")
+        }
+        lastScanState = state
     }
 
     private suspend fun loadScanStateLocked(): DuplicateScanState? {
@@ -413,14 +555,15 @@ class DuplicateScanRepository(
         // Reconstruir DuplicateSongInfo desde snapshot (sin bits, solo metadatos).
         // Los grupos se devuelven con miembros que no tienen bits (suficiente para la UI).
         if (groups.isEmpty()) return emptyList()
-        val byId = songRepository.songs().associateBy { it.id }
+        val byId = filterPublicSongs(songRepository.songs(), context).associateBy { it.id }
         return groups.mapNotNull { gs ->
             val repSong = byId[gs.representativeSongId] ?: return@mapNotNull null
             val representative = DuplicateSongInfo(
                 song = repSong,
                 fingerprintBase64 = "",
                 durationSeconds = (repSong.duration / 1000).toInt(),
-                similarityToRepresentative = 1.0f
+                similarityToRepresentative = 1.0f,
+                bitrateKbps = readBitrateKbps(repSong)
             )
             val members = gs.memberSongIds.mapNotNull { memberId ->
                 byId[memberId]?.let { song ->
@@ -428,7 +571,8 @@ class DuplicateScanRepository(
                         song = song,
                         fingerprintBase64 = "",
                         durationSeconds = (song.duration / 1000).toInt(),
-                        similarityToRepresentative = 0.0f // desconocido al reconstruir desde snapshot
+                        similarityToRepresentative = 0.0f, // desconocido al reconstruir desde snapshot
+                        bitrateKbps = readBitrateKbps(song)
                     )
                 }
             }
@@ -439,6 +583,36 @@ class DuplicateScanRepository(
                 score = gs.score,
                 threshold = gs.threshold
             )
+        }
+    }
+
+    private fun readGenre(path: String?): String? {
+        if (path.isNullOrBlank()) return null
+        val file = File(path)
+        if (!file.isFile || !file.canRead()) return null
+        return runCatching { AudioFileIO.read(file).tag?.getFirst(FieldKey.GENRE) }.getOrNull()
+    }
+
+    private fun readBitrateKbps(song: Song): Int {
+        val path = song.data
+        if (path.isBlank()) return -1
+        val file = File(path)
+        if (!file.exists() || !file.canRead()) return -1
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)
+                ?.toIntOrNull()
+                ?.takeIf { it > 0 }
+                ?.div(1000)
+                ?: -1
+        } catch (_: Exception) {
+            -1
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
         }
     }
 

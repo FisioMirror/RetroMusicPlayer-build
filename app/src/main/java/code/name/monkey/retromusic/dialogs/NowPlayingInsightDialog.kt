@@ -3,6 +3,7 @@ package code.name.monkey.retromusic.dialogs
 import android.app.Dialog
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -10,9 +11,21 @@ import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.DialogNowPlayingInsightBinding
+import code.name.monkey.retromusic.databinding.ItemInsightSectionBinding
 import code.name.monkey.retromusic.db.DjAudioFeaturesDao
 import code.name.monkey.retromusic.db.DjAudioFeaturesEntity
+import code.name.monkey.retromusic.extensions.DjPalette
+import code.name.monkey.retromusic.extensions.applyDjCardSurface
+import code.name.monkey.retromusic.extensions.applyDjHeroSurface
+import code.name.monkey.retromusic.extensions.dpToPx
+import code.name.monkey.retromusic.extensions.roundedBg
+import code.name.monkey.retromusic.extensions.fadeSlideIn
+import code.name.monkey.retromusic.extensions.installPressSpring
 import code.name.monkey.retromusic.extensions.materialDialog
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.glide.RetroGlideExtension
+import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
+import com.bumptech.glide.Glide
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.SongRepository
@@ -53,17 +66,43 @@ class NowPlayingInsightDialog : DialogFragment() {
     private val featuresDao by inject<DjAudioFeaturesDao>()
 
     private lateinit var song: Song
+    private var previousSong: Song? = null
     private var similar: List<Song> = emptyList()
     private var similarLoaded = false
+    private val autoPlaySimilar: Boolean
+        get() = arguments?.getBoolean(EXTRA_AUTO_SIMILAR, false) == true
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         _binding = DialogNowPlayingInsightBinding.inflate(layoutInflater)
-        song = MusicPlayerRemote.currentSong
+        // Lovable-UI-DJ: hero sólido teñido con el acento (sin degradado) y cierre propio.
+        val accent = DjPalette.accent(requireContext())
+        binding.insightHero.applyDjHeroSurface()
+        binding.insightOverline.setTextColor(accent)
+        binding.progress.setIndicatorColor(accent)
+        binding.progress.trackColor = DjPalette.tint(requireContext(), 0.14f)
+        binding.btnInsightClose.setColorFilter(DjPalette.onSurfaceVariant(requireContext()))
+        binding.btnInsightClose.setOnClickListener { dismiss() }
+        binding.btnInsightClose.installPressSpring(0.88f)
+        binding.btnDismiss.setTextColor(DjPalette.onSurfaceVariant(requireContext()))
+        binding.btnDismiss.iconTint =
+            android.content.res.ColorStateList.valueOf(DjPalette.onSurfaceVariant(requireContext()))
+        binding.insightCoverCard.popIn(80L)
+        binding.btnDismiss.installPressSpring()
+        val queue = MusicPlayerRemote.playingQueue
+        val requestedId = arguments?.getLong(EXTRA_SONG_ID, -1L) ?: -1L
+        val requestedIndex = if (requestedId > 0L) queue.indexOfFirst { it.id == requestedId } else -1
+        if (requestedIndex >= 0) {
+            song = queue[requestedIndex]
+            previousSong = queue.getOrNull(requestedIndex - 1)
+        } else {
+            song = MusicPlayerRemote.currentSong
+            val pos = MusicPlayerRemote.position
+            previousSong = queue.getOrNull(pos - 1)?.takeIf { pos > 0 }
+        }
         val dialog = materialDialog(R.string.why_playing_title)
             .setView(binding.root)
             .setPositiveButton(R.string.why_playing_more_like_this, null)
             .setNeutralButton(R.string.why_playing_add_similar, null)
-            .setNegativeButton(android.R.string.cancel, null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { playSimilar(false) }
@@ -72,9 +111,22 @@ class NowPlayingInsightDialog : DialogFragment() {
         }
         if (song == Song.emptySong || song.id <= 0L) {
             binding.progress.isVisible = false
+            binding.insightCoverCard.visibility = View.GONE
             binding.headline.setText(R.string.why_playing_nothing)
         } else {
             binding.headline.text = getString(R.string.why_song_line, song.title, song.artistName)
+            if (VaultSong.isVaultId(song.id)) {
+                // Privacidad del baúl: ni la portada real ni su miniatura se cargan aquí.
+                binding.insightCover.setImageDrawable(null)
+                binding.insightCover.setBackgroundColor(DjPalette.tint(requireContext(), 0.22f))
+                binding.insightCoverLock.isVisible = true
+                binding.insightCoverLock.setColorFilter(accent)
+            } else {
+                Glide.with(this)
+                    .load(RetroGlideExtension.getSongModel(song))
+                    .songCoverOptions(song)
+                    .into(binding.insightCover)
+            }
             setupDismissButton()
             load()
         }
@@ -113,12 +165,10 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     private fun load() {
         val current = song
-        val queue = MusicPlayerRemote.playingQueue
-        val pos = MusicPlayerRemote.position
-        val previousSong = queue.getOrNull(pos - 1)?.takeIf { pos > 0 }
+        val previous = previousSong
         lifecycleScope.launch {
             val result = runCatching {
-                withContext(Dispatchers.IO) { build(current, previousSong) }
+                withContext(Dispatchers.IO) { build(current, previous) }
             }
             val b = _binding ?: return@launch
             b.progress.isVisible = false
@@ -127,6 +177,7 @@ class NowPlayingInsightDialog : DialogFragment() {
                 similarLoaded = true
                 render(insight)
                 setActionsEnabled(true)
+                if (autoPlaySimilar) playSimilar(false)
             }.onFailure {
                 b.headline.setText(R.string.why_playing_error)
             }
@@ -197,31 +248,77 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     private fun render(insight: NowPlayingExplainer.Insight) {
         insight.headline?.let { binding.headline.text = text(it) }
+        binding.sections.removeAllViews()
         val sections = listOf(
             Section.HISTORY to R.string.why_playing_section_history,
             Section.TASTE to R.string.why_playing_section_taste,
             Section.TRANSITION to R.string.why_playing_section_transition,
             Section.SOUND to R.string.why_playing_section_sound,
         )
+        var cardIndex = 0
         for ((section, title) in sections) {
             val lines = insight.section(section).map(::text).toMutableList()
             if (section == Section.SOUND) loudnessLine()?.let(lines::add)
             if (lines.isEmpty()) continue
-            addText(getString(title), R.style.TextViewOverline, topMargin = 16)
-            lines.forEach { addText("• $it", R.style.TextViewBody2, topMargin = 4) }
+            addSection(getString(title), lines, cardIndex, sectionIcon(section))
+            cardIndex++
         }
     }
 
-    private fun addText(value: String, style: Int, topMargin: Int) {
-        val tv = MaterialTextView(requireContext())
-        tv.setTextAppearance(style)
-        tv.text = value
-        val lp = android.widget.LinearLayout.LayoutParams(
-            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        lp.topMargin = (topMargin * resources.displayMetrics.density).toInt()
-        binding.sections.addView(tv, lp)
+    private fun sectionIcon(section: Section): Int = when (section) {
+        Section.HISTORY -> R.drawable.ic_restore
+        Section.TASTE -> R.drawable.ic_account
+        Section.TRANSITION -> R.drawable.ic_arrow_forward
+        Section.SOUND -> R.drawable.ic_equalizer
+    }
+
+    /**
+     * Lovable-UI-DJ: cada sección es una tarjeta sólida con icono y título en el acento;
+     * cada señal es una fila con un punto de acento (sin viñetas de texto ni emojis).
+     */
+    private fun addSection(title: String, lines: List<String>, index: Int, iconRes: Int) {
+        val context = requireContext()
+        val accent = DjPalette.accent(context)
+        val card = ItemInsightSectionBinding.inflate(layoutInflater, binding.sections, false)
+        card.root.applyDjCardSurface(0.05f)
+        card.sectionTitle.text = title
+        card.sectionTitle.setTextColor(accent)
+        card.sectionIcon.setImageResource(iconRes)
+        card.sectionIcon.setColorFilter(accent)
+        lines.forEach { line ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.TOP
+            }
+            val dotSize = context.dpToPx(6)
+            val dot = View(context).apply {
+                background = context.roundedBg(accent, dotSize / 2f)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            val dotLp = LinearLayout.LayoutParams(dotSize, dotSize).apply {
+                topMargin = context.dpToPx(8)
+                marginStart = context.dpToPx(6)
+                marginEnd = context.dpToPx(12)
+            }
+            row.addView(dot, dotLp)
+            val tv = MaterialTextView(context)
+            tv.setTextAppearance(R.style.TextViewBody2)
+            tv.setTextColor(DjPalette.onSurface(context))
+            tv.text = line
+            tv.setLineSpacing(0f, 1.15f)
+            row.addView(
+                tv,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = context.dpToPx(6)
+            card.sectionLines.addView(row, lp)
+        }
+        binding.sections.addView(card.root)
+        card.root.fadeSlideIn(60L + index * 60L, 12f, 320L)
     }
 
     private fun loudnessLine(): String? {
@@ -301,5 +398,19 @@ class NowPlayingInsightDialog : DialogFragment() {
 
     companion object {
         const val TAG = "NowPlayingInsight"
+        private const val EXTRA_SONG_ID = "song_id"
+        private const val EXTRA_AUTO_SIMILAR = "auto_similar"
+
+        /**
+         * N11: abre la explicación de una pista concreta de la cola (o la actual si no se pasa).
+         * Con [autoPlaySimilar] encadena directamente «Más como esta» al terminar de calcular.
+         */
+        fun newInstance(songId: Long, autoPlaySimilar: Boolean = false) =
+            NowPlayingInsightDialog().apply {
+                arguments = Bundle().apply {
+                    putLong(EXTRA_SONG_ID, songId)
+                    putBoolean(EXTRA_AUTO_SIMILAR, autoPlaySimilar)
+                }
+            }
     }
 }

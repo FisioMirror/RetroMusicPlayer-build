@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A1 — Reglas configurables de limpieza de títulos (área Lovable-Tags). -->
+<resources>
+    <string name="tag_clean_rules_button">Reglas de limpieza…</string>
+    <string name="tag_clean_rules_title">Reglas de limpieza de títulos</string>
+    <string name="tag_clean_rules_markers">Qué quitar además de «Official Video», «Lyrics», «HD», «320K»</string>
+    <string name="tag_clean_rules_versions_note">Remix, en vivo, Nightcore, 8D, Slowed y Remastered son versiones reales: sólo se quitan al limpiar tags con este botón, nunca en la búsqueda, el DJ ni los duplicados.</string>
+    <string name="tag_clean_marker_preview">Previews y fragmentos (Preview, Snippet, Teaser)</string>
+    <string name="tag_clean_marker_platform">Restos de plataformas (YouTube, Spotify, SoundCloud, Free Download)</string>
+    <string name="tag_clean_marker_explicit">Explicit / Clean</string>
+    <string name="tag_clean_marker_nightcore">Nightcore (también «Nightcore - Tema»)</string>
+    <string name="tag_clean_marker_8d">8D / 16D Audio</string>
+    <string name="tag_clean_marker_slowed">Slowed + Reverb / Sped Up</string>
+    <string name="tag_clean_marker_remastered">Remastered / Remasterizado</string>
+    <string name="tag_clean_marker_remix">Remix, Radio Edit, Extended Mix, Bootleg</string>
+    <string name="tag_clean_marker_live">En vivo, Live at…, Acústico, Unplugged</string>
+    <string name="tag_clean_rules_feat">«feat.» en el título</string>
+    <string name="tag_clean_feat_keep">Dejarlo como está</string>
+    <string name="tag_clean_feat_remove">Quitarlo del título</string>
+    <string name="tag_clean_feat_move">Moverlo al artista («Artista feat. Invitado»)</string>
+    <string name="tag_clean_rules_custom">Frases propias para quitar</string>
+    <string name="tag_clean_rules_custom_hint">Una por línea, p. ej. «Prod. by X». Con «re:» al principio es una regex.</string>
+    <string name="tag_clean_rules_exceptions">Excepciones (no tocar títulos que contengan…)</string>
+    <string name="tag_clean_rules_exceptions_hint">Una por línea, p. ej. «Audio» si es el nombre de la banda</string>
+    <string name="tag_clean_rules_try">Probar con un título</string>
+    <string name="tag_clean_rules_try_hint">Escribí un título de ejemplo</string>
+    <string name="tag_clean_rules_try_result">Queda: %1$s</string>
+    <string name="tag_clean_rules_try_result_feat">Queda: %1$s · invitado al artista: %2$s</string>
+    <string name="tag_clean_rules_try_protected">Protegido por una excepción: no se toca.</string>
+    <string name="tag_clean_rules_save">Guardar</string>
+    <string name="tag_clean_rules_saved">Reglas guardadas.</string>
+    <string name="tag_clean_rules_reset">Restablecer</string>
+    <string name="tag_clean_rules_reset_confirm">¿Volver a las reglas por defecto? Se pierden tus frases y excepciones.</string>
+    <string name="tag_clean_rules_invalid">La regla «%1$s» no es válida (%2$s).</string>
+    <string name="tag_clean_preview_count">%1$d archivos van a cambiar. Revisá antes de aplicar; después podés deshacer.</string>
+    <string name="tag_clean_preview_protected">%1$d títulos quedaron protegidos por tus excepciones.</string>
+    <string name="tag_clean_preview_artist">Artista: «%1$s» → «%2$s»</string>
+    <string name="tag_clean_nothing_protected">No hay nada para limpiar. %1$d títulos están protegidos por tus excepciones.</string>
+</resources>

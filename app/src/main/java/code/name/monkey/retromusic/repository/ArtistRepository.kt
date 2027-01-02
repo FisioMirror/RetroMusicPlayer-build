@@ -35,6 +35,8 @@ interface ArtistRepository {
 
     fun artist(artistId: Long): Artist
 
+    fun artist(artistName: String): Artist
+
     fun albumArtist(artistName: String): Artist
 }
 
@@ -72,6 +74,20 @@ class RealArtistRepository(
             )
         )
         return Artist(artistId, albumRepository.splitIntoAlbums(songs))
+    }
+
+    override fun artist(artistName: String): Artist {
+        if (artistName.isBlank()) return Artist.empty
+        val songs = songRepository.songs(
+            songRepository.makeSongCursor(
+                AudioColumns.ARTIST + " LIKE ?",
+                arrayOf("%${artistName}%"),
+                getSongLoaderSortOrder()
+            )
+        )
+        val albums = albumRepository.splitIntoAlbums(songs)
+        if (albums.isEmpty()) return Artist.empty
+        return Artist(artistName, albums)
     }
 
     override fun albumArtist(artistName: String): Artist {

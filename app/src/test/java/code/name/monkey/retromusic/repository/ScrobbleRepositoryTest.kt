@@ -76,4 +76,16 @@ class ScrobbleRepositoryTest {
         assertFalse(repository.shouldScrobble(event(0, 0), optInVault = false))
         assertTrue(repository.shouldScrobble(event(30_000, 0), optInVault = false))
     }
+
+    @Test
+    fun shouldScrobble_saltoExigeMitadOCuatroMinutos() = runBlocking {
+        val salto = { ms: Long, dur: Long -> event(ms, dur).copy(skipped = true) }
+        // Saltada a los 31 s de una pista de 5 min: ya no se scrobblea (D1/J2).
+        assertFalse(repository.shouldScrobble(salto(31_000, 300_000), optInVault = false))
+        // Saltada pasando la mitad: sí.
+        assertTrue(repository.shouldScrobble(salto(151_000, 300_000), optInVault = false))
+        // Pista larga (20 min): alcanza con 4 min.
+        assertTrue(repository.shouldScrobble(salto(240_000, 1_200_000), optInVault = false))
+        assertFalse(repository.shouldScrobble(salto(200_000, 1_200_000), optInVault = false))
+    }
 }

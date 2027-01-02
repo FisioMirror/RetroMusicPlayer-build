@@ -1,12 +1,18 @@
 package code.name.monkey.retromusic.service.scene
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import code.name.monkey.retromusic.service.djia.SilenceDetector
 import code.name.monkey.retromusic.service.identify.AudioTagService
 import kotlinx.coroutines.CoroutineScope
@@ -56,7 +62,10 @@ interface SceneListener {
  * Usa MediaPipe Tasks Audio (YAMNet) cuando está disponible (API >= 28 y modelo
  * descargado), con fallback a [SilenceDetector] para detectar silencio vs sonido.
  */
-class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSceneDetector {
+class MediaPipeAmbientSceneDetector(
+    private val config: SceneConfig,
+    private val playbackProjection: MediaProjection? = null
+) : AmbientSceneDetector {
 
     private val scope = CoroutineScope(Job() + Dispatchers.Default)
     private var audioRecord: AudioRecord? = null
@@ -88,8 +97,13 @@ class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSc
         listening = false
         paused = false
         listenerHolder.set(null)
-        audioRecord?.let { it.stop(); it.release() }
+        val record = audioRecord
         audioRecord = null
+        try {
+            record?.stop()
+        } catch (_: IllegalStateException) {
+        }
+        record?.release()
     }
 
     override fun pause() { paused = true }
@@ -124,22 +138,26 @@ class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSc
         val now = System.currentTimeMillis()
 
         // Abre AudioRecord por ráfaga (no mantiene el micrófono abierto continuo).
-        audioRecord = AudioRecord(
-            MediaRecorder.AudioSource.DEFAULT,
-            sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            bufferSize
-        ).apply { startRecording() }
+        val record = createAudioRecord(context, sampleRate, bufferSize)
+        audioRecord = record
 
         val samples = ShortArray((sampleRate * frameMs / 1000).toInt())
         var read = 0
-        while (read < samples.size && listening) {
-            read += audioRecord!!.read(samples, read, samples.size - read)
+        try {
+            record.startRecording()
+            while (read < samples.size && listening) {
+                val count = record.read(samples, read, samples.size - read)
+                if (count <= 0) break
+                read += count
+            }
+        } finally {
+            if (audioRecord === record) audioRecord = null
+            try {
+                record.stop()
+            } catch (_: IllegalStateException) {
+            }
+            record.release()
         }
-        audioRecord?.stop()
-        audioRecord?.release()
-        audioRecord = null
 
         val validSamples = samples.copyOf(read.coerceAtLeast(0).coerceAtMost(samples.size))
         if (validSamples.isEmpty()) {
@@ -168,6 +186,47 @@ class MediaPipeAmbientSceneDetector(private val config: SceneConfig) : AmbientSc
         val scene = sceneFromMp ?: classifyHeuristic(rmsDb)
 
         return SceneAnalysis(scene, confidenceFor(scene, rmsDb), rmsDb, now)
+    }
+
+    private fun createAudioRecord(
+        context: Context,
+        sampleRate: Int,
+        bufferSize: Int
+    ): AudioRecord {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            throw SecurityException("RECORD_AUDIO permission not granted")
+        }
+        val projection = playbackProjection
+        if (projection == null) {
+            return AudioRecord(
+                MediaRecorder.AudioSource.DEFAULT,
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferSize
+            )
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            throw UnsupportedOperationException("Playback capture requires Android 10")
+        }
+        val captureConfig = AudioPlaybackCaptureConfiguration.Builder(projection)
+            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(sampleRate)
+            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .build()
+        val builder = AudioRecord.Builder()
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(bufferSize)
+            .setAudioPlaybackCaptureConfig(captureConfig)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setContext(context)
+        }
+        return builder.build()
     }
 
     private fun rmsDb(samples: ShortArray): Float {

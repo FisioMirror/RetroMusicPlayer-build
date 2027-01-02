@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
 class ArtistDetailsViewModel(
     private val realRepository: RealRepository,
     private val artistId: Long?,
-    private val artistName: String?
+    private val artistName: String?,
+    private val albumArtist: Boolean = false
 ) : ViewModel(), IMusicServiceEventListener {
     private val artistDetails = MutableLiveData<Artist>()
 
@@ -36,9 +37,12 @@ class ArtistDetailsViewModel(
 
     private fun fetchArtist() {
         viewModelScope.launch(IO) {
-            artistId?.let { artistDetails.postValue(realRepository.artistById(it)) }
-
-            artistName?.let { artistDetails.postValue(realRepository.albumArtistByName(it)) }
+            when {
+                artistId != null -> artistDetails.postValue(realRepository.artistById(artistId))
+                artistName != null && albumArtist ->
+                    artistDetails.postValue(realRepository.albumArtistByName(artistName))
+                artistName != null -> artistDetails.postValue(realRepository.artistByName(artistName))
+            }
         }
     }
 

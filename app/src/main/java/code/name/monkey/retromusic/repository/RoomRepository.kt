@@ -10,6 +10,7 @@ import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.PLAYLIST_SONG_COUNT_DESC
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder.Companion.PLAYLIST_Z_A
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import java.text.Collator
 
@@ -20,6 +21,7 @@ interface RoomRepository {
     fun observableHistorySongs(): LiveData<List<HistoryEntity>>
     fun getSongs(playListId: Long): LiveData<List<SongEntity>>
     suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long
+    suspend fun createPlaylistWithSongs(playlistEntity: PlaylistEntity, songs: List<SongEntity>): Long
     suspend fun checkPlaylistExists(playlistName: String): List<PlaylistEntity>
     suspend fun playlists(): List<PlaylistEntity>
     suspend fun playlistWithSongs(): List<PlaylistWithSongs>
@@ -43,16 +45,26 @@ interface RoomRepository {
     suspend fun isSongFavorite(context: Context, songId: Long): Boolean
     fun checkPlaylistExists(playListId: Long): LiveData<Boolean>
     fun getPlaylist(playlistId: Long): LiveData<PlaylistWithSongs>
+    /** DJ-A2: persiste features de audio con analyzer_version (Room v30). */
+    suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity)
 }
 
 class RealRoomRepository(
     private val playlistDao: PlaylistDao,
     private val playCountDao: PlayCountDao,
-    private val historyDao: HistoryDao
+    private val historyDao: HistoryDao,
+    private val djAudioFeaturesDao: DjAudioFeaturesDao,
+    private val context: Context
 ) : RoomRepository {
     @WorkerThread
     override suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long =
         playlistDao.createPlaylist(playlistEntity)
+
+    @WorkerThread
+    override suspend fun createPlaylistWithSongs(
+        playlistEntity: PlaylistEntity,
+        songs: List<SongEntity>
+    ): Long = playlistDao.createPlaylistWithSongs(playlistEntity, songs)
 
     @WorkerThread
     override suspend fun checkPlaylistExists(playlistName: String): List<PlaylistEntity> =
@@ -90,6 +102,10 @@ class RealRoomRepository(
 
         playlistDao.insertSongsToPlaylist(songs)
     }
+
+    @WorkerThread
+    override suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity) =
+        djAudioFeaturesDao.upsert(feature)
 
     override fun getSongs(playListId: Long): LiveData<List<SongEntity>> =
         playlistDao.songsFromPlaylist(playListId)
@@ -133,8 +149,11 @@ class RealRoomRepository(
     override suspend fun removeSongFromPlaylist(songEntity: SongEntity) =
         playlistDao.deleteSongFromPlaylist(songEntity.playlistCreatorId, songEntity.id)
 
-    override suspend fun upsertSongInHistory(currentSong: Song) =
+    override suspend fun upsertSongInHistory(currentSong: Song) {
+        // N12: las pistas del baúl nunca se escriben en el historial de la biblioteca.
+        if (currentSong.isVaultContent(context)) return
         historyDao.upsertSongInHistory(currentSong.toHistoryEntity(System.currentTimeMillis()))
+    }
 
     override fun observableHistorySongs(): LiveData<List<HistoryEntity>> =
         historyDao.observableHistorySongs()
@@ -149,8 +168,11 @@ class RealRoomRepository(
             playlistDao.playlist(favorite).first().playListId
         ) else emptyList()
 
-    override suspend fun upsertSongInPlayCount(playCountEntity: PlayCountEntity) =
+    override suspend fun upsertSongInPlayCount(playCountEntity: PlayCountEntity) {
+        // N12: las pistas del baúl quedan fuera de los contadores.
+        if (playCountEntity.toSong().isVaultContent(context)) return
         playCountDao.upsertSongInPlayCount(playCountEntity)
+    }
 
     override suspend fun deleteSongInPlayCount(playCountEntity: PlayCountEntity) =
         playCountDao.deleteSongInPlayCount(playCountEntity)

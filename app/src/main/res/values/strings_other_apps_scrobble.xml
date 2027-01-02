@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- E1 — scrobble de reproducciones de otras apps vía MediaSessionManager. -->
+    <string name="scrobble_other_apps_category">Otras apps</string>
+    <string name="scrobble_other_apps_title">Scrobblear lo que suena en otras apps</string>
+    <string name="scrobble_other_apps_summary">Detecta Spotify, YouTube Music u otras apps con sesión de medios y envía lo escuchado a tus destinos configurados. Requiere «Acceso a notificaciones» y estar activado acá.</string>
+    <string name="scrobble_other_apps_access">Acceso a notificaciones</string>
+    <string name="scrobble_other_apps_access_granted">Concedido. RetroMusicPlayer puede leer las sesiones de medios activas.</string>
+    <string name="scrobble_other_apps_access_missing">Falta concederlo en Ajustes del sistema para detectar otras apps.</string>
+    <string name="scrobble_other_apps_access_title">Permitir acceso a notificaciones</string>
+    <string name="scrobble_other_apps_access_message">Android exige «Acceso a notificaciones» para leer las sesiones de medios de otras apps. Solo se leen título, artista, álbum y duración de la sesión activa; no se leen notificaciones. Se abre la pantalla de Ajustes del sistema para activarlo.</string>
+    <string name="scrobble_other_apps_access_open">Abrir Ajustes</string>
+    <string name="scrobble_other_apps_access_error">No se pudo abrir la pantalla de acceso a notificaciones.</string>
+</resources>

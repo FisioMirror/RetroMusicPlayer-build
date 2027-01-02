@@ -18,6 +18,7 @@ import android.util.LruCache
 import code.name.monkey.retromusic.lyrics.provider.LyricsOrchestrator
 import code.name.monkey.retromusic.lyrics.provider.LrclibLyricsProvider
 import code.name.monkey.retromusic.lyrics.provider.NetEaseLyricsProvider
+import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.CoverArtService
 import code.name.monkey.retromusic.network.HttpRateLimiter
 import code.name.monkey.retromusic.network.LrclibService
@@ -27,6 +28,7 @@ import code.name.monkey.retromusic.network.MbSearchRecord
 import code.name.monkey.retromusic.network.MusicBrainzSearchService
 import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.OnlineTrackCandidate
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.TitleCleaner
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +54,12 @@ data class TrackMetadata(
     val source: String
 )
 
+internal fun isVaultMetadataSong(context: android.content.Context?, song: Song): Boolean {
+    if (song.isVaultContent()) return true
+    val ctx = context ?: return true
+    return song.isVaultContent(ctx)
+}
+
 /**
  * A4/B3/A5 — Orquesta metadata textual (MusicBrainz → iTunes → Deezer), letras
  * (LRCLIB) y portadas (CAA → Deezer → iTunes) para el reproductor local.
@@ -71,7 +79,7 @@ class MetadataRepository(
     private val covers: CoverArtService,
     // Parámetro opcional para poder inyectar un mock en tests; por defecto crea su propio cliente.
     private val mbSearch: MusicBrainzSearchService = MusicBrainzSearchService(),
-    context: android.content.Context? = null
+    private val context: android.content.Context? = null
 ) {
     private val diskCache = context?.let { MetadataDiskCache(it) }
     private val metadataCache = LruCache<String, TrackMetadata>(32)
@@ -85,8 +93,18 @@ class MetadataRepository(
         primary = LrclibLyricsProvider(lrclib),
         fallback = NetEaseLyricsProvider(),
         remoteEnabled = PreferenceUtil.lyricsRemoteEnabled,
-        neteaseFallback = PreferenceUtil.lyricsNetEaseFallback
+        neteaseFallback = PreferenceUtil.lyricsNetEaseFallback,
+        context = context
     )
+
+    /** Ruta tipada para callers que ya tienen la canción; nunca envía metadatos del baúl. */
+    suspend fun searchByText(
+        song: Song,
+        durationSeconds: Int? = (song.duration / 1000L).toInt().takeIf { it > 0 }
+    ): TrackMetadata? {
+        if (isVaultMetadataSong(context, song)) return null
+        return searchByText(song.title, song.artistName, durationSeconds)
+    }
 
     /**
      * B3 — Busca una pista por título/artista en MusicBrainz y la enriquece por MBID.
@@ -106,6 +124,7 @@ class MetadataRepository(
             metadataCache.put(key, it)
             return@withContext it
         }
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
 
         try {
             // limit=5 (el default del servicio es 1) para poder elegir por scoring.
@@ -206,6 +225,16 @@ class MetadataRepository(
         }
     }
 
+    /** Ruta tipada para letras; el baúl queda fuera de caché y proveedores remotos. */
+    suspend fun fetchLyrics(
+        song: Song,
+        album: String? = song.albumName.takeIf(String::isNotBlank),
+        durationSeconds: Int? = (song.duration / 1000L).toInt().takeIf { it > 0 }
+    ): Pair<String, Boolean>? {
+        if (isVaultMetadataSong(context, song)) return null
+        return fetchLyrics(song.title, song.artistName, album, durationSeconds)
+    }
+
     /**
      * A4 — Obtiene letra de LRCLIB. Devuelve `Pair(letra, wordSynced)`.
      * Prefiere la sincronizada (LRC); si no hay, usa la plana. Instrumentales → `[Instrumental]`.
@@ -226,6 +255,7 @@ class MetadataRepository(
             wordSyncCache.put(key, cached.second)
             return@withContext cached
         }
+        if (!PreferenceUtil.networkMetadataEnabled) return@withContext null
 
         // Orquestador remoto: LRCLIB (primario) → NetEase (fallback opt-in),
         // respetando lyricsRemoteEnabled y lyricsNetEaseFallback.

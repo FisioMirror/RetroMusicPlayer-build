@@ -43,6 +43,7 @@ object HttpRateLimiter {
     const val LRCLIB = "lrclib"
     const val COVER_ART = "coverart"
     const val ACOUSTID = "acoustid"
+    const val AUDD = "audd"
     const val ITUNES = "itunes"
     const val DEEZER = "deezer"
     const val NVIDIA_AI = "nvidia_ai"
@@ -61,6 +62,8 @@ object HttpRateLimiter {
 
     /** AcoustID: recomienda ≤3 req/s; 400 ms entre llamadas deja margen. */
     const val ACOUSTID_INTERVAL_MS = 500L
+
+    const val AUDD_INTERVAL_MS = 1500L
 
     private val mutexes = ConcurrentHashMap<String, Mutex>()
     private val lastCallAt = ConcurrentHashMap<String, Long>()

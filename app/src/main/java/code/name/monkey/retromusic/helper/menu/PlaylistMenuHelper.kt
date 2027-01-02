@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.helper.menu
 import android.view.MenuItem
 import androidx.fragment.app.FragmentActivity
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.db.PlaylistWithSongs
 import code.name.monkey.retromusic.db.toSongs
 import code.name.monkey.retromusic.dialogs.AddToPlaylistDialog
@@ -25,6 +26,7 @@ import code.name.monkey.retromusic.dialogs.RenamePlaylistDialog
 import code.name.monkey.retromusic.dialogs.SavePlaylistDialog
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.service.PlaybackOriginTag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +43,7 @@ object PlaylistMenuHelper : KoinComponent {
     ): Boolean {
         when (item.itemId) {
             R.id.action_play -> {
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openQueue(playlistWithSongs.songs.toSongs(), 0, true)
                 return true
             }

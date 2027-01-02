@@ -2,6 +2,14 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_why_playing"
+        android:title="@string/action_why_playing"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_more_like_this"
+        android:title="@string/why_playing_more_like_this"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_play_next"
         android:title="@string/action_play_next"
         app:showAsAction="never" />

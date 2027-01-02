@@ -174,7 +174,7 @@ public class SAFUtil {
       try {
         writeFile(audio);
       } catch (CannotWriteException e) {
-        e.printStackTrace();
+        Log.e("MusicUtils", "SAF operation failed (" + e.getClass().getSimpleName() + ")");
       }
     }
   }
@@ -219,7 +219,7 @@ public class SAFUtil {
 
       ParcelFileDescriptor pfd = context.getContentResolver().openFileDescriptor(uri, "rw");
       if (pfd == null) {
-        Log.e(TAG, "writeSAF: SAF provided incorrect URI: " + uri);
+        Log.e(TAG, "writeSAF: SAF provided incorrect URI");
         return;
       }
 
@@ -232,11 +232,9 @@ public class SAFUtil {
 
       temp.delete();
     } catch (final Exception e) {
-      Log.e(TAG, "writeSAF: Failed to write to file descriptor provided by SAF", e);
+      Log.e(TAG, "writeSAF: Failed to write to file descriptor provided by SAF (" + e.getClass().getSimpleName() + ")");
 
-      toast(
-          context,
-          String.format(context.getString(R.string.saf_write_failed), e.getLocalizedMessage()));
+      toast(context, context.getString(R.string.saf_write_failed_generic));
     }
   }
 
@@ -247,9 +245,9 @@ public class SAFUtil {
       try {
         deleteFile(path);
       } catch (NullPointerException e) {
-        Log.e("MusicUtils", "Failed to find file " + path);
+        Log.e("MusicUtils", "Failed to find audio file");
       } catch (Exception e) {
-        e.printStackTrace();
+        Log.e("MusicUtils", "SAF operation failed (" + e.getClass().getSimpleName() + ")");
       }
     }
   }
@@ -285,11 +283,9 @@ public class SAFUtil {
     try {
       DocumentsContract.deleteDocument(context.getContentResolver(), uri);
     } catch (final Exception e) {
-      Log.e(TAG, "deleteSAF: Failed to delete a file descriptor provided by SAF", e);
+      Log.e(TAG, "deleteSAF: Failed to delete a file descriptor provided by SAF (" + e.getClass().getSimpleName() + ")");
 
-      toast(
-          context,
-          String.format(context.getString(R.string.saf_delete_failed), e.getLocalizedMessage()));
+      toast(context, context.getString(R.string.saf_delete_failed_generic));
     }
   }
 

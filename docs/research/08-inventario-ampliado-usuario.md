@@ -1,5 +1,7 @@
 # Inventario ampliado e investigación del usuario — integración y verificación
 
+> Investigación histórica. Las reglas vigentes están en `PROJECT_RULES.md`; este documento no sobrescribe las decisiones del 31-dic-2026.
+
 **Fecha:** 26 de diciembre de 2026 · **Fuente:** investigación propia del usuario (“RetroMusicPlayer — Inventario ampliado e investigación”, 26-dic-2026) · **Repo:** `/public/projects/RetroMusicPlayer` · **Documentos relacionados:** `FEATURE_INVENTORY.md`, `docs/IMPLEMENTATION_MAP.md`, `docs/research/01-tags-letras.md` … `07-repos-github.md` y **`09-matriz-interconexiones.md`** (matriz de alianzas A–K + DJ-IA del usuario, verificada contra el código).
 
 > **Qué es este documento:** consolida la investigación del usuario, conserva sus IDs (`N1`–`N14` y ampliaciones de los existentes), verifica las herramientas nuevas contra GitHub/web el 26-dic-2026 y las cruza con lo que ya existe en el código y en los informes 01–07. Donde hay conflicto de numeración o de decisión, se deja explícito para resolverlo antes de implementar.
@@ -131,7 +133,7 @@ Consultado el 26-dic-2026 vía API de GitHub (`/search/repositories` y README) y
 |---|---|---|
 | G1–G3 | Gapless, cola, foco; notificación, bloqueo, Android Auto, widgets; temas | Base existente. Widgets con tinte opt-in; notificación con tinte y estilo compacto. Sin cambios de estética. |
 | G4 | Listas inteligentes por reglas | 💡 Mejora; G4 actual = playlists, favoritos, historial, play counts. |
-| **G5** | **EQ interno, presets por salida, perfiles de auriculares** | ⛔ **Conflicto:** el 23-dic el usuario lo descartó (“no se implementa EQ interno; se mantiene el panel del sistema”). La investigación ampliada lo vuelve a listar con AutoEq → **confirmar si se reactiva o se deja solo como documentación**. |
+| **G5** | **EQ interno, presets por salida, perfiles de auriculares** | 🟡 **Reabierto el 31-dic:** la decisión de no implementar EQ interno queda sin efecto; se puede implementar con las reglas técnicas y de privacidad aplicables. |
 | G6 | “Pon algo tranquilo” | `RecognizerIntent` existente; conectar con N10 (peticiones en texto/voz al DJ). |
 | G7, G8 | Backup y filtros; incluir tags, features, traducciones; filtros en DJ | Backup/restore de biblioteca y blacklist existentes; ampliar backup para incluir features/traducciones. |
 | DJ-A1 | Crossfade fijo, adaptativo, por tipo de transición | Fijo implementado; adaptativo pendiente. **RahiTunes ⚠️ (sin licencia)** como referencia a verificar; **Resona** (GPL-3.0) y **Cella** (MIT) como referencias de AutoMix/vocal-aware. |
@@ -253,7 +255,7 @@ Consultado el 26-dic-2026 vía API de GitHub (`/search/repositories` y README) y
 
 ### 6.2 Conflictos y puntos a resolver
 1. **B5**: el repo usa B5 = letras remotas (LRCLIB/NetEase, `B5SettingsFragment`); la investigación usa B5 = traducción. Propuesta: mantener B5 y agregar **B6 Traducción** (alias B5-T).
-2. **G5 (ecualizador)**: el inventario lo tiene ⛔ descartado por decisión del 23-dic; la investigación ampliada lo lista con presets por salida y AutoEq. **Confirmar si se mantiene descartado o se reactiva.**
+2. **G5 (ecualizador)**: la decisión de 23-dic quedó reabierta el 31-dic; se puede implementar con las reglas técnicas y de privacidad.
 3. **N1 vs D5b vs DJ-D2**: N1 (salud de biblioteca) se superpone con lo ya implementado. Se integra como ampliación de D5b/DJ-D2, no como función nueva.
 4. **YouTube**: la investigación no trae el PoC; el repo sí (Y1). N2–N4 se anexan al bloque Y con la decisión de módulo/flavor opcional.
 5. **DJ-B6 y siguientes**: faltaban en el texto original; se conservan los del repo (DJ-B6, B7, C1, C2, D1–D4, V-A–E, STT, PACK, LLM A/B/C, META-AI, UX1).
@@ -286,7 +288,7 @@ Cada fase debe pasar CI (tests + build) y probarse en el Poco con evidencia ante
 ## 8. Decisiones (confirmadas por el usuario el 26-dic-2026)
 
 1. **B5 / B6:** se mantiene **B5 = letras remotas** y **B6 = traducción de letras** (alias B5-T). No se renumera lo existente.
-2. **G5 ecualizador:** **confirmado ⛔ descartado** (se mantiene el panel del sistema). La alianza 9 se hace sin EQ interno: normalización ReplayGain/R128, silencios y perfiles de salida. AutoEq queda solo como documentación.
+2. **G5 ecualizador:** **reabierto el 31-dic**; se puede implementar con las reglas técnicas y de privacidad. La alianza 9 puede usar EQ interno o el panel del sistema según la implementación.
 3. **YouTube:** **confirmado módulo/flavor opcional** (`full` con descarga, `foss` sin ella), fuera de tienda. N2–N4 avanzan en paralelo sin frenar el resto.
 4. **Modelo LLM:** mantener Qwen2.5-1.5B/0.5B como estables y probar **Qwen3.5 0.8B/2B como pack candidato con rollback**, midiendo en el Poco. No se reemplaza el pack hasta validar el binding.
 5. **Traducción — “mientras más opciones mejor”:** soportar **múltiples motores enchufables** detrás de `LyricsTranslator`/`LlmEngine`: (a) Qwen2.5 0.5B (pack actual, sin dependencias nuevas), (b) Qwen3.5 0.8B/2B cuando el binding lo soporte, (c) ML Kit Translate como fallback liviano/offline (~30 MB por idioma), (d) opcionalmente motor remoto/diccionario si el usuario lo habilita. La UI deja elegir prioridad y muestra qué motor tradujo cada letra.

@@ -3,6 +3,8 @@ package code.name.monkey.retromusic.service.tagflow
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
  * Reproduce previews de 30 s (Deezer/iTunes) para confirmar coincidencias de metadatos.
@@ -29,6 +31,12 @@ object PreviewPlayer {
         onError: (String?) -> Unit
     ) {
         stop()
+        val remote = url.startsWith("http://", ignoreCase = true) ||
+            url.startsWith("https://", ignoreCase = true)
+        if (remote && !PreferenceUtil.networkMetadataEnabled) {
+            onError(context.getString(R.string.network_metadata_disabled))
+            return
+        }
         val mp = MediaPlayer().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()

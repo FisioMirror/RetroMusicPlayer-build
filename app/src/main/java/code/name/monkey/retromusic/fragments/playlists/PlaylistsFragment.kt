@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.playlists
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.*
 import androidx.core.os.bundleOf
@@ -21,30 +22,83 @@ import androidx.core.view.MenuCompat
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import code.name.monkey.retromusic.EXTRA_PLAYLIST_ID
+import code.name.monkey.retromusic.EXTRA_PLAYLIST_TYPE
+import code.name.monkey.retromusic.EXTRA_RULE_PLAYLIST_ID
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.RULE_PLAYLIST
+import code.name.monkey.retromusic.activities.ruleplaylist.RulePlaylistEditorActivity
 import code.name.monkey.retromusic.adapter.playlist.PlaylistAdapter
 import code.name.monkey.retromusic.db.PlaylistWithSongs
+import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.setUpMediaRouteButton
+import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.ReloadType
 import code.name.monkey.retromusic.fragments.base.AbsRecyclerViewCustomGridSizeFragment
 import code.name.monkey.retromusic.helper.SortOrder.PlaylistSortOrder
 import code.name.monkey.retromusic.interfaces.IPlaylistClickListener
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.model.ruleplaylist.toPlaylistWithSongs
+import code.name.monkey.retromusic.repository.RulePlaylistStore
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RetroUtil
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.transition.MaterialSharedAxis
+import org.koin.android.ext.android.inject
 
 class PlaylistsFragment :
     AbsRecyclerViewCustomGridSizeFragment<PlaylistAdapter, GridLayoutManager>(),
     IPlaylistClickListener {
 
+    private val ruleStore by inject<RulePlaylistStore>()
+    private var roomPlaylists: List<PlaylistWithSongs> = emptyList()
+    private var librarySongs: List<Song> = emptyList()
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         libraryViewModel.getPlaylists().observe(viewLifecycleOwner) {
-            if (it.isNotEmpty())
-                adapter?.swapDataSet(it)
-            else
-                adapter?.swapDataSet(listOf())
+            roomPlaylists = it
+            refreshPlaylists()
         }
+        // G4: las listas por reglas se recalculan contra la biblioteca cargada.
+        libraryViewModel.getSongs().observe(viewLifecycleOwner) {
+            librarySongs = it
+            refreshPlaylists()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Al volver del editor de reglas hay que recalcular la grilla.
+        refreshPlaylists()
+    }
+
+    private fun refreshPlaylists() {
+        val rulePlaylists = ruleStore.all()
+            .sortedBy { it.name.lowercase() }
+            .map { it.toPlaylistWithSongs(librarySongs) }
+        adapter?.swapDataSet(roomPlaylists + rulePlaylists)
+    }
+
+    private fun openRuleEditor(ruleId: Long) {
+        startActivity(
+            Intent(requireContext(), RulePlaylistEditorActivity::class.java)
+                .putExtra(RulePlaylistEditorActivity.EXTRA_RULE_ID, ruleId)
+        )
+    }
+
+    private fun confirmDeleteRule(ruleId: Long) {
+        val rule = ruleStore.get(ruleId) ?: return
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.rule_playlist_delete_title, rule.name))
+            .setMessage(R.string.rule_playlist_delete_message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_delete) { _, _ ->
+                ruleStore.delete(ruleId)
+                refreshPlaylists()
+                showToast(R.string.rule_playlist_deleted)
+            }
+            .show()
+            .colorButtons()
     }
 
     override val titleRes: Int
@@ -67,7 +121,19 @@ class PlaylistsFragment :
             dataSet,
             itemLayoutRes(),
             this
-        )
+        ) { ruleId, item ->
+            when (item.itemId) {
+                R.id.action_edit_rule_playlist -> {
+                    openRuleEditor(ruleId)
+                    true
+                }
+                R.id.action_delete_rule_playlist -> {
+                    confirmDeleteRule(ruleId)
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
@@ -79,6 +145,7 @@ class PlaylistsFragment :
         setupGridSizeMenu(gridSizeItem.subMenu!!)
         menu.removeItem(R.id.action_layout_type)
         menu.add(0, R.id.action_add_to_playlist, 0, R.string.new_playlist_title)
+        menu.add(0, R.id.action_add_rule_playlist, 0, R.string.rule_playlist_new)
         menu.add(0, R.id.action_import_playlist, 0, R.string.import_playlist)
         menu.findItem(R.id.action_settings).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
         setUpSortOrderMenu(menu.findItem(R.id.action_sort_order).subMenu!!)
@@ -92,6 +159,10 @@ class PlaylistsFragment :
             return true
         }
         if (handleSortOrderMenuItem(item)) {
+            return true
+        }
+        if (item.itemId == R.id.action_add_rule_playlist) {
+            openRuleEditor(-1L)
             return true
         }
         return super.onMenuItemSelected(item)
@@ -240,11 +311,23 @@ class PlaylistsFragment :
     }
 
     override fun onPlaylistClick(playlistWithSongs: PlaylistWithSongs, view: View) {
+        val playlistId = playlistWithSongs.playlistEntity.playListId
+        if (playlistId < 0L) {
+            // G4: lista por reglas → detalle genérico que evalúa la regla en vivo.
+            findNavController().navigate(
+                R.id.detailListFragment,
+                bundleOf(
+                    EXTRA_PLAYLIST_TYPE to RULE_PLAYLIST,
+                    EXTRA_RULE_PLAYLIST_ID to playlistId
+                )
+            )
+            return
+        }
         exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true).addTarget(requireView())
         reenterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
         findNavController().navigate(
             R.id.playlistDetailsFragment,
-            bundleOf(EXTRA_PLAYLIST_ID to playlistWithSongs.playlistEntity.playListId)
+            bundleOf(EXTRA_PLAYLIST_ID to playlistId)
         )
     }
 }

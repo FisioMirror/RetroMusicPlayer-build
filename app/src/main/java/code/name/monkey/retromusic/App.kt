@@ -23,21 +23,65 @@ import code.name.monkey.retromusic.activities.ErrorActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.appshortcuts.DynamicShortcutManager
 import code.name.monkey.retromusic.helper.WallpaperAccentManager
+import code.name.monkey.retromusic.network.NetworkOutgoingLog
+import code.name.monkey.retromusic.repository.CoverDiskCache
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSessionStateStore
+import code.name.monkey.retromusic.service.identify.PendingTagRetryWorker
+import code.name.monkey.retromusic.service.tasks.TaskHistoryManager
+import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
 
 class App : Application() {
 
     private val wallpaperAccentManager = WallpaperAccentManager(this)
 
+    /** Scope de tareas de limpieza del proceso (vive lo que vive la app). */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         instance = this
 
+        // F2: las copias descifradas del baúl en cacheDir/vault-playback no deben sobrevivir
+        // al arranque del proceso (muerte previa, crash o una liberación fallida del player).
+        // Se borra antes de que cualquier reproductor/servicio cree copias nuevas.
+        appScope.launch { VaultCryptoStore.clearPlaybackCache(this@App) }
+
+        // I5: barrido periódico de portadas vencidas al arrancar el proceso (acotado al TTL).
+        appScope.launch {
+            runCatching { CoverDiskCache(this@App).purgeExpired() }
+        }
+
+        // N14: registro de hosts contactados (solo host + propósito, sin tokens ni queries).
+        NetworkOutgoingLog.init(this)
+
+        // En Robolectric se recrea la Application por test pero Koin vive en el classloader
+        // del sandbox: sin reiniciarlo el 2.º test falla con KoinAppAlreadyStartedException.
+        // En producción no hay Koin previo al arrancar (una sola Application por proceso).
+        runCatching { stopKoin() }
         startKoin {
             androidContext(this@App)
             modules(appModules)
         }
+        GlobalContext.get().get<TaskHistoryManager>()
+        val savedDjSession = GlobalContext.get().get<DjSessionStateStore>().read()
+        DjAssistantContextStore.update {
+            it.copy(
+                mood = savedDjSession.mood,
+                status = savedDjSession.status,
+                activity = savedDjSession.activity
+            )
+        }
+        // C5: solo consulta la cola vencida; nunca modifica tags sin revisión.
+        PendingTagRetryWorker.schedule(this)
         // default theme
         if (!ThemeStore.isConfigured(this, 3)) {
             ThemeStore.editTheme(this)

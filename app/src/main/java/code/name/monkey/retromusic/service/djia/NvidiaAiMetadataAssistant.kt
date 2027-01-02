@@ -5,9 +5,12 @@
  */
 package code.name.monkey.retromusic.service.djia
 
+import android.content.Context
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.network.HttpRateLimiter
+import code.name.monkey.retromusic.network.withNetworkPolicy
 import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,6 +22,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import code.name.monkey.retromusic.network.HttpClientProvider
 
 data class AiMetadataSuggestion(
     val title: String?,
@@ -28,25 +32,62 @@ data class AiMetadataSuggestion(
     val genre: String?
 )
 
-class NvidiaAiException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class NvidiaAiException(
+    message: String,
+    cause: Throwable? = null,
+    val httpCode: Int? = null
+) : Exception(message, cause)
 
 /**
  * Optional cloud metadata proposal. Requests contain tags only: never a file path, file name,
  * audio bytes, lyrics, or vault content. The UI must obtain consent before calling [suggest].
  */
 class NvidiaAiMetadataAssistant(
-    private val keyProvider: NvidiaAiKeyProvider
+    private val keyProvider: NvidiaAiKeyProvider,
+    private val cloudProvider: CloudAiMetadataProvider? = null,
+    context: Context? = null
 ) {
-    private val client = OkHttpClient.Builder()
+    private val appContext = context?.applicationContext
+    private val client = HttpClientProvider.default.newBuilder()
+        .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(50, TimeUnit.SECONDS)
-        .callTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(65, TimeUnit.SECONDS)
+        .callTimeout(80, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .build()
+
+    fun currentProviderName(): String =
+        cloudProvider?.currentProviderName() ?: AiProviderId.NVIDIA.displayName
+
+    fun lastProviderName(): String =
+        cloudProvider?.lastSuccessfulProviderName() ?: currentProviderName()
+
+    fun requiresNvidiaKey(): Boolean = cloudProvider?.handlesCurrentSelection() != true
+
+    fun hasCloudFallback(): Boolean = cloudProvider?.hasFallbackProviders() == true
 
     suspend fun suggest(
         song: Song,
         currentGenre: String? = null
+    ): Result<AiMetadataSuggestion> = withContext(Dispatchers.IO) {
+        cloudProvider?.clearLastSuccessfulProvider()
+        if (appContext != null && song.isVaultContent(appContext)) {
+            return@withContext Result.failure(
+                NvidiaAiException("El contenido del baúl no se puede enviar a un proveedor cloud.")
+            )
+        }
+        if (cloudProvider?.handlesCurrentSelection() == true) {
+            return@withContext cloudProvider.suggest(song, currentGenre)
+        }
+        val primary = suggestWithNvidia(song, currentGenre)
+        if (primary.isSuccess || cloudProvider == null) return@withContext primary
+        val fallback = cloudProvider.suggestFallback(song, currentGenre)
+        if (fallback.isSuccess) fallback else primary
+    }
+
+    private suspend fun suggestWithNvidia(
+        song: Song,
+        currentGenre: String?
     ): Result<AiMetadataSuggestion> = withContext(Dispatchers.IO) {
         val apiKey = try {
             keyProvider.apiKey
@@ -77,12 +118,19 @@ class NvidiaAiMetadataAssistant(
                 HttpRateLimiter.NVIDIA_AI_INTERVAL_MS
             )
             client.newCall(request).execute().use { response ->
+                val responseText = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
+                    val detail = NvidiaAiErrorMessages.httpDetail(responseText)
                     return@withContext Result.failure(
-                        NvidiaAiException("NVIDIA AI respondió HTTP ${response.code}.")
+                        NvidiaAiException(
+                            buildString {
+                                append("NVIDIA AI respondió HTTP ${response.code} al solicitar metadata.")
+                                if (!detail.isNullOrBlank()) append(" ").append(detail)
+                            },
+                            httpCode = response.code
+                        )
                     )
                 }
-                val responseText = response.body?.string().orEmpty()
                 val content = JSONObject(responseText)
                     .optJSONArray("choices")
                     ?.optJSONObject(0)
@@ -95,7 +143,7 @@ class NvidiaAiMetadataAssistant(
                 Result.success(parseSuggestion(content))
             }
         } catch (e: IOException) {
-            Result.failure(NvidiaAiException("No se pudo conectar con NVIDIA AI.", e))
+            Result.failure(NvidiaAiException(NvidiaAiErrorMessages.networkMessage(e), e))
         } catch (e: JSONException) {
             Result.failure(NvidiaAiException("NVIDIA AI devolvió metadata inválida.", e))
         } catch (e: NvidiaAiException) {
@@ -134,6 +182,10 @@ class NvidiaAiMetadataAssistant(
             .put("messages", messages)
             .put("temperature", 0.1)
             .put("max_tokens", 256)
+            .put(
+                "chat_template_kwargs",
+                JSONObject().put("enable_thinking", false)
+            )
             .toString()
     }
 
@@ -172,7 +224,8 @@ class NvidiaAiMetadataAssistant(
 
     private companion object {
         const val ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
-        const val MODEL = "meta/llama-3.1-8b-instruct"
+        // Modelo compacto con endpoint gratuito verificado en el catálogo oficial de NVIDIA.
+        const val MODEL = "nvidia/nemotron-3.5-bolt-e4b"
         const val MAX_FIELD_LENGTH = 200
         const val MIN_YEAR = 1880
         const val MAX_YEAR = 2100

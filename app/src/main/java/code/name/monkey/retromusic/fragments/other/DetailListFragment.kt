@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.other
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Menu
@@ -29,6 +30,7 @@ import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import code.name.monkey.retromusic.*
+import code.name.monkey.retromusic.activities.ruleplaylist.RulePlaylistEditorActivity
 import code.name.monkey.retromusic.adapter.album.AlbumAdapter
 import code.name.monkey.retromusic.adapter.artist.ArtistAdapter
 import code.name.monkey.retromusic.adapter.song.ShuffleButtonSongAdapter
@@ -40,18 +42,25 @@ import code.name.monkey.retromusic.interfaces.IAlbumClickListener
 import code.name.monkey.retromusic.interfaces.IArtistClickListener
 import code.name.monkey.retromusic.model.Album
 import code.name.monkey.retromusic.model.Artist
+import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.model.ruleplaylist.RulePlaylistEngine
+import code.name.monkey.retromusic.repository.RulePlaylistStore
 import code.name.monkey.retromusic.util.RetroUtil
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.transition.MaterialSharedAxis
+import org.koin.android.ext.android.inject
 
 
 class DetailListFragment : AbsMainActivityFragment(R.layout.fragment_playlist_detail),
     IArtistClickListener, IAlbumClickListener {
     private val args by navArgs<DetailListFragmentArgs>()
+    private val ruleStore by inject<RulePlaylistStore>()
     private var _binding: FragmentPlaylistDetailBinding? = null
     private val binding get() = _binding!!
     private var showClearHistoryOption = false
+    private var ruleSongAdapter: ShuffleButtonSongAdapter? = null
+    private var ruleSongs: List<Song> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,6 +100,7 @@ class DetailListFragment : AbsMainActivityFragment(R.layout.fragment_playlist_de
             }
             LAST_ADDED_PLAYLIST -> lastAddedSongs()
             TOP_PLAYED_PLAYLIST -> topPlayed()
+            RULE_PLAYLIST -> loadRulePlaylist()
         }
 
         binding.appBarLayout.statusBarForeground =
@@ -127,6 +137,50 @@ class DetailListFragment : AbsMainActivityFragment(R.layout.fragment_playlist_de
         }
         libraryViewModel.playCountSongs().observe(viewLifecycleOwner) { songs ->
             songAdapter.swapDataSet(songs)
+        }
+    }
+
+    /** G4 — evalúa la regla en vivo contra la biblioteca cargada. */
+    private fun loadRulePlaylist() {
+        val rule = ruleStore.get(args.rulePlaylistId)
+        if (rule == null) {
+            findNavController().navigateUp()
+            return
+        }
+        binding.toolbar.setTitle(rule.name)
+        val songAdapter = ShuffleButtonSongAdapter(
+            requireActivity(),
+            mutableListOf(),
+            R.layout.item_list
+        )
+        ruleSongAdapter = songAdapter
+        binding.recyclerView.apply {
+            adapter = songAdapter
+            layoutManager = linearLayoutManager()
+        }
+        libraryViewModel.getSongs().observe(viewLifecycleOwner) { songs ->
+            ruleSongs = songs
+            refreshRulePlaylist()
+        }
+    }
+
+    private fun refreshRulePlaylist() {
+        val rule = ruleStore.get(args.rulePlaylistId) ?: return
+        val songs = RulePlaylistEngine.evaluate(ruleSongs, rule)
+        ruleSongAdapter?.swapDataSet(songs)
+        binding.empty.isVisible = songs.isEmpty()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (args.type == RULE_PLAYLIST && ruleSongAdapter != null) {
+            val rule = ruleStore.get(args.rulePlaylistId)
+            if (rule == null) {
+                findNavController().navigateUp()
+            } else {
+                binding.toolbar.setTitle(rule.name)
+                refreshRulePlaylist()
+            }
         }
     }
 
@@ -250,11 +304,20 @@ class DetailListFragment : AbsMainActivityFragment(R.layout.fragment_playlist_de
         if (showClearHistoryOption) {
             menu.findItem(R.id.action_clear_history).isVisible = true // Show Clear History option
         }
+        if (args.type == RULE_PLAYLIST) {
+            menu.add(0, R.id.action_edit_rule_playlist, 0, R.string.rule_playlist_edit)
+        }
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> findNavController().navigateUp()
+            R.id.action_edit_rule_playlist -> {
+                startActivity(
+                    Intent(requireContext(), RulePlaylistEditorActivity::class.java)
+                        .putExtra(RulePlaylistEditorActivity.EXTRA_RULE_ID, args.rulePlaylistId)
+                )
+            }
             R.id.action_clear_history -> {
                 if (binding.recyclerView.adapter?.itemCount!! > 0) {
                     libraryViewModel.clearHistory()

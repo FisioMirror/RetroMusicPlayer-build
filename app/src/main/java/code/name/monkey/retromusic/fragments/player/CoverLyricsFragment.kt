@@ -20,9 +20,11 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.MusicProgressViewUpdateHelper
 import code.name.monkey.retromusic.model.lyrics.AbsSynchronizedLyrics
 import code.name.monkey.retromusic.model.lyrics.Lyrics
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.LyricUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
+import code.name.monkey.retromusic.util.respectReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jaudiotagger.audio.exceptions.CannotReadException
@@ -98,15 +100,20 @@ class CoverLyricsFragment : AbsMusicServiceFragment(R.layout.fragment_cover_lyri
 
     private fun updateLyrics() {
         lyrics = null
+        val song = MusicPlayerRemote.currentSong
+        val ctx = context
+        if (ctx == null || song.isVaultContent(ctx)) {
+            if (_binding != null) hideLyricsLayout()
+            return
+        }
         lifecycleScope.launch(Dispatchers.IO) {
-            val song = MusicPlayerRemote.currentSong
             lyrics = try {
                 val lrcFile: File? = LyricUtil.getSyncedLyricsFile(song)
                 val data: String = LyricUtil.getStringFromLrc(lrcFile)
                 Lyrics.parse(song,
                     data.ifEmpty {
                         // Get Embedded Lyrics
-                        LyricUtil.getEmbeddedSyncedLyrics(song.data)
+                        LyricUtil.getEmbeddedSyncedLyrics(song)
                     }
                 )
             } catch (err: FileNotFoundException) {
@@ -152,13 +159,17 @@ class CoverLyricsFragment : AbsMusicServiceFragment(R.layout.fragment_cover_lyri
 
             lyricsLine1.alpha = 1f
             lyricsLine1.translationY = 0f
-            lyricsLine1.animate().alpha(0f).translationY(-h).duration =
-                AbsPlayerFragment.VISIBILITY_ANIM_DURATION
+            lyricsLine1.animate().alpha(0f).translationY(-h).apply {
+                duration = AbsPlayerFragment.VISIBILITY_ANIM_DURATION
+                respectReducedMotion(requireContext())
+            }
 
             lyricsLine2.alpha = 0f
             lyricsLine2.translationY = h
-            lyricsLine2.animate().alpha(1f).translationY(0f).duration =
-                AbsPlayerFragment.VISIBILITY_ANIM_DURATION
+            lyricsLine2.animate().alpha(1f).translationY(0f).apply {
+                duration = AbsPlayerFragment.VISIBILITY_ANIM_DURATION
+                respectReducedMotion(requireContext())
+            }
         }
     }
 
@@ -168,6 +179,7 @@ class CoverLyricsFragment : AbsMusicServiceFragment(R.layout.fragment_cover_lyri
 
     private fun hideLyricsLayout() {
         lyricsLayout.animate().alpha(0f).setDuration(AbsPlayerFragment.VISIBILITY_ANIM_DURATION)
+            .respectReducedMotion(requireContext())
             .withEndAction {
                 if (_binding == null) return@withEndAction
                 lyricsLayout.isVisible = false

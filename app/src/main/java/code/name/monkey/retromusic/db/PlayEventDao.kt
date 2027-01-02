@@ -17,6 +17,7 @@ package code.name.monkey.retromusic.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -31,6 +32,10 @@ interface PlayEventDao {
 
     @Insert
     suspend fun insert(event: PlayEventEntity): Long
+
+    /** D1/J2 — actualiza un evento ya persistido (checkpoint por pausa → cierre). */
+    @Update
+    suspend fun update(event: PlayEventEntity)
 
     @Query(
         """

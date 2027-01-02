@@ -7,7 +7,7 @@
     <string name="artist_mismatch_none_found">Sin discrepancias encontradas</string>
     <string name="artist_mismatch_found">%1$d artista(s) con posible artista incorrecto</string>
     <string name="artist_mismatch_empty">No se encontraron discrepancias</string>
-    <string name="artist_mismatch_keys_missing">Configurá las claves de AcoustID/MusicBrainz en Preferencias → DJ IA antes de revisar artistas.</string>
+    <string name="artist_mismatch_keys_missing">Configurá un proveedor de identificación para enriquecer la revisión; también podés usar la búsqueda online con metadatos locales.</string>
     <string name="artist_mismatch_error">Error: %1$s</string>
     <string name="artist_mismatch_error_unknown">Error inesperado</string>
     <string name="artist_mismatch_row_detail">%1$s → %2$s</string>

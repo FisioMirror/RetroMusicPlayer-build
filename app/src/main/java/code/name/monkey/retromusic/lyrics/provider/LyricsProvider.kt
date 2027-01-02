@@ -1,6 +1,8 @@
 package code.name.monkey.retromusic.lyrics.provider
 
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
+import code.name.monkey.retromusic.util.isPublicSongPath
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 /**
@@ -21,7 +23,11 @@ data class LyricsResult(
     /** Letra sincronizada en formato LRC ([mm:ss.SSS]texto). */
     val synced: String?,
     /** Fuente que la proporcionó. */
-    val source: LyricsSource
+    val source: LyricsSource,
+    /** B5 — Traducción LRC entregada por la fuente (NetEase `tlyric`), si existe. */
+    val translation: String? = null,
+    /** N5 — Romanización LRC entregada por la fuente (NetEase `romalrc`), si existe. */
+    val romanized: String? = null
 )
 
 /** Fuente de letras. */
@@ -73,7 +79,9 @@ class LyricsOrchestrator(
     // PreferenceUtil (que requiere Contexto de Android) en la firma del constructor;
     // se pasan explícitamente desde MetadataRepository y desde los tests.
     private val remoteEnabled: Boolean = false,
-    private val neteaseFallback: Boolean = false
+    private val neteaseFallback: Boolean = false,
+    private val networkEnabled: Boolean = true,
+    private val context: android.content.Context? = null
 ) {
 
     /**
@@ -89,9 +97,11 @@ class LyricsOrchestrator(
         albumName: String?,
         durationSec: Int?
     ): Pair<String, Boolean>? {
-        if (!remoteEnabled) {
+        if (song.isVaultContent() || !remoteEnabled || !networkEnabled) {
             return null
         }
+        if (context != null && !isPublicSongPath(context, song.data)) return null
+        if (context == null && song.data.isBlank()) return null
 
         // 1. Primario: LRCLIB.
         val lrclib = try {

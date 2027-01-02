@@ -51,6 +51,7 @@
         tools:text="Item" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_drag_handle"
         android:id="@+id/drag_view"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -61,6 +62,6 @@
         android:tintMode="src_in"
         app:srcCompat="@drawable/ic_drag_vertical"
         app:tint="?attr/colorControlNormal"
-        tools:ignore="ContentDescription" />
+        tools:ignore="ContentDescription" android:minWidth="48dp" android:minHeight="48dp" />
 
 </LinearLayout>

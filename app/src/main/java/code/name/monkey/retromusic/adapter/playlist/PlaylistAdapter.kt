@@ -49,7 +49,8 @@ class PlaylistAdapter(
     override val activity: FragmentActivity,
     var dataSet: List<PlaylistWithSongs>,
     private var itemLayoutRes: Int,
-    private val listener: IPlaylistClickListener
+    private val listener: IPlaylistClickListener,
+    private val onRuleAction: ((Long, MenuItem) -> Boolean)? = null
 ) : AbsMultiSelectAdapter<PlaylistAdapter.ViewHolder, PlaylistWithSongs>(
     activity,
     R.menu.menu_playlists_selection
@@ -152,10 +153,18 @@ class PlaylistAdapter(
     inner class ViewHolder(itemView: View) : MediaEntryViewHolder(itemView) {
         init {
             menu?.setOnClickListener { view ->
+                val playlist = dataSet[layoutPosition]
                 val popupMenu = PopupMenu(activity, view)
-                popupMenu.inflate(R.menu.menu_item_playlist)
-                popupMenu.setOnMenuItemClickListener { item ->
-                    PlaylistMenuHelper.handleMenuClick(activity, dataSet[layoutPosition], item)
+                if (playlist.playlistEntity.playListId < 0L && onRuleAction != null) {
+                    popupMenu.inflate(R.menu.menu_item_rule_playlist)
+                    popupMenu.setOnMenuItemClickListener { item ->
+                        onRuleAction.invoke(playlist.playlistEntity.playListId, item)
+                    }
+                } else {
+                    popupMenu.inflate(R.menu.menu_item_playlist)
+                    popupMenu.setOnMenuItemClickListener { item ->
+                        PlaylistMenuHelper.handleMenuClick(activity, playlist, item)
+                    }
                 }
                 popupMenu.show()
             }
@@ -176,6 +185,8 @@ class PlaylistAdapter(
         }
 
         override fun onLongClick(v: View?): Boolean {
+            // Las listas por reglas se editan/eliminan desde el menú; no entran en selección múltiple.
+            if (dataSet[layoutPosition].playlistEntity.playListId < 0L) return false
             toggleChecked(layoutPosition)
             return true
         }

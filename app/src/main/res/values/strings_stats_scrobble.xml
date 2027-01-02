@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lovable-Stats — E2/E3 (sonando ahora y favoritos), E4 (pendientes y reintento), J6 (pausa/revocación). -->
+<resources>
+    <string name="scrobble_extras_title">Extras</string>
+    <string name="scrobble_now_playing">Enviar «sonando ahora»</string>
+    <string name="scrobble_now_playing_summary">Avisa a ListenBrainz/Last.fm qué está sonando en este momento. Nunca para el baúl.</string>
+    <string name="scrobble_love_sync">Sincronizar «me gusta»</string>
+    <string name="scrobble_love_sync_summary">Al marcar o quitar un favorito desde el reproductor, lo refleja en Last.fm (love) y ListenBrainz (feedback). Nunca para el baúl.</string>
+
+    <string name="scrobble_pending_tap">%1$d esperando envío · tocá para ver el detalle</string>
+    <string name="scrobble_pending_empty">No hay scrobbles pendientes.</string>
+    <string name="scrobble_pending_dialog_title">Pendientes (%1$d)</string>
+    <string name="scrobble_retry_all">Reintentar ahora</string>
+    <string name="scrobble_retry_one">Reintentar este</string>
+    <string name="scrobble_discard_one">Descartar este</string>
+    <string name="scrobble_discard_one_confirm">¿Descartar este scrobble? No se va a enviar a ningún servicio.</string>
+    <string name="scrobble_retry_started">Reintentando %1$d scrobbles…</string>
+    <string name="scrobble_retry_nothing">No hay nada que reintentar ahora: lo pendiente se envía solo.</string>
+    <string name="scrobble_vault_item">Pista del baúl</string>
+    <string name="scrobble_item_waiting">esperando</string>
+    <string name="scrobble_item_dropped">descartado tras varios intentos</string>
+    <string name="scrobble_item_retry_at">reintenta a las %1$s</string>
+    <string name="scrobble_item_targets">falta: %1$s</string>
+
+    <string name="scrobble_fail_network">sin conexión o red inestable</string>
+    <string name="scrobble_fail_rate_limit">el servicio pidió esperar (límite de envíos)</string>
+    <string name="scrobble_fail_auth">token o sesión inválidos: revisá el login</string>
+    <string name="scrobble_fail_config">API key o secret inválidos</string>
+    <string name="scrobble_fail_bad_request">el servicio rechazó los datos de la pista</string>
+    <string name="scrobble_fail_server">el servicio está con problemas</string>
+    <string name="scrobble_fail_unknown">error desconocido</string>
+
+    <string name="scrobble_revoke_lb">Desconectar ListenBrainz</string>
+    <string name="scrobble_revoke_lfm">Desconectar Last.fm</string>
+    <string name="scrobble_revoke_summary">Borra el token o la sesión de este servicio. Lo pendiente para el otro servicio se conserva.</string>
+    <string name="scrobble_revoke_confirm">¿Desconectar %1$s? Se borran sus credenciales y %2$d scrobbles pendientes para este servicio ya no se le van a enviar. Lo pendiente para el otro servicio queda en la cola.</string>
+    <string name="scrobble_revoked">%1$s desconectado.</string>
+    <string name="scrobble_paused_hint">Apagar el interruptor pausa el envío: la cola de este servicio se guarda hasta 14 días.</string>
+    <string name="scrobble_resume_title">Reanudar %1$s</string>
+    <string name="scrobble_resume_confirm">Mientras estuvo pausado se acumularon %1$d scrobbles para %2$s. ¿Enviarlos ahora?</string>
+    <string name="scrobble_resume_send">Enviar</string>
+    <string name="scrobble_resume_skip">No enviar los acumulados</string>
+</resources>

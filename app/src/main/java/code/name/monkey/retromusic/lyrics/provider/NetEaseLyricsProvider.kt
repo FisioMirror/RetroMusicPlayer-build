@@ -1,5 +1,6 @@
 package code.name.monkey.retromusic.lyrics.provider
 
+import code.name.monkey.retromusic.lyrics.LyricsFormats
 import code.name.monkey.retromusic.model.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,7 +17,21 @@ import kotlinx.coroutines.withContext
  * No hardcodea claves: el endpoint es público. Rate limiting y bloqueos regionales
  * son posibles; se degrada a [LyricsSource.NONE] sin lanzar.
  */
-class NetEaseLyricsProvider(private val service: NetEaseLyricsService = NetEaseLyricsService()) : LyricsProvider {
+class NetEaseLyricsProvider(
+    private val service: NetEaseLyricsService,
+    /**
+     * B5 — Búsqueda que funciona fuera de China (`search/get` con duración). Solo se activa
+     * con el cliente real; los servicios falsos de los tests siguen el camino histórico.
+     */
+    private val ext: NetEaseExtService? = null
+) : LyricsProvider {
+
+    /**
+     * Cliente real de producción (servicio NetEase + búsqueda por duración).
+     * No se usa como default de parámetro para no instanciar OkHttp al inyectar
+     * un servicio falso en tests JVM puros.
+     */
+    constructor() : this(NetEaseLyricsService(), NetEaseExtService())
 
     override suspend fun fetch(
         song: Song,
@@ -26,7 +41,8 @@ class NetEaseLyricsProvider(private val service: NetEaseLyricsService = NetEaseL
         durationSec: Int?
     ): LyricsResult = withContext(Dispatchers.IO) {
         val songId = try {
-            findSongId(artistName, trackName, albumName)
+            findSongIdByDuration(artistName, trackName, durationSec)
+                ?: findSongId(artistName, trackName, albumName)
         } catch (e: Exception) {
             return@withContext LyricsResult(plain = null, synced = null, source = LyricsSource.NONE)
         }
@@ -45,14 +61,38 @@ class NetEaseLyricsProvider(private val service: NetEaseLyricsService = NetEaseL
             return@withContext LyricsResult(plain = null, synced = null, source = LyricsSource.NONE)
         }
 
-        val plain = response.lrc?.lyric?.takeIf { it.isNotBlank() }
-        val synced = response.tlyric?.lyric?.takeIf { it.isNotBlank() }
+        // B5 (fix 28-dic): `lrc` es la letra ORIGINAL sincronizada y `tlyric` la TRADUCCIÓN.
+        // Antes la traducción se guardaba como «synced» y la original LRC como «plain».
+        val original = NetEaseLrcCleaner.clean(response.lrc?.lyric)
+        val isSynced = original != null && LyricsFormats.parseLrc(original).isNotEmpty()
+        val plain = when {
+            original == null -> null
+            isSynced -> LyricsFormats.toPlain(original).takeIf { it.isNotBlank() }
+            else -> original
+        }
+        val synced = if (isSynced) original else null
+        val translation = NetEaseLrcCleaner.clean(response.tlyric?.lyric)
 
         when {
             plain != null || synced != null ->
-                LyricsResult(plain = plain, synced = synced, source = LyricsSource.NETEASE)
+                LyricsResult(plain = plain, synced = synced, source = LyricsSource.NETEASE, translation = translation)
             else -> LyricsResult(plain = null, synced = null, source = LyricsSource.NONE)
         }
+    }
+
+    /** B5 — Busca con `search/get` y exige duración compatible (±3 s) cuando se conoce. */
+    private suspend fun findSongIdByDuration(artistName: String, trackName: String, durationSec: Int?): Long? {
+        val client = ext ?: return null
+        if (trackName.isBlank()) return null
+        val songs = runCatching { client.search("$trackName $artistName".trim()) }.getOrNull()
+            ?.result?.songs.orEmpty()
+        val compatible = songs.filter { s ->
+            val d = s.duration
+            durationSec == null || durationSec <= 0 || d == null || kotlin.math.abs(d / 1000.0 - durationSec) <= 3.0
+        }
+        return compatible.firstOrNull { c ->
+            titleMatches(trackName, c.name) && (artistName.isBlank() || artistMatches(artistName, c.artists))
+        }?.id ?: compatible.firstOrNull { c -> titleMatches(trackName, c.name) }?.id
     }
 
     /**

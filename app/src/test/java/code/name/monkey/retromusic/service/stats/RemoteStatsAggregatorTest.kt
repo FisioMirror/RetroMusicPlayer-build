@@ -110,6 +110,16 @@ class RemoteStatsAggregatorTest {
     }
 
     @Test
+    fun deduplicateEliminaReimportacionesPeroConservaListensDistintos() {
+        val original = listen(100, "A", "T", "Al")
+        val sameTimestampDifferentTrack = listen(100, "A", "Otra", "Al")
+        val result = RemoteStatsAggregator.deduplicate(listOf(original, original, sameTimestampDifferentTrack))
+
+        assertEquals(2, result.size)
+        assertEquals(listOf(original, sameTimestampDifferentTrack), result)
+    }
+
+    @Test
     fun topNRespetado() {
         val stats = RemoteStatsAggregator.aggregate(listOf(
             listen(100, "A"),

@@ -41,6 +41,22 @@
             android:text="@string/artist_mismatch_scan_button" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTagAutomation"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/tag_automation_title" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPendingTags"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/identify_pending_tags" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancelScan"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"

@@ -31,7 +31,14 @@ import code.name.monkey.retromusic.model.CategoryInfo
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.PlaylistSongsLoader
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.djia.DjAction
+import code.name.monkey.retromusic.service.djia.DjActionRequest
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjAssistantPolicy
+import code.name.monkey.retromusic.service.djia.DjAuthorization
+import code.name.monkey.retromusic.service.djia.DjSurface
 import code.name.monkey.retromusic.util.AppRater
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.logE
 import kotlinx.coroutines.Dispatchers.IO
@@ -43,6 +50,19 @@ class MainActivity : AbsCastActivity() {
         const val TAG = "MainActivity"
         const val EXPAND_PANEL = "expand_panel"
         const val OPEN_VAULT = "open_vault"
+        const val OPEN_TAG_TOOLS = "open_tag_tools"
+        const val OPEN_SECTION = "open_section"
+
+        /** Secciones originales de Retro Music accesibles desde el asistente DJ. */
+        val sectionDestinations = mapOf(
+            "search" to R.id.action_search,
+            "playlists" to R.id.action_playlist,
+            "artists" to R.id.action_artist,
+            "albums" to R.id.action_album,
+            "genres" to R.id.action_genre,
+            "songs" to R.id.action_song,
+            "folders" to R.id.action_folder
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,10 +76,40 @@ class MainActivity : AbsCastActivity() {
 
         if (intent?.getBooleanExtra(OPEN_VAULT, false) == true) {
             intent?.removeExtra(OPEN_VAULT)
-            openVaultPicker()
+            requestOpenVault()
+        }
+        if (intent?.getBooleanExtra(OPEN_TAG_TOOLS, false) == true) {
+            intent?.removeExtra(OPEN_TAG_TOOLS)
+            requestOpenTagTools()
+        }
+        intent?.getStringExtra(OPEN_SECTION)?.let { section ->
+            intent?.removeExtra(OPEN_SECTION)
+            sectionDestinations[section]?.let { destinationId ->
+                findNavController(R.id.fragment_container).navigate(destinationId)
+            }
         }
 
         WhatsNewFragment.showChangeLog(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val destinationId = findNavController(R.id.fragment_container).currentDestination?.id
+        DjAssistantContextStore.update {
+            it.copy(
+                surface = djSurfaceForDestination(destinationId),
+                vaultUnlocked = false,
+                audioUploadAuthorized = false,
+                networkMetadataAuthorized = PreferenceUtil.networkMetadataEnabled
+            )
+        }
+    }
+
+    private fun djSurfaceForDestination(destinationId: Int?): DjSurface = when (destinationId) {
+        R.id.stats_fragment -> DjSurface.STATS
+        R.id.lyrics_fragment, R.id.playing_queue_fragment -> DjSurface.PLAYER
+        R.id.vault_picker_fragment -> DjSurface.VAULT
+        else -> DjSurface.HOME
     }
 
     private fun setupNavigationController() {
@@ -94,6 +144,9 @@ class MainActivity : AbsCastActivity() {
             }
         }
         navController.addOnDestinationChangedListener { _, destination, _ ->
+            DjAssistantContextStore.update {
+                it.copy(surface = djSurfaceForDestination(destination.id))
+            }
             if (destination.id == navGraph.startDestinationId) {
                 currentFragment(R.id.fragment_container)?.enterTransition = null
             }
@@ -117,10 +170,38 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
-    /** Abre el baúl privado desde otra Activity (p. ej. el comando de voz del DJ). */
+    /** Autoriza toda apertura del baúl, incluido el comando de voz y intents externos. */
+    internal fun requestOpenVault() {
+        val authorization = DjAssistantPolicy.authorize(
+            DjActionRequest(DjAction.OPEN_VAULT),
+            DjAssistantContextStore.snapshot()
+        )
+        when (authorization) {
+            DjAuthorization.DENIED -> showToast(R.string.dj_vault_open_denied)
+            DjAuthorization.CONFIRMATION_REQUIRED -> {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.vault_lock_title)
+                    .setMessage(R.string.dj_vault_open_confirm)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.dj_vault_open_continue) { _, _ ->
+                        openVaultPicker()
+                    }
+                    .show()
+                    .colorButtons()
+            }
+            DjAuthorization.ALLOWED -> openVaultPicker()
+        }
+    }
+
     private fun openVaultPicker() {
         runCatching {
             findNavController(R.id.fragment_container).navigate(R.id.vault_picker_fragment)
+        }
+    }
+
+    private fun requestOpenTagTools() {
+        runCatching {
+            findNavController(R.id.fragment_container).navigate(R.id.tag_tools_fragment)
         }
     }
 
@@ -134,7 +215,11 @@ class MainActivity : AbsCastActivity() {
         super.onNewIntent(intent)
         if (intent?.getBooleanExtra(OPEN_VAULT, false) == true) {
             intent?.removeExtra(OPEN_VAULT)
-            openVaultPicker()
+            requestOpenVault()
+        }
+        if (intent?.getBooleanExtra(OPEN_TAG_TOOLS, false) == true) {
+            intent?.removeExtra(OPEN_TAG_TOOLS)
+            requestOpenTagTools()
         }
         val expand = intent?.extra<Boolean>(EXPAND_PANEL)?.value ?: false
         if (expand && PreferenceUtil.isExpandPanel) {

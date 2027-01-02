@@ -35,6 +35,14 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ColorCallback {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentSettingsBinding.bind(view)
         setupToolbar()
+        if (savedInstanceState == null &&
+            arguments?.getBoolean(EXTRA_OPEN_OTHER_SETTINGS) == true
+        ) {
+            arguments?.putBoolean(EXTRA_OPEN_OTHER_SETTINGS, false)
+            findNavController(R.id.contentFrame).navigate(
+                R.id.action_mainSettingsFragment_to_otherSettingsFragment
+            )
+        }
     }
 
     private fun setupToolbar() {
@@ -85,6 +93,7 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ColorCallback {
     }
 
     companion object {
+        const val EXTRA_OPEN_OTHER_SETTINGS = "open_other_settings"
         val TAG: String = SettingsFragment::class.java.simpleName
     }
 }

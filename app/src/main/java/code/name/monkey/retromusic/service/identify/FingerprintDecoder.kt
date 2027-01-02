@@ -14,86 +14,35 @@
  */
 package code.name.monkey.retromusic.service.identify
 
-import java.util.*
-
-/**
- * C4 — Decodificador y comparador de huellas acústicas Chromaprint (fpcalc).
- *
- * fpcalc `-j` devuelve `{"duration":N,"fingerprint":"..."}` donde [fingerprint] es una
- * cadena base64. Chromaprint almacena la huella como un array de enteros de 32 bits,
- * donde cada bit es una característica binaria del espectrograma del audio.
- *
- * Decodificación: base64 → bytes, y cada bit de cada byte es un bit de la huella
- * (LSB primero dentro de cada byte, formato estándar de Chromaprint).
- *
- * Comparación: distancia de Hamming normalizada = popcount(xor(a, b)) / totalBits.
- *   0.0 = huellas idénticas (mismo tema), 1.0 = completamente diferentes.
- */
+/** Utilidades para huellas Chromaprint crudas, sin comprimir ni codificar en base64. */
 object FingerprintDecoder {
 
-    /**
-     * Umbral de distancia de Hamming normalizada por debajo del cual dos huellas
-     * se consideran el mismo tema.
-     *
-     * Justificación (evidencia Chromaprint / fpcalc):
-     * - Chromaprint genera ~32 bits por segundo de audio. Con length=120 s → ~3840 bits.
-     * - Misma canción a distinto bitrate (320 vs 128 kbps) o con ligera ecualización
-     *   suele diferir en < 15-20 % de bits (distancia < 0.20).
-     * - Versiones en vivo / remixes del mismo tema difieren más, típicamente 25-35 %.
-     * - Canciones distintas suelen diferir en > 45-50 % de bits (distancia > 0.45).
-     *
-     * Umbral 0.30: equilibra precisión (pocos falsos positivos entre temas distintos)
-     * y sensibilidad (captura 320↔128 kbps y algunas versiones en vivo). Es configurable
-     * por el usuario desde la UI. Para ser más permisivo con versiones en vivo, subir a
-     * 0.40-0.50; para ser más estricto, bajar a 0.20-0.25.
-     */
     const val DEFAULT_HAMMING_THRESHOLD = 0.30f
 
-    /**
-     * Decodifica una cadena de huella base64 de fpcalc en un array de bits (Boolean),
-     * donde true = bit 1, false = bit 0.
-     *
-     * Devuelve null si la cadena está vacía o no es base64 válida.
-     */
-    fun decode(fingerprintBase64: String): BooleanArray? {
-        if (fingerprintBase64.isBlank()) return null
-        val bytes: ByteArray = try {
-            Base64.getDecoder().decode(fingerprintBase64)
-        } catch (e: IllegalArgumentException) {
-            // fpcalc a veces devuelve base64 URL-safe o sin padding; intentamos alternativa.
-            Base64.getUrlDecoder().decode(fingerprintBase64)
+    /** Convierte los enteros de fpcalc `-raw` a sus bits de 32 bits, conservando el patrón. */
+    fun parseRawFingerprint(raw: String): IntArray? {
+        if (raw.isBlank()) return null
+        val values = raw.split(',').map { it.trim() }
+        if (values.isEmpty() || values.any { it.isEmpty() }) return null
+        val result = IntArray(values.size)
+        for (index in values.indices) {
+            val value = values[index].toLongOrNull() ?: return null
+            if (value !in Int.MIN_VALUE.toLong()..0xFFFFFFFFL) return null
+            result[index] = value.toInt()
         }
-        if (bytes.isEmpty()) return null
-
-        val bits = BooleanArray(bytes.size * 8)
-        for (i in bytes.indices) {
-            val b = bytes[i].toInt() and 0xFF
-            for (j in 0 until 8) {
-                // LSB primero: bit 0 = valor 1, bit 1 = valor 2, etc.
-                bits[i * 8 + j] = (b shr j and 1) == 1
-            }
-        }
-        return bits
+        return result.takeIf { it.isNotEmpty() }
     }
 
-    /**
-     * Distancia de Hamming normalizada entre dos huellas decodificadas.
-     *
-     * Devuelve null si los arrays tienen longitud distinta (no comparables) o están vacíos.
-     * Rango: 0.0 (idénticas) a 1.0 (completamente diferentes).
-     */
-    fun hammingDistance(a: BooleanArray, b: BooleanArray): Float? {
+    /** Distancia de Hamming normalizada entre dos huellas crudas de igual longitud. */
+    fun hammingDistance(a: IntArray, b: IntArray): Float? {
         if (a.size != b.size || a.isEmpty()) return null
-        var diff = 0
-        for (i in a.indices) {
-            if (a[i] != b[i]) diff++
+        var differences = 0
+        for (index in a.indices) {
+            differences += java.lang.Integer.bitCount(a[index] xor b[index])
         }
-        return diff / a.size.toFloat()
+        return differences / (a.size * 32f)
     }
 
-    /**
-     * Similitud = 1.0 - distancia. Rango 0.0 a 1.0.
-     */
-    fun similarity(a: BooleanArray, b: BooleanArray): Float? =
+    fun similarity(a: IntArray, b: IntArray): Float? =
         hammingDistance(a, b)?.let { 1.0f - it }
 }

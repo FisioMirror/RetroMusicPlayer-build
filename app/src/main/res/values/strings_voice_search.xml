@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Búsqueda por voz (Asistente / Android Auto) sin coincidencias en la biblioteca. -->
+    <string name="voice_search_not_found">No encontré «%1$s» en tu biblioteca</string>
+</resources>

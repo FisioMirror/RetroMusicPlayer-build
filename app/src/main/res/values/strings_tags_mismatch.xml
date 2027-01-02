@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A2 — Vista de discrepancias de artista descartadas (área Lovable-Tags). -->
+<resources>
+    <string name="artist_mismatch_dismissed_menu">Descartadas</string>
+    <string name="artist_mismatch_dismissed_title">Descartadas (%1$d)</string>
+    <string name="artist_mismatch_dismissed_empty">No hay discrepancias descartadas.</string>
+    <string name="artist_mismatch_dismissed_missing">Canción ya no está en la biblioteca (id %1$d)</string>
+    <string name="artist_mismatch_dismissed_restore">Volver a revisar</string>
+    <string name="artist_mismatch_dismissed_restore_all">Restaurar todas</string>
+    <string name="artist_mismatch_dismissed_restored">%1$d restauradas: aparecerán en el próximo escaneo.</string>
+</resources>

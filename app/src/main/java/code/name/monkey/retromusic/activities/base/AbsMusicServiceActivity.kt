@@ -28,6 +28,8 @@ import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.interfaces.IMusicServiceEventListener
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.service.MusicService.Companion.FAVORITE_STATE_CHANGED
+import code.name.monkey.retromusic.service.vault.VaultScreenSecurity
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.service.MusicService.Companion.MEDIA_STORE_CHANGED
 import code.name.monkey.retromusic.service.MusicService.Companion.META_CHANGED
 import code.name.monkey.retromusic.service.MusicService.Companion.PLAY_STATE_CHANGED
@@ -85,7 +87,13 @@ abstract class AbsMusicServiceActivity : AbsBaseActivity(), IMusicServiceEventLi
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateVaultScreenSecurity()
+    }
+
     override fun onServiceConnected() {
+        updateVaultScreenSecurity()
         if (!receiverRegistered) {
             musicStateReceiver = MusicStateReceiver(this)
 
@@ -119,19 +127,31 @@ abstract class AbsMusicServiceActivity : AbsBaseActivity(), IMusicServiceEventLi
     }
 
     override fun onPlayingMetaChanged() {
+        updateVaultScreenSecurity()
         for (listener in mMusicServiceEventListeners) {
             listener.onPlayingMetaChanged()
         }
+        val currentSong = MusicPlayerRemote.currentSong
+        // N12/F4: el baúl nunca alimenta el historial ni los contadores de reproducción.
+        if (currentSong.isVaultContent(this)) return
         lifecycleScope.launch(Dispatchers.IO) {
             if (!PreferenceUtil.pauseHistory) {
-                repository.upsertSongInHistory(MusicPlayerRemote.currentSong)
+                repository.upsertSongInHistory(currentSong)
             }
-            val song = repository.findSongExistInPlayCount(MusicPlayerRemote.currentSong.id)
+            val song = repository.findSongExistInPlayCount(currentSong.id)
                 ?.apply { playCount += 1 }
-                ?: MusicPlayerRemote.currentSong.toPlayCount()
+                ?: currentSong.toPlayCount()
 
             repository.upsertSongInPlayCount(song)
         }
+    }
+
+    /** F4/N12: FLAG_SECURE mientras la pista actual pertenece al baúl. */
+    private fun updateVaultScreenSecurity() {
+        VaultScreenSecurity.apply(
+            this,
+            VaultScreenSecurity.shouldSecure(MusicPlayerRemote.currentSong, this)
+        )
     }
 
     override fun onQueueChanged() {

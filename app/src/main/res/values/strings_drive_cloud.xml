@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_cloud_title">Google Drive</string>
+    <string name="drive_cloud_pref_summary">Conector oficial de Drive: subir y descargar biblioteca pública.</string>
+    <string name="drive_cloud_connect">Conectar Drive</string>
+    <string name="drive_cloud_disconnect">Desconectar</string>
+    <string name="drive_cloud_not_configured">Configurá RETRO_DRIVE_CLIENT_ID con Drive API habilitada y el redirect retromusic://oauth/callback.</string>
+    <string name="drive_cloud_connected">Drive conectado. Solo se subirán archivos públicos elegidos; el baúl queda excluido.</string>
+    <string name="drive_cloud_not_connected">Conectá tu cuenta para habilitar la subida.</string>
+    <string name="drive_cloud_upload">Subir biblioteca pública</string>
+    <string name="drive_cloud_download">Descargar desde Drive</string>
+    <string name="drive_cloud_uploading">Subiendo %1$d de %2$d…</string>
+    <string name="drive_cloud_downloading">Descargando %1$d de %2$d…</string>
+    <string name="drive_cloud_uploaded">Se subieron %1$d canciones.</string>
+    <string name="drive_cloud_downloaded">Se descargaron %1$d canciones.</string>
+    <string name="drive_cloud_no_public">No hay archivos públicos disponibles.</string>
+    <string name="drive_cloud_confirm_title">Subir a Google Drive</string>
+    <string name="drive_cloud_confirm_message">Se subirán %1$d archivos públicos a tu Drive. El baúl no se incluirá. ¿Continuar?</string>
+    <string name="drive_cloud_cancelled">Subida cancelada.</string>
+    <string name="drive_cloud_error">No se pudo completar la subida: %1$s</string>
+    <string name="drive_cloud_disconnected">Drive desconectado.</string>
+</resources>

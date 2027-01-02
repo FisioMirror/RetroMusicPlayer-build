@@ -1,5 +1,7 @@
 # Investigación — Sección C: Identificación de audio
 
+> Investigación histórica. Las reglas vigentes están en `PROJECT_RULES.md` y las contradicciones resueltas en `docs/RECONCILIACION_DOCUMENTAL.md`.
+
 **Proyecto:** RetroMusicPlayer (fork Kotlin/Android, GPLv3)
 **Ruta del informe:** `docs/research/02-identificacion.md`
 **Fecha:** 26-dic-2026
@@ -7,6 +9,16 @@
 **Alcance:** Investigación masiva de la sección C (C1–C6 + DJ-META-AI). No se modifica código de la app; este archivo es solo un informe de referencia.
 
 ---
+
+## Actualización de implementación — AudD opt-in
+
+- `network/AuddService.kt` implementa el endpoint oficial `https://api.audd.io/` con multipart, token del usuario, nombre genérico `audio`, límite de 10 MB y metadatos `apple_music,musicbrainz`.
+- `IdentifyKeyProvider` guarda proveedor, token y consentimiento por separado. El valor por defecto es AudD; AcoustID solo se invoca si el usuario selecciona expresamente el proveedor legado y tiene su clave.
+- `IdentifyRepository` bloquea el baúl antes de red y no reintenta automáticamente la subida. C1 no usa Deezer/iTunes textual como fallback; esa búsqueda es una ruta separada de metadatos/previews. `AuddResponseMapper` tolera campos opcionales de Apple Music/MusicBrainz y errores de respuesta.
+- La configuración está en el menú del editor de tags e informa que AudD puede conservar audio hasta 72 horas y huellas por más tiempo según su política.
+- Se agregaron tests de mapeo y validación estática; build, tests en CI y una identificación real con token/dispositivo siguen pendientes.
+- N17 refresca `audioUploadAuthorized` desde `IdentifyKeyProvider` al entrar a identificación o sesión DJ y lo reinicia al salir. `DjAssistantPolicy` niega `IDENTIFY_AUDIO` para el baúl incluso con el baúl desbloqueado y exige consentimiento explícito para archivos públicos.
+- Las rutas de letras y metadatos del baúl permanecen bloqueadas antes de llamar a proveedores; cualquier caller nuevo debe conservar ese guard.
 
 ## 1. Contexto y estado actual en el código
 
@@ -158,7 +170,7 @@ Lo más probable es cobertura de base + condiciones de audio, no un fallo de cla
 - **Musixmatch:** identificación enfocada a letra; sincroniza con Spotify/Apple Music para mostrar letra en tiempo real.
 - **Pano Scrobbler:** pasivo, consume broadcasts `com.android.music.*` y scrobbela a Last.fm/Libre.fm; sin identificación propia.
 - **Muzak / SongRec / Audile / Metro:** identificadores ligeros; SongRec es open source (macOS/Linux, usa AcoustID) y demuestra el patrón "huella local + AcoustID" sin subir audio.
-- **Patrón común:** permiso de micrófono opt-in, indicador visual de escucha, resultado con score/confianza, botón de "previsualizar" (30 s, Deezer/iTunes), opción de editar/guardar tags, y fallback a búsqueda textual cuando no hay match de huella.
+- **Patrón común:** permiso de micrófono opt-in, indicador visual de escucha, resultado con score/confianza, botón de "previsualizar" (30 s, Deezer/iTunes), opción de editar/guardar tags, y búsqueda textual de metadatos/previews como ruta separada, no como fallback de C1.
 
 **UX recomendada para RetroMusicPlayer:** mantener el botón "Identificar" grande, mostrar confianza (score de AcoustID + fuentes de la grabación), previsualizar antes de guardar, nunca escribir tags automáticamente (Regla del inventario), y ofrecer "Buscar por texto" cuando la huella devuelva 0 matches.
 

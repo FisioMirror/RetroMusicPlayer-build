@@ -52,9 +52,16 @@ data class DjAudioFeaturesEntity(
     /** Género canónico (de tags o IA). */
     val genre: String = "",
     /** Código ISO 639-1 detectado localmente (es, en, pt…); vacío si es neutral/desconocido. */
+    @ColumnInfo(defaultValue = "''")
     val language: String = "",
     /** "tags" | "heuristic" | "dsp" | "ai" — permite saber si hace falta reanalizar. */
     val source: String = "tags",
     @ColumnInfo(name = "analyzed_at")
-    val analyzedAt: Long = System.currentTimeMillis()
+    val analyzedAt: Long = System.currentTimeMillis(),
+    /**
+     * DJ-A2 — versión del analizador que generó la fila (Room v30). 0 = fila legada anterior al
+     * versionado; el agente DJ reanaliza las que tengan una versión menor a la actual.
+     */
+    @ColumnInfo(name = "analyzer_version", defaultValue = "0")
+    val analyzerVersion: Int = 0
 )

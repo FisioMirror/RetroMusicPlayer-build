@@ -14,9 +14,14 @@
  */
 package code.name.monkey.retromusic.service.vault
 
+import android.content.Context
 import android.net.Uri
+import android.os.Parcel
+import android.os.Parcelable
+import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.extensions.uri
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import java.io.File
 
 /**
@@ -59,7 +64,46 @@ class VaultSong(
     albumArtist = ""
 ) {
 
+    override fun writeToParcel(dest: Parcel, flags: Int) {
+        super.writeToParcel(dest, flags)
+        dest.writeLong(vaultItemId)
+        dest.writeString(blobPath)
+    }
+
     companion object {
+
+        @JvmField
+        val CREATOR = object : Parcelable.Creator<VaultSong> {
+            override fun createFromParcel(parcel: Parcel): VaultSong {
+                val id = parcel.readLong()
+                val title = parcel.readString().orEmpty()
+                parcel.readInt()
+                parcel.readInt()
+                val duration = parcel.readLong()
+                parcel.readString()
+                val dateModified = parcel.readLong()
+                parcel.readLong()
+                val albumName = parcel.readString().orEmpty()
+                parcel.readLong()
+                val artistName = parcel.readString().orEmpty()
+                parcel.readString()
+                parcel.readString()
+                val vaultItemId = parcel.readLong()
+                val blobPath = parcel.readString().orEmpty()
+                return VaultSong(
+                    vaultItemId = vaultItemId,
+                    id = id,
+                    title = title,
+                    blobPath = blobPath,
+                    duration = duration,
+                    dateModified = dateModified,
+                    albumName = albumName,
+                    artistName = artistName
+                )
+            }
+
+            override fun newArray(size: Int): Array<VaultSong?> = arrayOfNulls(size)
+        }
 
         /** Base de los ids sintéticos del baúl. Ningún id real (MediaStore/Room) llega acá. */
         const val VAULT_ID_BASE = 1_000_000_000_000L
@@ -73,6 +117,42 @@ class VaultSong(
         /** True si el id pertenece al rango sintético del baúl (procedencia, no path). */
         fun isVaultId(songId: Long): Boolean = songId >= VAULT_ID_BASE
     }
+}
+
+fun Song.isVaultContent(): Boolean = this is VaultSong || VaultSong.isVaultId(id)
+
+fun Song.isVaultContent(context: Context): Boolean {
+    if (isVaultContent()) return true
+    return try {
+        VaultCryptoStore.isVaultPath(context, data)
+    } catch (_: Exception) {
+        true
+    }
+}
+
+fun Song.forExternalPresentation(context: Context): Song {
+    val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
+        isVault = isVaultContent(context),
+        panoScrobbleOptIn = ScrobbleKeyProvider(context).vaultPanoScrobbleOptIn
+    )
+    if (allowRealMetadata) return this
+    val genericTitle = context.getString(R.string.vault_notification_title)
+    val genericSubtitle = context.getString(R.string.vault_notification_text)
+    return Song(
+        id = id,
+        title = genericTitle,
+        trackNumber = 0,
+        year = 0,
+        duration = duration,
+        data = "",
+        dateModified = dateModified,
+        albumId = -1,
+        albumName = genericSubtitle,
+        artistId = 0,
+        artistName = genericSubtitle,
+        composer = "",
+        albumArtist = ""
+    )
 }
 
 /**

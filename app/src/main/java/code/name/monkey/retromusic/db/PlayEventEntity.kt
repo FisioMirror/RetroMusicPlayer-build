@@ -57,7 +57,21 @@ data class PlayEventEntity(
     val skipped: Boolean = false,
     @ColumnInfo(name = "in_vault")
     val inVault: Boolean = false,
-    val source: String = SOURCE_QUEUE
+    val source: String = SOURCE_QUEUE,
+    /**
+     * D1/J2 — origen explícito de la reproducción: quién armó la cola ([ORIGIN_MANUAL],
+     * [ORIGIN_PLAYLIST], [ORIGIN_DJ]) o de dónde vino el archivo ([ORIGIN_POC]).
+     * Las filas anteriores a Room v30 quedan como [ORIGIN_UNKNOWN].
+     */
+    @ColumnInfo(defaultValue = "'unknown'")
+    val origin: String = ORIGIN_MANUAL,
+    /** D1/J2 — cantidad de pausas dentro de este evento (la pausa ya no corta el evento). */
+    @ColumnInfo(name = "pause_count", defaultValue = "0")
+    val pauseCount: Int = 0,
+    @ColumnInfo(defaultValue = "''")
+    val mood: String = "",
+    @ColumnInfo(name = "mood_confidence", defaultValue = "0.0")
+    val moodConfidence: Float = 0f
 ) {
     companion object {
         const val SOURCE_QUEUE = "queue"
@@ -65,5 +79,13 @@ data class PlayEventEntity(
         const val SOURCE_PLAYLIST = "playlist"
         const val SOURCE_VAULT = "vault"
         const val SOURCE_SEARCH = "search"
+
+        const val ORIGIN_MANUAL = "manual"
+        const val ORIGIN_PLAYLIST = "playlist"
+        const val ORIGIN_DJ = "dj"
+        const val ORIGIN_POC = "poc"
+        const val ORIGIN_UNKNOWN = "unknown"
+
+        val ALL_ORIGINS = listOf(ORIGIN_MANUAL, ORIGIN_PLAYLIST, ORIGIN_DJ, ORIGIN_POC, ORIGIN_UNKNOWN)
     }
 }

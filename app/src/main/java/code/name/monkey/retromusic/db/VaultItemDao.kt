@@ -44,6 +44,10 @@ interface VaultItemDao {
     @Query("SELECT * FROM vault_items WHERE sha256 = :sha256 LIMIT 1")
     suspend fun findBySha256(sha256: String): VaultItemEntity?
 
+    @Query("SELECT * FROM vault_items WHERE sha256 IN (:sha256List)")
+    suspend fun findBySha256In(sha256List: List<String>): List<VaultItemEntity> =
+        sha256List.mapNotNull { findBySha256(it) }
+
     @Query("SELECT * FROM vault_items WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): VaultItemEntity?
 

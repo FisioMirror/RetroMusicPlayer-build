@@ -15,6 +15,7 @@
 package code.name.monkey.retromusic.db
 
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.VaultSong
 
 fun List<HistoryEntity>.fromHistoryToSongs(): List<Song> {
     return map {
@@ -66,22 +67,53 @@ fun Song.toSongEntity(playListId: Long): SongEntity {
     )
 }
 
+fun SongEntity.withPlaylistId(playlistId: Long): SongEntity = SongEntity(
+    songPrimaryKey = 0L,
+    playlistCreatorId = playlistId,
+    id = id,
+    title = title,
+    trackNumber = trackNumber,
+    year = year,
+    duration = duration,
+    data = data,
+    dateModified = dateModified,
+    albumId = albumId,
+    albumName = albumName,
+    artistId = artistId,
+    artistName = artistName,
+    composer = composer,
+    albumArtist = albumArtist
+)
+
 fun SongEntity.toSong(): Song {
-    return Song(
-        id = id,
-        title = title,
-        trackNumber = trackNumber,
-        year = year,
-        duration = duration,
-        data = data,
-        dateModified = dateModified,
-        albumId = albumId,
-        albumName = albumName,
-        artistId = artistId,
-        artistName = artistName,
-        composer = composer,
-        albumArtist = albumArtist
-    )
+    return if (VaultSong.isVaultId(id)) {
+        VaultSong(
+            vaultItemId = VaultSong.vaultItemIdFor(id),
+            id = id,
+            title = title,
+            blobPath = data,
+            duration = duration,
+            dateModified = dateModified,
+            albumName = albumName,
+            artistName = artistName
+        )
+    } else {
+        Song(
+            id = id,
+            title = title,
+            trackNumber = trackNumber,
+            year = year,
+            duration = duration,
+            data = data,
+            dateModified = dateModified,
+            albumId = albumId,
+            albumName = albumName,
+            artistId = artistId,
+            artistName = artistName,
+            composer = composer,
+            albumArtist = albumArtist
+        )
+    }
 }
 
 fun PlayCountEntity.toSong(): Song {

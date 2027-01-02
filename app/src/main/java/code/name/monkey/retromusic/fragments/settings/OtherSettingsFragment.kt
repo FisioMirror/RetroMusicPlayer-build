@@ -36,14 +36,22 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.TAG_BACKUP_EXPORT
 import code.name.monkey.retromusic.TAG_BACKUP_IMPORT
 import code.name.monkey.retromusic.TAG_BACKUP_UNDO
+import code.name.monkey.retromusic.activities.NetworkOutgoingActivity
+import code.name.monkey.retromusic.activities.MusicToolsLauncher
 import code.name.monkey.retromusic.activities.TaskCenterActivity
+import code.name.monkey.retromusic.dialogs.DismissedSongsDialog
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.installLanguageAndRecreate
+import code.name.monkey.retromusic.extensions.isYouTubeDownloadAvailable
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import code.name.monkey.retromusic.fragments.ReloadType.HomeSections
+import code.name.monkey.retromusic.repository.CoverDiskCache
 import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.Repository
+import code.name.monkey.retromusic.repository.SongRepository
+import code.name.monkey.retromusic.network.spotify.SpotifyOAuthService
+import code.name.monkey.retromusic.network.transfer.ConnectorOAuthErrorMessages
 import code.name.monkey.retromusic.util.PreferenceUtil
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import code.name.monkey.retromusic.service.tagflow.RestoreReport
@@ -68,11 +76,9 @@ import java.io.File
 class OtherSettingsFragment : AbsSettingsFragment() {
     private val libraryViewModel by activityViewModel<LibraryViewModel>()
     private val repository: Repository by inject()
+    private val songRepository: SongRepository by inject()
 
-    /** Se inicializa tras onAttach (requireContext disponible). */
-    private val tagBackupRepository: TagBackupRepository by lazy {
-        TagBackupRepository(requireContext().applicationContext)
-    }
+    private val tagBackupRepository: TagBackupRepository by inject()
 
     /** URI del backup que se va a importar (guardado tras la preview, usado al confirmar). */
     private var pendingImportUri: Uri? = null
@@ -125,12 +131,23 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             return@setOnPreferenceChangeListener true
         }
         actualizarEstadoUndo()
+        actualizarEstadoSpotify()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        actualizarEstadoSpotify()
+        findPreference<Preference>("playlist_connectors")?.summary =
+            ConnectorAuthUi.summary(requireContext())
     }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         AppCompatDelegate.getApplicationLocales().toLanguageTags().ifEmpty { "auto" }
             .let { PreferenceUtil.languageCode = it }
         addPreferencesFromResource(R.xml.pref_advanced)
+        // N4: la descarga de YouTube sólo existe en el flavor normal; en fdroid no se ofrece.
+        findPreference<Preference>("youtube_download_enabled")?.isVisible =
+            requireContext().isYouTubeDownloadAvailable()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -160,7 +177,9 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             val appContext = requireContext().applicationContext
             viewLifecycleOwner.lifecycleScope.launch {
                 val ok = withContext(Dispatchers.IO) {
-                    runCatching { MetadataDiskCache(appContext).clear() }.isSuccess
+                    val metadataOk = runCatching { MetadataDiskCache(appContext).clear() }.isSuccess
+                    val coversOk = runCatching { CoverDiskCache(appContext).clear() }.isSuccess
+                    metadataOk && coversOk
                 }
                 showToast(if (ok) R.string.cache_clean_done else R.string.cache_clean_failed)
             }
@@ -174,6 +193,63 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             } catch (e: Exception) {
                 showToast(getString(R.string.task_center_error_open, e.message.orEmpty()))
             }
+            true
+        }
+
+        findPreference<Preference>("spotify_oauth")?.setOnPreferenceClickListener {
+            mostrarSpotify()
+            true
+        }
+
+        findPreference<Preference>("playlist_connectors")?.setOnPreferenceClickListener {
+            ConnectorAuthUi.show(this)
+            true
+        }
+
+        findPreference<Preference>("open_dj_assistant")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.ASSISTANT)
+            true
+        }
+
+        findPreference<Preference>("open_jam")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.JAM)
+            true
+        }
+
+        findPreference<Preference>("open_drive_cloud")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DRIVE_CLOUD)
+            true
+        }
+
+        findPreference<Preference>("open_audio_effects")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_EFFECTS)
+            true
+        }
+
+        findPreference<Preference>("open_audio_output")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_OUTPUT)
+            true
+        }
+
+        findPreference<Preference>("open_release_radar")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.RELEASE_RADAR)
+            true
+        }
+
+        findPreference<Preference>("open_saf_guide")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), code.name.monkey.retromusic.activities.saf.SAFGuideActivity::class.java))
+            true
+        }
+
+        // N14: pantalla «Qué sale del teléfono» (hosts contactados + corte de conexiones).
+        findPreference<Preference>("open_network_outgoing")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), NetworkOutgoingActivity::class.java))
+            true
+        }
+
+        // A2: lista de canciones descartadas («No me la recomiendes») con opción de restaurar.
+        findPreference<Preference>("dismissed_songs_open")?.setOnPreferenceClickListener {
+            DismissedSongsDialog().show(parentFragmentManager, DismissedSongsDialog.TAG)
             true
         }
 
@@ -196,6 +272,48 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             true
         }
         actualizarEstadoUndo()
+    }
+
+    private fun mostrarSpotify() {
+        val service = SpotifyOAuthService(requireContext().applicationContext)
+        if (!service.isConfigured) {
+            showToast(getString(R.string.spotify_oauth_not_configured))
+            return
+        }
+        if (service.isConnected) {
+            SpotifyAccountUi.showConnectedMenu(
+                fragment = this,
+                repository = repository,
+                songRepository = songRepository,
+                onDisconnect = {
+                    actualizarEstadoSpotify()
+                    showToast(getString(R.string.spotify_oauth_disconnected))
+                }
+            )
+            return
+        }
+        try {
+            val url = service.createAuthorizationUrl()
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: Exception) {
+            showToast(
+                getString(
+                    R.string.spotify_oauth_error,
+                    ConnectorOAuthErrorMessages.describe(requireContext(), e)
+                )
+            )
+        }
+    }
+
+    private fun actualizarEstadoSpotify() {
+        val preference = findPreference<Preference>("spotify_oauth") ?: return
+        val connected = runCatching {
+            SpotifyOAuthService(requireContext().applicationContext).isConnected
+        }.getOrDefault(false)
+        preference.setSummary(
+            if (connected) getString(R.string.spotify_oauth_connected_summary, "Spotify")
+            else getString(R.string.spotify_oauth_disconnected_summary)
+        )
     }
 
     /* ============================ TagFlow: exportar ============================ */
@@ -297,16 +415,20 @@ class OtherSettingsFragment : AbsSettingsFragment() {
 
     private fun actualizarEstadoUndo() {
         val preferencia = findPreference<Preference>(TAG_BACKUP_UNDO) ?: return
-        val disponible = tagBackupRepository.undoAvailable
-        preferencia.isEnabled = disponible
-        preferencia.isSelectable = disponible
-        if (disponible) {
-            preferencia.summary = getString(
-                R.string.tag_backup_undo_available,
-                tagBackupRepository.lastUndo?.size ?: 0
-            )
-        } else {
-            preferencia.summary = getString(R.string.tag_backup_undo_not_available)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val cantidad = withContext(Dispatchers.IO) {
+                tagBackupRepository.reloadUndoState()
+            }
+            withContext(Dispatchers.Main) {
+                val disponible = cantidad > 0
+                preferencia.isEnabled = disponible
+                preferencia.isSelectable = disponible
+                preferencia.summary = if (disponible) {
+                    getString(R.string.tag_backup_undo_available, cantidad)
+                } else {
+                    getString(R.string.tag_backup_undo_not_available)
+                }
+            }
         }
     }
 

@@ -40,12 +40,11 @@ import androidx.viewpager.widget.ViewPager
 import code.name.monkey.appthemehelper.util.VersionUtils
 import code.name.monkey.retromusic.EXTRA_ALBUM_ID
 import code.name.monkey.retromusic.EXTRA_ARTIST_ID
+import code.name.monkey.retromusic.EXTRA_ARTIST_NAME
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.activities.tageditor.AbsTagEditorActivity
 import code.name.monkey.retromusic.activities.tageditor.SongTagEditorActivity
-import code.name.monkey.retromusic.db.PlaylistEntity
-import code.name.monkey.retromusic.db.toSongEntity
 import code.name.monkey.retromusic.dialogs.AddToPlaylistDialog
 import code.name.monkey.retromusic.dialogs.CreatePlaylistDialog
 import code.name.monkey.retromusic.dialogs.DeleteSongsDialog
@@ -68,6 +67,10 @@ import code.name.monkey.retromusic.interfaces.IPaletteColorHolder
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.repository.RealRepository
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.DjSurface
+import code.name.monkey.retromusic.service.djia.updateSong
+import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.NavigationUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RingtoneManager
@@ -282,13 +285,9 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
 
     protected open fun toggleFavorite(song: Song) {
         lifecycleScope.launch(IO) {
-            val playlist: PlaylistEntity = libraryViewModel.favoritePlaylist()
-            val songEntity = song.toSongEntity(playlist.playListId)
-            val isFavorite = libraryViewModel.isSongFavorite(song.id)
-            if (isFavorite) {
-                libraryViewModel.removeSongFromPlaylist(songEntity)
-            } else {
-                libraryViewModel.insertSongs(listOf(song.toSongEntity(playlist.playListId)))
+            val changed = MusicUtil.toggleFavorite(song)
+            if (!changed) {
+                withContext(Main) { showToast(R.string.vault_favorites_blocked) }
             }
             libraryViewModel.forceReload(ReloadType.Playlists)
             LocalBroadcastManager.getInstance(requireContext())
@@ -352,6 +351,12 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
     @SuppressLint("ClickableViewAccessibility")
     override fun onResume() {
         super.onResume()
+        DjAssistantContextStore.update { it.copy(surface = DjSurface.PLAYER) }
+        DjAssistantContextStore.updateSong(
+            MusicPlayerRemote.currentSong,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
         val nps = PreferenceUtil.nowPlayingScreen
 
         if (nps == NowPlayingScreen.Circle || nps == NowPlayingScreen.Peek || nps == NowPlayingScreen.Tiny) {
@@ -362,6 +367,13 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
                 showLyricsIcon(this)
             }
         }
+    }
+
+    override fun onPause() {
+        if (DjAssistantContextStore.snapshot().surface == DjSurface.PLAYER) {
+            DjAssistantContextStore.update { it.copy(surface = DjSurface.HOME) }
+        }
+        super.onPause()
     }
 
     override fun onStart() {
@@ -422,6 +434,16 @@ abstract class AbsPlayerFragment(@LayoutRes layout: Int) : AbsMusicServiceFragme
 fun goToArtist(activity: Activity) {
     if (activity !is MainActivity) return
     val song = MusicPlayerRemote.currentSong
+    navigateToArtist(activity, R.id.artistDetailsFragment, bundleOf(EXTRA_ARTIST_ID to song.artistId))
+}
+
+fun goToArtist(activity: Activity, artistName: String) {
+    if (artistName.isBlank()) return
+    navigateToArtist(activity, R.id.trackArtistDetailsFragment, bundleOf(EXTRA_ARTIST_NAME to artistName))
+}
+
+private fun navigateToArtist(activity: Activity, destinationId: Int, arguments: Bundle) {
+    if (activity !is MainActivity) return
     activity.apply {
 
         // Remove exit transition of current fragment so
@@ -434,10 +456,7 @@ fun goToArtist(activity: Activity) {
             collapsePanel()
         }
 
-        findNavController(R.id.fragment_container).navigate(
-            R.id.artistDetailsFragment,
-            bundleOf(EXTRA_ARTIST_ID to song.artistId)
-        )
+        findNavController(R.id.fragment_container).navigate(destinationId, arguments)
     }
 }
 

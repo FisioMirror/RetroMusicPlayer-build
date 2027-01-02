@@ -16,8 +16,10 @@ package code.name.monkey.retromusic.repository
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.tagflow.ArtistMismatch
+import code.name.monkey.retromusic.service.tagflow.ArtistMismatchDismissStore
 import code.name.monkey.retromusic.service.tagflow.collect
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,7 +30,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * A2 — Escaneo de biblioteca en busca de discrepancias de artista (AcoustID + MusicBrainz).
+ * A2 — Escaneo de biblioteca en busca de discrepancias de artista con el proveedor configurado.
  *
  * Nunca escribe etiquetas: solo detecta y reporta para que el usuario decida fila a fila
  * desde la UI. Regla 8: excluye archivos del baúl privado; ignora paths en blanco o
@@ -36,7 +38,8 @@ import java.io.File
  */
 class ArtistMismatchScanRepository(
     private val context: Context,
-    private val identifyRepository: IdentifyRepository
+    private val identifyRepository: IdentifyRepository,
+    private val dismissStore: ArtistMismatchDismissStore = ArtistMismatchDismissStore(context)
 ) {
 
     private val jobLock = Any()
@@ -49,6 +52,15 @@ class ArtistMismatchScanRepository(
 
     /** Cancela el escaneo en curso (cooperativo: se respeta entre canciones). No borra nada. */
     fun cancel() = synchronized(jobLock) { scanJob?.cancel() }
+
+    /** Persiste un rechazo para que la misma canción no reaparezca en escaneos posteriores. */
+    fun dismiss(songId: Long) = dismissStore.dismiss(songId)
+
+    /** Revierte un rechazo anterior, si el usuario quiere volver a revisarla. */
+    fun undismiss(songId: Long) = dismissStore.undismiss(songId)
+
+    /** IDs descartados hasta ahora (para la vista «Descartadas» y su deshacer). */
+    fun dismissedIds(): Set<Long> = dismissStore.songIds
 
     /**
      * Identifica [songs] una a una y devuelve las discrepancias de artista encontradas.
@@ -92,7 +104,7 @@ class ArtistMismatchScanRepository(
                 }
             }
 
-            collect(pairs)
+            collect(pairs).filterNot { dismissStore.isDismissed(it.songId) }
         } finally {
             val job = currentCoroutineContext()[Job]
             synchronized(jobLock) {
@@ -104,15 +116,16 @@ class ArtistMismatchScanRepository(
     }
 
     private fun isScannable(song: Song): Boolean {
+        if (song.isVaultContent()) return false
         val path = song.data
         if (path.isBlank()) return false
         val file = File(path)
         if (!file.exists()) return false
-        return !VaultCryptoStore.isVaultFile(context, file)
+        return !VaultCryptoStore.isVaultPath(context, path)
     }
 
     private companion object {
-        /** Máximo de canciones a identificar por escaneo (ahorra cupo de AcoustID). */
+        /** Máximo de canciones a identificar por escaneo para limitar requests remotos. */
         const val MAX_SCAN_SONGS = 500
     }
 }

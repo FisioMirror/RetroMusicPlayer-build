@@ -104,7 +104,8 @@ interface AcoustidService {
 
     companion object {
         operator fun invoke(): AcoustidService {
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
+                .withNetworkPolicy()
                 // AcoustID recomienda timeouts generosos; el cliente de Last.fm tiene 1 s (no sirve acá).
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(30, TimeUnit.SECONDS)

@@ -78,6 +78,99 @@
             app:icon="@drawable/ic_trending_up" />
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickVault"
+            style="@style/HomeActionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:text="@string/vault_unlock_action"
+            app:icon="@drawable/ic_screen_lock_portrait" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickTagTools"
+            style="@style/HomeActionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/tag_tools_title"
+            app:icon="@drawable/ic_settings" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickAssistant"
+            style="@style/HomeActionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:text="@string/dj_assistant_title"
+            app:icon="@drawable/ic_mic" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickJam"
+            style="@style/HomeActionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/jam_title"
+            app:icon="@drawable/ic_dashboard" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickDriveCloud"
+            style="@style/HomeActionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:text="@string/drive_cloud_title"
+            app:icon="@drawable/ic_backup" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickAudioEffects"
+            style="@style/HomeActionButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/internal_audio_title"
+            app:icon="@drawable/ic_equalizer" />
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/quickAudioOutput"
+        style="@style/HomeActionButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/audio_output_title"
+        app:icon="@drawable/ic_bluetooth_connect" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/quickActivity"
         style="@style/HomeActionButton"
@@ -86,5 +179,14 @@
         android:layout_marginTop="8dp"
         android:text="@string/app_activity_title"
         app:icon="@drawable/ic_history" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/quickReleaseRadar"
+        style="@style/HomeActionButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/release_radar_title"
+        app:icon="@drawable/ic_trending_up" />
 
 </LinearLayout>

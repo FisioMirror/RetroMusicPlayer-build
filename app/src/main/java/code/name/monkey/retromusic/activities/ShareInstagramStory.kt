@@ -30,6 +30,7 @@ import androidx.core.os.BundleCompat
 import androidx.core.view.drawToBitmap
 import code.name.monkey.appthemehelper.util.ColorUtil
 import code.name.monkey.appthemehelper.util.MaterialValueHelper
+import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.base.AbsThemeActivity
 import code.name.monkey.retromusic.databinding.ActivityShareInstagramBinding
 import code.name.monkey.retromusic.extensions.accentColor
@@ -39,6 +40,7 @@ import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.glide.RetroMusicColoredTarget
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.Share
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
 import com.bumptech.glide.Glide
@@ -73,6 +75,15 @@ class ShareInstagramStory : AbsThemeActivity() {
         setSupportActionBar(binding.toolbar)
 
         val song = intent.extras?.let { BundleCompat.getParcelable(it, EXTRA_SONG, Song::class.java) }
+        if (song?.isVaultContent(this) == true) {
+            android.widget.Toast.makeText(
+                this,
+                R.string.vault_share_blocked,
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            finish()
+            return
+        }
         song?.let { songFinal ->
             Glide.with(this)
                 .asBitmapPalette()

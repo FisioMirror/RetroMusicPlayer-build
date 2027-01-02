@@ -23,13 +23,20 @@ import code.name.monkey.retromusic.db.*
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.ReloadType.*
 import code.name.monkey.retromusic.fragments.search.Filter
+import code.name.monkey.retromusic.fragments.stats.VaultRepository
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.interfaces.IMusicServiceEventListener
 import code.name.monkey.retromusic.model.*
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.service.vault.VaultLibrarySession
+import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
+import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.VaultSongMapper
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.DensityUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.logD
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.delay
@@ -42,9 +49,14 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class LibraryViewModel(
     private val repository: RealRepository,
+    private val vaultRepository: VaultRepository,
+    private val vaultSession: VaultLibrarySession,
+    private val vaultPreferences: VaultSessionPreferences
 ) : ViewModel(), IMusicServiceEventListener {
 
     private val _paletteColor = MutableLiveData<Int>()
+    private val _vaultUnlocked = MutableLiveData(vaultSession.isUnlocked())
+    val vaultUnlocked: LiveData<Boolean> = _vaultUnlocked
     private val home = MutableLiveData<List<Home>>()
     private val suggestions = MutableLiveData<List<Song>>()
     private val albums = MutableLiveData<List<Album>>()
@@ -71,18 +83,29 @@ class LibraryViewModel(
             // Post each section as soon as it is loaded. Awaiting them in a fixed order
             // made every tab wait for the slowest load before it (genres can take many
             // seconds on large libraries, which held back playlists and home).
-            launch { repository.homeSections().let { if (isActive) home.postValue(it) } }
+            launch {
+                val sections = filterPrivateHomeSections(repository.homeSections()).toMutableList()
+                val unlockedVaultSongs = visibleVaultSongs()
+                if (unlockedVaultSongs.isNotEmpty()) {
+                    sections += Home(
+                        unlockedVaultSongs,
+                        VAULT_UNLOCKED,
+                        R.string.vault_unlocked_section
+                    )
+                }
+                if (isActive) home.postValue(sections)
+            }
             launch { repository.suggestions().let { if (isActive) suggestions.postValue(it) } }
             launch { repository.fetchGenres().let { if (isActive) genres.postValue(it) } }
             launch {
                 repository.fetchPlaylistWithSongs().let { if (isActive) playlists.postValue(it) }
             }
 
-            val songSnapshot = repository.allSongs()
+            val publicSongSnapshot = repository.allSongs()
             if (!isActive) return@launch
-            songs.postValue(songSnapshot)
+            songs.postValue(mergeVisibleSongs(publicSongSnapshot))
 
-            val albumSnapshot = repository.albumsForSongs(songSnapshot)
+            val albumSnapshot = repository.albumsForSongs(publicSongSnapshot)
             if (!isActive) return@launch
             albums.postValue(albumSnapshot)
             artists.postValue(repository.artistsForAlbums(albumSnapshot))
@@ -107,8 +130,28 @@ class LibraryViewModel(
 
     fun getFabMargin(): LiveData<Int> = fabMargin
 
+    private fun shouldIncludeVaultContent(): Boolean =
+        vaultSession.isUnlocked() && vaultPreferences.options.showInLibrary
+
+    private fun visibleVaultSongs() =
+        if (shouldIncludeVaultContent()) vaultSession.currentSongs() else emptyList()
+
+    private fun filterPrivateHomeSections(sections: List<Home>): List<Home> {
+        val includeVault = shouldIncludeVaultContent()
+        return sections.map { section ->
+            section.copy(
+                arrayList = section.arrayList.filter { item ->
+                    item !is Song || !item.isVaultContent() || includeVault
+                }
+            )
+        }
+    }
+
+    private fun mergeVisibleSongs(publicSongs: List<Song>): List<Song> =
+        if (shouldIncludeVaultContent()) vaultSession.merge(publicSongs) else publicSongs
+
     private suspend fun fetchSongs() {
-        songs.postValue(repository.allSongs())
+        songs.postValue(mergeVisibleSongs(repository.allSongs()))
     }
 
     private suspend fun fetchAlbums() {
@@ -132,7 +175,16 @@ class LibraryViewModel(
     }
 
     private suspend fun fetchHomeSections() {
-        home.postValue(repository.homeSections())
+        val sections = filterPrivateHomeSections(repository.homeSections()).toMutableList()
+        val unlockedVaultSongs = visibleVaultSongs()
+        if (unlockedVaultSongs.isNotEmpty()) {
+            sections += Home(
+                unlockedVaultSongs,
+                VAULT_UNLOCKED,
+                R.string.vault_unlocked_section
+            )
+        }
+        home.postValue(sections)
     }
 
     private suspend fun fetchSuggestions() {
@@ -143,7 +195,22 @@ class LibraryViewModel(
         viewModelScope.launch(IO) {
             val requestId = searchRequestId.incrementAndGet()
             delay(250)
-            val result = repository.search(query, filter)
+            val publicResult = repository.search(query, filter)
+            val result = if (shouldIncludeVaultContent() &&
+                (filter == Filter.SONGS || filter == Filter.NO_FILTER) &&
+                !query.isNullOrBlank()
+            ) {
+                val normalizedQuery = query.trim()
+                val vaultMatches = vaultSession.currentSongs().filter { song ->
+                    listOf(song.title, song.artistName, song.albumName).any { value ->
+                        value.contains(normalizedQuery, ignoreCase = true)
+                    }
+                }
+                val publicIds = publicResult.filterIsInstance<Song>().mapTo(HashSet()) { it.id }
+                publicResult + vaultMatches.filter { it.id !in publicIds }
+            } else {
+                publicResult
+            }
             if (isActive && requestId == searchRequestId.get()) {
                 searchResults.postValue(result)
             }
@@ -204,10 +271,43 @@ class LibraryViewModel(
     }
 
     fun shuffleSongs() = viewModelScope.launch(IO) {
-        val songs = repository.allSongs()
+        val songs = mergeVisibleSongs(repository.allSongs())
         withContext(Main) {
             MusicPlayerRemote.openAndShuffleQueue(songs, true)
         }
+    }
+
+    fun unlockVault() = viewModelScope.launch(IO) {
+        val songs = VaultSongMapper.fromEntities(vaultRepository.listAll())
+        vaultSession.unlock(songs)
+        _vaultUnlocked.postValue(true)
+        loadLibraryContent()
+    }
+
+    fun refreshVaultLibrary() = viewModelScope.launch(IO) {
+        if (!vaultSession.isUnlocked()) return@launch
+        val songs = VaultSongMapper.fromEntities(vaultRepository.listAll())
+        vaultSession.unlock(songs)
+        loadLibraryContent()
+    }
+
+    fun lockVault() {
+        vaultSession.lock()
+        _vaultUnlocked.postValue(false)
+        MusicPlayerRemote.lockVault()
+        loadLibraryContent()
+    }
+
+    fun vaultOptionsChanged() {
+        _vaultUnlocked.postValue(vaultSession.isUnlocked())
+        loadLibraryContent()
+        MusicPlayerRemote.refreshVaultPrivacyPresentation()
+    }
+
+    override fun onCleared() {
+        vaultSession.lock()
+        MusicPlayerRemote.lockVault()
+        super.onCleared()
     }
 
     fun renameRoomPlaylist(playListId: Long, name: String) = viewModelScope.launch(IO) {
@@ -354,7 +454,18 @@ class LibraryViewModel(
         }
     }
 
-    fun favorites() = repository.favorites()
+    fun favorites(): LiveData<List<SongEntity>> = MediatorLiveData<List<SongEntity>>().apply {
+        var latestEntities = emptyList<SongEntity>()
+        fun refresh() {
+            value = if (shouldIncludeVaultContent()) latestEntities
+            else latestEntities.filterNot { VaultSong.isVaultId(it.id) }
+        }
+        addSource(repository.favorites()) { entities ->
+            latestEntities = entities
+            refresh()
+        }
+        addSource(_vaultUnlocked) { refresh() }
+    }
 
     fun clearSearchResult() {
         searchRequestId.incrementAndGet()
@@ -363,36 +474,46 @@ class LibraryViewModel(
 
     fun addToPlaylist(context: Context, playlistName: String, songs: List<Song>) {
         viewModelScope.launch(IO) {
-            val playlists = checkPlaylistExists(playlistName)
-            if (playlists.isEmpty()) {
-                val playlistId: Long =
-                    createPlaylist(PlaylistEntity(playlistName = playlistName))
-                insertSongs(songs.map { it.toSongEntity(playlistId) })
+            try {
+                val uniqueSongs = songs.distinctBy { it.id }
+                val playlists = checkPlaylistExists(playlistName)
+                if (playlists.isEmpty()) {
+                    repository.createPlaylistWithSongs(
+                        PlaylistEntity(playlistName = playlistName),
+                        uniqueSongs.map { it.toSongEntity(0L) }
+                    )
+                    withContext(Main) {
+                        context.showToast(
+                            context.getString(
+                                R.string.playlist_created_sucessfully,
+                                playlistName
+                            )
+                        )
+                    }
+                } else {
+                    val playlist = playlists.firstOrNull()
+                    if (playlist != null) {
+                        insertSongs(uniqueSongs.map {
+                            it.toSongEntity(playListId = playlist.playListId)
+                        })
+                    }
+                }
+                forceReload(Playlists)
                 withContext(Main) {
                     context.showToast(
                         context.getString(
-                            R.string.playlist_created_sucessfully,
+                            R.string.added_song_count_to_playlist,
+                            uniqueSongs.size,
                             playlistName
                         )
                     )
                 }
-            } else {
-                val playlist = playlists.firstOrNull()
-                if (playlist != null) {
-                    insertSongs(songs.map {
-                        it.toSongEntity(playListId = playlist.playListId)
-                    })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                withContext(Main) {
+                    context.showToast(context.getString(R.string.playlist_create_error))
                 }
-            }
-            forceReload(Playlists)
-            withContext(Main) {
-                context.showToast(
-                    context.getString(
-                        R.string.added_song_count_to_playlist,
-                        songs.size,
-                        playlistName
-                    )
-                )
             }
         }
     }

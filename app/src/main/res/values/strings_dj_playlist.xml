@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DJ-B1/B2 — Guardar el Smart Mix de la sesión como playlist persistente. -->
+<resources>
+    <string name="dj_session_save_playlist">Guardar como playlist</string>
+    <string name="dj_session_save_playlist_title">Guardar mezcla como playlist</string>
+    <string name="dj_session_save_playlist_name">Nombre de la playlist</string>
+    <string name="dj_session_save_playlist_save">Guardar</string>
+    <string name="dj_session_save_playlist_saved">Playlist «%1$s» guardada con %2$d temas</string>
+    <string name="dj_session_save_playlist_error">No se pudo guardar la playlist</string>
+    <string name="dj_session_save_playlist_empty">No hay mezcla válida para guardar</string>
+    <string name="dj_session_share_mix">Compartir</string>
+    <string name="dj_session_reset_weights">Reiniciar pesos aprendidos</string>
+    <string name="dj_session_reset_weights_confirm">Se eliminarán los ajustes de gusto guardados y se recalculará la mezcla.</string>
+    <string name="dj_session_reset_weights_done">Pesos aprendidos reiniciados</string>
+    <string name="dj_session_adjust_weights">Ajustar pesos aprendidos</string>
+    <string name="dj_session_adjust_weights_title">Ajustar gusto por artista</string>
+    <string name="dj_session_weight_current">Peso actual: %1$d%%</string>
+    <string name="dj_session_weight_more">Más como este artista</string>
+    <string name="dj_session_weight_less">Menos como este artista</string>
+    <string name="dj_session_weight_remove">Quitar ajuste</string>
+    <string name="dj_session_weight_updated">Ajuste guardado</string>
+    <string name="dj_session_weight_empty">No hay artistas en la mezcla</string>
+</resources>

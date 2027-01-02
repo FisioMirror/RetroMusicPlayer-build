@@ -2,3 +2,5 @@
 
 *.bat text eol=crlf
 *.jar binary
+app/libs/*.aar binary
+app/src/main/assets/piper/** binary -eol

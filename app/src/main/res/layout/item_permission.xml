@@ -67,7 +67,7 @@
         app:layout_constraintTop_toBottomOf="@id/summary"
         tools:text="@tools:sample/full_names" />
 
-    <androidx.appcompat.widget.AppCompatImageView
+    <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_permission_status"
         android:id="@+id/checkImage"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

@@ -16,6 +16,7 @@ package code.name.monkey.retromusic.service
 
 import code.name.monkey.retromusic.helper.StopWatch
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
 
 class SongPlayCountHelper {
 
@@ -24,6 +25,7 @@ class SongPlayCountHelper {
         private set
 
     fun shouldBumpPlayCount(): Boolean {
+        if (song.isVaultContent()) return false
         return song.duration * 0.5 < stopWatch.elapsedTime
     }
 

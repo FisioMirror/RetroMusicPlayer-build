@@ -3,29 +3,55 @@
     <cloud-backup>
         <!-- Baúl privado (F2/F6): nunca sale en backups de Android. -->
         <exclude domain="file" path="vault/" />
-        <exclude domain="cache" path="vault-playback/" />
         <!-- D2/F6: credenciales y preferencias sensibles fuera del backup en la nube. -->
         <exclude domain="sharedpref" path="retro_scrobble_keys.xml" />
         <exclude domain="sharedpref" path="retro_dj_identify_keys.xml" />
         <exclude domain="sharedpref" path="retro_nvidia_ai_key.xml" />
+        <exclude domain="sharedpref" path="cloud_ai_credentials.xml" />
         <exclude domain="sharedpref" path="vault_crypto.xml" />
         <exclude domain="sharedpref" path="vault_lock.xml" />
         <!-- A8: último árbol SAF elegido (contiene rutas locales del dispositivo). -->
         <exclude domain="sharedpref" path="vault_saf.xml" />
         <!-- Cola de scrobble pendiente: puede contener metadatos del baúl (opt-in). -->
         <exclude domain="file" path="scrobble_queue.json" />
+        <!-- Bases con vault_items, colas o historial privado. -->
+        <exclude domain="database" path="playlist.db" />
+        <exclude domain="database" path="music_playback_state.db" />
+        <exclude domain="database" path="history.db" />
+        <exclude domain="database" path="song_play_count.db" />
+        <!-- Colas, snapshots y cachés con metadatos o rutas locales. -->
+        <exclude domain="file" path="pending_tags.json" />
+        <exclude domain="file" path="duplicate_fingerprints.json" />
+        <exclude domain="file" path="duplicate_scan_state.json" />
+        <exclude domain="file" path="tag_undo.json" />
+        <exclude domain="file" path="app_activity.json" />
+        <exclude domain="file" path="metadata-cache/" />
+        <exclude domain="file" path="dj_voice_cache/" />
     </cloud-backup>
     <device-transfer>
         <!-- El baúl no se transfiere automáticamente: usar exportar/importar (.rmvault). -->
         <exclude domain="file" path="vault/" />
-        <exclude domain="cache" path="vault-playback/" />
         <exclude domain="sharedpref" path="retro_scrobble_keys.xml" />
         <exclude domain="sharedpref" path="retro_dj_identify_keys.xml" />
         <exclude domain="sharedpref" path="retro_nvidia_ai_key.xml" />
+        <exclude domain="sharedpref" path="cloud_ai_credentials.xml" />
         <exclude domain="sharedpref" path="vault_crypto.xml" />
         <exclude domain="sharedpref" path="vault_lock.xml" />
         <!-- A8: último árbol SAF elegido (contiene rutas locales del dispositivo). -->
         <exclude domain="sharedpref" path="vault_saf.xml" />
         <exclude domain="file" path="scrobble_queue.json" />
+        <!-- Bases con vault_items, colas o historial privado. -->
+        <exclude domain="database" path="playlist.db" />
+        <exclude domain="database" path="music_playback_state.db" />
+        <exclude domain="database" path="history.db" />
+        <exclude domain="database" path="song_play_count.db" />
+        <!-- Colas, snapshots y cachés con metadatos o rutas locales. -->
+        <exclude domain="file" path="pending_tags.json" />
+        <exclude domain="file" path="duplicate_fingerprints.json" />
+        <exclude domain="file" path="duplicate_scan_state.json" />
+        <exclude domain="file" path="tag_undo.json" />
+        <exclude domain="file" path="app_activity.json" />
+        <exclude domain="file" path="metadata-cache/" />
+        <exclude domain="file" path="dj_voice_cache/" />
     </device-transfer>
 </data-extraction-rules>

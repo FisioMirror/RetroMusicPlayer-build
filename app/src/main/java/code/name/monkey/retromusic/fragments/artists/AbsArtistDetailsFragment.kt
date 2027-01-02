@@ -30,15 +30,21 @@ import code.name.monkey.retromusic.extensions.*
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.glide.RetroGlideExtension
 import code.name.monkey.retromusic.glide.RetroGlideExtension.artistImageOptions
+import code.name.monkey.retromusic.glide.artistimage.ArtistImageResolver
 import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.SingleColorTarget
+import code.name.monkey.retromusic.activities.tageditor.ConfidenceUi
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.SortOrder
 import code.name.monkey.retromusic.interfaces.IAlbumClickListener
 import code.name.monkey.retromusic.model.Artist
+import code.name.monkey.retromusic.network.AudioDbService
+import code.name.monkey.retromusic.network.FanartTvService
+import code.name.monkey.retromusic.network.MusicBrainzService
 import code.name.monkey.retromusic.network.Result
 import code.name.monkey.retromusic.network.model.LastFmArtist
 import code.name.monkey.retromusic.repository.RealRepository
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.*
 import com.bumptech.glide.Glide
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -63,6 +69,16 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
     private var forceDownload: Boolean = false
     private var lang: String? = null
     private var biography: Spanned? = null
+
+    /** A6: resolver de logos de artista (Fanart.tv / TheAudioDB), creado recién al usarse. */
+    private val logoResolver by lazy {
+        ArtistImageResolver.create(
+            MusicBrainzService.invoke(),
+            FanartTvService.invoke(FanartTvService.createDefaultClient()),
+            AudioDbService.invoke(AudioDbService.createDefaultClient()),
+            code.name.monkey.retromusic.util.ArtistImageKeyProvider(requireContext())
+        )
+    }
 
     private val savedSongSortOrder: String
         get() = PreferenceUtil.artistDetailSongSortOrder
@@ -209,6 +225,63 @@ abstract class AbsArtistDetailsFragment : AbsMainActivityFragment(R.layout.fragm
                     setColors(color)
                 }
             })
+        loadArtistBackground(artist)
+        loadArtistLogo(artist)
+    }
+
+    /**
+     * A6: muestra el fondo difuminado del artista detrás del cover si está disponible
+     * (Fanart.tv fondos o TheAudioDB backgrounds). Oculto si no hay fondo o si la red
+     * está bloqueada o el artista incluye pistas del baúl.
+     */
+    private fun loadArtistBackground(artist: Artist) {
+        binding.artistBackground.isVisible = false
+        binding.artistBackground.contentDescription = null
+        val ctx = context ?: return
+        if (!PreferenceUtil.isAllowedToDownloadMetadata(ctx)) return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val attribution = withContext(Dispatchers.IO) {
+                if (artist.songs.any { it.isVaultContent(ctx) }) return@withContext null
+                runCatching { logoResolver.resolveAttribution(artist) }.getOrNull()
+            }
+            if (attribution == null || _binding == null) return@launch
+            binding.artistBackground.isVisible = true
+            binding.artistBackground.contentDescription = getString(
+                R.string.artist_image_attribution,
+                attribution.source,
+                attribution.confidence.score,
+                ConfidenceUi.levelLabel(requireContext(), attribution.confidence.level)
+            )
+            Glide.with(ctx).load(attribution.url).into(binding.artistBackground)
+        }
+    }
+
+    /**
+     * A6: muestra el logo del artista sobre la portada si Fanart.tv (hdLogo/hdMusicLogo/
+     * musicLogo) o TheAudioDB (strArtistLogo) tienen uno. Nunca consulta si la red está
+     * bloqueada o si el artista incluye pistas del baúl; si no hay logo queda oculto.
+     */
+    private fun loadArtistLogo(artist: Artist) {
+        binding.artistLogo.isVisible = false
+        binding.artistLogo.contentDescription = null
+        val ctx = context ?: return
+        if (!PreferenceUtil.isAllowedToDownloadMetadata(ctx)) return
+        val resolver = logoResolver
+        viewLifecycleOwner.lifecycleScope.launch {
+            val attribution = withContext(Dispatchers.IO) {
+                if (artist.songs.any { it.isVaultContent(ctx) }) return@withContext null
+                runCatching { resolver.resolveLogoAttribution(artist) }.getOrNull()
+            }
+            if (attribution == null || _binding == null) return@launch
+            binding.artistLogo.isVisible = true
+            binding.artistLogo.contentDescription = getString(
+                R.string.artist_image_attribution,
+                attribution.source,
+                attribution.confidence.score,
+                ConfidenceUi.levelLabel(requireContext(), attribution.confidence.level)
+            )
+            Glide.with(ctx).load(attribution.url).into(binding.artistLogo)
+        }
     }
 
     private fun setColors(color: Int) {

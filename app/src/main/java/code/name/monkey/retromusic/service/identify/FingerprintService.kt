@@ -60,6 +60,29 @@ object FingerprintService {
         }
     }
 
+    /** Genera la huella cruda de 32 bits para comparaciones locales offline. */
+    fun generateRawFingerprint(file: File, lengthSeconds: Int = 120): Pair<Int, IntArray>? {
+        lastError = null
+        if (!file.exists() || !file.canRead()) {
+            lastError = "Archivo inexistente o sin permiso de lectura."
+            return null
+        }
+        return try {
+            val out = FpCalc.fpCalc(
+                arrayOf("-j", "-raw", "-length", lengthSeconds.toString(), file.absolutePath)
+            )
+            parseRawFpcalcJson(out).also {
+                if (it == null) lastError = "fpcalc no devolvió una huella cruda válida."
+            }
+        } catch (e: UnsatisfiedLinkError) {
+            lastError = "La librería nativa fpcalc no está disponible para esta ABI."
+            null
+        } catch (e: Exception) {
+            lastError = "No se pudo analizar el archivo: ${e.javaClass.simpleName}."
+            null
+        }
+    }
+
     /** fpcalc `-j` devuelve `{"duration":N,"fingerprint":"..."}`. */
     private fun parseFpcalcJson(json: String): Pair<Int, String>? {
         val duration = Regex(""""duration"\s*:\s*(\d+)""").find(json)
@@ -67,5 +90,21 @@ object FingerprintService {
         val fp = Regex(""""fingerprint"\s*:\s*"([^"]+)"""").find(json)
             ?.groupValues?.get(1)
         return if (duration != null && fp != null) duration to fp else null
+    }
+
+    private fun parseRawFpcalcJson(json: String): Pair<Int, IntArray>? {
+        val duration = Regex(""""duration"\s*:\s*(\d+)(?:\.\d+)?""").find(json)
+            ?.groupValues?.get(1)?.toIntOrNull()
+        val rawText = Regex(""""fingerprint"\s*:\s*\[([^]]*)]""").find(json)
+            ?.groupValues?.get(1) ?: return null
+        val values = rawText.split(',').map { it.trim() }
+        if (values.isEmpty() || values.any { it.isEmpty() }) return null
+        val raw = IntArray(values.size)
+        for (index in values.indices) {
+            val value = values[index].toLongOrNull() ?: return null
+            if (value !in Int.MIN_VALUE.toLong()..0xFFFFFFFFL) return null
+            raw[index] = value.toInt()
+        }
+        return if (duration != null && raw.isNotEmpty()) duration to raw else null
     }
 }

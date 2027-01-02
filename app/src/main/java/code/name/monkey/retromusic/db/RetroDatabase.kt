@@ -26,10 +26,11 @@ import androidx.room.RoomDatabase
         PlayEventEntity::class,
         VaultItemEntity::class,
         DjAudioFeaturesEntity::class,
-        DjIntroOutroMarkerEntity::class
+        DjIntroOutroMarkerEntity::class,
+        IdentifyCacheEntity::class
     ],
-    version = 29,
-    exportSchema = false
+    version = 32,
+    exportSchema = true
 )
 abstract class RetroDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
@@ -39,4 +40,5 @@ abstract class RetroDatabase : RoomDatabase() {
     abstract fun vaultItemDao(): VaultItemDao
     abstract fun djAudioFeaturesDao(): DjAudioFeaturesDao
     abstract fun djIntroOutroMarkerDao(): DjIntroOutroMarkerDao
+    abstract fun identifyCacheDao(): IdentifyCacheDao
 }

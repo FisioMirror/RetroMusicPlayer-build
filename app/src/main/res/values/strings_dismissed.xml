@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A2: revisar y deshacer descartes de recomendaciones / DJ. -->
+    <string name="dismissed_songs_title">Canciones descartadas</string>
+    <string name="dismissed_songs_pref_summary">Revisa lo que marcaste como «No me la recomiendes» y devuélvelo a las recomendaciones</string>
+    <string name="dismissed_songs_empty">No descartaste ninguna canción. Cuando uses «Descartar» en «¿Por qué suena?» aparecerán acá.</string>
+    <string name="dismissed_songs_restore_selected">Restaurar</string>
+    <string name="dismissed_songs_restore_all">Restaurar todas</string>
+    <string name="dismissed_songs_unavailable">Canción que ya no está en el dispositivo</string>
+    <string name="dismissed_songs_loading">Cargando…</string>
+    <plurals name="dismissed_songs_restored">
+        <item quantity="one">%d canción vuelve a las recomendaciones</item>
+        <item quantity="other">%d canciones vuelven a las recomendaciones</item>
+    </plurals>
+</resources>

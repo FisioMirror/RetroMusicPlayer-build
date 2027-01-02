@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- C1: AcoustID exige user key personal desde 2027-01-01 (error 21). -->
+    <string name="identify_acoustid_user_key_required">AcoustID pide tu user key personal (obligatoria desde 2027). Cargala en el editor de etiquetas → Identificar → AcoustID legado.</string>
+    <string name="identify_audd_consent_required_hint">AudD necesita tu consentimiento explícito de subida de audio en el editor de etiquetas → Identificar.</string>
+</resources>

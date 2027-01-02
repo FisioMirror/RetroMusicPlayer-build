@@ -17,6 +17,8 @@ package code.name.monkey.retromusic.lyrics;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 
+import code.name.monkey.retromusic.network.NetworkPolicy;
+
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -140,6 +142,9 @@ class LrcUtils {
   /** 获取网络文本，需要在工作线程中执行 */
   static String getContentFromNetwork(String url, String charset) {
     String lrcText = null;
+    if (!NetworkPolicy.isEnabled()) {
+      return null;
+    }
     try {
       URL _url = new URL(url);
       HttpURLConnection conn = (HttpURLConnection) _url.openConnection();

@@ -19,6 +19,7 @@ import android.content.Context
 import android.net.Uri
 import code.name.monkey.retromusic.db.VaultItemDao
 import code.name.monkey.retromusic.db.VaultItemEntity
+import code.name.monkey.retromusic.service.vault.VaultCipher
 import code.name.monkey.retromusic.service.vault.VaultCryptoStore
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -36,7 +37,6 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.crypto.Cipher
-import javax.crypto.CipherInputStream
 import javax.crypto.CipherOutputStream
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -54,14 +54,15 @@ import org.json.JSONObject
  */
 class VaultBackupRepository(
     context: Context,
-    private val vaultItemDao: VaultItemDao
+    private val vaultItemDao: VaultItemDao,
+    private val crypto: VaultCipher = VaultCryptoStore
 ) {
 
     private val appContext = context.applicationContext
 
     suspend fun export(uri: Uri, password: CharArray): Int = withContext(Dispatchers.IO) {
         requirePassword(password)
-        VaultCryptoStore.migrateLegacyFiles(appContext)
+        crypto.migrateLegacyFiles(appContext)
         val items = vaultItemDao.listAll()
         if (items.size > MAX_ITEMS) throw IOException("The vault has too many tracks to back up")
         val manifest = createManifest(items)
@@ -82,7 +83,7 @@ class VaultBackupRepository(
                     val entryName = audioEntry(index)
                     zip.putNextEntry(ZipEntry(entryName).apply { time = 0L })
                     val digest = MessageDigest.getInstance("SHA-256")
-                    val copied = VaultCryptoStore.copyDecrypted(
+                    val copied = crypto.copyDecrypted(
                         appContext,
                         java.io.File(item.blobPath),
                         zip,
@@ -106,7 +107,7 @@ class VaultBackupRepository(
      */
     suspend fun restore(uri: Uri, password: CharArray): Int = withContext(Dispatchers.IO) {
         requirePassword(password)
-        VaultCryptoStore.migrateLegacyFiles(appContext)
+        crypto.migrateLegacyFiles(appContext)
         VaultStore.ensureDir(appContext)
         val input = appContext.contentResolver.openInputStream(uri)
             ?: throw IOException("Could not open the selected backup")
@@ -114,78 +115,61 @@ class VaultBackupRepository(
         val createdFiles = mutableListOf<java.io.File>()
         var committed = false
         try {
-            val bufferedInput = DataInputStream(BufferedInputStream(input))
-            val header = ByteArray(HEADER_SIZE)
-            bufferedInput.readFully(header)
-            val headerData = DataInputStream(ByteArrayInputStream(header))
-            val foundMagic = ByteArray(BACKUP_MAGIC.size)
-            headerData.readFully(foundMagic)
-            if (!foundMagic.contentEquals(BACKUP_MAGIC)) {
-                throw IOException("The selected file is not a RetroMusic vault backup")
-            }
-            val kdfId = headerData.readUnsignedByte()
-            val iterations = headerData.readInt()
-            if (iterations !in MIN_ITERATIONS..MAX_ITERATIONS) {
-                throw IOException("The backup uses unsupported password protection settings")
-            }
-            val salt = ByteArray(SALT_SIZE)
-            val iv = ByteArray(IV_SIZE)
-            headerData.readFully(salt)
-            headerData.readFully(iv)
-            val key = deriveImportKey(password, salt, iterations, kdfId)
-            val cipher = createCipher(Cipher.DECRYPT_MODE, key, iv, header)
-            val cipherInput = CipherInputStream(bufferedInput, cipher)
-            val zip = ZipInputStream(cipherInput)
+            val decryptedZip = decryptBackup(input, password)
+            try {
+                ZipInputStream(
+                    BufferedInputStream(java.io.FileInputStream(decryptedZip))
+                ).use { zip ->
+                    val manifestEntry = zip.getNextEntry()
+                    if (manifestEntry == null || manifestEntry.name != MANIFEST_ENTRY ||
+                        manifestEntry.isDirectory
+                    ) {
+                        throw IOException("The backup manifest is missing or invalid")
+                    }
+                    val manifest = readLimited(zip, MAX_MANIFEST_BYTES)
+                    zip.closeEntry()
+                    val backupItems = parseManifest(manifest)
 
-            val manifestEntry = zip.getNextEntry()
-            if (manifestEntry == null || manifestEntry.name != MANIFEST_ENTRY ||
-                manifestEntry.isDirectory
-            ) {
-                throw IOException("The backup manifest is missing or invalid")
-            }
-            val manifest = readLimited(zip, MAX_MANIFEST_BYTES)
-            zip.closeEntry()
-            val backupItems = parseManifest(manifest)
+                    backupItems.forEachIndexed { index, backupItem ->
+                        val entry = zip.getNextEntry()
+                            ?: throw IOException("The backup is missing an audio entry")
+                        if (entry.isDirectory || entry.name != audioEntry(index)) {
+                            throw IOException("The backup contains an unexpected audio entry")
+                        }
+                        val stagedFile = java.io.File(
+                            VaultStore.vaultDir(appContext),
+                            "${UUID.randomUUID()}.vault"
+                        )
+                        createdFiles += stagedFile
+                        val encrypted = crypto.encrypt(zip, stagedFile, appContext)
+                        zip.closeEntry()
+                        if (encrypted.bytes != backupItem.sizeBytes ||
+                            encrypted.sha256 != backupItem.sha256
+                        ) {
+                            throw IOException("A backup track failed integrity verification")
+                        }
+                        val verifiedDigest = MessageDigest.getInstance("SHA-256")
+                        val verified = crypto.copyDecrypted(
+                            appContext,
+                            stagedFile,
+                            DISCARD_OUTPUT,
+                            verifiedDigest
+                        )
+                        if (verified.bytes != encrypted.bytes || verified.sha256 != encrypted.sha256) {
+                            throw IOException("An imported track failed encrypted-file verification")
+                        }
+                        staged += StagedItem(backupItem.toEntity(stagedFile), stagedFile)
+                    }
 
-            backupItems.forEachIndexed { index, backupItem ->
-                val entry = zip.getNextEntry()
-                    ?: throw IOException("The backup is missing an audio entry")
-                if (entry.isDirectory || entry.name != audioEntry(index)) {
-                    throw IOException("The backup contains an unexpected audio entry")
+                    if (zip.getNextEntry() != null) {
+                        throw IOException("The backup contains unexpected extra entries")
+                    }
                 }
-                val stagedFile = java.io.File(
-                    VaultStore.vaultDir(appContext),
-                    "${UUID.randomUUID()}.vault"
-                )
-                val encrypted = VaultCryptoStore.encrypt(zip, stagedFile, appContext)
-                createdFiles += stagedFile
-                zip.closeEntry()
-                if (encrypted.bytes != backupItem.sizeBytes ||
-                    encrypted.sha256 != backupItem.sha256
-                ) {
-                    throw IOException("A backup track failed integrity verification")
+            } finally {
+                if (decryptedZip.exists() && !decryptedZip.delete()) {
+                    throw IOException("Could not remove the temporary decrypted backup")
                 }
-                val verifiedDigest = MessageDigest.getInstance("SHA-256")
-                val verified = VaultCryptoStore.copyDecrypted(
-                    appContext,
-                    stagedFile,
-                    DISCARD_OUTPUT,
-                    verifiedDigest
-                )
-                if (verified.bytes != encrypted.bytes || verified.sha256 != encrypted.sha256) {
-                    throw IOException("An imported track failed encrypted-file verification")
-                }
-                staged += StagedItem(backupItem.toEntity(stagedFile), stagedFile)
             }
-
-            if (zip.getNextEntry() != null) {
-                throw IOException("The backup contains unexpected extra entries")
-            }
-            val drainBuffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (cipherInput.read(drainBuffer) >= 0) {
-                // Consume through the GCM tag so authentication completes before database writes.
-            }
-            zip.close()
 
             val candidates = staged.filter { item ->
                 vaultItemDao.findBySha256(item.entity.sha256) == null
@@ -216,6 +200,51 @@ class VaultBackupRepository(
             } finally {
                 input.close()
             }
+        }
+    }
+
+    private fun decryptBackup(input: java.io.InputStream, password: CharArray): java.io.File {
+        val bufferedInput = BufferedInputStream(input)
+        val header = ByteArray(HEADER_SIZE)
+        DataInputStream(bufferedInput).readFully(header)
+        val headerData = DataInputStream(ByteArrayInputStream(header))
+        val foundMagic = ByteArray(BACKUP_MAGIC.size)
+        headerData.readFully(foundMagic)
+        if (!foundMagic.contentEquals(BACKUP_MAGIC)) {
+            throw IOException("The selected file is not a RetroMusic vault backup")
+        }
+        val kdfId = headerData.readUnsignedByte()
+        val iterations = headerData.readInt()
+        if (iterations !in MIN_ITERATIONS..MAX_ITERATIONS) {
+            throw IOException("The backup uses unsupported password protection settings")
+        }
+        val salt = ByteArray(SALT_SIZE)
+        val iv = ByteArray(IV_SIZE)
+        headerData.readFully(salt)
+        headerData.readFully(iv)
+        val key = deriveImportKey(password, salt, iterations, kdfId)
+        val cipher = createCipher(Cipher.DECRYPT_MODE, key, iv, header)
+        val decrypted = java.io.File.createTempFile(
+            "vault-backup-",
+            ".zip",
+            appContext.cacheDir
+        )
+        try {
+            java.io.FileOutputStream(decrypted).use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = bufferedInput.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    cipher.update(buffer, 0, count)?.let { output.write(it) }
+                }
+                cipher.doFinal()?.let { output.write(it) }
+            }
+            return decrypted
+        } catch (e: Exception) {
+            decrypted.delete()
+            if (e is IOException) throw e
+            throw IOException("Could not authenticate the vault backup", e)
         }
     }
 

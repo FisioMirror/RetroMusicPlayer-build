@@ -1,5 +1,7 @@
 # Investigación DJ IA — RetroMusicPlayer
 
+> Investigación histórica. Las reglas vigentes están en `PROJECT_RULES.md`; Piper/sherpa-onnx ya está empaquetado y la decisión de EQ interno está reabierta.
+
 **Fecha:** 26-dic-2026 · **Autor:** investigador técnico (subagente) · **Alcance:** solo informe, sin modificar código.
 **Base de diseño:** `docs/DJ_IA_PLAN.md` y `docs/AUDIT_FEATURES.md` (auditoría 21-dic-2026, rama `dev`).
 **Hardware objetivo:** Poco X4 Pro, 8 GB de RAM **física** (el swap no cuenta como RAM de cómputo), CPU/NEON sin Vulkan, solo `arm64-v8a` para el motor nativo actual.
@@ -44,13 +46,13 @@ RetroMusicPlayer ya tiene una base DJ IA implementada y cableada, organizada en 
 | `AudioDspAnalyzer` | `service/djia/AudioDspAnalyzer.kt` | BPM por autocorrelación de onsets, loudness RMS→dBFS, energía 0..1 | 🚧 `DJ-A2` |
 | `AudioPcmDecoder` | `service/djia/AudioPcmDecoder.kt` | Decodificación PCM (MediaCodec + MediaExtractor, hasta 20 s, 8 s deadline) | 🚧 `DJ-A2` |
 | `SilenceDetector` / `SilenceEdgeMerger` | `service/djia/` | Detección de silencios y marcadores intro/outro | ✅ `DJ-A4` |
-| `DjAdaptiveCrossfade` | `service/djia/` | Crossfade adaptativo | 🚧 `DJ-A1` |
+| `DjAdaptiveCrossfade` | `service/djia/` | Crossfade adaptativo cableado en `CrossFadePlayer`; escena ambiente aún pendiente | 🚧 `DJ-A1` |
 | `DjVoiceCommands` | `service/djia/DjVoiceCommands.kt` | Parser puro de comandos de voz/texto (es/en) | 🚧 `DJ-B5/STT` |
 | `AudioCluster` | `service/djia/AudioCluster.kt` | Clustering de audio para versiones/duplicados | ✅ `DJ-C2` |
 | `AudioTagService` / `YamnetLabelMap` | `service/djia/` | Clasificador local YAMNet (MediaPipe `tasks-audio`, modelo descargable) | ✅ `DJ-C1` |
 | Voz (DJ-V) | `DjVoiceElevenLabs`, `DjNoteGenerator`, `BlockNarratorLlm` | Stingers, nota del DJ, subtítulos; TTS sistema opt-in apagado; ElevenLabs desactivado | 🚧 `DJ-V-A…E/STT` |
 
-**Pendientes críticos (gaps):** cálculo DSP de BPM/loudness para pistas sin tags (DJ-A2), crossfade adaptativo real (DJ-A1), filtros por idioma ya hechos pero similitud vectorial/embeddings no (DJ-B3 Plan A), voz neuronal local no viable (Piper sin binarios Android), y todo el eje LLM depende de un pack que el usuario debe descargar opt-in.
+**Pendientes críticos (gaps):** cálculo DSP de BPM/loudness para pistas sin tags (DJ-A2), validación en dispositivo del crossfade adaptativo y cableado de `AmbientSceneController` (DJ-A1), filtros por idioma ya hechos pero similitud vectorial/embeddings no (DJ-B3 Plan A), voz neuronal local no viable (Piper sin binarios Android), y todo el eje LLM depende de un pack que el usuario debe descargar opt-in.
 
 ---
 
@@ -192,7 +194,7 @@ A continuación, cada ID con: qué es, estado actual, opciones A/B/C del plan, l
 
 ### 4.5 DJ-A1 — Crossfade adaptativo
 **Qué es:** solape real entre pistas con rampa adaptativa por silencios/BPM.
-**Estado:** 🚧 crossfade de duración fija en `CrossFadePlayer`; adaptativo pendiente (`DjAdaptiveCrossfade`).
+**Estado:** 🚧 `CrossFadePlayer` ya llama a `DjAdaptiveCrossfade.plan()` cuando el opt-in y el crossfade base están activos, con fallback a la duración configurada; faltan marcadores reales en todos los flujos y validación en dispositivo. `AmbientSceneController.currentVolumeFactor()` todavía no está conectado.
 **Opciones:** A = Media3/ExoPlayer doble instancia + rampa; B = `AudioProcessor` custom con skip silence; C = `fadeOut`/`fadeIn` básico (ya).
 **Recomendación:** C ya; A como upgrade en rama aparte (presión de RAM real, MediaSession duplicada); B si no se quiere doble instancia.
 **Integración:** `CrossFadePlayer`, `MusicService`, `MediaSession`. Probar doble ExoPlayer en rama aparte por riesgo de RAM y notificación duplicada.
@@ -221,7 +223,7 @@ A continuación, cada ID con: qué es, estado actual, opciones A/B/C del plan, l
 
 ### 4.9 DJ-B1 — Sesiones por bloques
 **Qué es:** bloques con meta de energía y duración (calentamiento, pico, cierre, throwbacks, deep cuts).
-**Estado:** ✅ (`DjSessionActivity`, `DjBlockCurator`, `SmartMixGenerator`, `EnergyBpmAntiFatigue`); selección visible de deep cuts/throwbacks; `playCountBySongId` con bonus decreciente (30 días).
+**Estado:** ✅ núcleo (`DjSessionActivity` + `DjIaEngine.buildMix`); selección visible de deep cuts/throwbacks y `playCountBySongId` con bonus decreciente (30 días). `DjBlockCurator`, `SmartMixGenerator` y `EnergyBpmAntiFatigue` son helpers puros con tests, no se activan automáticamente para no duplicar el motor ni cambiar el orden de la mezcla.
 **Opciones:** A = LLM nombra/justifica bloques; B = plantillas ponderadas; C = bloques fijos (ya).
 **Recomendación:** C ya; A para nombres/narrativa opcional (`BlockNarratorLlm` existe).
 **Integración:** `DjSessionActivity`, `DjIaEngine.buildMix`, `completeRaw` para narrativa opcional.

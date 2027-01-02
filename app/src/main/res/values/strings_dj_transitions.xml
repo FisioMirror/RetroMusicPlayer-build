@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DJ-A1: transiciones con marcadores reales -->
+    <string name="dj_a1_trim_silence_title">Transición sin silencios</string>
+    <string name="dj_a1_trim_silence_summary">El crossfade empieza donde termina la música (no al final del archivo) y la siguiente arranca en su primer sonido. No modifica los archivos.</string>
+    <string name="dj_a1_auto_analyze_title">Analizar intro/outro automáticamente</string>
+    <string name="dj_a1_auto_analyze_summary">Mide en segundo plano los silencios de la canción actual y la siguiente (30 s de inicio y final). Nunca analiza canciones del baúl.</string>
+    <!-- C3: escena ambiente -->
+    <string name="scene_ambient_permission_denied">Sin permiso de micrófono la escena ambiente queda apagada.</string>
+</resources>

@@ -36,6 +36,23 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <!-- A6: fondo difuminado del artista detrás del cover -->
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/artistBackground"
+                android:layout_width="match_parent"
+                android:layout_height="240dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginEnd="16dp"
+                android:alpha="0.3"
+                android:contentDescription="@null"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                tools:srcCompat="@tools:sample/backgrounds/scenic[1]" />
+
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/artistCoverContainer"
                 android:layout_width="0dp"
@@ -49,13 +66,30 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent">
 
-                <androidx.appcompat.widget.AppCompatImageView
-                    android:id="@+id/image"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:transitionName="@string/transition_artist_image"
-                    tools:srcCompat="@tools:sample/backgrounds/scenic[0]" />
+                    android:layout_height="match_parent">
+
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:id="@+id/image"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/accessibility_artist_image"
+                        android:scaleType="centerCrop"
+                        android:transitionName="@string/transition_artist_image"
+                        tools:srcCompat="@tools:sample/backgrounds/scenic[0]" />
+
+                    <!-- A6: logo del artista (Fanart.tv / TheAudioDB); oculto si no hay. -->
+                    <androidx.appcompat.widget.AppCompatImageView
+                        android:id="@+id/artistLogo"
+                        android:layout_width="match_parent"
+                        android:layout_height="64dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="12dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitEnd"
+                        android:visibility="gone" />
+                </FrameLayout>
 
             </com.google.android.material.card.MaterialCardView>
 

@@ -45,6 +45,16 @@
     </fragment>
 
     <fragment
+        android:id="@+id/trackArtistDetailsFragment"
+        android:name="code.name.monkey.retromusic.fragments.artists.TrackArtistDetailsFragment"
+        android:label="TrackArtistDetailsFragment"
+        tools:layout="@layout/fragment_artist_details">
+        <argument
+            android:name="extra_artist_name"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
         android:id="@+id/albumArtistDetailsFragment"
         android:name="code.name.monkey.retromusic.fragments.artists.AlbumArtistDetailsFragment"
         android:label="AlbumArtistDetailsFragment"
@@ -67,6 +77,10 @@
         <argument
             android:name="type"
             app:argType="integer" />
+        <argument
+            android:name="rule_playlist_id"
+            android:defaultValue="-1L"
+            app:argType="long" />
     </fragment>
 
     <fragment
@@ -78,6 +92,12 @@
     <fragment
         android:id="@+id/settings_fragment"
         android:name="code.name.monkey.retromusic.fragments.settings.SettingsFragment" />
+
+    <fragment
+        android:id="@+id/tag_tools_fragment"
+        android:name="code.name.monkey.retromusic.fragments.stats.TagToolsFragment"
+        android:label="@string/tag_tools_title"
+        tools:layout="@layout/fragment_tag_tools" />
 
     <fragment
         android:id="@+id/action_album"

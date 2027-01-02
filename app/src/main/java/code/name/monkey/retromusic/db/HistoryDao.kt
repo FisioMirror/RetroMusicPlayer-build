@@ -21,6 +21,9 @@ import androidx.room.*
 interface HistoryDao {
     companion object {
         private const val HISTORY_LIMIT = 100
+
+        /** Mismo valor que `VaultSong.VAULT_ID_BASE`; se repite para poder usarlo en la anotación SQL. */
+        const val VAULT_ID_BASE = 1_000_000_000_000L
     }
 
     @Upsert
@@ -29,10 +32,11 @@ interface HistoryDao {
     @Query("DELETE FROM HistoryEntity WHERE id= :songId")
     fun deleteSongInHistory(songId: Long)
 
-    @Query("SELECT * FROM HistoryEntity ORDER BY time_played DESC LIMIT $HISTORY_LIMIT")
+    // N12: oculta filas legacy del baúl (ids sintéticos desde VaultSong.VAULT_ID_BASE).
+    @Query("SELECT * FROM HistoryEntity WHERE id < $VAULT_ID_BASE ORDER BY time_played DESC LIMIT $HISTORY_LIMIT")
     fun historySongs(): List<HistoryEntity>
 
-    @Query("SELECT * FROM HistoryEntity ORDER BY time_played DESC LIMIT $HISTORY_LIMIT")
+    @Query("SELECT * FROM HistoryEntity WHERE id < $VAULT_ID_BASE ORDER BY time_played DESC LIMIT $HISTORY_LIMIT")
     fun observableHistorySongs(): LiveData<List<HistoryEntity>>
 
     @Query("DELETE FROM HistoryEntity")

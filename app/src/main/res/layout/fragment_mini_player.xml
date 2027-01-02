@@ -21,7 +21,7 @@
         app:layout_constraintStart_toEndOf="@id/drag_view"
         app:layout_constraintTop_toTopOf="parent">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image"
             android:layout_width="40dp"
             android:layout_height="40dp"
@@ -52,14 +52,15 @@
         tools:text="@tools:sample/lorem/random" />
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_previous_button"
         android:id="@+id/actionPrevious"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="center_vertical"
         android:background="?roundSelector"
         android:padding="6dp"
         app:srcCompat="@drawable/ic_skip_previous"
-        app:tint="?attr/colorControlNormal" />
+        app:tint="?attr/colorControlNormal" android:minWidth="48dp" android:minHeight="48dp" />
 
     <FrameLayout
         android:layout_width="wrap_content"
@@ -75,24 +76,26 @@
             tools:progress="10" />
 
         <androidx.appcompat.widget.AppCompatImageView
+            android:contentDescription="@string/accessibility_play_pause_button"
             android:id="@+id/miniPlayerPlayPauseButton"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_gravity="center"
             android:background="?roundSelector"
             android:scaleType="center"
             app:srcCompat="@drawable/ic_pause"
             app:tint="?attr/colorControlNormal"
-            tools:ignore="ContentDescription" />
+            tools:ignore="ContentDescription" android:minWidth="48dp" android:minHeight="48dp" />
     </FrameLayout>
 
     <androidx.appcompat.widget.AppCompatImageView
+        android:contentDescription="@string/accessibility_next_button"
         android:id="@+id/actionNext"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="center_vertical"
         android:background="?roundSelector"
         android:padding="6dp"
         app:srcCompat="@drawable/ic_skip_next"
-        app:tint="?attr/colorControlNormal" />
+        app:tint="?attr/colorControlNormal" android:minWidth="48dp" android:minHeight="48dp" />
 </LinearLayout>

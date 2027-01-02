@@ -107,9 +107,15 @@ import code.name.monkey.retromusic.util.PreferenceUtil.playbackSpeed
 import code.name.monkey.retromusic.util.PreferenceUtil.registerOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.util.PreferenceUtil.unregisterOnSharedPreferenceChangedListener
 import code.name.monkey.retromusic.service.PlaybackOrigin
+import code.name.monkey.retromusic.service.PlaybackOriginTag
 import code.name.monkey.retromusic.service.VaultPlaybackOrigin
+import code.name.monkey.retromusic.service.vault.VaultLibrarySession
+import code.name.monkey.retromusic.service.vault.VaultPresentationPolicy
 import code.name.monkey.retromusic.service.vault.VaultSong
 import code.name.monkey.retromusic.service.vault.VaultSongMapper
+import code.name.monkey.retromusic.service.djia.DjAssistantContextStore
+import code.name.monkey.retromusic.service.djia.updateSong
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.service.vault.playbackUri
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
 import code.name.monkey.retromusic.volume.AudioVolumeObserver
@@ -152,7 +158,8 @@ class MusicService : MediaBrowserServiceCompat(),
             onFinished = {
                 SleepTimerController.markFinished(this@MusicService)
                 quit()
-            }
+            },
+            context = this@MusicService
         )
     }
 
@@ -166,6 +173,7 @@ class MusicService : MediaBrowserServiceCompat(),
     private val mMusicProvider = get<AutoMusicProvider>(AutoMusicProvider::class.java)
     private val playEventRecorder = get<PlayEventRecorder>(PlayEventRecorder::class.java)
     private val scrobbleKeys = get<ScrobbleKeyProvider>(ScrobbleKeyProvider::class.java)
+    private val vaultSession = get<VaultLibrarySession>(VaultLibrarySession::class.java)
     private val vaultPlaybackOrigin = get<VaultPlaybackOrigin>(VaultPlaybackOrigin::class.java)
     private lateinit var storage: PersistentStorage
     private var trackEndedByCrossfade = false
@@ -239,6 +247,8 @@ class MusicService : MediaBrowserServiceCompat(),
     private val updateFavoriteReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             isCurrentFavorite { isFavorite ->
+                // E2/E3 (Lovable-Stats): «me gusta» → Last.fm/ListenBrainz si hay opt-in.
+                playEventRecorder.onFavoriteState(currentSong, isFavorite)
                 if (!isForeground) {
                     playingNotification?.updateMetadata(currentSong) {
                         playingNotification?.setPlaying(isPlaying)
@@ -337,6 +347,9 @@ class MusicService : MediaBrowserServiceCompat(),
 
         playbackManager = PlaybackManager(this)
         playbackManager.setCallbacks(this)
+        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.attach(this) { factor ->
+            playbackManager.setAmbientVolumeFactor(factor)
+        }
         setupMediaSession()
 
         uiThreadHandler = Handler(Looper.getMainLooper())
@@ -383,6 +396,7 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     override fun onDestroy() {
+        code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.detach()
         LocalBroadcastManager.getInstance(this).unregisterReceiver(widgetIntentReceiver)
         LocalBroadcastManager.getInstance(this).unregisterReceiver(updateFavoriteReceiver)
         unregisterReceiver(lockScreenReceiver)
@@ -470,6 +484,12 @@ class MusicService : MediaBrowserServiceCompat(),
             REPEAT_MODE_NONE -> REPEAT_MODE_ALL
             REPEAT_MODE_ALL -> REPEAT_MODE_THIS
             else -> REPEAT_MODE_NONE
+        }
+    }
+
+    fun updateRepeatMode(mode: Int) {
+        if (mode == REPEAT_MODE_NONE || mode == REPEAT_MODE_ALL || mode == REPEAT_MODE_THIS) {
+            repeatMode = mode
         }
     }
 
@@ -620,7 +640,7 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun refreshVaultPrivacyPresentation() {
         val song = currentSong
-        if (song !is VaultSong) return
+        if (!song.isVaultContent(this@MusicService)) return
         updateMediaSessionMetaData {
             playingNotification?.updateMetadata(song) { startForegroundOrNotify() }
         }
@@ -840,6 +860,8 @@ class MusicService : MediaBrowserServiceCompat(),
         if (!playingQueue.isNullOrEmpty()
             && startPosition >= 0 && startPosition < playingQueue.size
         ) {
+            // D1/J2: consume la marca de origen (playlist/DJ) puesta justo antes de abrir la cola.
+            PlaybackOriginTag.onQueueOpened()
             // it is important to copy the playing queue here first as we might add/remove songs later
             originalPlayingQueue = ArrayList(playingQueue)
             this.playingQueue = ArrayList(originalPlayingQueue)
@@ -930,7 +952,10 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun toggleFavorite() {
         serviceScope.launch {
-            toggleFavorite(currentSong)
+            val changed = toggleFavorite(currentSong)
+            if (!changed) {
+                showToast(R.string.vault_favorites_blocked)
+            }
             LocalBroadcastManager.getInstance(this@MusicService)
                 .sendBroadcast(Intent(FAVORITE_STATE_CHANGED))
         }
@@ -975,13 +1000,13 @@ class MusicService : MediaBrowserServiceCompat(),
     }
 
     private fun removeSongImpl(song: Song) {
-        val deletePosition = playingQueue.indexOf(song)
+        val deletePosition = playingQueue.indexOfFirst { it.id == song.id }
         if (deletePosition != -1) {
             playingQueue.removeAt(deletePosition)
             rePosition(deletePosition)
         }
 
-        val originalDeletePosition = originalPlayingQueue.indexOf(song)
+        val originalDeletePosition = originalPlayingQueue.indexOfFirst { it.id == song.id }
         if (originalDeletePosition != -1) {
             originalPlayingQueue.removeAt(originalDeletePosition)
             rePosition(originalDeletePosition)
@@ -995,7 +1020,9 @@ class MusicService : MediaBrowserServiceCompat(),
 
     fun removeSongs(songs: List<Song>) {
         for (song in songs) {
-            while (playingQueue.contains(song) || originalPlayingQueue.contains(song)) {
+            while (playingQueue.any { it.id == song.id } ||
+                originalPlayingQueue.any { it.id == song.id }
+            ) {
                 removeSongImpl(song)
             }
         }
@@ -1009,6 +1036,15 @@ class MusicService : MediaBrowserServiceCompat(),
      * pista en la misma posición (ahora normal) y [openCurrent] devuelve el origen a
      * [DefaultPlaybackOrigin] automáticamente.
      */
+    fun removeAllVaultSongsFromQueue() {
+        val vaultSongs = (playingQueue + originalPlayingQueue)
+            .filter { it.isVaultContent() }
+            .distinctBy { it.id }
+        if (vaultSongs.isNotEmpty()) {
+            removeSongs(vaultSongs)
+        }
+    }
+
     fun removeVaultSongsFromQueue(vaultItemIds: List<Long>) {
         if (vaultItemIds.isEmpty()) {
             return
@@ -1062,8 +1098,11 @@ class MusicService : MediaBrowserServiceCompat(),
                     // Las filas del baúl vuelven como Song planas (MusicPlaybackQueueStore no
                     // las tipa); VaultSongMapper las reconvierte a VaultSong por rango de id
                     // sintético y descarta las que ya no tienen blob (ítem borrado entre sesiones).
+                    val sessionUnlocked = vaultSession.isUnlocked()
                     val restoredVaultQueue = VaultSongMapper.restoreQueue(restoredQueue)
+                        .filter { sessionUnlocked || !it.isVaultContent() }
                     val restoredVaultOriginal = VaultSongMapper.restoreQueue(restoredOriginalQueue)
+                        .filter { sessionUnlocked || !it.isVaultContent() }
                     if (restoredVaultQueue.isEmpty()) {
                         // Toda la cola eran canciones del baúl borradas: no restaurar nada
                         // (degrada elegante; queuesRestored igual se marca más abajo).
@@ -1092,7 +1131,8 @@ class MusicService : MediaBrowserServiceCompat(),
                     mediaSession?.setQueueTitle(getString(R.string.now_playing_queue))
                     mediaSession?.setQueue(
                         playingQueue.toMediaSessionQueue(
-                            getString(R.string.vault_notification_title)
+                            context = this@MusicService,
+                            privateTrackTitle = getString(R.string.vault_notification_title)
                         )
                     )
                 }
@@ -1128,7 +1168,7 @@ class MusicService : MediaBrowserServiceCompat(),
         // Regla 8 (PROJECT_RULES): la reproducción del baúl no filtra título/artista a apps
         // externas (scrobbler tipo last.fm, musixmatch). La UI interna usa LocalBroadcastManager
         // (sendChangeInternal), así que esto no afecta nada dentro de la app.
-        if (song is VaultSong) {
+        if (song.isVaultContent(this@MusicService)) {
             return
         }
         val intent = Intent(what.replace(RETRO_MUSIC_PACKAGE_NAME, MUSIC_PACKAGE_NAME))
@@ -1175,11 +1215,21 @@ class MusicService : MediaBrowserServiceCompat(),
     fun updateMediaSessionMetaData(onCompletion: () -> Unit) {
         Log.i(TAG, "onResourceReady: ")
         val song = currentSong
+        DjAssistantContextStore.updateSong(
+            song,
+            getString(R.string.vault_notification_title),
+            getString(R.string.vault_notification_text)
+        )
         if (song.id == -1L) {
             mediaSession?.setMetadata(null)
+            onCompletion()
             return
         }
-        if (song is VaultSong && !scrobbleKeys.vaultPanoScrobbleOptIn) {
+        val allowRealMetadata = VaultPresentationPolicy.allowRealMetadata(
+            song.isVaultContent(this@MusicService),
+            scrobbleKeys.vaultPanoScrobbleOptIn
+        )
+        if (!allowRealMetadata) {
             mediaSession?.setMetadata(null)
             onCompletion()
             return
@@ -1205,7 +1255,7 @@ class MusicService : MediaBrowserServiceCompat(),
             val request = Glide.with(this)
                 .asBitmap()
                 .songCoverOptions(song)
-                .load(getSongModel(song))
+                .load(getSongModel(song, this@MusicService))
 
             if (isBlurredAlbumArt) {
                 request.transform(BlurTransformation.Builder(this@MusicService).build())
@@ -1255,16 +1305,23 @@ class MusicService : MediaBrowserServiceCompat(),
                     serviceScope.launch(IO) {
                         playEventRecorder.trackPaused(songProgressMillis.toLong())
                     }
+                } else if (isPlaying) {
+                    // D1/J2: la pausa ya no cierra el evento; al reanudar se sigue contando.
+                    serviceScope.launch(IO) { playEventRecorder.trackResumed() }
                 }
                 songPlayCountHelper.notifyPlayStateChanged(isPlaying)
                 playingNotification?.setPlaying(isPlaying)
                 startForegroundOrNotify()
+                // C3: escena ambiente solo mientras suena y con la app visible.
+                code.name.monkey.retromusic.service.scene.AmbientSceneRuntime.onPlayStateChanged(isPlaying)
             }
 
             FAVORITE_STATE_CHANGED -> {
                 isCurrentFavorite { isFavorite ->
                     playingNotification?.updateFavorite(isFavorite)
                     startForegroundOrNotify()
+                    // E2/E3 (Lovable-Stats): sincronizar «me gusta» si el usuario lo activó.
+                    playEventRecorder.onFavoriteState(currentSong, isFavorite)
                 }
             }
 
@@ -1277,21 +1334,26 @@ class MusicService : MediaBrowserServiceCompat(),
                     isCurrentFavorite { isFavorite ->
                         playingNotification?.updateFavorite(isFavorite)
                         startForegroundOrNotify()
+                        // E2/E3: estado base de la pista nueva (no se envía nada).
+                        playEventRecorder.onFavoriteState(currentSong, isFavorite)
                     }
                 }
                 savePosition()
                 savePositionInTrack()
+                val playingAtStart = isPlaying
                 serviceScope.launch(IO) {
                     val currentSong = currentSong
-                    HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
-                    if (songPlayCountHelper.shouldBumpPlayCount()) {
-                        SongPlayCountStore.getInstance(this@MusicService)
-                            .bumpPlayCount(songPlayCountHelper.song.id)
+                    if (!currentSong.isVaultContent()) {
+                        HistoryStore.getInstance(this@MusicService).addSongId(currentSong.id)
+                        if (songPlayCountHelper.shouldBumpPlayCount()) {
+                            SongPlayCountStore.getInstance(this@MusicService)
+                                .bumpPlayCount(songPlayCountHelper.song.id)
+                        }
                     }
                     songPlayCountHelper.notifySongChanged(currentSong)
                     storage.saveSong(currentSong)
                     // Ya estamos en IO (launch exterior): registramos el inicio sin anidar.
-                    playEventRecorder.trackStarted(currentSong)
+                    playEventRecorder.trackStarted(currentSong, playingAtStart)
                 }
             }
 
@@ -1299,7 +1361,8 @@ class MusicService : MediaBrowserServiceCompat(),
                 mediaSession?.setQueueTitle(getString(R.string.now_playing_queue))
                 mediaSession?.setQueue(
                     playingQueue.toMediaSessionQueue(
-                        getString(R.string.vault_notification_title)
+                        context = this@MusicService,
+                        privateTrackTitle = getString(R.string.vault_notification_title)
                     )
                 )
                 updateMediaSessionMetaData(::updateMediaSessionPlaybackState) // because playing queue size might have changed
@@ -1361,7 +1424,7 @@ class MusicService : MediaBrowserServiceCompat(),
         // nunca se deduce del path. Toda pista nueva pasa por openCurrent, así que una cola
         // mixta baúl+biblioteca alterna el origen correctamente pista a pista.
         playEventRecorder.currentOrigin =
-            if (currentSong is VaultSong) vaultPlaybackOrigin else DefaultPlaybackOrigin
+            if (currentSong.isVaultContent()) vaultPlaybackOrigin else DefaultPlaybackOrigin
         val force = if (!trackEndedByCrossfade) {
             true
         } else {

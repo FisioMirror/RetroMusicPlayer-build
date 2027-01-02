@@ -68,7 +68,7 @@
         android:orientation="horizontal"
         tools:ignore="UnusedAttribute">
 
-        <androidx.appcompat.widget.AppCompatImageView
+        <androidx.appcompat.widget.AppCompatImageView android:contentDescription="@string/accessibility_album_art"
             android:id="@+id/image"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

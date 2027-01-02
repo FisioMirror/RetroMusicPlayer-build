@@ -277,6 +277,7 @@
     <string name="playing_notification_description">The playing notification provides actions for play/pause etc.</string>
     <string name="playing_notification_name">Playing notification</string>
     <string name="playlist_created_sucessfully">%s created successfully</string>
+    <string name="playlist_create_error">No se pudo crear la playlist.</string>
     <string name="playlist_is_empty">Playlist is empty</string>
     <string name="playlist_name_empty">Playlist name</string>
     <string name="playlists">Playlists</string>
@@ -412,6 +413,7 @@
     <string name="permission_alarm_summary">The app needs permission to schedule exact alarms to set sleep timers</string>
     <string name="permission_alarm_title">Alarm (Optional)</string>
     <string name="saf_delete_failed">File delete failed: %s</string>
+    <string name="saf_delete_failed_generic">File delete failed.</string>
     <!-- SAF -->
     <string name="saf_error_uri">Can\'t get SAF URI</string>
     <string name="saf_guide_slide1_description">Open navigation drawer</string>
@@ -423,6 +425,7 @@
     <string name="saf_guide_slide3_description">Do not open any sub-folders</string>
     <string name="saf_guide_slide3_title">Tap \'select\' button at the bottom of the screen</string>
     <string name="saf_write_failed">File write failed: %s</string>
+    <string name="saf_write_failed_generic">File write failed.</string>
     <string name="save">Save</string>
     <!-- SAF -->
     <!-- SAF guide -->
@@ -544,6 +547,9 @@
     <string name="stats_days_count">%1$d días</string>
     <string name="stats_top_songs">Top canciones</string>
     <string name="stats_top_artists">Top artistas</string>
+    <string name="stats_top_albums">Top álbumes</string>
+    <string name="stats_album_cover_description">Carátula del álbum</string>
+    <string name="stats_album_plays">%1$d reproducciones · %2$d min</string>
     <string name="stats_skip_rate">Salteadas: %1$d%%</string>
     <string name="stats_private_mode">Modo privado activado</string>
     <string name="stats_title">Estadísticas</string>
@@ -563,6 +569,27 @@
     <string name="vault_confirm_note">El baúl es privado: solo vos podés ver sus canciones</string>
     <string name="vault_notification_title">Reproducción privada</string>
     <string name="vault_notification_text">Contenido del baúl privado</string>
+    <string name="vault_unlocked_section">Baúl desbloqueado · solo en esta app</string>
+    <string name="vault_unlock_action">Desbloquear baúl</string>
+    <string name="vault_lock_action">Bloquear baúl</string>
+    <string name="vault_session_options">Opciones del baúl desbloqueado</string>
+    <string name="vault_session_options_summary">Elegí qué se muestra dentro de la app y en la notificación.</string>
+    <string name="vault_show_in_library">Mostrar en Biblioteca general</string>
+    <string name="vault_show_in_library_summary">Solo dentro de Retro Music; nunca exporta archivos.</string>
+    <string name="vault_show_notifications">Mostrar en notificaciones</string>
+    <string name="vault_show_title">Mostrar título</string>
+    <string name="vault_show_artist">Mostrar artista</string>
+    <string name="vault_show_album">Mostrar álbum</string>
+    <string name="vault_show_artwork">Mostrar carátula</string>
+    <string name="vault_public_notification">Versión pública de la notificación</string>
+    <string name="vault_public_notification_summary">Si está apagada, Android ve una versión genérica.</string>
+    <string name="vault_allow_favorites">Permitir favoritos del baúl</string>
+    <string name="vault_allow_favorites_summary">Se pueden marcar aunque los metadatos estén ocultos.</string>
+    <string name="vault_unlock_success">Baúl desbloqueado solo dentro de Retro Music.</string>
+    <string name="vault_locked_success">Baúl bloqueado y canciones quitadas de la cola.</string>
+    <string name="vault_favorites_blocked">Los favoritos del baúl están desactivados en sus opciones.</string>
+    <string name="lyrics_vault_blocked">Por privacidad, las letras del baúl privado no están disponibles.</string>
+    <string name="vault_share_blocked">Por privacidad, no se pueden compartir archivos ni metadatos del baúl privado.</string>
     <string name="vault_added_files">%1$d archivos agregados al baúl</string>
     <string name="vault_import_result">%1$d archivos agregados; %2$d no se pudieron agregar</string>
     <string name="vault_load_failed">No se pudo abrir el baúl privado</string>
@@ -666,16 +693,21 @@
     <string name="tag_editor_vault_blocked">Por privacidad, no se pueden editar tags de archivos del baúl privado.</string>
     <string name="tag_editor_vault_mixed">Por privacidad, se omitieron %1$d archivo(s) del baúl privado y no se escribieron sus tags.</string>
 
-    <!-- C1 — identificación por huella acústica (AcoustID) -->
+    <!-- C1 — identificación por audio y metadatos -->
     <string name="action_identify">Identificar canción</string>
-    <string name="identify_title">Identificar por huella</string>
-    <string name="identify_working">Calculando huella y buscando coincidencias…</string>
-    <string name="identify_configure_title">Claves de AcoustID</string>
-    <string name="identify_configure_note">Se guardan solo en este dispositivo. Nunca se envían a nuestro servidor ni se incluyen en el código.</string>
-    <string name="identify_app_key">Clave de aplicación</string>
-    <string name="identify_user_key">Clave de usuario</string>
-    <string name="identify_not_configured">Configurá tus claves de AcoustID desde el menú ⋮ para identificar canciones.</string>
-    <string name="identify_keys_saved">Claves guardadas en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
+    <string name="action_identify_keys">Configuración de identificación</string>
+    <string name="identify_title">Identificar canción</string>
+    <string name="identify_working">Buscando coincidencias…</string>
+    <string name="identify_configure_title">Proveedor de identificación</string>
+    <string name="identify_configure_note">AudD requiere tu token y autorización para enviar una copia del audio a su servicio. Según su política, el audio puede conservarse hasta 72 horas y la huella por más tiempo. El respaldo es opt-in y sólo usa el otro proveedor de audio con sus credenciales y consentimiento; la búsqueda textual queda como acción separada. Las credenciales se guardan solo en este dispositivo.</string>
+    <string name="identify_audd_token">Token de AudD</string>
+    <string name="identify_audd_consent">Autorizo enviar este audio a AudD para identificarlo. No se guardan cambios en las etiquetas automáticamente.</string>
+    <string name="identify_legacy_acoustid">Usar AcoustID como proveedor legado (solo huellas, sin subir audio)</string>
+    <string name="identify_fallback_consent">Usar el otro proveedor de audio como respaldo (requiere sus credenciales y consentimiento)</string>
+    <string name="identify_app_key">Clave legada de aplicación AcoustID</string>
+    <string name="identify_user_key">Clave legada de usuario AcoustID</string>
+    <string name="identify_not_configured">Identificación por audio no configurada. Configurá un proveedor o activá el respaldo; la búsqueda textual está en herramientas de metadatos.</string>
+    <string name="identify_keys_saved">Configuración guardada en este dispositivo. Probá identificar de nuevo desde ⋮.</string>
     <string name="identify_no_match">No se encontró coincidencia.</string>
     <string name="identify_result"> coincidence: %1$s — %2$s (%3$d%%) </string>
     <string name="identify_apply">Aplicar a los campos</string>
@@ -691,6 +723,7 @@
     <string name="dj_session_analyze_tags">Analizar BPM y ReplayGain guardados</string>
     <string name="dj_session_cancel_analysis">Cancelar análisis</string>
     <string name="dj_session_filters">Filtros de mezcla</string>
+    <string name="dj_session_remix">Nueva variante</string>
     <string name="dj_session_profiles">Perfiles</string>
     <string name="dj_session_profile_title">Elegí un perfil</string>
     <string name="dj_session_profile_gym">Gym</string>
@@ -718,9 +751,9 @@
     <string name="dj_session_enrich_none">La mezcla no tiene canciones que necesiten más metadata.</string>
     <string name="dj_session_enrich_method">Elegí una fuente. Los cambios nunca se guardan automáticamente.</string>
     <string name="dj_session_enrich_online">Buscar online (MusicBrainz, iTunes, Deezer)</string>
-    <string name="dj_session_enrich_fingerprint">Identificar por huella (AcoustID)</string>
+    <string name="dj_session_enrich_fingerprint">Identificar por audio (AudD / proveedor legado)</string>
     <string name="dj_session_enrich_local_ai">Analizar audio localmente (YAMNet)</string>
-    <string name="dj_session_enrich_cloud_ai">Sugerir con NVIDIA AI</string>
+    <string name="dj_session_enrich_cloud_ai">Sugerir con IA cloud</string>
     <string name="dj_session_enrich_working">Buscando datos…</string>
     <string name="dj_session_enrich_local_working">Analizando audio en este dispositivo…</string>
     <string name="dj_session_enrich_result">Fuente: %1$s\n%2$s</string>
@@ -748,10 +781,16 @@
     <string name="dj_session_library_health_working">Revisando metadatos, letras y portadas…</string>
     <string name="dj_session_library_health_result">Biblioteca: %1$d pistas\nSin título/artista/álbum/año/género: %2$d\nSin letra: %3$d\nSin portada: %4$d\nArchivos no legibles: %5$d\n\nEsta revisión solo informa; no modifica ni elimina archivos.</string>
     <string name="dj_session_enrich_saved_for_mix">Datos añadidos a esta sesión; no se modificaron los tags del archivo.</string>
-    <string name="dj_session_enrich_fingerprint_key">Configurá las claves de AcoustID en Preferencias → DJ IA antes de identificar por huella.</string>
+    <string name="dj_session_enrich_fingerprint_key">Configurá AudD con token y consentimiento para subir audio, o usá la búsqueda online con metadatos locales.</string>
     <string name="dj_session_vault_blocked">Por privacidad, no se puede analizar metadata del baúl privado desde Smart Mixes.</string>
-    <string name="dj_session_enrich_cloud_consent">Solo se enviarán a NVIDIA AI los tags locales que ves abajo. No se envían resultados de búsquedas online, audio ni rutas; el título podría coincidir con el nombre local si no hay una etiqueta aparte. La sugerencia no se verifica automáticamente con catálogos musicales. ¿Querés continuar?</string>
-    <string name="dj_session_enrich_cloud_unverified">Sugerencia de NVIDIA AI sin verificar con un catálogo musical. Podés usar «Buscar online» para contrastarla.</string>
+    <string name="dj_vault_open_confirm">El baúl es privado. ¿Querés continuar a la pantalla de bloqueo?</string>
+    <string name="dj_vault_open_continue">Continuar</string>
+    <string name="dj_vault_open_denied">No está permitido abrir el baúl con esta acción.</string>
+    <string name="network_metadata_title">Conexiones en línea</string>
+    <string name="network_metadata_summary">Bloquea las conexiones HTTP de metadatos, portadas, identificación, letras, scrobbling, IA y modelos. La caché local y la reproducción local siguen disponibles.</string>
+    <string name="network_metadata_disabled">Las conexiones en línea están desactivadas en Ajustes.</string>
+    <string name="dj_session_enrich_cloud_consent">Solo se enviarán a %1$s los tags locales que ves abajo. No se envían resultados de búsquedas online, audio ni rutas; el título podría coincidir con el nombre local si no hay una etiqueta aparte. La sugerencia no se verifica automáticamente con catálogos musicales. ¿Querés continuar?</string>
+    <string name="dj_session_enrich_cloud_unverified">Sugerencia de %1$s sin verificar con un catálogo musical. Podés usar «Buscar online» para contrastarla.</string>
     <string name="app_activity_title">Actividad</string>
     <string name="app_activity_empty">Todavía no hay actividad reciente.</string>
     <string name="app_activity_mark_read">Marcar leídas</string>
@@ -778,6 +817,33 @@
     <string name="app_activity_model_download_failed_detail">Revisá la conexión o el espacio disponible e intentá de nuevo · %1$s</string>
     <string name="home_tools_title">Herramientas musicales</string>
     <string name="home_tools_subtitle">Accede rápido a identificación, análisis y organización.</string>
+    <string name="tag_tools_title">Herramientas de tags</string>
+    <string name="tag_tools_summary">Editá, automatizá y revisá metadatos desde una pantalla unificada.</string>
+    <string name="tag_tools_fingerprint_note">Identificá la huella y revisá las metadatas sugeridas antes de editar. Los duplicados solo se reportan; no se borran archivos.</string>
+    <string name="tag_tool_automatic">Edición automática</string>
+    <string name="tag_tool_semi_automatic">Edición semiautomática</string>
+    <string name="tag_tool_identify">Identificar por huella</string>
+    <string name="tag_tool_duplicates">Duplicados por huella</string>
+    <string name="tag_tool_missing">Escanear metadatos faltantes</string>
+    <string name="tag_tool_covers">Escanear portadas</string>
+    <string name="tag_tool_edit_issue">Abrir editor de etiquetas para %1$s</string>
+    <string name="tag_tool_single">Editor de una canción</string>
+    <string name="tag_tool_batch">Editor por lotes</string>
+    <string name="tag_tool_automation">Automatización y deshacer</string>
+    <string name="tag_tool_artists">Revisar artistas</string>
+    <string name="tag_tool_backup">Respaldo e importación</string>
+    <string name="tag_tools_no_songs">No hay canciones públicas disponibles para esta herramienta.</string>
+    <string name="tag_tools_batch_error">No se pudo preparar el editor por lotes.</string>
+    <string name="duplicate_scan_background_button">Escanear en segundo plano</string>
+    <string name="duplicate_scan_background_title">Escaneo de duplicados</string>
+    <string name="duplicate_scan_background_channel">Progreso de escaneos locales de duplicados</string>
+    <string name="duplicate_scan_background_started">Escaneo iniciado en segundo plano</string>
+    <string name="duplicate_scan_background_progress">%1$d de %2$d canciones procesadas</string>
+    <string name="duplicate_scan_background_completed">Escaneo completo: %1$d grupos con duplicados</string>
+    <string name="duplicate_scan_background_cancelled">Escaneo cancelado</string>
+    <string name="duplicate_scan_background_error">No se pudo completar el escaneo</string>
+    <string name="duplicate_scan_background_already_running">Ya hay un escaneo en segundo plano</string>
+    <string name="duplicate_scan_background_permission">Activa las notificaciones para ver el progreso</string>
     <string name="tag_editor_quick_tools_title">Herramientas para esta canción</string>
     <string name="tag_editor_quick_metadata">Buscar datos</string>
     <string name="tag_editor_quick_identify">Identificar</string>
@@ -814,6 +880,14 @@
     <string name="identify_match_line">%1$s — %2$s · %3$d%%</string>
     <string name="identify_no_matches_scan">No hay canciones con metadatos incompletos.</string>
     <string name="identify_from_file">Archivo seleccionado</string>
+    <string name="identify_pending_tags">Pendientes de etiquetas</string>
+    <string name="identify_pending_count">%1$d pendientes de etiquetas</string>
+    <string name="identify_pending_empty">No hay canciones pendientes de etiquetas.</string>
+    <string name="identify_pending_detail">Pendiente · %1$s</string>
+    <string name="identify_pending_remove_title">Quitar de pendientes</string>
+    <string name="identify_pending_remove_confirm">¿Quitar \"%1$s\" de la cola de etiquetas pendientes?</string>
+    <string name="identify_pending_removed">Canción quitada de pendientes.</string>
+    <string name="identify_pending_error">No se pudo leer la cola de pendientes.</string>
 
     <!-- DJ IA — eje del copiloto: pack LLM descargable, determinista como fallback -->
     <string name="dj_ia_settings_title">DJ IA</string>
@@ -852,6 +926,26 @@
     <string name="nvidia_ai_key_saved">API key protegida y guardada.</string>
     <string name="nvidia_ai_key_removed">API key eliminada.</string>
     <string name="nvidia_ai_key_save_failed">No se pudo guardar la key: %1$s</string>
+    <string name="cloud_ai_provider_title">Proveedores de IA cloud (opcional)</string>
+    <string name="cloud_ai_provider_summary">Configurá un fallback con la misma función de metadata. Desactivado por defecto.</string>
+    <string name="cloud_ai_provider_select">Elegir proveedor de IA</string>
+    <string name="cloud_ai_provider_nvidia_summary">NVIDIA AI usa su propia clave y consentimiento.</string>
+    <string name="cloud_ai_provider_configured">%1$s activado y consentido para metadata confirmada.</string>
+    <string name="cloud_ai_provider_disabled">%1$s configurado, pero desactivado.</string>
+    <string name="cloud_ai_provider_config_message">La clave se cifrará con Android Keystore. El modelo y el account ID no son secretos.</string>
+    <string name="cloud_ai_provider_key_hint">API key del proveedor</string>
+    <string name="cloud_ai_provider_model_hint">Modelo oficial</string>
+    <string name="cloud_ai_provider_account_hint">Account ID (Cloudflare)</string>
+    <string name="cloud_ai_provider_save">Guardar y continuar</string>
+    <string name="cloud_ai_provider_remove">Quitar clave</string>
+    <string name="cloud_ai_provider_key_required">Ingresá la API key.</string>
+    <string name="cloud_ai_provider_model_required">Ingresá el modelo.</string>
+    <string name="cloud_ai_provider_account_required">Ingresá el account ID de Cloudflare.</string>
+    <string name="cloud_ai_provider_error">No se pudo guardar la configuración: %1$s</string>
+    <string name="cloud_ai_provider_consent_title">Confirmar envío de metadata</string>
+    <string name="cloud_ai_provider_consent_message">Al activar %1$s, sólo se enviarán los tags que confirmaste: título, artista, álbum, año y género. No se enviarán letras, audio, rutas, URLs ni contenido del baúl. Si falla, sólo podrá usarse otro proveedor que ya configuraste y autorizaste previamente. La sugerencia no se verifica automáticamente.</string>
+    <string name="cloud_ai_provider_activate">Activar proveedor</string>
+    <string name="cloud_ai_provider_activated">Proveedor activado para metadata confirmada.</string>
 
     <!-- A4/B3/A5 — búsqueda online de metadatos, letras y portadas -->
     <string name="action_metadata">Buscar metadatos</string>
@@ -936,8 +1030,11 @@
     <string name="vault_restore_confirm_message">Se escribirá una copia descifrada en la ubicación original. La copia cifrada del baúl se conserva.</string>
     <string name="vault_restore_no_original_title">Sin archivo original</string>
     <string name="vault_restore_no_original">Este ítem no tiene un archivo original asociado (por ejemplo, porque se restauró desde un respaldo cifrado).</string>
+    <string name="vault_restore_no_original_folder">Este ítem no tiene un archivo original disponible. Elegí una carpeta para crear una copia restaurada.</string>
+    <string name="vault_restore_original_unavailable">No se pudo escribir en el archivo original. Elegí una carpeta para crear una copia restaurada.</string>
+    <string name="vault_restore_folder_done">Copia restaurada en la carpeta elegida.</string>
     <string name="vault_restore_done">Archivo original restaurado.</string>
-    <string name="vault_restore_failed">No se pudo restaurar el archivo original.</string>
+    <string name="vault_restore_failed">No se pudo restaurar el archivo.</string>
     <string name="vault_saf_permission_lost">Android quitó el permiso de la última carpeta elegida. Tocá acá para volver a dárselo.</string>
     <string name="vault_saf_permission_dialog_title">Permiso de carpeta</string>
     <string name="vault_saf_permission_needed">Para escribir en el archivo original hace falta permiso de escritura sobre su carpeta. Volvé a elegir la carpeta que lo contiene.</string>
@@ -987,13 +1084,25 @@
     <string name="scrobble_double_warning_summary">Tenes Pano Scrobbler instalado y el scrobbling nativo activado. La misma canción podría enviarse dos veces a tu perfil. ¿Continuar de todas formas?</string>
     <string name="scrobble_double_avoid">Ya lo sé, no avisar más</string>
 <!-- N3 - Importación asistida -->
-<string name="import_assistant_title">Importar archivos al baúl</string>
-<string name="import_assistant_instructions">Seleccioná los archivos que querés importar. Los duplicados (mismo contenido) se detectan automáticamente y no se importan dos veces.</string>
+<string name="import_assistant_title">Importar archivos</string>
+<string name="import_assistant_instructions">Revisá los archivos antes de importarlos. En la biblioteca se copian; en el baúl se mueven y se borra el original solo después de verificar la copia cifrada. Si Android no permite borrarlo, te lo indicaremos.</string>
 <string name="import_selected">Importar seleccionados</string>
 <string name="import_nothing_selected">No seleccionaste ningún archivo.</string>
-<string name="import_duplicate">Duplicado</string>
+<string name="import_duplicate">Duplicado: se omite</string>
 <string name="import_select_all">Seleccionar todo</string>
 <string name="import_deselect_all">Deseleccionar todo</string>
+<string name="import_destination">¿Dónde querés copiarlos?</string>
+<string name="import_destination_vault">Baúl privado</string>
+<string name="import_destination_library">Biblioteca general</string>
+<string name="import_action_move">Mover al baúl (borra el original solo tras verificar la copia)</string>
+<string name="import_action_copy">Copiar al baúl (deja el original donde está)</string>
+<string name="import_loading">Analizando archivos y duplicados…</string>
+<string name="import_ready">%1$d archivos listos para revisar</string>
+<string name="import_importing">Copiando archivos seleccionados…</string>
+<string name="import_read_error">No se pudo leer este archivo</string>
+<string name="import_result">%1$d importados; %2$d duplicados omitidos; %3$d fallidos</string>
+    <string name="import_result_move">%1$d movidos y ocultos; %2$d copiados al baúl pero el original sigue visible; %3$d duplicados; %4$d fallidos</string>
+<string name="import_failed">No se pudo importar ningún archivo.</string>
 
     <string name="vault_notification_mode_title">Privacidad visual del baúl</string>
     <string name="vault_notification_mode_summary">Controla qué metadatos aparecen en la notificación de reproducción.</string>
@@ -1039,7 +1148,10 @@
     <string name="batch_tag_no_changes">No se especificaron cambios.</string>
     <string name="batch_tag_no_changes_detected">No hay cambios para aplicar.</string>
     <string name="batch_tag_select_all">Seleccionar todo</string>
+    <string name="batch_tag_clear_selection">Limpiar selección</string>
+    <string name="batch_tag_selection_count">%1$d de %2$d seleccionados</string>
     <string name="batch_tag_edit_tags">Editar tags</string>
+    <string name="batch_tag_edit_file">Editar</string>
     <string name="batch_tag_undo">Deshacer</string>
     <string name="batch_tag_apply">Aplicar</string>
     <string name="batch_tag_apply_preview">Aplicar cambios</string>
@@ -1048,6 +1160,8 @@
     <string name="batch_tag_undo_apply">Sí, deshacer</string>
     <string name="batch_tag_undone">Cambios deshechos.</string>
     <string name="batch_tag_edit_title">Editar tags de varios archivos</string>
+    <string name="batch_tag_edit_title_single">Editar tags de este archivo</string>
+    <string name="batch_tag_edit_batch_hint">Los campos que edites se aplicarán a las %1$d canciones seleccionadas. Para editar una sola, usá «Editar» en su fila.</string>
     <string name="batch_tag_preview_title">Vista previa de cambios</string>
     <string name="batch_tag_applied">Cambios aplicados.</string>
     <string name="batch_tag_hint_title">Título</string>
@@ -1063,8 +1177,14 @@
     <string name="tag_custom_field_4">Campo personalizado 4</string>
     <string name="tag_custom_field_5">Campo personalizado 5</string>
     <string name="batch_tag_hint_bpm">BPM</string>
+    <string name="batch_tag_hint_key">Tonalidad</string>
     <string name="batch_tag_hint_comment">Comentario</string>
     <string name="batch_tag_nothing_to_undo">No hay nada que deshacer.</string>
+    <string name="batch_tag_backup_error">No se pudo guardar el backup previo; no se modificaron los archivos.</string>
+    <string name="batch_tag_clear_fields">Vaciar campos…</string>
+    <string name="batch_tag_clear_fields_title">Seleccionar campos para vaciar</string>
+    <string name="batch_tag_clear_fields_apply">Vaciar seleccionados</string>
+    <string name="batch_tag_empty_value">(vacío)</string>
     <string name="batch_tag_clean_titles">Limpiar títulos</string>
     <string name="batch_tag_clean_preview_title">Limpiar títulos basura</string>
     <string name="batch_tag_clean_apply">Limpiar</string>
@@ -1116,4 +1236,24 @@
     <string name="stats_top_genres">Top géneros</string>
     <string name="stats_emotions_title">Emociones</string>
     <string name="stats_emotions_empty">No hay emociones para mostrar en este período.</string>
+
+    <!-- DJ-D2 — scanner adicional de solo lectura de la biblioteca -->
+    <string name="library_health_title">Radar de salud adicional</string>
+    <string name="library_health_open_summary">Detecta bitrate bajo, portadas de baja resolución, nombres sucios y archivos dañados. Solo lectura: no modifica nada.</string>
+    <string name="library_health_scanning">Analizando biblioteca…</string>
+    <string name="library_health_done">Análisis completo</string>
+    <string name="library_health_summary">%1$d canciones · %2$d críticos · %3$d advertencias · %4$d info</string>
+    <string name="library_health_no_issues">¡No se encontraron problemas! Tu biblioteca está en buen estado.</string>
+    <string name="library_health_error">No se pudo completar el análisis: %1$s</string>
+    <string name="library_health_limited">Mostrando los primeros %1$d problemas. El resumen incluye el total.</string>
+    <string name="library_health_severity_critical">CRÍTICO</string>
+    <string name="library_health_severity_warning">ADVERTENCIA</string>
+    <string name="library_health_severity_info">INFO</string>
+    <string name="library_health_detail_missing_file">El archivo no existe o no se puede leer.</string>
+    <string name="library_health_detail_no_cover">Sin portada embebida.</string>
+    <string name="library_health_detail_low_res_cover">Portada de baja resolución (%1$d x %2$d).</string>
+    <string name="library_health_detail_low_bitrate">Bitrate bajo: %1$d kbps.</string>
+    <string name="library_health_detail_read_error">No se pudo leer el archivo: %1$s</string>
+    <string name="library_health_detail_no_lyrics">Sin archivo de letra lateral (.lrc/.txt).</string>
+    <string name="library_health_detail_dirty_name">Nombre de archivo con patrón no deseado: %1$s</string>
 </resources>

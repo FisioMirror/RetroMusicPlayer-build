@@ -38,7 +38,7 @@
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/task_center_clear_finished" />
+            android:text="@string/task_center_clear_finished" android:minWidth="48dp" android:minHeight="48dp" />
     </LinearLayout>
 
     <TextView

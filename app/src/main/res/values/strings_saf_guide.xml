@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saf_guide_pref_title">Guía de acceso a almacenamiento</string>
+    <string name="saf_guide_pref_summary">Cómo habilitar el acceso a la tarjeta SD en Android.</string>
+</resources>

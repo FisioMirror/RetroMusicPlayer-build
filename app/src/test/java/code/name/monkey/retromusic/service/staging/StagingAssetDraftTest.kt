@@ -51,27 +51,33 @@ class StagingAssetDraftTest {
 
     @Test
     fun fromFile_creaBorradorConEstadoPendiente() {
-        val file = File("/tmp/test.mp3")
-        val sha = StagingAssetDraft.sha256Of(file)
-        val d = StagingAssetDraft.fromFile(
-            file = file,
-            sha256 = sha,
-            rawTitle = "Título",
-            rawArtist = "Artista",
-            rawAlbum = "Álbum",
-            durationMs = 100_000,
-            mimeType = "audio/mpeg"
-        )
-        assertEquals("file", d.sourceType)
-        assertEquals(sha, d.sha256)
-        assertEquals("Título", d.rawTitle)
-        assertEquals("Artista", d.rawArtist)
-        assertEquals("Álbum", d.rawAlbum)
-        assertEquals(100_000L, d.durationMs)
-        assertEquals(StagingDraftState.PENDING, d.state)
-        assertNull(d.cleanedTitle)
-        assertNotNull(d.createdAt)
-        assertTrue(d.expiresAt > now)
+        // El test debe crear el archivo: en CI /tmp/test.mp3 no existe.
+        val file = File.createTempFile("staging-", ".mp3")
+        try {
+            file.writeBytes(ByteArray(64) { it.toByte() })
+            val sha = StagingAssetDraft.sha256Of(file)
+            val d = StagingAssetDraft.fromFile(
+                file = file,
+                sha256 = sha,
+                rawTitle = "Título",
+                rawArtist = "Artista",
+                rawAlbum = "Álbum",
+                durationMs = 100_000,
+                mimeType = "audio/mpeg"
+            )
+            assertEquals("file", d.sourceType)
+            assertEquals(sha, d.sha256)
+            assertEquals("Título", d.rawTitle)
+            assertEquals("Artista", d.rawArtist)
+            assertEquals("Álbum", d.rawAlbum)
+            assertEquals(100_000L, d.durationMs)
+            assertEquals(StagingDraftState.PENDING, d.state)
+            assertNull(d.cleanedTitle)
+            assertNotNull(d.createdAt)
+            assertTrue(d.expiresAt > now)
+        } finally {
+            file.delete()
+        }
     }
 
     @Test

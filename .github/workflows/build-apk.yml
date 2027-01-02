@@ -9,6 +9,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Claves opcionales inyectadas como BuildConfig.*_DEFAULT (nunca se commitean).
+      RETRO_AUDD_TOKEN: ${{ secrets.RETRO_AUDD_TOKEN }}
+      RETRO_ACOUSTID_APP_KEY: ${{ secrets.RETRO_ACOUSTID_APP_KEY }}
+      RETRO_ACOUSTID_USER_KEY: ${{ secrets.RETRO_ACOUSTID_USER_KEY }}
+      RETRO_FANART_TV_API_KEY: ${{ secrets.RETRO_FANART_TV_API_KEY }}
+      RETRO_NVIDIA_API_KEY: ${{ secrets.RETRO_NVIDIA_API_KEY }}
+      RETRO_SPOTIFY_CLIENT_ID: ${{ vars.RETRO_SPOTIFY_CLIENT_ID }}
+      RETRO_GOOGLE_CLIENT_ID: ${{ vars.RETRO_GOOGLE_CLIENT_ID }}
+      RETRO_DEEZER_APP_ID: ${{ vars.RETRO_DEEZER_APP_ID }}
+      RETRO_TIDAL_CLIENT_ID: ${{ vars.RETRO_TIDAL_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,10 +33,16 @@ jobs:
       - name: Build debug APK (normal)
         run: ./gradlew app:assembleNormalDebug --stacktrace
 
+      # N4: verifica que el flavor fdroid compile sin el código/dependencia de YouTube
+      # (los stubs por flavor y el aislamiento de NewPipe Extractor).
+      - name: Build debug APK (fdroid)
+        run: ./gradlew app:assembleFdroidDebug --stacktrace
+
       # Verificación: corre los tests JUnit locales (DJ IA, parser, identificación, etc.).
       # El APK ya quedó construido arriba y se sube igual (if: always()), así que un fallo
       # acá no oculta el binario; sirve para ver los tests en los logs.
       - name: Run unit tests (normal debug)
+        timeout-minutes: 12
         run: ./gradlew app:testNormalDebugUnitTest --stacktrace
 
       - name: Upload unit test reports
@@ -33,7 +50,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: app/build/reports/tests/**
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
           if-no-files-found: ignore
 
       - name: Upload APK

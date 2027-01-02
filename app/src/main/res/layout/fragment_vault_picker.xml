@@ -50,14 +50,14 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/vault_pick_folder"
-                    android:layout_marginBottom="8dp" />
+                    android:layout_marginBottom="8dp" android:minWidth="48dp" android:minHeight="48dp" />
 
                 <Button
                     android:id="@+id/btn_pick_files"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/vault_pick_files"
-                    android:layout_marginBottom="12dp" />
+                    android:layout_marginBottom="12dp" android:minWidth="48dp" android:minHeight="48dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -72,7 +72,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginEnd="4dp"
-                        android:text="@string/vault_backup_export" />
+                        android:text="@string/vault_backup_export" android:minWidth="48dp" android:minHeight="48dp" />
 
                     <Button
                         android:id="@+id/btn_import_backup"
@@ -81,16 +81,51 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="4dp"
-                        android:text="@string/vault_backup_import" />
+                        android:text="@string/vault_backup_import" android:minWidth="48dp" android:minHeight="48dp" />
                 </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:text="@string/vault_backup_uninstall_warning"
+                    android:textAppearance="?attr/textAppearanceCaption"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
 
                 <Button
                     android:id="@+id/btn_vault_lock_settings"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/vault_lock_setup" android:minWidth="48dp" android:minHeight="48dp" />
+
+                <!-- F2: rotar la clave AES del baúl y borrado criptográfico irreversible. -->
+                <Button
+                    android:id="@+id/btn_vault_session_options"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/vault_session_options"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp" />
+
+                <Button
+                    android:id="@+id/btn_vault_rotate_key"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/vault_rotate_action" android:minWidth="48dp" android:minHeight="48dp" />
+
+                <Button
+                    android:id="@+id/btn_vault_crypto_erase"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
-                    android:text="@string/vault_lock_setup" />
+                    android:text="@string/vault_crypto_erase_action" android:minWidth="48dp" android:minHeight="48dp" />
 
                 <TextView
                     android:layout_width="match_parent"
@@ -131,7 +166,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
-                android:text="@string/vault_play_all" />
+                android:text="@string/vault_play_all" android:minWidth="48dp" android:minHeight="48dp" />
 
             <Button
                 android:id="@+id/btn_shuffle"
@@ -140,7 +175,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
-                android:text="@string/vault_shuffle" />
+                android:text="@string/vault_shuffle" android:minWidth="48dp" android:minHeight="48dp" />
         </LinearLayout>
 
         <TextView
@@ -214,7 +249,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/vault_lock_unlock" />
+            android:text="@string/vault_lock_unlock" android:minWidth="48dp" android:minHeight="48dp" />
 
         <Button
             android:id="@+id/btn_vault_biometric"
@@ -223,7 +258,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/vault_lock_biometric_button"
-            android:visibility="gone" />
+            android:visibility="gone" android:minWidth="48dp" android:minHeight="48dp" />
     </LinearLayout>
 
 </FrameLayout>

@@ -7,253 +7,504 @@
  * under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
  *
- * This software is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * This software is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  * See the GNU General Public License for more details.
  *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
  */
 package code.name.monkey.retromusic.service.tasks
 
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
-/** Tipo de tarea de larga duración que muestra el centro de tareas (N13). */
-enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL }
+enum class TaskKind { ANALYSIS, DOWNLOAD, MODEL, DJ, RECOMMENDATION, LIBRARY_HEALTH }
 
-enum class TaskState { RUNNING, PAUSED, COMPLETED, FAILED, CANCELLED }
+enum class TaskState {
+    PENDING,
+    RUNNING,
+    PAUSED,
+    COMPLETED,
+    FAILED,
+    CANCELLED;
+
+    val isTerminal: Boolean
+        get() = this == COMPLETED || this == FAILED || this == CANCELLED
+}
+
+typealias TaskStatus = TaskState
 
 data class TaskInfo(
     val id: String,
     val kind: TaskKind,
     val title: String,
-    val detail: String = "",
+    val detail: String,
+    val state: TaskState,
     val progress: Float? = null,
-    val state: TaskState = TaskState.RUNNING,
     val canPause: Boolean = false,
     val canCancel: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val finishedAt: Long? = null,
+    val error: String? = null
 ) {
-    val isActive: Boolean get() = state == TaskState.RUNNING || state == TaskState.PAUSED
+    val isActive: Boolean
+        get() = state == TaskState.PENDING || state == TaskState.RUNNING || state == TaskState.PAUSED
 }
 
-/** Excepción cooperativa para distinguir "cancelado por el usuario" de una cancelación de Job. */
-class TaskCancelledException : Exception("Tarea cancelada")
+data class TaskEntry(
+    val id: String,
+    val status: TaskStatus,
+    val createdAt: Long,
+    val startedAt: Long? = null,
+    val finishedAt: Long? = null,
+    val error: String? = null
+)
 
-/**
- * N13 — Centro de tareas único en memoria del proceso.
- *
- * Cualquier operación larga (análisis de audio, descargas de YouTube, descarga de modelos)
- * registra una tarea con [start]. La UI ([code.name.monkey.retromusic.activities.TaskCenterActivity])
- * observa [tasks] y permite pausar (si la tarea lo soporta), cancelar o quitar las terminadas.
- *
- * Las tareas con `canPause = true` deben llamar a [TaskHandle.awaitActive] dentro de su bucle
- * de lectura/escritura: ahí se bloquea mientras está en pausa y lanza [TaskCancelledException]
- * si el usuario canceló. Las tareas sin pausa solo cortan entre unidades de trabajo.
- */
-object TaskCenter {
+class TaskCancelledException(message: String? = null) : CancellationException(message)
 
-    private const val MAX_FINISHED = 30
+class TaskHandle internal constructor(
+    private val center: TaskCenter,
+    val id: String
+) {
+    val isActive: Boolean
+        get() = center.status(id)?.let { !it.isTerminal } == true
+
+    val isCancelled: Boolean
+        get() = center.status(id) == TaskState.CANCELLED
+
+    suspend fun awaitActive() = center.awaitActive(id)
+
+    fun updateProgress(value: Float? = null, detail: String? = null) =
+        center.updateProgress(id, value, detail)
+
+    fun updateDetail(text: String) = center.updateDetail(id, text)
+
+    fun complete(detail: String? = null) = center.completeHandle(id, detail)
+
+    fun fail(message: String? = null) = center.failHandle(id, message)
+
+    fun cancel(): Boolean = center.cancel(id)
+}
+
+class TaskCenter(
+    maxConcurrent: Int = 2,
+    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default)
+) {
+    private data class MutableTask(
+        val id: String,
+        val kind: TaskKind,
+        val title: String,
+        var detail: String,
+        var state: TaskState,
+        val stateFlow: MutableStateFlow<TaskState>,
+        var progress: Float? = null,
+        val canPause: Boolean,
+        val canCancel: Boolean,
+        val createdAt: Long = System.currentTimeMillis(),
+        var startedAt: Long? = null,
+        var finishedAt: Long? = null,
+        var error: String? = null,
+        var blockFinished: Boolean = false,
+        val block: (suspend (TaskHandle) -> Unit)? = null,
+        val onCancel: (() -> Unit)? = null
+    )
+
+    private val tasksMap = ConcurrentHashMap<String, MutableTask>()
+    private val jobs = ConcurrentHashMap<String, Job>()
+    private val semaphore = Semaphore(maxConcurrent.coerceAtLeast(1))
     private val lock = Any()
-    private val handles = HashMap<String, TaskHandle>()
-
     private val _tasks = MutableStateFlow<List<TaskInfo>>(emptyList())
-    val tasks: StateFlow<List<TaskInfo>> = _tasks.asStateFlow()
+    val taskFlow: Flow<List<TaskInfo>> = _tasks.asStateFlow()
+    private val _historyReady = MutableStateFlow(false)
+    val historyReady = _historyReady.asStateFlow()
+    private val listeners = CopyOnWriteArrayList<(List<TaskInfo>) -> Unit>()
+
+    val size: Int
+        get() = tasksMap.size
+
+    fun all(): List<TaskEntry> = tasksMap.values.map { it.toEntry() }.sortedByDescending { it.createdAt }
+
+    fun active(): List<TaskEntry> = tasksMap.values
+        .filter { it.state == TaskState.RUNNING }
+        .map { it.toEntry() }
+        .sortedByDescending { it.createdAt }
+
+    fun pending(): List<TaskEntry> = tasksMap.values
+        .filter { it.state == TaskState.PENDING }
+        .map { it.toEntry() }
+        .sortedBy { it.createdAt }
+
+    fun status(id: String): TaskStatus? = tasksMap[id]?.state
+
+    fun hasInterrupted(kind: TaskKind): Boolean {
+        val latest = tasksMap.values.filter { it.kind == kind }.maxByOrNull { it.createdAt }
+            ?: return false
+        return latest.state == TaskState.CANCELLED && !latest.error.isNullOrBlank()
+    }
+
+    fun snapshot(): List<TaskInfo> = _tasks.value
+
+    fun addListener(listener: (List<TaskInfo>) -> Unit) {
+        listeners.add(listener)
+    }
+
+    fun restoreSnapshots(history: List<TaskInfo>) {
+        var changed = false
+        history.forEach { saved ->
+            if (saved.id.length > 100 || saved.id.any { !it.isLetterOrDigit() && it != '-' && it != '_' }) return@forEach
+            if (tasksMap.containsKey(saved.id)) return@forEach
+            val interrupted = saved.isActive
+            val state = if (interrupted) TaskState.CANCELLED else saved.state
+            val now = System.currentTimeMillis()
+            val task = MutableTask(
+                id = saved.id,
+                kind = saved.kind,
+                title = "",
+                detail = if (interrupted) "Tarea interrumpida al reiniciar la aplicación" else "",
+                state = state,
+                stateFlow = MutableStateFlow(state),
+                progress = saved.progress,
+                canPause = false,
+                canCancel = false,
+                createdAt = saved.createdAt,
+                startedAt = saved.createdAt,
+                finishedAt = saved.finishedAt ?: if (interrupted) now else saved.createdAt,
+                error = if (interrupted) "Tarea interrumpida al reiniciar la aplicación" else null,
+                blockFinished = true
+            )
+            if (tasksMap.putIfAbsent(saved.id, task) == null) changed = true
+        }
+        if (changed) publish()
+        _historyReady.value = true
+    }
+
+    fun enqueue(name: String = "", block: suspend () -> Unit): String {
+        val id = name.ifBlank { newTaskId() }
+        val handle = TaskHandle(this, id)
+        val task = register(
+            id = id,
+            kind = TaskKind.ANALYSIS,
+            title = id,
+            detail = "",
+            state = TaskState.PENDING,
+            canPause = false,
+            canCancel = true,
+            onCancel = null,
+            block = { block() }
+        )
+        launch(task, handle)
+        return id
+    }
+
+    fun enqueueBlocking(name: String = "", block: () -> Unit): String =
+        enqueue(name) { withContext(Dispatchers.Default) { block() } }
 
     fun start(
         kind: TaskKind,
         title: String,
         detail: String = "",
-        progress: Float? = null,
         canPause: Boolean = false,
         canCancel: Boolean = true,
-        onCancel: (() -> Unit)? = null
+        onCancel: (() -> Unit)? = null,
+        block: (suspend (TaskHandle) -> Unit)? = null
     ): TaskHandle {
-        val id = UUID.randomUUID().toString()
-        val info = TaskInfo(
+        val id = newTaskId()
+        val handle = TaskHandle(this, id)
+        val task = register(
             id = id,
             kind = kind,
             title = title,
             detail = detail,
-            progress = progress,
-            state = TaskState.RUNNING,
+            state = TaskState.PENDING,
             canPause = canPause,
-            canCancel = canCancel
+            canCancel = canCancel,
+            onCancel = onCancel,
+            block = block
         )
-        val handle = TaskHandle(id, this, onCancel)
-        handle.canPause = canPause
-        synchronized(lock) {
-            handles[id] = handle
-            _tasks.value = listOf(info) + _tasks.value
-            trimFinishedLocked()
-        }
+        launch(task, handle)
         return handle
     }
 
-    internal fun update(
-        id: String,
-        progress: Float? = null,
-        detail: String? = null
-    ) {
+    fun cancel(id: String): Boolean {
+        val task = tasksMap[id] ?: return false
+        if (!task.canCancel || task.state.isTerminal) return false
         synchronized(lock) {
-            _tasks.value = _tasks.value.map { item ->
-                if (item.id != id || !item.isActive) {
-                    item
-                } else {
-                    item.copy(
-                        progress = progress ?: item.progress,
-                        detail = detail ?: item.detail,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                }
-            }
+            if (task.state.isTerminal) return false
+            task.state = TaskState.CANCELLED
+            task.finishedAt = System.currentTimeMillis()
+            task.stateFlow.value = TaskState.CANCELLED
         }
+        runCatching { task.onCancel?.invoke() }
+        jobs.remove(id)?.cancel()
+        publish()
+        return true
     }
 
-    internal fun setPaused(id: String, paused: Boolean) {
-        synchronized(lock) {
-            _tasks.value = _tasks.value.map { item ->
-                if (item.id == id && item.isActive) {
-                    item.copy(
-                        state = if (paused) TaskState.PAUSED else TaskState.RUNNING,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                } else {
-                    item
-                }
-            }
-        }
+    fun cancelAll() {
+        tasksMap.keys.forEach { id -> cancel(id) }
     }
 
-    internal fun finish(id: String, state: TaskState, detail: String? = null) {
-        synchronized(lock) {
-            handles.remove(id)
-            _tasks.value = _tasks.value.map { item ->
-                if (item.id == id) {
-                    item.copy(
-                        state = state,
-                        detail = detail ?: item.detail,
-                        progress = if (state == TaskState.COMPLETED) 1f else item.progress,
-                        updatedAt = System.currentTimeMillis()
-                    )
-                } else {
-                    item
-                }
-            }
-            trimFinishedLocked()
-        }
-    }
-
-    /** Pausa o reanuda una tarea activa que lo soporte. */
     fun togglePause(id: String) {
-        val handle = synchronized(lock) { handles[id] } ?: return
-        if (!handle.canPause) return
-        handle.setPaused(!handle.isPaused)
-    }
-
-    /** Cancela una tarea activa (cooperativamente). */
-    fun cancel(id: String) {
-        val handle = synchronized(lock) { handles[id] } ?: return
-        handle.cancel()
-    }
-
-    /** Quita del historial las tareas ya terminadas. */
-    fun clearFinished() {
-        synchronized(lock) {
-            _tasks.value = _tasks.value.filter { it.isActive }
+        val task = tasksMap[id] ?: return
+        when (task.state) {
+            TaskState.RUNNING -> if (task.canPause) setState(task, TaskState.PAUSED)
+            TaskState.PAUSED -> {
+                setState(task, TaskState.RUNNING)
+                if (task.blockFinished && task.block != null) completeHandle(id, null)
+            }
+            else -> Unit
         }
     }
 
     fun remove(id: String) {
-        synchronized(lock) {
-            if (handles.containsKey(id)) return
-            _tasks.value = _tasks.value.filterNot { it.id == id }
+        val task = tasksMap[id] ?: return
+        if (!task.state.isTerminal && !cancel(id)) return
+        tasksMap.remove(id)
+        jobs.remove(id)?.cancel()
+        publish()
+    }
+
+    fun clearFinished() {
+        tasksMap.keys.filter { tasksMap[it]?.state?.isTerminal == true }.forEach { id ->
+            tasksMap.remove(id)
+            jobs.remove(id)?.cancel()
+        }
+        publish()
+    }
+
+    fun purgeCompleted() = clearFinished()
+
+    suspend fun runNow(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        false
+    }
+
+    internal suspend fun awaitActive(id: String) {
+        val task = tasksMap[id] ?: throw TaskCancelledException()
+        val state = task.stateFlow.first { it == TaskState.RUNNING || it.isTerminal }
+        when (state) {
+            TaskState.RUNNING -> Unit
+            TaskState.FAILED -> throw TaskCancelledException(task.error)
+            else -> throw TaskCancelledException()
         }
     }
 
-    private fun trimFinishedLocked() {
-        val active = _tasks.value.count { it.isActive }
-        val maxFinished = (MAX_FINISHED - active).coerceAtLeast(0)
-        var seenFinished = 0
-        _tasks.value = _tasks.value.filter { item ->
-            if (item.isActive) {
-                true
-            } else {
-                seenFinished++
-                seenFinished <= maxFinished
-            }
+    internal fun updateProgress(id: String, value: Float?, detail: String?) {
+        val task = tasksMap[id] ?: return
+        if (task.state.isTerminal) return
+        synchronized(lock) {
+            value?.let { task.progress = it.coerceIn(0f, 1f) }
+            detail?.let { task.detail = it }
         }
+        publish()
+    }
+
+    internal fun updateDetail(id: String, text: String) {
+        val task = tasksMap[id] ?: return
+        if (task.state.isTerminal) return
+        synchronized(lock) { task.detail = text }
+        publish()
+    }
+
+    internal fun completeHandle(id: String, detail: String?) {
+        val task = tasksMap[id] ?: return
+        if (task.state.isTerminal) return
+        synchronized(lock) {
+            detail?.takeIf { it.isNotBlank() }?.let { task.detail = it }
+            task.state = TaskState.COMPLETED
+            task.progress = 1f
+            task.finishedAt = System.currentTimeMillis()
+            task.stateFlow.value = TaskState.COMPLETED
+        }
+        publish()
+    }
+
+    internal fun failHandle(id: String, message: String?) {
+        val task = tasksMap[id] ?: return
+        if (task.state.isTerminal) return
+        synchronized(lock) {
+            task.state = TaskState.FAILED
+            task.error = message ?: task.error ?: "Tarea fallida"
+            task.finishedAt = System.currentTimeMillis()
+            task.stateFlow.value = TaskState.FAILED
+        }
+        publish()
+    }
+
+    private fun register(
+        id: String,
+        kind: TaskKind,
+        title: String,
+        detail: String,
+        state: TaskState,
+        canPause: Boolean,
+        canCancel: Boolean,
+        onCancel: (() -> Unit)?,
+        block: (suspend (TaskHandle) -> Unit)?
+    ): MutableTask {
+        val now = System.currentTimeMillis()
+        val task = MutableTask(
+            id = id,
+            kind = kind,
+            title = title,
+            detail = detail,
+            state = state,
+            stateFlow = MutableStateFlow(state),
+            canPause = canPause,
+            canCancel = canCancel,
+            createdAt = now,
+            startedAt = if (state == TaskState.RUNNING) now else null,
+            block = block,
+            onCancel = onCancel
+        )
+        require(tasksMap.putIfAbsent(id, task) == null) { "Task id already exists: $id" }
+        publish()
+        return task
+    }
+
+    private fun launch(task: MutableTask, handle: TaskHandle) {
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            yield()
+            execute(task, handle)
+        }
+        jobs[task.id] = job
+        job.start()
+    }
+
+    private suspend fun execute(task: MutableTask, handle: TaskHandle) {
+        try {
+            semaphore.withPermit {
+                if (task.state.isTerminal) return@withPermit
+                setState(task, TaskState.RUNNING)
+                val block = task.block
+                if (block == null) {
+                    task.stateFlow.first { it.isTerminal }
+                } else {
+                    block(handle)
+                    task.blockFinished = true
+                    if (task.state == TaskState.RUNNING) completeHandle(task.id, null)
+                }
+            }
+        } catch (e: CancellationException) {
+            if (!task.state.isTerminal) {
+                synchronized(lock) {
+                    task.state = TaskState.CANCELLED
+                    task.finishedAt = System.currentTimeMillis()
+                    task.stateFlow.value = TaskState.CANCELLED
+                }
+                publish()
+            }
+            throw e
+        } catch (e: Throwable) {
+            failHandle(task.id, "Tarea fallida (${e.javaClass.simpleName})")
+        } finally {
+            jobs.remove(task.id)
+        }
+    }
+
+    private fun setState(task: MutableTask, state: TaskState) {
+        synchronized(lock) {
+            if (task.state.isTerminal || task.state == state) return
+            task.state = state
+            if (state == TaskState.RUNNING && task.startedAt == null) {
+                task.startedAt = System.currentTimeMillis()
+            }
+            task.stateFlow.value = state
+        }
+        publish()
+    }
+
+    private fun publish() {
+        val snapshot = synchronized(lock) {
+            tasksMap.values.map { task ->
+                TaskInfo(
+                    id = task.id,
+                    kind = task.kind,
+                    title = task.title,
+                    detail = task.detail,
+                    state = task.state,
+                    progress = task.progress,
+                    canPause = task.canPause,
+                    canCancel = task.canCancel,
+                    createdAt = task.createdAt,
+                    finishedAt = task.finishedAt,
+                    error = task.error
+                )
+            }.sortedByDescending { it.createdAt }
+        }
+        _tasks.value = snapshot
+        listeners.forEach { listener ->
+            runCatching { listener(snapshot) }
+        }
+    }
+
+    private fun newTaskId(): String = "task-${UUID.randomUUID()}"
+
+    private fun MutableTask.toEntry(): TaskEntry = TaskEntry(
+        id = id,
+        status = state,
+        createdAt = createdAt,
+        startedAt = startedAt,
+        finishedAt = finishedAt,
+        error = error
+    )
+
+    companion object {
+        private val sharedInstance: TaskCenter by lazy { TaskCenter() }
+
+        fun shared(): TaskCenter = sharedInstance
+
+        val tasks: Flow<List<TaskInfo>>
+            get() = sharedInstance.taskFlow
+
+        fun start(
+            kind: TaskKind,
+            title: String,
+            detail: String = "",
+            canPause: Boolean = false,
+            canCancel: Boolean = true,
+            onCancel: (() -> Unit)? = null,
+            block: (suspend (TaskHandle) -> Unit)? = null
+        ): TaskHandle = sharedInstance.start(
+            kind = kind,
+            title = title,
+            detail = detail,
+            canPause = canPause,
+            canCancel = canCancel,
+            onCancel = onCancel,
+            block = block
+        )
+
+        fun cancel(id: String): Boolean = sharedInstance.cancel(id)
+
+        fun togglePause(id: String) = sharedInstance.togglePause(id)
+
+        fun remove(id: String) = sharedInstance.remove(id)
+
+        fun clearFinished() = sharedInstance.clearFinished()
     }
 }
 
-class TaskHandle internal constructor(
-    val id: String,
-    private val center: TaskCenter,
-    private val cancelAction: (() -> Unit)?
-) {
-    @Volatile
-    private var cancelled = false
-
-    @Volatile
-    private var paused = false
-
-    @Volatile
-    private var finished = false
-
-    @Volatile
-    var canPause: Boolean = false
-        internal set
-
-    val isCancelled: Boolean get() = cancelled
-    val isPaused: Boolean get() = paused
-    val isActive: Boolean get() = !cancelled && !finished
-
-    fun updateProgress(progress: Float?, detail: String? = null) {
-        if (!isActive) return
-        center.update(id, progress, detail)
-    }
-
-    /**
-     * Llamar dentro de los bucles de copia/lectura de tareas pausables.
-     * Bloquea mientras está en pausa y lanza [TaskCancelledException] si se canceló.
-     */
-    suspend fun awaitActive() {
-        while (paused && !cancelled) {
-            delay(100)
-        }
-        if (cancelled) throw TaskCancelledException()
-    }
-
-    fun complete(detail: String = "") {
-        if (!isActive) return
-        finished = true
-        center.finish(id, TaskState.COMPLETED, detail)
-    }
-
-    fun fail(message: String = "") {
-        if (!isActive) return
-        finished = true
-        center.finish(id, TaskState.FAILED, message)
-    }
-
-    internal fun setPaused(value: Boolean) {
-        if (!isActive) return
-        paused = value
-        center.setPaused(id, value)
-    }
-
-    internal fun cancel() {
-        if (cancelled) return
-        cancelled = true
-        paused = false
-        center.finish(id, TaskState.CANCELLED, "Cancelada")
-        try {
-            cancelAction?.invoke()
-        } catch (_: Exception) {
-        }
-    }
+fun taskCenterModule(maxConcurrent: Int = 2) = org.koin.dsl.module {
+    single { TaskCenter(maxConcurrent) }
 }

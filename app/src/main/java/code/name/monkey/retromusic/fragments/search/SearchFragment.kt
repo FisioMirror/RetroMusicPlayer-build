@@ -87,7 +87,6 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
                     binding.clearText.isGone = true
                 }
             }
-            focusAndShowKeyboard()
         }
         binding.keyboardPopup.apply {
             accentColor()
@@ -95,13 +94,19 @@ class SearchFragment : AbsMainActivityFragment(R.layout.fragment_search),
                 binding.searchView.focusAndShowKeyboard()
             }
         }
-        if (savedInstanceState != null) {
-            query = savedInstanceState.getString(QUERY)
-        }
+        val initialQuery = savedInstanceState?.getString(QUERY)
+            ?: arguments?.getString(QUERY)
+        query = initialQuery
         libraryViewModel.getSearchResult().observe(viewLifecycleOwner) {
             showData(it)
         }
         setupChips()
+        if (initialQuery.isNullOrEmpty()) {
+            binding.searchView.focusAndShowKeyboard()
+        } else {
+            binding.searchView.setText(initialQuery)
+            binding.searchView.setSelection(initialQuery.length)
+        }
         postponeEnterTransition()
         view.doOnPreDraw {
             startPostponedEnterTransition()

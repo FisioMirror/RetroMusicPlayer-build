@@ -14,10 +14,14 @@ import code.name.monkey.retromusic.service.playback.Playback
 import code.name.monkey.retromusic.util.PreferenceUtil
 
 
-class PlaybackManager(val context: Context) {
+class PlaybackManager(
+    val context: Context,
+    private val crossFadeDurationProvider: () -> Int = { PreferenceUtil.crossFadeDuration }
+) {
 
     var playback: Playback? = null
     private var playbackLocation = PlaybackLocation.LOCAL
+    private var ambientVolumeFactor = 1f
 
     val isLocalPlayback get() = playbackLocation == PlaybackLocation.LOCAL
 
@@ -43,6 +47,20 @@ class PlaybackManager(val context: Context) {
 
     init {
         playback = createLocalPlayback()
+        applyAmbientVolumeFactor()
+    }
+
+    fun setAmbientVolumeFactor(factor: Float) {
+        ambientVolumeFactor = factor.coerceIn(0f, 1f)
+        applyAmbientVolumeFactor()
+    }
+
+    private fun applyAmbientVolumeFactor() {
+        when (val current = playback) {
+            is CrossFadePlayer -> current.ambientVolumeFactor = ambientVolumeFactor
+            is RetroExoPlayer -> current.ambientVolumeFactor = ambientVolumeFactor
+            else -> Unit
+        }
     }
 
     fun setCallbacks(callbacks: Playback.PlaybackCallbacks) {
@@ -62,10 +80,10 @@ class PlaybackManager(val context: Context) {
                 if (playbackLocation == PlaybackLocation.LOCAL) {
                     if (playback is CrossFadePlayer) {
                         if (!(playback as CrossFadePlayer).isCrossFading) {
-                            AudioFader.startFadeAnimator(playback!!, true)
+                            AudioFader.startFadeAnimator(playback!!, true, context = context)
                         }
                     } else {
-                        AudioFader.startFadeAnimator(playback!!, true)
+                        AudioFader.startFadeAnimator(playback!!, true, context = context)
                     }
                 }
                 playback?.start()
@@ -80,7 +98,7 @@ class PlaybackManager(val context: Context) {
                 closeAudioEffectSession()
                 onPause()
             } else {
-                AudioFader.startFadeAnimator(playback!!, false) {
+                AudioFader.startFadeAnimator(playback!!, false, context = context) {
                     //Code to run when Animator Ends
                     playback?.pause()
                     closeAudioEffectSession()
@@ -121,6 +139,7 @@ class PlaybackManager(val context: Context) {
             }
             playback = null
             playback = RetroExoPlayer(context)
+            applyAmbientVolumeFactor()
             return true
         } else if (playback !is CrossFadePlayer && crossFadeDuration > 0) {
             if (playback != null) {
@@ -128,6 +147,7 @@ class PlaybackManager(val context: Context) {
             }
             playback = null
             playback = CrossFadePlayer(context)
+            applyAmbientVolumeFactor()
             return true
         }
         return false
@@ -178,13 +198,14 @@ class PlaybackManager(val context: Context) {
         val wasPlaying: Boolean = oldPlayback?.isPlaying == true
         val progress: Int = oldPlayback?.position() ?: 0
         this.playback = playback
+        applyAmbientVolumeFactor()
         oldPlayback?.stop()
         onChange(wasPlaying, progress)
     }
 
     private fun createLocalPlayback(): Playback {
         // Set RetroExoPlayer when crossfade duration is 0 i.e. off
-        return if (PreferenceUtil.crossFadeDuration == 0) {
+        return if (crossFadeDurationProvider() == 0) {
             RetroExoPlayer(context)
         } else {
             CrossFadePlayer(context)

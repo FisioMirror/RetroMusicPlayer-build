@@ -34,6 +34,7 @@ import code.name.monkey.retromusic.glide.RetroGlideExtension.asBitmapPalette
 import code.name.monkey.retromusic.glide.RetroGlideExtension.songCoverOptions
 import code.name.monkey.retromusic.glide.palette.BitmapPaletteWrapper
 import code.name.monkey.retromusic.service.MusicService
+import code.name.monkey.retromusic.service.vault.forExternalPresentation
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
@@ -102,7 +103,7 @@ class AppWidgetCard : BaseAppWidget() {
         val appWidgetView = RemoteViews(service.packageName, R.layout.app_widget_card)
 
         val isPlaying = service.isPlaying
-        val song = service.currentSong
+        val song = service.currentSong.forExternalPresentation(service)
 
         // Set the titles and artwork
         if (song.title.isEmpty() && song.artistName.isEmpty()) {

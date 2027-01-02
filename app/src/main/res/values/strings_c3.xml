@@ -7,12 +7,23 @@
     <string name="scene_ambient_title">Escena de sonido ambiente</string>
     <string name="scene_ambient_summary">Detecta la escena sonora con el micrófono y atenúa la música con desvanecimiento. Off por defecto.</string>
     <string name="scene_ambient_note">Requiere permiso de micrófono. Solo se activa si vos lo habilitás. No se envía audio a servidores.</string>
+    <string name="scene_playback_capture_title">Capturar audio de reproducción</string>
+    <string name="scene_playback_capture_summary">Analiza el audio que se reproduce en el dispositivo después de tu consentimiento. Android 10 o superior; no usa el micrófono.</string>
+    <string name="scene_playback_capture_enabled">Captura de reproducción activada</string>
+    <string name="scene_playback_capture_denied">No se concedió el consentimiento de captura</string>
+    <string name="scene_playback_capture_unsupported">La captura de reproducción requiere Android 10 o superior</string>
+    <string name="scene_playback_capture_error">No se pudo iniciar la captura de audio de reproducción</string>
     <string name="scene_estado_desconocido">Desconocido</string>
     <string name="scene_estado_silencio">Silencio</string>
     <string name="scene_estado_voz">Voz / conversación</string>
     <string name="scene_estado_musica">Música de fondo</string>
     <string name="scene_estado_ruido_calle">Ruido de calle / tráfico</string>
     <string name="scene_estado_interior">Interior, bajo ruido</string>
+    <string name="scene_actions_category">Acciones del entorno</string>
+    <string name="scene_search_library_title">Buscar en biblioteca</string>
+    <string name="scene_search_library_summary">Abre el buscador para localizar canciones, artistas, álbumes o playlists.</string>
+    <string name="scene_favorites_title">Abrir lista de deseos</string>
+    <string name="scene_favorites_summary">Muestra las canciones que agregaste a favoritos.</string>
     <string name="dj_a1_adaptive_crossfade_title">Crossfade adaptativo</string>
     <string name="dj_a1_adaptive_crossfade_summary">Ajusta la duración del desvanecimiento según los silencios de inicio/final de cada pista (DJ-A1). Off por defecto: se mantiene el crossfade fijo actual.</string>
 </resources>

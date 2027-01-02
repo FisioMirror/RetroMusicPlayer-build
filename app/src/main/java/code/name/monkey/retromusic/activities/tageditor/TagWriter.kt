@@ -31,11 +31,13 @@ import org.jaudiotagger.tag.KeyNotFoundException
 import org.jaudiotagger.tag.TagException
 import org.jaudiotagger.tag.images.AndroidArtwork
 import org.jaudiotagger.tag.images.Artwork
+import org.jaudiotagger.tag.id3.AbstractID3v2Frame
 import org.jaudiotagger.tag.id3.AbstractID3v2Tag
 import org.jaudiotagger.tag.id3.ID3v23Frame
 import org.jaudiotagger.tag.id3.ID3v23Tag
 import org.jaudiotagger.tag.id3.ID3v24Frame
 import org.jaudiotagger.tag.id3.ID3v24Tag
+import org.jaudiotagger.tag.id3.framebody.FrameBodyTCOP
 import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTag
 import java.io.File
@@ -51,7 +53,7 @@ class TagWriter {
          */
         private fun isVaultFile(context: Context, path: String?): Boolean {
             if (path.isNullOrBlank()) return false
-            return VaultCryptoStore.isVaultFile(context, File(path))
+            return VaultCryptoStore.isVaultPath(context, path)
         }
 
         /**
@@ -78,7 +80,7 @@ class TagWriter {
                     audioFile.commit()
                     true
                 } catch (e: Exception) {
-                    Log.e("TagWriter", "No se pudieron escribir campos de tag en $path", e)
+                    Log.e("TagWriter", "No se pudieron escribir campos de tag (${e.javaClass.simpleName})")
                     false
                 }
             }
@@ -103,6 +105,7 @@ class TagWriter {
 
         suspend fun writeTagsToFiles(context: Context, info: AudioTagInfo): Boolean =
             withContext(Dispatchers.IO) {
+                if (info.artworkReplace && info.artworkBytes == null) return@withContext false
                 var writeSucceeded = true
                 var artwork: Artwork? = null
                 var albumArtFile: File? = null
@@ -122,6 +125,7 @@ class TagWriter {
                 }
                 var wroteArtwork = false
                 var deletedArtwork = false
+                var replacedArtwork = false
                 val filePaths = info.filePaths ?: emptyList()
                 for (filePath in filePaths) {
                     if (filePath.isNullOrBlank() || isVaultFile(context, filePath)) {
@@ -166,7 +170,18 @@ class TagWriter {
                         }
                         // ----- ReplayGain: campos extra no-FieldKey (TXXX / Vorbis comment) -----
                         if (info.replayGainExtraValues != null) {
-                            escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            if (info.replayGainDeleteMissing) {
+                                restaurarCamposReplayGain(tag, info.replayGainExtraValues)
+                            } else {
+                                escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            }
+                        }
+                        if (info.extraFieldValues != null) {
+                            escribirCamposExtra(
+                                tag,
+                                info.extraFieldValues,
+                                info.extraFieldDeleteMissing
+                            )
                         }
                         // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
                         actualizarSylt(
@@ -174,7 +189,15 @@ class TagWriter {
                             info.fieldKeyValueMap?.get(FieldKey.LYRICS),
                             lyricsChanged
                         )
-                        if (info.artworkInfo != null) {
+                        if (info.artworkReplace && info.artworkBytes != null) {
+                            if (!replaceArtwork(context, tag, info.artworkBytes, info.artworkMimeTypes)) {
+                                writeSucceeded = false
+                                continue
+                            }
+                            replacedArtwork = true
+                            deletedArtwork = info.artworkBytes.isEmpty()
+                            wroteArtwork = info.artworkBytes.isNotEmpty()
+                        } else if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
                                 tag.deleteArtworkField()
                                 deletedArtwork = true
@@ -186,29 +209,31 @@ class TagWriter {
                         }
                         audioFile.commit()
                     } catch (e: CannotReadException) {
-                        Log.e("TagWriter", "Could not read audio file $filePath", e)
+                        Log.e("TagWriter", "Could not read audio file (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: IOException) {
-                        Log.e("TagWriter", "Could not access audio file $filePath", e)
+                        Log.e("TagWriter", "Could not access audio file (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: CannotWriteException) {
-                        Log.e("TagWriter", "Could not write audio file $filePath", e)
+                        Log.e("TagWriter", "Could not write audio file (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: TagException) {
-                        Log.e("TagWriter", "Could not update tags in $filePath", e)
+                        Log.e("TagWriter", "Could not update tags (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: ReadOnlyFileException) {
-                        Log.e("TagWriter", "Audio file is read-only: $filePath", e)
+                        Log.e("TagWriter", "Audio file is read-only (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     } catch (e: InvalidAudioFrameException) {
-                        Log.e("TagWriter", "Audio file has invalid frames: $filePath", e)
+                        Log.e("TagWriter", "Audio file has invalid frames (${e.javaClass.simpleName})")
                         writeSucceeded = false
                     }
                 }
-                if (wroteArtwork) {
-                    insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
-                } else if (deletedArtwork) {
-                    deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                if (!replacedArtwork) {
+                    if (wroteArtwork) {
+                        insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
+                    } else if (deletedArtwork) {
+                        deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                    }
                 }
                 scan(context, info.filePaths)
                 if (!writeSucceeded) {
@@ -221,6 +246,7 @@ class TagWriter {
         @RequiresApi(Build.VERSION_CODES.R)
         suspend fun writeTagsToFilesR(context: Context, info: AudioTagInfo): List<File> =
             withContext(Dispatchers.IO) {
+                if (info.artworkReplace && info.artworkBytes == null) return@withContext emptyList()
                 val cacheFiles = mutableListOf<File>()
                 var artwork: Artwork? = null
                 var albumArtFile: File? = null
@@ -235,12 +261,13 @@ class TagWriter {
                         )
                         artwork = AndroidArtwork.createArtworkFromFile(albumArtFile)
                     } catch (e: IOException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     }
                 }
 
                 var wroteArtwork = false
                 var deletedArtwork = false
+                var replacedArtwork = false
 
                 val filePaths = info.filePaths ?: emptyList()
                 for (index in filePaths.indices) {
@@ -265,7 +292,7 @@ class TagWriter {
                             false
                         }
                         if (!copied) {
-                            Log.e("TagWriter", "Could not copy audio file for SAF-safe tag write: $filePath")
+                            Log.e("TagWriter", "Could not copy audio file for SAF-safe tag write")
                             continue
                         }
                         cacheFiles.add(cacheFile)
@@ -299,13 +326,24 @@ class TagWriter {
                                     }
                                     return@withContext listOf<File>()
                                 } catch (e: Exception) {
-                                    e.printStackTrace()
+                                    Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                                 }
                             }
                         }
                         // ----- ReplayGain: campos extra no-FieldKey (TXXX / Vorbis comment) -----
                         if (info.replayGainExtraValues != null) {
-                            escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            if (info.replayGainDeleteMissing) {
+                                restaurarCamposReplayGain(tag, info.replayGainExtraValues)
+                            } else {
+                                escribirCamposReplayGain(tag, info.replayGainExtraValues)
+                            }
+                        }
+                        if (info.extraFieldValues != null) {
+                            escribirCamposExtra(
+                                tag,
+                                info.extraFieldValues,
+                                info.extraFieldDeleteMissing
+                            )
                         }
                         // ----- Letras sincronizadas: escribe/limpia SYLT solo si el texto cambió -----
                         actualizarSylt(
@@ -313,7 +351,15 @@ class TagWriter {
                             info.fieldKeyValueMap?.get(FieldKey.LYRICS),
                             lyricsChanged
                         )
-                        if (info.artworkInfo != null) {
+                        if (info.artworkReplace && info.artworkBytes != null) {
+                            if (!replaceArtwork(context, tag, info.artworkBytes, info.artworkMimeTypes)) {
+                                cacheFiles.forEach { it.delete() }
+                                return@withContext listOf<File>()
+                            }
+                            replacedArtwork = true
+                            deletedArtwork = info.artworkBytes.isEmpty()
+                            wroteArtwork = info.artworkBytes.isNotEmpty()
+                        } else if (info.artworkInfo != null) {
                             if (info.artworkInfo.artwork == null) {
                                 tag.deleteArtworkField()
                                 deletedArtwork = true
@@ -325,26 +371,56 @@ class TagWriter {
                         }
                         audioFile.commit()
                     } catch (e: CannotReadException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: IOException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: CannotWriteException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: TagException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: ReadOnlyFileException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     } catch (e: InvalidAudioFrameException) {
-                        e.printStackTrace()
+                        Log.e("TagWriter", "Error de tags (${e.javaClass.simpleName})")
                     }
                 }
-                if (wroteArtwork) {
-                    insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
-                } else if (deletedArtwork) {
-                    deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                if (!replacedArtwork) {
+                    if (wroteArtwork) {
+                        insertAlbumArt(context, info.artworkInfo!!.albumId, albumArtFile!!.path)
+                    } else if (deletedArtwork) {
+                        deleteAlbumArt(context, info.artworkInfo!!.albumId)
+                    }
                 }
                 cacheFiles
             }
+
+        private fun replaceArtwork(
+            context: Context,
+            tag: org.jaudiotagger.tag.Tag,
+            bytes: List<ByteArray>,
+            mimeTypes: List<String>
+        ): Boolean {
+            val temporaryFiles = mutableListOf<File>()
+            return try {
+                tag.deleteArtworkField()
+                bytes.forEachIndexed { index, data ->
+                    if (data.isEmpty()) return@forEachIndexed
+                    val temporary = File.createTempFile("tag-artwork-", ".tmp", context.cacheDir)
+                    temporaryFiles += temporary
+                    temporary.outputStream().use { it.write(data) }
+                    val artwork = AndroidArtwork.createArtworkFromFile(temporary)
+                    val mimeType = mimeTypes.getOrNull(index).orEmpty()
+                    if (mimeType.isNotBlank()) artwork.setMimeType(mimeType)
+                    tag.addField(artwork)
+                }
+                true
+            } catch (e: Exception) {
+                Log.e("TagWriter", "Could not restore embedded artwork", e)
+                false
+            } finally {
+                temporaryFiles.forEach { it.delete() }
+            }
+        }
 
         /**
          * Escribe los campos ReplayGain extra (no son [FieldKey]) según el tipo de tag:
@@ -362,6 +438,7 @@ class TagWriter {
                 try {
                     when (tag) {
                         is AbstractID3v2Tag -> {
+                            eliminarReplayGainId3(tag, clave)
                             val frame = when (tag) {
                                 is ID3v23Tag -> ID3v23Frame("TXXX")
                                 is ID3v24Tag -> ID3v24Frame("TXXX")
@@ -390,6 +467,96 @@ class TagWriter {
                     }
                 } catch (e: Exception) {
                     Log.e("TagWriter", "No se pudo escribir ReplayGain $clave", e)
+                }
+            }
+        }
+
+        private fun escribirCamposExtra(
+            tag: org.jaudiotagger.tag.Tag,
+            valores: Map<String, String>,
+            deleteMissing: Boolean
+        ) {
+            for ((clave, valor) in valores) {
+                try {
+                    if (clave == "COPYRIGHT") {
+                        when (tag) {
+                            is AbstractID3v2Tag -> {
+                                if (valor.isEmpty() && deleteMissing) {
+                                    runCatching { tag.removeFrame("TCOP") }
+                                } else if (valor.isNotEmpty()) {
+                                    val frame = when (tag) {
+                                        is ID3v23Tag -> ID3v23Frame("TCOP")
+                                        else -> ID3v24Frame("TCOP")
+                                    }
+                                    frame.setBody(FrameBodyTCOP(0, valor))
+                                    tag.setField(frame)
+                                }
+                            }
+                            is VorbisCommentTag -> {
+                                if (valor.isEmpty() && deleteMissing) {
+                                    runCatching { tag.deleteField("COPYRIGHT") }
+                                } else if (valor.isNotEmpty()) {
+                                    tag.setField("COPYRIGHT", valor)
+                                }
+                            }
+                        }
+                    } else if (tag is VorbisCommentTag) {
+                        if (valor.isEmpty() && deleteMissing) {
+                            runCatching { tag.deleteField(clave) }
+                        } else if (valor.isNotEmpty()) {
+                            tag.setField(clave, valor)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("TagWriter", "No se pudo escribir el campo extra $clave", e)
+                }
+            }
+        }
+
+        private fun eliminarReplayGainId3(
+            tag: AbstractID3v2Tag,
+            clave: String
+        ) {
+            val fields = tag.getFields("TXXX")
+            val iterator = fields.listIterator()
+            while (iterator.hasNext()) {
+                val field = iterator.next()
+                val body = (field as? AbstractID3v2Frame)?.body as? FrameBodyTXXX
+                if (body?.description?.equals(clave, ignoreCase = true) == true) {
+                    if (fields.size == 1) {
+                        tag.removeFrame("TXXX")
+                    } else {
+                        iterator.remove()
+                    }
+                }
+            }
+        }
+
+        private fun restaurarCamposReplayGain(
+            tag: org.jaudiotagger.tag.Tag,
+            valores: Map<String, String>
+        ) {
+            for ((clave, valor) in valores) {
+                if (valor.isNotBlank()) {
+                    escribirCamposReplayGain(tag, mapOf(clave to valor))
+                    continue
+                }
+                try {
+                    when (tag) {
+                        is AbstractID3v2Tag -> {
+                            eliminarReplayGainId3(tag, clave)
+                        }
+                        is VorbisCommentTag -> {
+                            runCatching { tag.deleteField(clave) }
+                            runCatching { tag.deleteField(clave.lowercase()) }
+                        }
+                        else -> {
+                            runCatching { tag.deleteField(clave) }
+                            runCatching { tag.deleteField(clave.lowercase()) }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("TagWriter", "No se pudo borrar ReplayGain $clave", e)
                 }
             }
         }

@@ -6,11 +6,14 @@
 package code.name.monkey.retromusic.util
 
 import android.content.Context
+import code.name.monkey.retromusic.BuildConfig
 
 /**
  * Claves de API para fuentes de imágenes de artista (fondos, logos, portadas HD).
  * Las claves las ingresa el usuario en Preferencias; NUNCA se escriben en el código fuente:
- * el fork es público. La default de TheAudioDB ("123") es la clave pública genérica de la API,
+ * el fork es público. El APK de CI puede traer la clave inyectada desde GitHub Actions
+ * Secrets ([BuildConfig.FANART_TV_API_KEY_DEFAULT]); si el usuario guarda otra en la UI,
+ * esa manda. La default de TheAudioDB ("123") es la clave pública genérica de la API,
  * configurable por el usuario.
  *
  * La UI (Preferencias → Imágenes) setea estos valores; [ArtistImageResolver] los lee al
@@ -22,9 +25,13 @@ class ArtistImageKeyProvider(context: Context) {
         Context.MODE_PRIVATE
     )
 
-    /** API key de Fanart.tv (personal, la carga el usuario). Default vacío. */
+    /** API key de Fanart.tv (personal o la inyectada en CI). */
     var fanartTvApiKey: String
-        get() = prefs.getString(KEY_FANARTTV, "").orEmpty()
+        get() = if (prefs.contains(KEY_FANARTTV)) {
+            prefs.getString(KEY_FANARTTV, "").orEmpty()
+        } else {
+            BuildConfig.FANART_TV_API_KEY_DEFAULT.trim()
+        }
         set(value) = prefs.edit().putString(KEY_FANARTTV, value.trim()).apply()
 
     /** API key de TheAudioDB. Default "123" (clave pública genérica). */

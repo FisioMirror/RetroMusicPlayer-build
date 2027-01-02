@@ -25,6 +25,7 @@ import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier
 import com.google.mediapipe.tasks.audio.core.RunningMode
 import com.google.mediapipe.tasks.components.containers.AudioData
 import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.core.Delegate
 import code.name.monkey.retromusic.service.tasks.TaskCancelledException
 import code.name.monkey.retromusic.service.tasks.TaskHandle
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +64,11 @@ object AudioTagService {
     data class AudioTagResult(
         val labels: List<AudioLabel>,
         val error: String?,
-        val available: Boolean
+        val available: Boolean,
+        /** C2 — confianza máxima de voz (vocals/speech) entre ventanas; 1.0 = 100 %. */
+        val voiceScore: Float = 0f,
+        /** C2 — true si no se detectó voz por encima de [VOICE_THRESHOLD]. */
+        val instrumental: Boolean = false
     )
 
     /** YAMNet trabaja a 16 kHz mono; el decoder puede entregar otra tasa y se remuestrea. */
@@ -81,6 +86,12 @@ object AudioTagService {
     private const val MAX_RESULTS_PER_WINDOW = 20
 
     private const val TIMEOUT_US = 10_000L
+
+    /** C2 — etiquetas de escena que cuentan como voz humana (YAMNet: singing/rapping→vocals). */
+    private val VOICE_LABELS = setOf("vocals", "speech")
+
+    /** C2 — sobre este score se considera que hay voz; debajo se informa instrumental. */
+    private const val VOICE_THRESHOLD = 0.30f
 
     /**
      * Nombres canónicos del modelo esperados en `context.filesDir`. Se descargan en runtime
@@ -232,9 +243,18 @@ object AudioTagService {
                     .map { AudioLabel(it.key, it.value, categoryKey) }
             }.sortedByDescending { it.score }
 
+            val voiceScore = labels
+                .filter { it.category == YamnetLabelMap.SCENE && it.name in VOICE_LABELS }
+                .maxOfOrNull { it.score } ?: 0f
             onProgress?.invoke("Listo")
             task?.updateProgress(1f, "Listo")
-            AudioTagResult(labels = labels, error = null, available = true)
+            AudioTagResult(
+                labels = labels,
+                error = null,
+                available = true,
+                voiceScore = voiceScore,
+                instrumental = voiceScore < VOICE_THRESHOLD
+            )
         } catch (e: TaskCancelledException) {
             throw e
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -261,12 +281,14 @@ object AudioTagService {
     }
 
     private fun buildClassifier(ctx: Context): AudioClassifier {
-        val baseBuilder = BaseOptions.builder()
+        // C2 — fallback CPU explícito: el clasificador de audio no depende de GPU/NNAPI,
+        // así que evitamos que un delegate acelerado ausente o incompatible rompa la carga.
+        val baseBuilder = BaseOptions.builder().setDelegate(Delegate.CPU)
         var modelReady = false
 
         for (name in MODEL_FILE_NAMES) {
             val downloaded = File(ctx.filesDir, name)
-            if (downloaded.exists() && downloaded.length() > 0L) {
+            if (AudioModelDownloader.isValidModelArtifact(downloaded)) {
                 // Buffer directo: MediaPipe requiere un ByteBuffer nativo y así no dependemos
                 // de un FileDescriptor que puede cerrarse antes de terminar la inferencia.
                 val bytes = downloaded.readBytes()
@@ -327,8 +349,8 @@ object AudioTagService {
             codec.start()
 
             var outputFormat = inputFormat
-            var sourceRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, SAMPLE_RATE)
-            var channels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, 1)
+            var sourceRate = outputFormat.integerOr(MediaFormat.KEY_SAMPLE_RATE, SAMPLE_RATE)
+            var channels = outputFormat.integerOr(MediaFormat.KEY_CHANNEL_COUNT, 1)
             if (sourceRate <= 0) sourceRate = SAMPLE_RATE
             if (channels <= 0) channels = 1
 
@@ -367,8 +389,8 @@ object AudioTagService {
                 when (val outIndex = codec.dequeueOutputBuffer(info, TIMEOUT_US)) {
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         outputFormat = codec.outputFormat
-                        val newRate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE, sourceRate)
-                        val newChannels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT, channels)
+                        val newRate = outputFormat.integerOr(MediaFormat.KEY_SAMPLE_RATE, sourceRate)
+                        val newChannels = outputFormat.integerOr(MediaFormat.KEY_CHANNEL_COUNT, channels)
                         if (newRate > 0) sourceRate = newRate
                         if (newChannels > 0) channels = newChannels
                     }
@@ -417,6 +439,9 @@ object AudioTagService {
         }
     }
 
+    private fun MediaFormat.integerOr(key: String, defaultValue: Int): Int =
+        if (containsKey(key)) getInteger(key) else defaultValue
+
     /** Mezcla los canales a mono y escribe hasta `maxSamples`; devuelve cuántas muestras wrote. */
     private fun appendMono(
         buffer: ByteBuffer,
@@ -425,7 +450,7 @@ object AudioTagService {
         out: FloatArray,
         offset: Int
     ): Int {
-        val encoding = format.getInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+        val encoding = format.integerOr(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
         val free = out.size - offset
         if (free <= 0) return 0
 

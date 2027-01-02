@@ -15,9 +15,11 @@
 package code.name.monkey.retromusic.dialogs
 
 import android.app.Dialog
+import android.content.Intent
 import android.os.Bundle
 import androidx.fragment.app.DialogFragment
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.PlaylistDraftImportActivity
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.fragments.LibraryViewModel
@@ -35,6 +37,9 @@ class ImportPlaylistDialog : DialogFragment() {
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
+            }
+            .setNeutralButton(R.string.playlist_draft_title) { _, _ ->
+                startActivity(Intent(requireContext(), PlaylistDraftImportActivity::class.java))
             }
             .create()
             .colorButtons()

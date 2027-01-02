@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.adapter.song.OrderablePlaylistSongAdapter
 import code.name.monkey.retromusic.databinding.FragmentPlaylistDetailNewBinding
+import code.name.monkey.retromusic.db.PlayEventEntity
 import code.name.monkey.retromusic.db.PlaylistWithSongs
 import code.name.monkey.retromusic.db.toSongs
 import code.name.monkey.retromusic.extensions.accentColor
@@ -24,11 +25,15 @@ import code.name.monkey.retromusic.extensions.elevatedAccentColor
 import code.name.monkey.retromusic.extensions.surfaceColor
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.fragments.search.clearText
+import code.name.monkey.retromusic.fragments.settings.PlaylistConnectorUi
+import code.name.monkey.retromusic.fragments.settings.SpotifySyncUi
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.glide.RetroGlideExtension.playlistOptions
 import code.name.monkey.retromusic.glide.playlistPreview.PlaylistPreview
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.helper.menu.PlaylistMenuHelper
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.PlaybackOriginTag
 import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.ThemedFastScroller
@@ -111,12 +116,14 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
     private fun setupButtons() {
         binding.playButton.apply {
             setOnClickListener {
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openQueue(playlistSongAdapter.dataSet, 0, true)
             }
             accentColor()
         }
         binding.shuffleButton.apply {
             setOnClickListener {
+                PlaybackOriginTag.mark(PlayEventEntity.ORIGIN_PLAYLIST)
                 MusicPlayerRemote.openAndShuffleQueue(playlistSongAdapter.dataSet, true)
             }
             elevatedAccentColor()
@@ -184,6 +191,27 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_send_to_spotify ||
+            item.itemId == R.id.action_send_to_connectors
+        ) {
+            val context = requireContext()
+            // El baúl nunca sale a servicios externos: se filtra antes de mapear.
+            val publicSongs = playlist.songs.toSongs().filterNot { it.isVaultContent(context) }
+            if (item.itemId == R.id.action_send_to_spotify) {
+                SpotifySyncUi.sendPlaylist(
+                    fragment = this,
+                    playlistName = playlist.playlistEntity.playlistName,
+                    songs = publicSongs
+                )
+            } else {
+                PlaylistConnectorUi.sendPlaylist(
+                    fragment = this,
+                    playlistName = playlist.playlistEntity.playlistName,
+                    songs = publicSongs
+                )
+            }
+            return true
+        }
         return PlaylistMenuHelper.handleMenuClick(requireActivity(), playlist, item)
     }
 

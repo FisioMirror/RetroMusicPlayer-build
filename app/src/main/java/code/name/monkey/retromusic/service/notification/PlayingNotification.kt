@@ -25,6 +25,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
 import android.support.v4.media.session.MediaSessionCompat
+import android.view.View
+import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.media.app.NotificationCompat.MediaStyle
@@ -41,9 +43,9 @@ import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_REWIND
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_SKIP
 import code.name.monkey.retromusic.service.MusicService.Companion.ACTION_TOGGLE_PAUSE
 import code.name.monkey.retromusic.service.MusicService.Companion.TOGGLE_FAVORITE
-import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.service.vault.VaultSessionPreferences
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.ScrobbleKeyProvider
-import code.name.monkey.retromusic.util.VaultNotificationMode
 import code.name.monkey.retromusic.util.PreferenceUtil
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.CustomTarget
@@ -56,8 +58,14 @@ class PlayingNotification(
 ) : NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID) {
 
     private var currentTarget: CustomTarget<Bitmap>? = null
+    private val vaultPreferences = VaultSessionPreferences(context)
     private var isVaultTrack = false
     private var isFavorite = false
+
+    /** G2: vistas propias de la notificación (colapsada y expandida). */
+    private val collapsedViews = RemoteViews(context.packageName, R.layout.layout_notification_collapsed)
+    private val expandedViews = RemoteViews(context.packageName, R.layout.layout_notification_expanded)
+    private var defaultArtBitmap: Bitmap? = null
 
     init {
         val action = Intent(context, MainActivity::class.java)
@@ -108,6 +116,7 @@ class PlayingNotification(
         if (VersionUtils.hasS()) {
             addAction(dismissAction)
         }
+        setupCustomViews(clickIntent)
 
         setStyle(
             MediaStyle()
@@ -117,9 +126,58 @@ class PlayingNotification(
         setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
     }
 
+    /**
+     * G2 — cablea las vistas custom (`layout_notification_collapsed/expanded.xml`) con las
+     * mismas acciones que la notificación estándar. Los layouts v31 (Android 12+) son más
+     * chicos y no tienen icono/appName; los base sí se completan en versiones previas.
+     */
+    private fun setupCustomViews(clickIntent: PendingIntent) {
+        val previousIntent = retrievePlaybackAction(ACTION_REWIND)
+        val playPauseIntent = retrievePlaybackAction(ACTION_TOGGLE_PAUSE)
+        val nextIntent = retrievePlaybackAction(ACTION_SKIP)
+        for (views in listOf(collapsedViews, expandedViews)) {
+            views.setOnClickPendingIntent(R.id.content, clickIntent)
+            views.setOnClickPendingIntent(R.id.image, clickIntent)
+            views.setOnClickPendingIntent(R.id.action_prev, previousIntent)
+            views.setOnClickPendingIntent(R.id.action_play_pause, playPauseIntent)
+            views.setOnClickPendingIntent(R.id.action_next, nextIntent)
+            views.setImageViewResource(R.id.action_prev, R.drawable.ic_skip_previous)
+            views.setImageViewResource(R.id.action_play_pause, R.drawable.ic_pause)
+            views.setImageViewResource(R.id.action_next, R.drawable.ic_skip_next)
+            if (!VersionUtils.hasS()) {
+                views.setImageViewResource(R.id.smallIcon, R.drawable.ic_notification)
+                views.setTextViewText(R.id.appName, context.getString(R.string.app_name))
+            }
+        }
+        expandedViews.setOnClickPendingIntent(
+            R.id.action_quit,
+            retrievePlaybackAction(ACTION_QUIT)
+        )
+        expandedViews.setImageViewResource(R.id.action_quit, R.drawable.ic_close)
+        setCustomContentView(collapsedViews)
+        setCustomBigContentView(expandedViews)
+    }
+
+    /** Escribe título/artista en la notificación del sistema y en las vistas custom. */
+    private fun setNotificationText(
+        title: CharSequence?,
+        text: CharSequence?,
+        album: CharSequence? = null
+    ) {
+        setContentTitle(title)
+        setContentText(text)
+        setSubText(album)
+        val safeTitle = title ?: ""
+        val safeText = text ?: ""
+        for (views in listOf(collapsedViews, expandedViews)) {
+            views.setTextViewText(R.id.title, safeTitle)
+            views.setTextViewText(R.id.subtitle, safeText)
+        }
+    }
+
     fun updateMetadata(song: Song, onUpdate: () -> Unit) {
         if (song == Song.emptySong) return
-        isVaultTrack = song is VaultSong
+        isVaultTrack = song.isVaultContent(context)
         clearAlbumAccent()
 
         if (isVaultTrack) {
@@ -130,58 +188,44 @@ class PlayingNotification(
         // Canción de la biblioteca pública: metadatos reales y carátula completa.
         setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         setPublicVersion(null)
-        setContentTitle(song.title)
-        setContentText(song.artistName)
-        setSubText(song.albumName)
+        setNotificationText(song.title, song.artistName, song.albumName)
         loadAlbumArt(song, onUpdate)
     }
 
     /**
-     * Aplica la metadatos de una pista del baúl según [VaultNotificationMode]:
-     * - DISCREET: texto genérico, visibilidad privada, sin carátula (no se filtra nada del baúl).
-     * - BALANCED: metadatos reales en el panel, carátula por defecto (no la del contenido del baúl).
-     * - COMPLETE: metadatos reales + carátula cargada con Glide, como cualquier canción pública.
+     * Aplica los metadatos de una pista del baúl según las opciones de la sesión.
+     * El texto y la carátula reales sólo se escriben cuando el usuario los habilitó.
      */
     private fun applyVaultMetadata(song: Song, onUpdate: () -> Unit) {
-        when (scrobbleKeys.vaultNotificationMode) {
-            VaultNotificationMode.DISCREET -> {
-                // J7 — Baúl privado: nunca se expone título, artista, álbum ni carátula del baúl.
-                setContentTitle(context.getString(R.string.vault_notification_title))
-                setContentText(context.getString(R.string.vault_notification_text))
-                setSubText(null)
-                setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                setPublicVersion(createVaultPublicVersion())
-                currentTarget?.let { Glide.with(context).clear(it) }
-                currentTarget = null
-                setAlbumArtImage(null)
-                onUpdate()
-            }
-            VaultNotificationMode.BALANCED -> {
-                // Metadatos reales en el panel, pero sin revelar la carátula del contenido del baúl.
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setPublicVersion(null)
-                setStyle(
-                    MediaStyle()
-                        .setMediaSession(mediaSessionToken)
-                        .setShowActionsInCompactView(1, 2, 3)
-                )
-                setContentTitle(song.title)
-                setContentText(song.artistName)
-                setSubText(song.albumName)
-                currentTarget?.let { Glide.with(context).clear(it) }
-                currentTarget = null
-                setAlbumArtImage(null)
-                onUpdate()
-            }
-            VaultNotificationMode.COMPLETE -> {
-                // Completo: metadatos reales y carátula completa, como cualquier canción pública.
-                setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                setPublicVersion(null)
-                setContentTitle(song.title)
-                setContentText(song.artistName)
-                setSubText(song.albumName)
-                loadAlbumArt(song, onUpdate)
-            }
+        val options = vaultPreferences.options
+        val genericTitle = context.getString(R.string.vault_notification_title)
+        val genericText = context.getString(R.string.vault_notification_text)
+        val title = if (options.showInNotifications && options.showTitle) song.title else genericTitle
+        val artist = when {
+            !options.showInNotifications -> genericText
+            options.showArtist -> song.artistName
+            else -> genericText
+        }
+        val album = if (options.showInNotifications && options.showAlbum) song.albumName else null
+        setNotificationText(title, artist, album)
+        setVisibility(
+            if (options.publicNotification) NotificationCompat.VISIBILITY_PUBLIC
+            else NotificationCompat.VISIBILITY_PRIVATE
+        )
+        if (options.publicNotification && options.showInNotifications &&
+            (options.showTitle || options.showArtist || options.showAlbum)
+        ) {
+            setPublicVersion(null)
+        } else {
+            setPublicVersion(createVaultPublicVersion())
+        }
+        currentTarget?.let { Glide.with(context).clear(it) }
+        currentTarget = null
+        if (options.showInNotifications && options.showArtwork) {
+            loadAlbumArt(song, onUpdate)
+        } else {
+            setAlbumArtImage(if (PreferenceUtil.notificationCompactStyle) null else defaultAlbumArt())
+            onUpdate()
         }
     }
 
@@ -192,8 +236,7 @@ class PlayingNotification(
     private fun loadAlbumArt(song: Song, onUpdate: () -> Unit) {
         if (PreferenceUtil.notificationCompactStyle) {
             // Estilo compacto (opt-in): sin carátula grande y sin carga Glide.
-            // Cast explícito: setLargeIcon(null) es ambiguo entre Bitmap? e Icon?.
-            setLargeIcon(null as Bitmap?)
+            setAlbumArtImage(null)
             onUpdate()
         } else {
             setAlbumArtImage(null)
@@ -205,7 +248,7 @@ class PlayingNotification(
             currentTarget = Glide.with(context)
                 .asBitmap()
                 .songCoverOptions(song)
-                .load(RetroGlideExtension.getSongModel(song))
+                .load(RetroGlideExtension.getSongModel(song, context))
                 //.checkIgnoreMediaStore()
                 .centerCrop()
                 .into(object : CustomTarget<Bitmap>(
@@ -213,7 +256,7 @@ class PlayingNotification(
                     bigNotificationImageSize
                 ) {
                     override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
-                        setLargeIcon(resource)
+                        setAlbumArtImage(resource)
                         applyAlbumAccent(resource)
                         onUpdate()
                     }
@@ -254,16 +297,33 @@ class PlayingNotification(
     }
 
     private fun setAlbumArtImage(image: Bitmap?) {
-        if (image == null) {
-            setLargeIcon(
-                BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.default_audio_art
-                )
-            )
-        } else {
-            setLargeIcon(image)
+        if (PreferenceUtil.notificationCompactStyle) {
+            // Estilo compacto: sin carátula ni en la notificación del sistema ni en la custom.
+            // Cast explícito: setLargeIcon(null) es ambiguo entre Bitmap? e Icon?.
+            setLargeIcon(null as Bitmap?)
+            for (views in listOf(collapsedViews, expandedViews)) {
+                views.setViewVisibility(R.id.image, View.GONE)
+            }
+            return
         }
+        val bitmap = image ?: defaultAlbumArt()
+        setLargeIcon(bitmap)
+        for (views in listOf(collapsedViews, expandedViews)) {
+            views.setViewVisibility(R.id.image, View.VISIBLE)
+            if (bitmap != null) {
+                views.setImageViewBitmap(R.id.largeIcon, bitmap)
+            }
+        }
+    }
+
+    private fun defaultAlbumArt(): Bitmap? {
+        defaultArtBitmap?.let { return it }
+        val decoded = BitmapFactory.decodeResource(
+            context.resources,
+            R.drawable.default_audio_art
+        )
+        defaultArtBitmap = decoded
+        return decoded
     }
 
     private fun buildPlayAction(isPlaying: Boolean): NotificationCompat.Action {
@@ -289,15 +349,17 @@ class PlayingNotification(
     @SuppressLint("RestrictedApi")
     fun setPlaying(isPlaying: Boolean) {
         mActions[2] = buildPlayAction(isPlaying)
+        val iconRes = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow
+        collapsedViews.setImageViewResource(R.id.action_play_pause, iconRes)
+        expandedViews.setImageViewResource(R.id.action_play_pause, iconRes)
     }
 
     @SuppressLint("RestrictedApi")
     fun updateFavorite(isFavorite: Boolean) {
         this.isFavorite = isFavorite
         mActions[0] = buildFavoriteAction(isFavorite)
-        // Solo el modo DISCREET reconstruye una versión pública genérica; BALANCED/COMPLETE
-        // mantienen metadatos reales y no necesitan versión pública alternativa.
-        if (isVaultTrack && scrobbleKeys.vaultNotificationMode == VaultNotificationMode.DISCREET) {
+        val options = vaultPreferences.options
+        if (isVaultTrack && (!options.publicNotification || !options.showInNotifications)) {
             setPublicVersion(createVaultPublicVersion())
         }
     }

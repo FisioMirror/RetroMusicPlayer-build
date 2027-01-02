@@ -51,6 +51,7 @@ interface Repository {
     suspend fun artistInfo(name: String, lang: String?, cache: String?): Result<LastFmArtist>
     suspend fun albumInfo(artist: String, album: String): Result<LastFmAlbum>
     suspend fun artistById(artistId: Long): Artist
+    suspend fun artistByName(name: String): Artist
     suspend fun albumArtistByName(name: String): Artist
     suspend fun recentArtists(): List<Artist>
     suspend fun topArtists(): List<Artist>
@@ -71,6 +72,9 @@ interface Repository {
     suspend fun insertSongs(songs: List<SongEntity>)
     suspend fun checkPlaylistExists(playlistName: String): List<PlaylistEntity>
     suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long
+    suspend fun createPlaylistWithSongs(playlistEntity: PlaylistEntity, songs: List<SongEntity>): Long
+    /** DJ-A2: persiste features de audio con analyzer_version (Room v30). */
+    suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity)
     suspend fun fetchPlaylists(): List<PlaylistEntity>
     suspend fun deleteRoomPlaylist(playlists: List<PlaylistEntity>)
     suspend fun renameRoomPlaylist(playlistId: Long, name: String)
@@ -147,6 +151,8 @@ class RealRepository(
     override suspend fun albumArtists(): List<Artist> = artistRepository.albumArtists()
 
     override suspend fun artistById(artistId: Long): Artist = artistRepository.artist(artistId)
+
+    override suspend fun artistByName(name: String): Artist = artistRepository.artist(name)
 
     override suspend fun albumArtistByName(name: String): Artist =
         artistRepository.albumArtist(name)
@@ -248,6 +254,14 @@ class RealRepository(
 
     override suspend fun createPlaylist(playlistEntity: PlaylistEntity): Long =
         roomRepository.createPlaylist(playlistEntity)
+
+    override suspend fun createPlaylistWithSongs(
+        playlistEntity: PlaylistEntity,
+        songs: List<SongEntity>
+    ): Long = roomRepository.createPlaylistWithSongs(playlistEntity, songs)
+
+    override suspend fun upsertDjAudioFeatures(feature: DjAudioFeaturesEntity) =
+        roomRepository.upsertDjAudioFeatures(feature)
 
     override suspend fun fetchPlaylists(): List<PlaylistEntity> = roomRepository.playlists()
 

@@ -24,4 +24,12 @@ class HomeBinding(
     val quickDuplicates = homeBinding.homeContent.quickTools.quickDuplicates
     val quickStats = homeBinding.homeContent.quickTools.quickStats
     val quickActivity = homeBinding.homeContent.quickTools.quickActivity
+    val quickVault = homeBinding.homeContent.quickTools.quickVault
+    val quickTagTools = homeBinding.homeContent.quickTools.quickTagTools
+    val quickAssistant = homeBinding.homeContent.quickTools.quickAssistant
+    val quickJam = homeBinding.homeContent.quickTools.quickJam
+    val quickDriveCloud = homeBinding.homeContent.quickTools.quickDriveCloud
+    val quickAudioEffects = homeBinding.homeContent.quickTools.quickAudioEffects
+    val quickAudioOutput = homeBinding.homeContent.quickTools.quickAudioOutput
+    val quickReleaseRadar = homeBinding.homeContent.quickTools.quickReleaseRadar
 }

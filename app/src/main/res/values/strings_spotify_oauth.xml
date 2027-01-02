@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="spotify_oauth_pref_title">Spotify</string>
+    <string name="spotify_oauth_pref_summary">Conectar con Authorization Code + PKCE; sin client secret en la app.</string>
+    <string name="spotify_oauth_connected_summary">Conectado: %1$s</string>
+    <string name="spotify_oauth_disconnected_summary">No conectado. Toca para configurar la cuenta.</string>
+    <string name="spotify_oauth_not_configured">Configura RETRO_SPOTIFY_CLIENT_ID y registra retromusic://oauth/callback en Spotify Developer Dashboard.</string>
+    <string name="spotify_oauth_connect">Conectar</string>
+    <string name="spotify_oauth_disconnect">Desconectar</string>
+    <string name="spotify_oauth_cancel">Cancelar</string>
+    <string name="spotify_oauth_connected">Spotify conectado: %1$s</string>
+    <string name="spotify_oauth_error">No se pudo conectar Spotify: %1$s</string>
+    <string name="spotify_oauth_unknown_error">error desconocido</string>
+    <string name="spotify_oauth_disconnected">Spotify desconectado</string>
+</resources>

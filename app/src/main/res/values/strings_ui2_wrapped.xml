@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Replay / Wrapped — rediseño UI Parte 2 (Lovable-UI-Biblioteca) -->
+    <string name="wrapped_kicker_chapter">Capítulo %1$d</string>
+    <string name="wrapped_intro_kicker">Tu Replay</string>
+    <string name="wrapped_intro_title">Así sonó tu período</string>
+    <string name="wrapped_intro_hint">Deslizá para recorrerlo o tocá reproducir y dejá que avance solo.</string>
+    <string name="wrapped_outro_kicker">Cierre</string>
+    <string name="wrapped_outro_title">Tu período en una tarjeta</string>
+    <string name="wrapped_outro_hint">Compartila o volvé a verlo desde el principio.</string>
+    <string name="wrapped_outro_top_artist">Artista principal</string>
+    <string name="wrapped_outro_top_song">Canción principal</string>
+    <string name="wrapped_outro_top_genre">Género principal</string>
+    <string name="wrapped_outro_minutes">Minutos escuchados</string>
+    <string name="wrapped_replay_again">Ver de nuevo</string>
+    <string name="wrapped_share_card">Compartir tarjeta</string>
+    <string name="wrapped_brand">Retro Music · Replay</string>
+    <string name="wrapped_autoplay_play">Reproducir Replay automáticamente</string>
+    <string name="wrapped_autoplay_pause">Pausar el avance automático</string>
+    <string name="wrapped_heatmap_tap_hint">Tocá o arrastrá sobre el mapa para ver cada franja.</string>
+    <string name="wrapped_heatmap_detail">%1$s, %2$s · %3$s</string>
+    <string name="wrapped_heatmap_detail_none">%1$s, %2$s · sin escuchas</string>
+    <string name="wrapped_compare_title">Antes y ahora</string>
+    <string name="wrapped_compare_before">Período anterior</string>
+    <string name="wrapped_compare_now">Este período</string>
+    <string name="wrapped_badge_delta_up">+%1$d %% vs. período anterior</string>
+    <string name="wrapped_badge_delta_down">−%1$d %% vs. período anterior</string>
+    <string name="wrapped_period_day">Hoy</string>
+    <string name="wrapped_period_week">Esta semana</string>
+    <string name="wrapped_period_month">Este mes</string>
+    <string name="wrapped_period_year">Este año</string>
+    <string name="wrapped_rank_description">Puesto %1$d: %2$s, %3$s, %4$s</string>
+    <string name="wrapped_share_preparing">Preparando la imagen…</string>
+    <string-array name="wrapped_heatmap_days_short">
+        <item>lun</item>
+        <item>mar</item>
+        <item>mié</item>
+        <item>jue</item>
+        <item>vie</item>
+        <item>sáb</item>
+        <item>dom</item>
+    </string-array>
+</resources>

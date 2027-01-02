@@ -33,6 +33,11 @@ import kotlinx.coroutines.flow.Flow
  */
 class ScrobbleRepository {
 
+    companion object {
+        /** 4 minutos: tope de la regla oficial «mitad o 4 min». */
+        const val SKIP_SCROBBLE_CAP_MS = 4L * 60 * 1000
+    }
+
     /**
      * Devuelve true si el evento califica para scrobblearse.
      *
@@ -49,6 +54,17 @@ class ScrobbleRepository {
             true // duración desconocida: exigir el mínimo de 30 s
         }
         if (event.msPlayed < 30_000L && playedEnoughOfTrack) return false
+        // D1/J2 — desde v30 un salto registra lo escuchado de verdad. Para no scrobblear
+        // saltos a los 31 s se aplica la regla oficial de Last.fm/ListenBrainz: la mitad de la
+        // pista o 4 minutos, lo primero.
+        if (event.skipped) {
+            val threshold = if (event.durationMs > 0L) {
+                minOf(event.durationMs / 2, SKIP_SCROBBLE_CAP_MS)
+            } else {
+                SKIP_SCROBBLE_CAP_MS
+            }
+            if (event.msPlayed < threshold) return false
+        }
         return true
     }
 

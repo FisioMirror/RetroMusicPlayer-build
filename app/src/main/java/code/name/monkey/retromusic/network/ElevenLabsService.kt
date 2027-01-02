@@ -82,14 +82,12 @@ interface ElevenLabsService {
 
     companion object {
         operator fun invoke(): ElevenLabsService {
-            val logging = HttpLoggingInterceptor().apply {
-                level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
-            }
-            val client = OkHttpClient.Builder()
+            val client = HttpClientProvider.default.newBuilder()
+                .withNetworkPolicy()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
-                .addInterceptor(logging)
+                .addInterceptor(safeNetworkLogger(BuildConfig.DEBUG))
                 .build()
             return Retrofit.Builder()
                 .baseUrl(ELEVENLABS_BASE_URL)

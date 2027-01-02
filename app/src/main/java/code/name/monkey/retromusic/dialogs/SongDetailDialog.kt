@@ -32,6 +32,7 @@ import code.name.monkey.retromusic.databinding.DialogFileDetailsBinding
 import code.name.monkey.retromusic.extensions.colorButtons
 import code.name.monkey.retromusic.extensions.materialDialog
 import code.name.monkey.retromusic.model.Song
+import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.MusicUtil
 import org.jaudiotagger.audio.AudioFileIO
 import java.io.File
@@ -53,7 +54,13 @@ class SongDetailDialog : DialogFragment() {
             samplingRate.text = makeTextWithTitle(context, R.string.label_sampling_rate, "-")
         }
 
-        if (song != null) {
+        if (song?.isVaultContent(context) == true) {
+            binding.fileName.text = makeTextWithTitle(
+                context,
+                R.string.label_file_name,
+                context.getString(R.string.vault_notification_title)
+            )
+        } else if (song != null) {
             val songFile = File(song.data)
             if (songFile.exists()) {
                 binding.fileName.text =

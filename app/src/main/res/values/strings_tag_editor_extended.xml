@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tag_track_total">Total de canciones</string>
+    <string name="tag_disc_total">Total de discos</string>
+    <string name="tag_record_label">Compañía discográfica</string>
+    <string name="tag_lyricist">Letrista</string>
+    <string name="tag_copyright">Derechos de autor</string>
+    <string name="tag_editor_paste_artwork_url">Pegar URL de portada</string>
+    <string name="tag_editor_artwork_url_hint">https://…/portada.jpg</string>
+    <string name="tag_editor_artwork_url_invalid">Ingresá una URL HTTP o HTTPS válida.</string>
+    <string name="tag_editor_quick_ai">Sugerir metadatos con IA</string>
+    <string name="batch_tag_replaygain_album_gain">ReplayGain álbum (dB)</string>
+    <string name="batch_tag_replaygain_album_peak">ReplayGain pico del álbum</string>
+    <string name="batch_tag_clear_extra_fields">Limpiar copyright o ReplayGain…</string>
+    <string name="tag_editor_no_embedded_artwork">El archivo no tiene portadas incrustadas.</string>
+    <string name="tag_editor_remove_tag">Remover etiqueta</string>
+    <string name="tag_editor_remove_tag_confirm">Se quitarán los metadatos, ReplayGain y copyright del archivo. La portada se conservará y podrás deshacer el cambio.</string>
+</resources>
