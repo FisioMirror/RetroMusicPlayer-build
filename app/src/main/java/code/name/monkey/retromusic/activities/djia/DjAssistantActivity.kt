@@ -460,14 +460,20 @@ class DjAssistantActivity : AppCompatActivity() {
     private fun interpretWithLocalLlm(raw: String) {
         lifecycleScope.launch {
             val contextText = currentAssistantContextText()
-            val response = withContext(Dispatchers.IO) {
-                llmAdapter.generateRaw(
-                    prompt = DjIntentProtocol.buildPrompt(raw, contextText),
-                    maxTokens = 150,
-                    systemPrompt = "Sos un asistente DJ local de un reproductor musical. " +
-                        "Clasificá la intención del usuario en una acción de la app o chat libre. " +
-                        "Respondé ONLY en el formato ACTION/ARG pedido, en español."
-                )
+            val response = try {
+                withContext(Dispatchers.IO) {
+                    llmAdapter.generateRaw(
+                        prompt = DjIntentProtocol.buildPrompt(raw, contextText),
+                        maxTokens = 150,
+                        systemPrompt = "Sos un asistente DJ local de un reproductor musical. " +
+                            "Clasificá la intención del usuario en una acción de la app o chat libre. " +
+                            "Respondé ONLY en el formato ACTION/ARG pedido, en español."
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             }
             val intent = DjIntentProtocol.parseIntent(response)
             if (intent != null) {
@@ -657,14 +663,20 @@ class DjAssistantActivity : AppCompatActivity() {
 
     private fun chatLocally(raw: String) {
         lifecycleScope.launch {
-            val response = withContext(Dispatchers.IO) {
-                val contextText = currentAssistantContextText()
-                val prompt = "Contexto local:\n$contextText\nPedido del usuario: $raw\nRespondé en español, breve y accionable. No uses red."
-                llmAdapter.generateRaw(
-                    prompt = prompt,
-                    maxTokens = 160,
-                    systemPrompt = "Sos un asistente DJ local. Respondé solo en español y no inventes acciones externas."
-                )
+            val response = try {
+                withContext(Dispatchers.IO) {
+                    val contextText = currentAssistantContextText()
+                    val prompt = "Contexto local:\n$contextText\nPedido del usuario: $raw\nRespondé en español, breve y accionable. No uses red."
+                    llmAdapter.generateRaw(
+                        prompt = prompt,
+                        maxTokens = 160,
+                        systemPrompt = "Sos un asistente DJ local. Respondé solo en español y no inventes acciones externas."
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             }
             appendMessage(
                 DjAssistantMessageKind.ASSISTANT,
@@ -948,7 +960,8 @@ class DjAssistantActivity : AppCompatActivity() {
                         candidates = input.first,
                         rules = rules,
                         featuresBySongId = input.second,
-                        playCountBySongId = input.third
+                        playCountBySongId = input.third,
+                        variationSeed = System.currentTimeMillis()
                     )
                 }
             }

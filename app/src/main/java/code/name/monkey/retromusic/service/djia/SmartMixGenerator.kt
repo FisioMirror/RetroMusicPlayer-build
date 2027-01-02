@@ -81,7 +81,8 @@ object SmartMixGenerator {
             featuresBySongId = featuresBySongId,
             artistFatigue = artistFatigue,
             playCountBySongId = playCountBySongId,
-            learnedWeights = learnedWeights
+            learnedWeights = learnedWeights,
+            variationSeed = effectiveSeed
         )
     }
 

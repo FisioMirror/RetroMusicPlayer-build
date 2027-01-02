@@ -101,6 +101,11 @@ object LearnedTasteWeights {
     /** Normaliza una clave (minúsculas, sin espacios extra). */
     fun normalizeKey(key: String): String = key.lowercase().trim()
 
+    fun genreKey(genre: String): String {
+        val normalized = normalizeKey(genre)
+        return if (normalized.isEmpty()) "" else "genre:$normalized"
+    }
+
     /** Serializa a String JSON simple: {"key":weight,"key2":weight2} */
     fun toJson(weights: Map<String, LearnedWeight>): String {
         val json = JsonObject()

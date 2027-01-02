@@ -21,7 +21,7 @@ object DjIntentProtocol {
 
     /** Acciones que el modelo puede sugerir; cada una mapea a un comando tipificado. */
     private val actionNames = setOf(
-        "search", "play_artist", "list_playlists", "open_playlist", "favorite_toggle",
+        "search", "play_artist", "create_playlist", "adjust_rules", "list_playlists", "open_playlist", "favorite_toggle",
         "queue_list", "stats_period", "top_artists", "top_songs", "top_genres",
         "shuffle_on", "shuffle_off", "repeat_off", "repeat_all", "repeat_one", "help"
     )
@@ -30,6 +30,8 @@ object DjIntentProtocol {
     val actionsDescription: String = buildString {
         append("search (buscar y reproducir; argumento QUERY)\n")
         append("play_artist (reproducir de un artista; argumentos ARTIST y opcional LIMIT)\n")
+        append("create_playlist (crear una playlist desde una descripción; argumento PROMPT o ARG)\n")
+        append("adjust_rules (ajustar la mezcla con una descripción; argumento ARG)\n")
         append("list_playlists (listar playlists locales)\n")
         append("open_playlist (abrir playlist local por nombre; argumento NAME)\n")
         append("favorite_toggle (agregar/quitar la canción actual de favoritos)\n")
@@ -52,7 +54,7 @@ object DjIntentProtocol {
         append(actionsDescription).append("\n\n")
         append("Respondé ONLY con este formato, sin texto extra:\n")
         append("ACTION: <una de las acciones>\n")
-        append("ARG: <valor si la acción lo requiere, si no va en blanco>\n")
+        append("ARG: <valor si la acción lo requiere; para create_playlist también aceptás PROMPT>\n")
         append("Si el usuario solo charla o no pide acción, respondé ACTION: none\n")
     }
 
@@ -73,16 +75,26 @@ object DjIntentProtocol {
             val value = line.substring(colon + 1).trim()
             when (key) {
                 "action" -> action = value.lowercase()
-                "query", "artist", "name", "limit", "period", "arg" -> args[key] = value
+                "query", "artist", "name", "limit", "period", "arg", "prompt" -> args[key] = value
             }
         }
         val act = action?.takeIf { it in actionNames } ?: return null
-        val arg = args["query"] ?: args["artist"] ?: args["name"] ?: args["arg"].orEmpty()
+        val arg = if (act == "create_playlist") {
+            args["prompt"] ?: args["arg"].orEmpty()
+        } else {
+            args["query"] ?: args["artist"] ?: args["name"] ?: args["arg"].orEmpty()
+        }
         return when (act) {
             "none" -> null
             "search" -> arg.takeIf { it.length >= 2 }?.let { DjAssistantCommand.Search(it) }
             "play_artist" -> arg.takeIf { it.length >= 2 }?.let {
                 DjAssistantCommand.PlayArtist(it, args["limit"]?.toIntOrNull()?.coerceIn(1, 100) ?: 10)
+            }
+            "create_playlist" -> arg.takeIf { it.isNotBlank() }?.let {
+                DjAssistantCommand.Playlist(it.take(500))
+            }
+            "adjust_rules" -> arg.takeIf { it.isNotBlank() }?.let { value ->
+                DjFreeTextParser.parse(value.take(500))?.let { DjAssistantCommand.Rules(it) }
             }
             "list_playlists" -> DjAssistantCommand.ListPlaylists
             "open_playlist" -> arg.takeIf { it.isNotBlank() }?.let { DjAssistantCommand.OpenPlaylist(it) }

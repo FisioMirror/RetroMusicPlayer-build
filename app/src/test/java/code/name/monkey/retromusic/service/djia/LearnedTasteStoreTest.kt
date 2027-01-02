@@ -35,6 +35,7 @@ class LearnedTasteStoreTest {
 
     private fun event(
         artist: String = "Daft Punk",
+        genre: String = "",
         completed: Boolean = false,
         skipped: Boolean = false,
         msPlayed: Long = 0L,
@@ -43,6 +44,7 @@ class LearnedTasteStoreTest {
         songId = 1L,
         title = "One More Time",
         artist = artist,
+        genre = genre,
         album = "Discovery",
         startedAt = 1_000L,
         endedAt = 2_000L,
@@ -62,6 +64,17 @@ class LearnedTasteStoreTest {
         val raw = context.getSharedPreferences(LearnedTasteStore.PREFS, Context.MODE_PRIVATE)
             .getString(LearnedTasteStore.KEY_WEIGHTS, null)
         assertTrue(raw.orEmpty().contains("daft punk"))
+    }
+
+    @Test
+    fun aprendizajePersisteTambienElPesoDelGenero() = runBlocking {
+        store.onPlaybackClosed(
+            event(genre = "Electronic", completed = true, msPlayed = 200_000L),
+            repeated = false
+        )
+
+        val stored = LearnedTasteStore(context).load()
+        assertEquals(0.05f, stored[LearnedTasteWeights.genreKey("Electronic")]!!.weight, 0.0001f)
     }
 
     @Test

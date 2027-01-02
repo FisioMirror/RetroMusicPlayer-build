@@ -247,6 +247,33 @@ class DjIaEngineTest {
     }
 
     @Test
+    fun learnedGenreWeightInfluencesMixOrdering() {
+        val rock = song(1, "Rock")
+        val pop = song(2, "Pop")
+        val result = DjIaEngine.buildMix(
+            candidates = listOf(pop, rock),
+            rules = DjIaEngine.MixRules(
+                targetEnergy = 0.5f,
+                maxMinutes = 1,
+                avoidSameArtist = false,
+                avoidSameAlbum = false
+            ),
+            featuresBySongId = mapOf(
+                rock.id to DjIaEngine.MixAudioFeatures(energy = 0.5f, genre = "Rock"),
+                pop.id to DjIaEngine.MixAudioFeatures(energy = 0.5f, genre = "Pop")
+            ),
+            learnedWeights = LearnedTasteWeights.adjust(
+                emptyMap(),
+                LearnedTasteWeights.genreKey("Rock"),
+                "Rock",
+                0.5f
+            )
+        )
+
+        assertEquals(rock.id, result.songs.first().id)
+    }
+
+    @Test
     fun mixBuildsEnergyBlocksWithinDurationLimit() {
         val songs = listOf(
             song(1, "Very low", 120_000L),

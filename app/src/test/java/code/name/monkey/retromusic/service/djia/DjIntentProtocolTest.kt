@@ -22,6 +22,18 @@ class DjIntentProtocolTest {
         assertEquals(DjAssistantCommand.PlayArtist("rosalia", 10), cmd)
     }
 
+    @Test fun `parse create_playlist con prompt`() {
+        assertEquals(
+            DjAssistantCommand.Playlist("rock para estudiar"),
+            DjIntentProtocol.parseIntent("ACTION: create_playlist\nPROMPT: rock para estudiar")
+        )
+    }
+
+    @Test fun `parse adjust_rules con descripcion`() {
+        val command = DjIntentProtocol.parseIntent("ACTION: adjust_rules\nARG: rock de los 80 con bpm 100 a 120")
+        assertTrue(command is DjAssistantCommand.Rules)
+    }
+
     @Test fun `parse acciones simples`() {
         assertEquals(DjAssistantCommand.ListPlaylists, DjIntentProtocol.parseIntent("ACTION: list_playlists"))
         assertEquals(DjAssistantCommand.FavoriteToggle, DjIntentProtocol.parseIntent("ACTION: favorite_toggle"))

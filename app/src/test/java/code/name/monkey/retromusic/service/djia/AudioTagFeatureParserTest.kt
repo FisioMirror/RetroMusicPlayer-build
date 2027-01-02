@@ -59,6 +59,21 @@ class AudioTagFeatureParserTest {
     }
 
     @Test
+    fun embeddedLyricsContributeToMood() {
+        val features = AudioTagFeatureParser.parse(
+            bpmValue = null,
+            keyValue = null,
+            trackGain = null,
+            r128TrackGain = null,
+            genreValue = "Pop",
+            title = "Happy dance party",
+            lyricsValue = "lloro solo soledad adiós tristeza"
+        )
+
+        assertEquals("sad", features.mood)
+    }
+
+    @Test
     fun rejectsInvalidBpmAndUsesR128WhenReplayGainIsAbsent() {
         val features = AudioTagFeatureParser.parse(
             bpmValue = "999",

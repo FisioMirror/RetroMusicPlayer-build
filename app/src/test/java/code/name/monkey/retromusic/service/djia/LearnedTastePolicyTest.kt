@@ -16,6 +16,7 @@ class LearnedTastePolicyTest {
 
     private fun event(
         artist: String = "Daft Punk",
+        genre: String = "",
         inVault: Boolean = false,
         skipped: Boolean = false,
         completed: Boolean = false,
@@ -25,6 +26,7 @@ class LearnedTastePolicyTest {
         songId = 1L,
         title = "One More Time",
         artist = artist,
+        genre = genre,
         album = "Discovery",
         startedAt = 1_000L,
         endedAt = 2_000L,
@@ -112,7 +114,7 @@ class LearnedTastePolicyTest {
         )
         val vaultResult = LearnedTastePolicy.apply(
             current = current,
-            event = event(inVault = true, completed = true, msPlayed = 200_000L),
+            event = event(inVault = true, genre = "Electronic", completed = true, msPlayed = 200_000L),
             nowMs = 50L
         )
         assertSame(current, vaultResult)
@@ -142,6 +144,19 @@ class LearnedTastePolicyTest {
             nowMs = 30L
         )
         assertEquals(0.07f, afterSkip["daft punk"]!!.weight, 0.0001f)
+    }
+
+    @Test
+    fun applyAprendeArtistaYGeneroSinMezclarClaves() {
+        val result = LearnedTastePolicy.apply(
+            current = emptyMap(),
+            event = event(artist = "Daft Punk", genre = "Electronic", completed = true, msPlayed = 200_000L),
+            nowMs = 20L
+        )
+
+        assertEquals(0.05f, result["daft punk"]!!.weight, 0.0001f)
+        assertEquals(0.05f, result[LearnedTasteWeights.genreKey("Electronic")]!!.weight, 0.0001f)
+        assertEquals(2, result.size)
     }
 
     @Test

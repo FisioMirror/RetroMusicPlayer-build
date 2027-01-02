@@ -138,6 +138,12 @@ class LearnedTasteWeightsTest {
     }
 
     @Test
+    fun `genre key is namespaced and blank genres stay neutral`() {
+        assertEquals("genre:rock", LearnedTasteWeights.genreKey(" Rock "))
+        assertEquals("", LearnedTasteWeights.genreKey("  "))
+    }
+
+    @Test
     fun `adjust with blank key returns unchanged`() {
         val original = LearnedTasteWeights.adjust(emptyMap(), "A", "A", 0.5f)
         val result = LearnedTasteWeights.adjust(original, "", "Empty", 0.3f)

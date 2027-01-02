@@ -722,6 +722,7 @@
     <string name="dj_session_analyze_tags">Analizar BPM y ReplayGain guardados</string>
     <string name="dj_session_cancel_analysis">Cancelar análisis</string>
     <string name="dj_session_filters">Filtros de mezcla</string>
+    <string name="dj_session_remix">Nueva variante</string>
     <string name="dj_session_profiles">Perfiles</string>
     <string name="dj_session_profile_title">Elegí un perfil</string>
     <string name="dj_session_profile_gym">Gym</string>

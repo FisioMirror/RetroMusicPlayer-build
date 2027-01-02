@@ -52,8 +52,6 @@ object LearnedTastePolicy {
         nowMs: Long = System.currentTimeMillis()
     ): Map<String, LearnedWeight> {
         if (event.inVault) return current
-        val artist = event.artist.trim()
-        if (artist.isEmpty()) return current
         val delta = deltaFor(
             skipped = event.skipped,
             completed = event.completed,
@@ -62,13 +60,28 @@ object LearnedTastePolicy {
             durationMs = event.durationMs
         )
         if (delta == 0f) return current
-        return LearnedTasteWeights.adjust(
-            current = current,
-            key = artist,
-            displayName = artist,
-            delta = delta,
-            nowMs = nowMs
-        )
+        var updated = current
+        val artist = event.artist.trim()
+        if (artist.isNotEmpty()) {
+            updated = LearnedTasteWeights.adjust(
+                current = updated,
+                key = artist,
+                displayName = artist,
+                delta = delta,
+                nowMs = nowMs
+            )
+        }
+        val genre = event.genre.trim()
+        if (genre.isNotEmpty()) {
+            updated = LearnedTasteWeights.adjust(
+                current = updated,
+                key = LearnedTasteWeights.genreKey(genre),
+                displayName = genre,
+                delta = delta,
+                nowMs = nowMs
+            )
+        }
+        return updated
     }
 
     fun isEarlySkip(msPlayed: Long, durationMs: Long): Boolean {

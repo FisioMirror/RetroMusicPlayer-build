@@ -21,7 +21,8 @@ internal object AudioTagFeatureParser {
         trackGain: String?,
         r128TrackGain: String?,
         genreValue: String?,
-        title: String
+        title: String,
+        lyricsValue: String? = null
     ): Features {
         val bpm = bpmValue?.trim()?.toDoubleOrNull()
             ?.takeIf { it in 30.0..300.0 }
@@ -43,7 +44,12 @@ internal object AudioTagFeatureParser {
         } else {
             titleEnergy
         }
-        val mood = DjIaEngine.analyzeLyrics("$title $genre").mood.name.lowercase()
+        val moodText = if (lyricsValue.isNullOrBlank()) {
+            "$title $genre"
+        } else {
+            "$title $genre ${lyricsValue.take(4_000)}"
+        }
+        val mood = DjIaEngine.analyzeLyrics(moodText).mood.name.lowercase()
 
         return Features(bpm, key, loudness, genre, energy.coerceIn(0f, 1f), mood)
     }

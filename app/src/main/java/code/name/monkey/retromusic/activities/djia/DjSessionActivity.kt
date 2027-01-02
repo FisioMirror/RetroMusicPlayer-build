@@ -192,6 +192,8 @@ class DjSessionActivity : AppCompatActivity() {
     private var rescuePlan: RescueSessionPlanner.RescuePlan? = null
     /** Último mix calculado por la sesión, para guardarlo como playlist (DJ-B1/B2). */
     private var currentMixResult: DjIaEngine.MixResult? = null
+    private var mixVariationSeed: Long = DEFAULT_MIX_SEED
+    private var mixVariationCounter: Int = 0
     /** IDs de deep cuts y throwbacks de la sesión actual (calculadas en [rebuild]). */
     private var deepCutIds: Set<Long> = emptySet()
     private var throwbackIds: Set<Long> = emptySet()
@@ -300,15 +302,15 @@ class DjSessionActivity : AppCompatActivity() {
         }
         binding.btnMoreEnergy.setOnClickListener {
             currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
-            rebuild()
+            rebuild(newVariation = true)
         }
         binding.btnLowerPace.setOnClickListener {
             currentRules = DjIaEngine.applyLiveCommand(currentRules, "baja el ritmo")
-            rebuild()
+            rebuild(newVariation = true)
         }
         binding.btnChangeVibe.setOnClickListener {
             currentRules = DjIaEngine.applyLiveCommand(currentRules, "cambia de vibra")
-            rebuild()
+            rebuild(newVariation = true)
         }
         binding.btnNextBlock.setOnClickListener {
             playNextBlock()
@@ -353,6 +355,7 @@ class DjSessionActivity : AppCompatActivity() {
             MusicPlayerRemote.openQueue(songs, 0, true)
         }
         binding.btnSavePlaylist.setOnClickListener { saveMixToPlaylist() }
+        binding.btnRemix.setOnClickListener { rebuild(newVariation = true) }
         binding.btnAdjustLearnedWeights.setOnClickListener { showLearnedWeightEditor() }
         binding.btnResetLearnedWeights.setOnClickListener { confirmResetLearnedWeights() }
         learnedWeights = loadLearnedWeights()
@@ -383,6 +386,7 @@ class DjSessionActivity : AppCompatActivity() {
         listOf(
             binding.btnProfiles,
             binding.btnFilters,
+            binding.btnRemix,
             binding.btnEnrichMetadata,
             binding.btnLibraryHealth,
             binding.btnSimilarCurrent,
@@ -434,6 +438,7 @@ class DjSessionActivity : AppCompatActivity() {
             binding.btnAnalyzeSilence,
             binding.btnProfiles,
             binding.btnFilters,
+            binding.btnRemix,
             binding.btnEnrichMetadata,
             binding.btnLibraryHealth,
             binding.btnSimilarCurrent,
@@ -684,6 +689,11 @@ class DjSessionActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateAssistantContext()
+        val storedWeights = loadLearnedWeights()
+        if (LearnedTasteWeights.toMap(storedWeights) != LearnedTasteWeights.toMap(learnedWeights)) {
+            learnedWeights = storedWeights
+            rebuild()
+        }
         // Lovable-UI-DJ: al volver del reproductor, resalta lo que suena en lista y curva.
         val playingId = MusicPlayerRemote.currentSong.id
         adapter.setNowPlaying(playingId)
@@ -702,7 +712,7 @@ class DjSessionActivity : AppCompatActivity() {
 
     private fun setRules(mood: DjIaEngine.Mood, energy: Float) {
         currentRules = currentRules.copy(targetMood = mood, targetEnergy = energy)
-        rebuild()
+        rebuild(newVariation = true)
     }
 
     private fun showProfiles() {
@@ -755,7 +765,7 @@ class DjSessionActivity : AppCompatActivity() {
                         DayPartMixPlanner.apply(currentRules, suggestion.dayPart)
                     }
                 }
-                rebuild()
+                rebuild(newVariation = true)
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
@@ -798,7 +808,11 @@ class DjSessionActivity : AppCompatActivity() {
         )
     }
 
-    private fun rebuild() {
+    private fun rebuild(newVariation: Boolean = false) {
+        if (newVariation) {
+            mixVariationCounter += 1
+            mixVariationSeed = DEFAULT_MIX_SEED + mixVariationCounter * 0x9E3779B9L
+        }
         updateAssistantContext()
         lifecycleScope.launch(Dispatchers.Main) {
             val pendingCount = withContext(Dispatchers.IO) { pendingTags.count() }
@@ -856,7 +870,8 @@ class DjSessionActivity : AppCompatActivity() {
                     throwbackIds = if (currentRules.throwbacks) throwbacks else emptySet(),
                     playCountByName = inputs.artistPlayCounts,
                     learnedWeights = learnedWeights,
-                    applyDayPart = false
+                    applyDayPart = false,
+                    seed = mixVariationSeed
                 )
                 Triple(curated.mixResult, cuts, throwbacks)
             }
@@ -1258,7 +1273,7 @@ class DjSessionActivity : AppCompatActivity() {
                     deepCuts = false,
                     throwbacks = false
                 )
-                rebuild()
+                rebuild(newVariation = true)
             }
             .setPositiveButton(R.string.dj_session_filter_apply, null)
             .show()
@@ -1298,7 +1313,7 @@ class DjSessionActivity : AppCompatActivity() {
                 throwbacks = throwbacksBox.isChecked
             )
             dialog.dismiss()
-            rebuild()
+            rebuild(newVariation = true)
         }
     }
 
@@ -1945,17 +1960,17 @@ class DjSessionActivity : AppCompatActivity() {
             }
             DjVoiceCommands.Command.MoreEnergy -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "más energía")
-                rebuild()
+                rebuild(newVariation = true)
                 applied("más energía", "Subiendo la energía.")
             }
             DjVoiceCommands.Command.CalmDown -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "baja el ritmo")
-                rebuild()
+                rebuild(newVariation = true)
                 applied("baja el ritmo", "Bajando el ritmo.")
             }
             DjVoiceCommands.Command.ChangeVibe -> {
                 currentRules = DjIaEngine.applyLiveCommand(currentRules, "cambia de vibra")
-                rebuild()
+                rebuild(newVariation = true)
                 applied("cambia de vibra", "Cambiando de vibra.")
             }
             DjVoiceCommands.Command.NextBlock -> {
@@ -2295,18 +2310,19 @@ class DjSessionActivity : AppCompatActivity() {
                             // Regla 9: solo lectura. `tag` (no `tagOrCreateDefault`) evita que
                             // jaudiotagger cree o modifique etiquetas en archivos del usuario.
                             val tag = AudioFileIO.read(File(song.data)).tag
+                            val lyricSample = runCatching { tag?.getFirst(FieldKey.LYRICS) }
+                                .getOrNull().orEmpty()
                             val parsed = AudioTagFeatureParser.parse(
                                 bpmValue = tag?.getFirst(FieldKey.BPM),
                                 keyValue = firstAvailableTag(tag, "INITIALKEY", "INITIAL_KEY", "KEY"),
                                 trackGain = firstAvailableTag(tag, "REPLAYGAIN_TRACK_GAIN"),
                                 r128TrackGain = firstAvailableTag(tag, "R128_TRACK_GAIN"),
                                 genreValue = tag?.getFirst(FieldKey.GENRE),
-                                title = song.title
+                                title = song.title,
+                                lyricsValue = lyricSample
                             )
                             // DJ-B2: idioma local por stopwords (letra si existe; si no, título/artista/álbum).
                             // Vacío = neutral; nunca excluye pistas de la mezcla.
-                            val lyricSample = runCatching { tag?.getFirst(FieldKey.LYRICS) }
-                                .getOrNull().orEmpty()
                             val language = LanguageHeuristic.detect(lyricSample).ifEmpty {
                                 LanguageHeuristic.detect(
                                     "${song.title} ${song.artistName} ${song.albumName}"
@@ -2461,6 +2477,7 @@ class DjSessionActivity : AppCompatActivity() {
     )
 
     private companion object {
+        const val DEFAULT_MIX_SEED = 0xC0FFEEL
         const val BATCH_SIZE = 50
         const val ANALYZER_VERSION = 1
         const val DSP_ANALYSIS_SECONDS = 20

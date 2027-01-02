@@ -685,6 +685,18 @@
                                 app:icon="@drawable/ic_shuffle" />
 
                             <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnRemix"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="48dp"
+                                android:layout_marginStart="8dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="@string/dj_session_remix"
+                                app:cornerRadius="22dp"
+                                app:icon="@drawable/ic_refresh" />
+
+                            <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnEnrichMetadata"
                                 style="@style/Widget.Material3.Button.OutlinedButton"
                                 android:layout_width="wrap_content"
