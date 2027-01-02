@@ -78,6 +78,20 @@ class BatchTagEditEvaluatorTest {
     }
 
     @Test
+    fun `one hundred rows keep their own targets`() {
+        val paths = (1..100).map { "/music/cancion-$it.mp3" }
+
+        val entries = BatchTagEditEvaluator.entriesFor(
+            targetPaths = paths,
+            changes = mapOf("title" to "Nuevo título")
+        )
+
+        assertEquals(100, entries.size)
+        assertEquals(paths, entries.map { it.first })
+        assertNotSame(entries.first().second, entries.last().second)
+    }
+
+    @Test
     fun `batch targets keep independent change maps`() {
         val entries = BatchTagEditEvaluator.entriesFor(
             targetPaths = listOf("/music/uno.mp3", "/music/dos.mp3"),

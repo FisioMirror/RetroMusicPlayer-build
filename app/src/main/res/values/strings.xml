@@ -1161,6 +1161,7 @@
     <string name="batch_tag_undone">Cambios deshechos.</string>
     <string name="batch_tag_edit_title">Editar tags de varios archivos</string>
     <string name="batch_tag_edit_title_single">Editar tags de este archivo</string>
+    <string name="batch_tag_edit_batch_hint">Los campos que edites se aplicarán a las %1$d canciones seleccionadas. Para editar una sola, usá «Editar» en su fila.</string>
     <string name="batch_tag_preview_title">Vista previa de cambios</string>
     <string name="batch_tag_applied">Cambios aplicados.</string>
     <string name="batch_tag_hint_title">Título</string>

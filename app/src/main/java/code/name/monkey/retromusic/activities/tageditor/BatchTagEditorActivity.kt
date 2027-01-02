@@ -468,6 +468,13 @@ class BatchTagEditorActivity : AppCompatActivity() {
                 if (targetPaths.size == 1) R.string.batch_tag_edit_title_single
                 else R.string.batch_tag_edit_title
             )
+            .setMessage(
+                if (targetPaths.size > 1) {
+                    getString(R.string.batch_tag_edit_batch_hint, targetPaths.size)
+                } else {
+                    null
+                }
+            )
             .setView(view)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.batch_tag_apply) { _, _ ->
