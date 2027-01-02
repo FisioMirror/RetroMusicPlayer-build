@@ -24,6 +24,7 @@ object MusicToolsLauncher {
         ACTIVITY,
         TAG_TOOLS,
         AUDIO_EFFECTS,
+        AUDIO_OUTPUT,
         ASSISTANT,
         DRIVE_CLOUD,
         JAM,
@@ -57,6 +58,7 @@ object MusicToolsLauncher {
             Tool.TAG_TOOLS -> Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.OPEN_TAG_TOOLS, true)
             Tool.AUDIO_EFFECTS -> Intent(context, InternalAudioEffectsActivity::class.java)
+            Tool.AUDIO_OUTPUT -> Intent(context, AudioOutputActivity::class.java)
             Tool.ASSISTANT -> Intent(context, DjAssistantActivity::class.java)
             Tool.DRIVE_CLOUD -> Intent(context, DriveCloudActivity::class.java)
             Tool.JAM -> Intent(context, JamActivity::class.java)

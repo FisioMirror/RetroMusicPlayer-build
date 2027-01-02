@@ -163,6 +163,15 @@
     </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/quickAudioOutput"
+        style="@style/HomeActionButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/audio_output_title"
+        app:icon="@drawable/ic_bluetooth_connect" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/quickActivity"
         style="@style/HomeActionButton"
         android:layout_width="match_parent"

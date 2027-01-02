@@ -159,6 +159,9 @@ class HomeFragment :
         binding.quickAudioEffects.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_EFFECTS)
         }
+        binding.quickAudioOutput.setOnClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_OUTPUT)
+        }
         binding.quickDuplicates.setOnClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.DUPLICATES)
         }

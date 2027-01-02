@@ -225,6 +225,11 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             true
         }
 
+        findPreference<Preference>("open_audio_output")?.setOnPreferenceClickListener {
+            MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.AUDIO_OUTPUT)
+            true
+        }
+
         findPreference<Preference>("open_release_radar")?.setOnPreferenceClickListener {
             MusicToolsLauncher.launch(requireContext(), MusicToolsLauncher.Tool.RELEASE_RADAR)
             true

@@ -167,6 +167,13 @@
             app:icon="@drawable/ic_equalizer" />
 
         <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="open_audio_output"
+            android:layout="@layout/list_item_view"
+            android:summary="@string/audio_output_pref_summary"
+            android:title="@string/audio_output_pref_title"
+            app:icon="@drawable/ic_bluetooth_connect" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
             android:key="open_saf_guide"
             android:layout="@layout/list_item_view"
             android:summary="@string/saf_guide_pref_summary"

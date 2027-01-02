@@ -284,6 +284,10 @@ private val dataModule = module {
     }
 
     single {
+        AudioOutputRepository(androidContext())
+    }
+
+    single {
         RealSongRepository(get())
     } bind SongRepository::class
 

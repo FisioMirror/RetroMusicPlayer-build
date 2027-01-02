@@ -173,6 +173,9 @@
         <activity
             android:name=".activities.InternalAudioEffectsActivity"
             android:exported="false" />
+        <activity
+            android:name=".activities.AudioOutputActivity"
+            android:exported="false" />
         <activity android:name=".activities.TaskCenterActivity" />
         <activity android:name=".activities.AppActivityActivity" />
         <activity android:name=".activities.identify.AudioIdentifyActivity" />

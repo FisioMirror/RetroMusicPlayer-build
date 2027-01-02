@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_output_title">Salida de audio</string>
+    <string name="audio_output_pref_title">Salida de audio</string>
+    <string name="audio_output_pref_summary">Ver dispositivos y capacidades públicas, sin cambiar la configuración.</string>
+    <string name="audio_output_read_only">Solo lectura: consultá dispositivos y capacidades expuestas por Android. No se cambian codecs, frecuencias de muestreo, volumen ni perfiles Bluetooth.</string>
+    <string name="audio_output_refresh">Actualizar</string>
+    <string name="audio_output_loading">Leyendo dispositivos de audio…</string>
+    <string name="audio_output_empty">No hay dispositivos de salida disponibles.</string>
+    <string name="audio_output_error">No se pudo leer la salida de audio. No se modificó la configuración.</string>
+    <plurals name="audio_output_devices_count">
+        <item quantity="one">%1$d dispositivo de salida encontrado.</item>
+        <item quantity="other">%1$d dispositivos de salida encontrados.</item>
+    </plurals>
+    <string name="audio_output_device_unknown">Dispositivo de audio</string>
+    <string name="audio_output_type_bluetooth_a2dp">Bluetooth A2DP</string>
+    <string name="audio_output_type_bluetooth_sco">Bluetooth SCO</string>
+    <string name="audio_output_type_wired_headset">Auricular con micrófono</string>
+    <string name="audio_output_type_wired_headphones">Auriculares con cable</string>
+    <string name="audio_output_type_usb">Dispositivo USB de audio</string>
+    <string name="audio_output_type_builtin_speaker">Altavoz del teléfono</string>
+    <string name="audio_output_type_other">Otro dispositivo de salida</string>
+    <string name="audio_output_rates">Frecuencias de muestreo: %1$s</string>
+    <string name="audio_output_channels">Canales: %1$s</string>
+    <string name="audio_output_encodings">Codificaciones: %1$s</string>
+    <string name="audio_output_not_reported">No informado por Android</string>
+    <string name="audio_output_rate_value">%1$d Hz</string>
+    <string name="audio_output_channel_mono">Mono</string>
+    <string name="audio_output_channel_stereo">Estéreo</string>
+    <plurals name="audio_output_channel_count">
+        <item quantity="one">%1$d canal</item>
+        <item quantity="other">%1$d canales</item>
+    </plurals>
+    <string name="audio_output_pcm_16bit">PCM 16 bits</string>
+    <string name="audio_output_pcm_8bit">PCM 8 bits</string>
+    <string name="audio_output_pcm_float">PCM float</string>
+    <string name="audio_output_encoding_unknown">Codificación %1$d</string>
+</resources>

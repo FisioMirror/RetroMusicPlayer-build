@@ -30,5 +30,6 @@ class HomeBinding(
     val quickJam = homeBinding.homeContent.quickTools.quickJam
     val quickDriveCloud = homeBinding.homeContent.quickTools.quickDriveCloud
     val quickAudioEffects = homeBinding.homeContent.quickTools.quickAudioEffects
+    val quickAudioOutput = homeBinding.homeContent.quickTools.quickAudioOutput
     val quickReleaseRadar = homeBinding.homeContent.quickTools.quickReleaseRadar
 }
