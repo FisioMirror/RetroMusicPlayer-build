@@ -30,7 +30,11 @@ data class AiMetadataSuggestion(
     val genre: String?
 )
 
-class NvidiaAiException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class NvidiaAiException(
+    message: String,
+    cause: Throwable? = null,
+    val httpCode: Int? = null
+) : Exception(message, cause)
 
 /**
  * Optional cloud metadata proposal. Requests contain tags only: never a file path, file name,
@@ -80,12 +84,19 @@ class NvidiaAiMetadataAssistant(
                 HttpRateLimiter.NVIDIA_AI_INTERVAL_MS
             )
             client.newCall(request).execute().use { response ->
+                val responseText = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
+                    val detail = NvidiaAiErrorMessages.httpDetail(responseText)
                     return@withContext Result.failure(
-                        NvidiaAiException("NVIDIA AI respondió HTTP ${response.code}.")
+                        NvidiaAiException(
+                            buildString {
+                                append("NVIDIA AI respondió HTTP ${response.code} al solicitar metadata.")
+                                if (!detail.isNullOrBlank()) append(" ").append(detail)
+                            },
+                            httpCode = response.code
+                        )
                     )
                 }
-                val responseText = response.body?.string().orEmpty()
                 val content = JSONObject(responseText)
                     .optJSONArray("choices")
                     ?.optJSONObject(0)
@@ -98,7 +109,7 @@ class NvidiaAiMetadataAssistant(
                 Result.success(parseSuggestion(content))
             }
         } catch (e: IOException) {
-            Result.failure(NvidiaAiException("No se pudo conectar con NVIDIA AI.", e))
+            Result.failure(NvidiaAiException(NvidiaAiErrorMessages.networkMessage(e), e))
         } catch (e: JSONException) {
             Result.failure(NvidiaAiException("NVIDIA AI devolvió metadata inválida.", e))
         } catch (e: NvidiaAiException) {
