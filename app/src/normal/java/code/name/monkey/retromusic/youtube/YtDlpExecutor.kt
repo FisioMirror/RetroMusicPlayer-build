@@ -87,7 +87,7 @@ class YtDlpExecutor(private val context: Context) {
                             add(quality.format)
                             add("--extract-audio")
                             add("--audio-format")
-                            add("mp3")
+                            add(quality.outputFormat)
                             add("--audio-quality")
                             add("0")
                             add("--ffmpeg-location")
@@ -113,16 +113,23 @@ class YtDlpExecutor(private val context: Context) {
                         disposeHandle?.dispose()
 
                         if (exitCode == 0) {
-                            val mp3File = findMp3(outputDir)
-                            YouTubeDownloadResult(
-                                success = true,
-                                outputFile = mp3File,
-                                title = null,
-                                artist = null,
-                                album = null,
-                                errorMessage = null,
-                                durationMs = 0
-                            )
+                            val outputFile = findAudio(outputDir, quality.outputFormat)
+                            if (outputFile != null) {
+                                YouTubeDownloadResult(
+                                    success = true,
+                                    outputFile = outputFile,
+                                    title = null,
+                                    artist = null,
+                                    album = null,
+                                    errorMessage = null,
+                                    durationMs = 0
+                                )
+                            } else {
+                                failure(
+                                    null, null, null, null,
+                                    "yt-dlp terminó sin generar el formato ${quality.outputFormat}"
+                                )
+                            }
                         } else {
                             failure(null, null, null, null,
                                 "yt-dlp falló (exit $exitCode): $output")
@@ -200,8 +207,8 @@ class YtDlpExecutor(private val context: Context) {
         return builder.toString()
     }
 
-    private fun findMp3(dir: File): File? {
-        return dir.listFiles { f -> f.extension?.equals("mp3", ignoreCase = true) == true }
+    private fun findAudio(dir: File, extension: String): File? {
+        return dir.listFiles { f -> f.extension.equals(extension, ignoreCase = true) }
             ?.maxByOrNull { it.lastModified() }
     }
 }

@@ -32,10 +32,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Request
-import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.File
 import java.io.FileOutputStream
@@ -399,20 +396,22 @@ class YouTubeDownloadService : Service() {
             ?.takeIf { it.isNotBlank() } ?: request.thumbnailUrl
         val durationMs = info.duration
 
-        // Preferimos streams progresivos (descarga directa de archivo).
-        val progressive =
-            info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-        val candidates = if (progressive.isNotEmpty()) progressive else info.audioStreams
-        val stream = selectAudioStream(candidates, request.quality)
-            ?: candidates.firstOrNull()
-            ?: return@withContext Outcome.Failure(YouTubeFailure(YouTubeFailureKind.NO_STREAM))
+        val stream = YouTubeAudioStreamSelector.select(info.audioStreams, request.quality)
+        if (stream == null) {
+            val kind = if (info.audioStreams.isEmpty()) {
+                YouTubeFailureKind.NO_STREAM
+            } else {
+                YouTubeFailureKind.UNSUPPORTED_FORMAT
+            }
+            return@withContext Outcome.Failure(YouTubeFailure(kind))
+        }
 
         val streamUrl = stream.url
         if (streamUrl.isNullOrBlank()) {
             return@withContext Outcome.Failure(YouTubeFailure(YouTubeFailureKind.NO_STREAM))
         }
 
-        val suffix = stream.format?.suffix?.takeIf { it.isNotBlank() } ?: "m4a"
+        val suffix = YouTubeAudioStreamSelector.suffixFor(stream)
         outputDir.mkdirs()
         val target = YouTubeFileNames.uniqueFile(
             outputDir,
@@ -503,29 +502,6 @@ class YouTubeDownloadService : Service() {
             part.delete()
             target.delete()
             throw e
-        }
-    }
-
-    /**
-     * Selecciona el [AudioStream] más adecuado según la calidad pedida.
-     * - BEST: el de mayor bitrate promedio.
-     * - HIGH: bitrate >= 256 kbps.
-     * - MEDIUM: bitrate >= 128 kbps.
-     * - LOW: bitrate <= 128 kbps.
-     * - OPUS: formato Opus nativo.
-     */
-    private fun selectAudioStream(streams: List<AudioStream>, quality: AudioQuality): AudioStream? {
-        return when (quality) {
-            AudioQuality.BEST -> streams.maxByOrNull { it.averageBitrate }
-            AudioQuality.HIGH -> streams.firstOrNull { it.averageBitrate >= 256_000 }
-                ?: streams.maxByOrNull { it.averageBitrate }
-            AudioQuality.MEDIUM -> streams.firstOrNull { it.averageBitrate >= 128_000 }
-                ?: streams.maxByOrNull { it.averageBitrate }
-            AudioQuality.LOW -> streams.firstOrNull { it.averageBitrate > 0 && it.averageBitrate <= 128_000 }
-                ?: streams.minByOrNull { it.averageBitrate }
-            AudioQuality.OPUS -> streams.firstOrNull { it.format == MediaFormat.OPUS }
-                ?: streams.firstOrNull { it.format == MediaFormat.WEBMA_OPUS }
-                ?: streams.maxByOrNull { it.averageBitrate }
         }
     }
 

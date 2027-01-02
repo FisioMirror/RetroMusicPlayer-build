@@ -72,6 +72,7 @@
     <string name="yt_error_forbidden">YouTube rechazó la extracción (403/PoToken). Probá con otro video o actualizá el extractor.</string>
     <string name="yt_error_extraction">No se pudo obtener la info del video: puede ser privado, con restricción de edad o no estar disponible.</string>
     <string name="yt_error_no_stream">El video no tiene un stream de audio descargable.</string>
+    <string name="yt_error_unsupported_format">YouTube sólo ofrece WebM/Opus o no hay el formato pedido. Retro Music necesita M4A/AAC, MP3 o WAV; no se guardó un archivo incompatible.</string>
     <string name="yt_error_disabled">La descarga de YouTube está desactivada. Activala en Ajustes › Avanzado.</string>
     <string name="yt_error_network_disabled">Las conexiones en línea están bloqueadas en Ajustes › Avanzado.</string>
     <string name="yt_error_storage">No se pudo guardar en la biblioteca. El audio se conservó temporalmente; elegí una carpeta de descargas y reintentá.</string>
@@ -82,7 +83,8 @@
     <string name="yt_quality_high">Alta (256k+)</string>
     <string name="yt_quality_medium">Media (128k+)</string>
     <string name="yt_quality_low">Baja (hasta 128k)</string>
-    <string name="yt_quality_opus">Opus nativo (webm)</string>
+    <string name="yt_quality_m4a">M4A/AAC (recomendado)</string>
+    <string name="yt_quality_mp3">MP3</string>
 
     <!-- Destino de descargas -->
     <string name="yt_choose_folder">Elegir carpeta de descargas</string>

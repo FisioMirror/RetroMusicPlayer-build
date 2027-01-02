@@ -54,7 +54,7 @@ object YouTubePostProcessor {
     /**
      * Procesa un archivo de audio descargado.
      *
-     * @param file archivo MP3/M4A/OPUS descargado
+     * @param file archivo MP3/M4A/WAV/FLAC descargado
      * @param context contexto de Android
      * @param title título de la canción (para buscar portada y letra)
      * @param artist artista (para buscar portada y letra)

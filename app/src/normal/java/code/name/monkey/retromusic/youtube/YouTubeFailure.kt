@@ -15,6 +15,7 @@ enum class YouTubeFailureKind {
     FORBIDDEN,
     EXTRACTION,
     NO_STREAM,
+    UNSUPPORTED_FORMAT,
     INVALID_URL,
     DISABLED,
     STORAGE,

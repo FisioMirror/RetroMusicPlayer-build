@@ -20,6 +20,7 @@ object YouTubeErrorMessages {
         YouTubeFailureKind.FORBIDDEN -> R.string.yt_error_forbidden
         YouTubeFailureKind.EXTRACTION -> R.string.yt_error_extraction
         YouTubeFailureKind.NO_STREAM -> R.string.yt_error_no_stream
+        YouTubeFailureKind.UNSUPPORTED_FORMAT -> R.string.yt_error_unsupported_format
         YouTubeFailureKind.INVALID_URL -> R.string.yt_error_invalid_url
         YouTubeFailureKind.DISABLED -> R.string.yt_error_network_disabled
         YouTubeFailureKind.STORAGE -> R.string.yt_error_storage
