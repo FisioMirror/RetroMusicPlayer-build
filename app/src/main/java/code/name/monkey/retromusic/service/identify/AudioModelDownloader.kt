@@ -237,7 +237,7 @@ class AudioModelDownloader(private val context: Context) {
         .asSequence()
         .map { File(context.filesDir, it) }
         .firstOrNull { file ->
-            file.exists() && file.length() > 0L && hasValidHeader(file)
+            isValidModelArtifact(file)
         }
 
     suspend fun validateInstalled(): AudioModelValidationResult = withContext(Dispatchers.IO) {
@@ -274,25 +274,6 @@ class AudioModelDownloader(private val context: Context) {
         0L
     }
 
-    /**
-     * Chequeo barato de cabecera: evita tratar como modelo un archivo corrupto o un `.part`
-     * renombrado a mano. El flatbuffer TFLite trae un offset de 4 bytes y luego el
-     * identificador ASCII "TFL3". Para otros nombres (`.task`) sólo se exige no vacío.
-     */
-    private fun hasValidHeader(file: File): Boolean {
-        if (!file.name.endsWith(".tflite")) return true
-        if (file.length() <= MAGIC_OFFSET + MAGIC.length) return false
-        return try {
-            val header = ByteArray(MAGIC_OFFSET + MAGIC.length)
-            FileInputStream(file).use { input ->
-                if (input.read(header) != header.size) return false
-            }
-            String(header, MAGIC_OFFSET, MAGIC.length, Charsets.US_ASCII) == MAGIC
-        } catch (e: Exception) {
-            false
-        }
-    }
-
     /** El progreso es UI: un fallo del callback no debe arruinar la descarga. */
     private fun safeProgress(onProgress: (Float) -> Unit, value: Float) {
         try {
@@ -303,6 +284,25 @@ class AudioModelDownloader(private val context: Context) {
     }
 
     companion object {
+        fun isValidModelArtifact(file: File): Boolean {
+            if (!file.isFile || file.length() <= 0L) return false
+            if (!file.name.endsWith(".tflite")) return true
+            return file.length() == EXPECTED_SIZE && hasValidModelHeader(file)
+        }
+
+        private fun hasValidModelHeader(file: File): Boolean {
+            if (file.length() <= MAGIC_OFFSET + MAGIC.length) return false
+            return try {
+                val header = ByteArray(MAGIC_OFFSET + MAGIC.length)
+                FileInputStream(file).use { input ->
+                    if (input.read(header) != header.size) return false
+                }
+                String(header, MAGIC_OFFSET, MAGIC.length, Charsets.US_ASCII) == MAGIC
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         private const val TAG = "AudioModelDownloader"
 
         /**

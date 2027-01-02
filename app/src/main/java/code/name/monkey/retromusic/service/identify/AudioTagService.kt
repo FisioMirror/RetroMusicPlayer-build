@@ -288,7 +288,7 @@ object AudioTagService {
 
         for (name in MODEL_FILE_NAMES) {
             val downloaded = File(ctx.filesDir, name)
-            if (downloaded.exists() && downloaded.length() > 0L) {
+            if (AudioModelDownloader.isValidModelArtifact(downloaded)) {
                 // Buffer directo: MediaPipe requiere un ByteBuffer nativo y así no dependemos
                 // de un FileDescriptor que puede cerrarse antes de terminar la inferencia.
                 val bytes = downloaded.readBytes()
