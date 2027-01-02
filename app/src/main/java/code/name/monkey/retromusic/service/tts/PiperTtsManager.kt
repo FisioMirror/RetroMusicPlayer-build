@@ -92,7 +92,7 @@ class PiperTtsManager(
                 if (native != null) {
                     try {
                         val audio = native.generate(text = text, sid = 0, speed = 1.0f)
-                        if (isCurrent(request)) playPcmAudio(audio.samples, audio.sampleRate, request)
+                        if (isCurrent(request)) playPcmAudio(audio.samples, audio.sampleRate, request, text)
                     } catch (e: Throwable) {
                         recordError("falló la síntesis nativa; se usa el TTS del sistema", e)
                         invalidateNativeEngine(native)
@@ -110,7 +110,7 @@ class PiperTtsManager(
 
     /** Registra el fallo de forma visible (log con stacktrace + [lastError]) sin tragarlo. */
     private fun recordError(message: String, error: Throwable) {
-        lastError = "$message: ${error.message ?: error.javaClass.simpleName}"
+        lastError = "$message (${error.javaClass.simpleName})"
         Log.e(TAG, "Piper: $message", error)
     }
 
@@ -205,13 +205,20 @@ class PiperTtsManager(
         !closed && generation == request
     }
 
-    private fun playPcmAudio(samples: FloatArray, sampleRate: Int, request: Long) {
-        if (samples.isEmpty() || sampleRate <= 0 || !isCurrent(request)) return
+    private fun playPcmAudio(samples: FloatArray, sampleRate: Int, request: Long, text: String) {
+        if (!isCurrent(request)) return
+        if (!PiperAudioPlan.isPlayable(samples, sampleRate)) {
+            recordError("el audio neuronal no es válido; se usa el TTS del sistema", IllegalArgumentException())
+            fallback.speak(text)
+            return
+        }
         val minBuffer = AudioTrack.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_FLOAT
         )
+        val chunkBytes = PiperAudioPlan.CHUNK_FRAMES * 4
+        val bufferBytes = if (minBuffer > 0) maxOf(minBuffer, chunkBytes) else chunkBytes
         val track = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -226,7 +233,7 @@ class PiperTtsManager(
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
             )
-            .setBufferSizeInBytes(maxOf(minBuffer, samples.size * 4))
+            .setBufferSizeInBytes(bufferBytes)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         synchronized(lock) {
@@ -237,16 +244,6 @@ class PiperTtsManager(
             audioTrack = track
         }
         try {
-            var offset = 0
-            while (offset < samples.size && isCurrent(request)) {
-                val written = track.write(samples, offset, samples.size - offset, AudioTrack.WRITE_BLOCKING)
-                if (written <= 0) break
-                offset += written
-            }
-            if (!isCurrent(request)) {
-                releaseTrack(track)
-                return
-            }
             track.setNotificationMarkerPosition(samples.size)
             track.setPlaybackPositionUpdateListener(
                 object : AudioTrack.OnPlaybackPositionUpdateListener {
@@ -256,8 +253,20 @@ class PiperTtsManager(
                 Handler(Looper.getMainLooper())
             )
             track.play()
-        } catch (_: Throwable) {
+            var offset = 0
+            while (offset < samples.size && isCurrent(request)) {
+                val end = PiperAudioPlan.chunkEnd(offset, samples.size)
+                val written = track.write(samples, offset, end - offset, AudioTrack.WRITE_BLOCKING)
+                if (written <= 0) throw IllegalStateException("AudioTrack no aceptó PCM")
+                offset += written
+            }
+            if (!isCurrent(request)) releaseTrack(track)
+        } catch (e: Throwable) {
             releaseTrack(track)
+            if (isCurrent(request)) {
+                recordError("no se pudo reproducir el audio neuronal; se usa el TTS del sistema", e)
+                fallback.speak(text)
+            }
         }
     }
 
