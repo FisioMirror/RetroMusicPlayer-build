@@ -135,10 +135,10 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 
 | ID | Cambio implementado | Verificación que todavía falta |
 |----|---------------------|--------------------------------|
-| FIX-BATCH | `8455f63` aísla selección, preview y evaluador del editor por lotes para evitar aplicar los cambios de una fila al lote completo. | Reproducir en dispositivo un lote de 100 canciones y verificar que cada metadato se aplica sólo a la canción seleccionada. |
+| FIX-BATCH | `8455f63` aísla el evaluador; `e57f6c6` usa `RecyclerView`, agrega «Editar» por fila y propaga destinos explícitos a preview, undo y SAF. | Reproducir en dispositivo un lote de 100 canciones y verificar que cada metadato se aplica sólo a la canción elegida. |
 | FIX-PLAYLIST | `7f6cfb4` y `d27ac4d` hacen atómica la persistencia de playlists/canciones y evitan sobrescribir otra playlist al reutilizar entidades. | Reproducir el error original «No he podido crear la playlist» en teléfono; la regresión local no prueba esa causa en dispositivo. |
 | FIX-YOUTUBE | `018cd09` prioriza M4A/MP3/WAV y rechaza WebM en la selección de audio de `normal`. | Descargar, reproducir y medir calidad real; validar NewPipe/yt-dlp sin bypass de anti-bot, PoToken, cuotas o cookies. |
-| FIX-OAUTH | `1e99390` documenta Drive en `docs/OAUTH_CONFIGURACION.md` y añade diagnósticos sanitizados para Spotify. | Configurar credenciales y redirect válidos; probar la cuenta real y mostrar el error completo sin exponer tokens. |
+| FIX-OAUTH | `1e99390` y `30101ba` documentan package names, SHA-1 desde el APK, Client ID y redirect en `docs/OAUTH_CONFIGURACION.md`; añaden diagnósticos sanitizados para Spotify. | Configurar credenciales y redirect válidos; probar la cuenta real y mostrar el error completo sin exponer tokens. |
 | FIX-TASKS | `de6d003` refuerza la recuperación de escaneos/tareas y usa metadatos genéricos en snapshots. | Probar progreso, cancelación, reapertura y finalización en segundo plano con la pantalla cerrada. |
 | FIX-YAMNET | `7edaa88` valida el artefacto YAMNet antes de cargarlo. | Ejecutar inferencia real con el modelo instalado y validar resultados. |
 | FIX-JAM | `5278af0` valida manifiestos y limpia transferencias fallidas. | Transferencia real entre dos dispositivos, con playlist y manifiesto. |
@@ -148,7 +148,7 @@ Leyenda: ✅ implementado y cableado · 🟡 parcial · ❌ ausente · 🔒 bloq
 | CLOUD-AI | `783bfcc` agrega NVIDIA, Gemini, OpenRouter, Hugging Face y Cloudflare con consentimiento por proveedor, Keystore y bloqueo del baúl antes de red. `192b36e` habilita fallback al fallar NVIDIA y registra el proveedor que respondió. | Probar cada proveedor real, modelos free, cuotas y fallback; no se hicieron llamadas externas en esta tanda. |
 | UI-THEMES | Cassette, Vinilo y Studio existen en `vibe/ui-ux-polish` (`d344790`), no en esta rama. | Reabrir explícitamente esa rama o decidir una integración; no se modificó por el alcance actual. |
 
-Verificación local completa sobre `192b36e`: 1.400 pruebas fdroid / 1.481 normal, ambas sin fallos, errores ni skipped; assemble y lint de ambas variantes `BUILD SUCCESSFUL` con 0 errores de lint (3.203 / 3.317 warnings no bloqueantes). No hay CI del HEAD, dispositivo ADB ni validación externa confirmada.
+Verificación local completa sobre `e57f6c6`: 1.402 pruebas fdroid / 1.483 normal, ambas sin fallos, errores ni skipped; assemble y lint de ambas variantes `BUILD SUCCESSFUL` con 0 errores de lint (3.213 / 3.327 warnings no bloqueantes). `30101ba` es documentación posterior. No hay CI del HEAD, dispositivo ADB ni validación externa confirmada.
 
 La verificación completa sobre el código `d8a68b3` quedó en **1.362 pruebas normal / 1.287 fdroid**, ambas sin fallos, errores ni skipped; `assembleNormalDebug`, `assembleFdroidDebug`, `lintNormalDebug` y `lintFdroidDebug` con `BUILD SUCCESSFUL` y **0 errores de lint**. Quedan warnings no bloqueantes. No hay run de Actions para este SHA ni validación en dispositivo; no se afirma CI verde, descargas reales, GGUF real, Piper real ni identificación externa real.
 
