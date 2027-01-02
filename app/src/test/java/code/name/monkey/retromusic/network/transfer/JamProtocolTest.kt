@@ -52,6 +52,39 @@ class JamProtocolTest {
         assertEquals(listOf(1L), JamProtocol.matchingSongs(local, incoming).map { it.id })
     }
 
+    @Test
+    fun `invalid session and track metadata are rejected`() {
+        val missingToken = "{\"version\":1,\"sessionId\":\"session\",\"token\":\"\",\"tracks\":[]}"
+        assertTrue(runCatching { JamProtocol.decode(missingToken) }.isFailure)
+
+        val invalidHash = JamProtocol.Manifest(
+            sessionId = "session",
+            token = "token",
+            tracks = listOf(JamProtocol.Track("song.mp3", "Song", "Artist", 12L, "bad"))
+        )
+        assertTrue(runCatching { JamProtocol.encode(invalidHash) }.isFailure)
+
+        val invalidSize = invalidHash.copy(
+            tracks = listOf(invalidHash.tracks.first().copy(sizeBytes = -1L, sha256 = "a".repeat(64)))
+        )
+        assertTrue(runCatching { JamProtocol.encode(invalidSize) }.isFailure)
+    }
+
+    @Test
+    fun `unsafe file names are reduced to a safe basename`() {
+        val manifest = JamProtocol.Manifest(
+            sessionId = "session",
+            token = "token",
+            tracks = listOf(
+                JamProtocol.Track("../song.mp3", "Song", "Artist", 12L, "a".repeat(64))
+            )
+        )
+
+        val encoded = JamProtocol.encode(manifest)
+        assertFalse(encoded.contains(".."))
+        assertEquals("song.mp3", JamProtocol.decode(encoded).tracks.first().name)
+    }
+
     private fun song(id: Long, title: String, artist: String) = Song(
         id = id,
         title = title,

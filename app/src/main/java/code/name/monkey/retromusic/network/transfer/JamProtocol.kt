@@ -54,6 +54,7 @@ object JamProtocol {
             addProperty("token", manifest.token)
             add("tracks", JsonArray().apply {
                 manifest.tracks.forEach { track ->
+                    validateTrack(track)
                     add(JsonObject().apply {
                         addProperty("name", safeName(track.name))
                         addProperty("title", track.title)
@@ -80,9 +81,13 @@ object JamProtocol {
             )
         }
         require(tracks.size <= 500) { "Manifiesto de Jam demasiado grande" }
+        tracks.forEach(::validateTrack)
+        val sessionId = root.get("sessionId")?.asString.orEmpty()
+        val token = root.get("token")?.asString.orEmpty()
+        require(sessionId.isNotBlank() && token.isNotBlank()) { "Sesión de Jam inválida" }
         return Manifest(
-            sessionId = root.get("sessionId").asString,
-            token = root.get("token").asString,
+            sessionId = sessionId,
+            token = token,
             tracks = tracks
         )
     }
@@ -113,6 +118,11 @@ object JamProtocol {
             if (match != null && result.none { it.id == match.id }) result += match
         }
         return result
+    }
+
+    private fun validateTrack(track: Track) {
+        require(track.sizeBytes >= 0L) { "Tamaño de pista inválido" }
+        require(track.sha256.matches(Regex("[0-9a-fA-F]{64}"))) { "Hash de pista inválido" }
     }
 
     private fun safeName(value: String): String {

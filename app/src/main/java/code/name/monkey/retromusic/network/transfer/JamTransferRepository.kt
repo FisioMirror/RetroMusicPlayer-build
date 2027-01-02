@@ -26,7 +26,7 @@ class JamTransferRepository {
                 title = song.title,
                 artist = song.artistName,
                 sizeBytes = file.length(),
-                sha256 = sha256(file)
+                sha256 = sha256(file, shouldCancel)
             )
         }
         val manifest = JamProtocol.Manifest(session.id, session.token, tracks)
@@ -69,41 +69,50 @@ class JamTransferRepository {
         onManifest(manifest)
         manifest.tracks.forEachIndexed { index, track ->
             if (shouldCancel()) throw TransferCancelledException()
-            val header = JsonParser.parseString(JamProtocol.readFrame(input).toString(Charsets.UTF_8)).asJsonObject
-            require(header.get("name").asString == track.name) { "Manifiesto de archivo inválido" }
-            require(header.get("sizeBytes").asLong == track.sizeBytes) { "Tamaño de archivo inválido" }
-            require(header.get("sha256").asString == track.sha256) { "Hash de archivo inválido" }
+            if (directory.findFile(track.name) != null) {
+                throw IllegalStateException("El archivo de destino ya existe")
+            }
             val partial = directory.createFile("application/octet-stream", "${track.name}.part")
                 ?: throw IllegalStateException("No se pudo crear el destino")
-            val digest = MessageDigest.getInstance("SHA-256")
-            (context.contentResolver.openOutputStream(partial.uri)
-                ?: throw IllegalStateException("No se pudo abrir el destino")).use { output ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var remaining = track.sizeBytes
-                while (remaining > 0) {
-                    if (shouldCancel()) throw TransferCancelledException()
-                    val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
-                    if (read < 0) throw IllegalStateException("Transferencia incompleta")
-                    output.write(buffer, 0, read)
-                    digest.update(buffer, 0, read)
-                    remaining -= read
+            try {
+                val header = JsonParser.parseString(JamProtocol.readFrame(input).toString(Charsets.UTF_8)).asJsonObject
+                require(header.get("name").asString == track.name) { "Manifiesto de archivo inválido" }
+                require(header.get("sizeBytes").asLong == track.sizeBytes) { "Tamaño de archivo inválido" }
+                require(header.get("sha256").asString == track.sha256) { "Hash de archivo inválido" }
+                val digest = MessageDigest.getInstance("SHA-256")
+                (context.contentResolver.openOutputStream(partial.uri)
+                    ?: throw IllegalStateException("No se pudo abrir el destino")).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var remaining = track.sizeBytes
+                    while (remaining > 0) {
+                        if (shouldCancel()) throw TransferCancelledException()
+                        val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                        if (read < 0) throw IllegalStateException("Transferencia incompleta")
+                        output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                        remaining -= read
+                    }
                 }
-            }
-            val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            require(actualHash == track.sha256) { "Hash de archivo no coincide" }
-            if (!partial.renameTo(track.name)) {
-                throw IllegalStateException("No se pudo finalizar el archivo")
+                val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                require(actualHash == track.sha256) { "Hash de archivo no coincide" }
+                if (!partial.renameTo(track.name)) {
+                    throw IllegalStateException("No se pudo finalizar el archivo")
+                }
+            } catch (e: Exception) {
+                partial.delete()
+                throw e
             }
             onProgress(index + 1, manifest.tracks.size)
         }
         return manifest
     }
 
-    private fun sha256(file: File): String {
+    private fun sha256(file: File, shouldCancel: () -> Boolean): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().buffered().use { input ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
+                if (shouldCancel()) throw TransferCancelledException()
                 val read = input.read(buffer)
                 if (read < 0) break
                 if (read > 0) digest.update(buffer, 0, read)

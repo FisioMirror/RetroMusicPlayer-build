@@ -190,11 +190,14 @@ class JamActivity : AppCompatActivity() {
                 }
                 val matches = JamProtocol.matchingSongs(publicSongs, manifest.tracks)
                 if (matches.isNotEmpty()) {
-                    withContext(Dispatchers.IO) {
-                        val playlistId = appRepository.createPlaylist(
-                            PlaylistEntity(playlistName = "Jam ${manifest.sessionId.take(6)}")
-                        )
-                        appRepository.insertSongs(SmartMixPlaylistBuilder.buildSongEntities(matches, playlistId))
+                    val entities = SmartMixPlaylistBuilder.buildSongEntities(matches, 0L)
+                    if (entities.isNotEmpty()) {
+                        withContext(Dispatchers.IO) {
+                            appRepository.createPlaylistWithSongs(
+                                PlaylistEntity(playlistName = "Jam ${manifest.sessionId.take(6)}"),
+                                entities
+                            )
+                        }
                     }
                 }
                 binding.tvJamStatus.setText(getString(R.string.jam_received, manifest.tracks.size))
