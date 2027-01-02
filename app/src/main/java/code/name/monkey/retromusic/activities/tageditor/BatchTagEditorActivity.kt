@@ -679,19 +679,23 @@ class BatchTagEditorActivity : AppCompatActivity() {
             showToast(getString(R.string.tag_editor_vault_mixed, omitidas), Toast.LENGTH_SHORT)
         }
 
-        val info = code.name.monkey.retromusic.model.AudioTagInfo(
-            filePaths = safeEntries.map { it.first },
-            fieldKeyValueMap = fieldKeyValueMap,
-            artworkInfo = null,
-            replayGainExtraValues = replayChanges.takeIf { it.isNotEmpty() },
-            replayGainDeleteMissing = replayChanges.values.any { it.isEmpty() },
-            extraFieldValues = extraChanges.takeIf { it.isNotEmpty() },
-            extraFieldDeleteMissing = extraChanges.values.any { it.isEmpty() }
-        )
-
         lifecycleScope.launch {
             val writeSucceeded = withContext(Dispatchers.IO) {
-                TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                var allSucceeded = true
+                for ((path, targetChanges) in safeEntries) {
+                    val info = code.name.monkey.retromusic.model.AudioTagInfo(
+                        filePaths = listOf(path),
+                        fieldKeyValueMap = targetChanges,
+                        artworkInfo = null,
+                        replayGainExtraValues = replayChanges.takeIf { it.isNotEmpty() },
+                        replayGainDeleteMissing = replayChanges.values.any { it.isEmpty() },
+                        extraFieldValues = extraChanges.takeIf { it.isNotEmpty() },
+                        extraFieldDeleteMissing = extraChanges.values.any { it.isEmpty() }
+                    )
+                    val fileSucceeded = TagWriter.writeTagsToFiles(this@BatchTagEditorActivity, info)
+                    allSucceeded = fileSucceeded && allSucceeded
+                }
+                allSucceeded
             }
             withContext(Dispatchers.Main) {
                 // Refresh: re-leer para que el preview siguiente sea correcto.
