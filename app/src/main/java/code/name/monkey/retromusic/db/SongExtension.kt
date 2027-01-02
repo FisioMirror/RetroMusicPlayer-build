@@ -68,7 +68,7 @@ fun Song.toSongEntity(playListId: Long): SongEntity {
 }
 
 fun SongEntity.withPlaylistId(playlistId: Long): SongEntity = SongEntity(
-    songPrimaryKey = songPrimaryKey,
+    songPrimaryKey = 0L,
     playlistCreatorId = playlistId,
     id = id,
     title = title,
