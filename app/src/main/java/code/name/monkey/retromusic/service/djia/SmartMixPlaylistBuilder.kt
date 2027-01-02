@@ -55,6 +55,7 @@ object SmartMixPlaylistBuilder {
     fun buildSongEntities(songs: List<Song>, playlistId: Long): List<SongEntity> =
         songs
             .filter { it.id > 0L && it != Song.emptySong }
+            .distinctBy { it.id }
             .map { it.toSongEntity(playlistId) }
 
     /**

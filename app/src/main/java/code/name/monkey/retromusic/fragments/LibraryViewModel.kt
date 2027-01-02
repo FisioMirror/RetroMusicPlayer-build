@@ -36,6 +36,7 @@ import code.name.monkey.retromusic.service.vault.isVaultContent
 import code.name.monkey.retromusic.util.DensityUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.logD
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.delay
@@ -473,36 +474,46 @@ class LibraryViewModel(
 
     fun addToPlaylist(context: Context, playlistName: String, songs: List<Song>) {
         viewModelScope.launch(IO) {
-            val playlists = checkPlaylistExists(playlistName)
-            if (playlists.isEmpty()) {
-                val playlistId: Long =
-                    createPlaylist(PlaylistEntity(playlistName = playlistName))
-                insertSongs(songs.map { it.toSongEntity(playlistId) })
+            try {
+                val uniqueSongs = songs.distinctBy { it.id }
+                val playlists = checkPlaylistExists(playlistName)
+                if (playlists.isEmpty()) {
+                    repository.createPlaylistWithSongs(
+                        PlaylistEntity(playlistName = playlistName),
+                        uniqueSongs.map { it.toSongEntity(0L) }
+                    )
+                    withContext(Main) {
+                        context.showToast(
+                            context.getString(
+                                R.string.playlist_created_sucessfully,
+                                playlistName
+                            )
+                        )
+                    }
+                } else {
+                    val playlist = playlists.firstOrNull()
+                    if (playlist != null) {
+                        insertSongs(uniqueSongs.map {
+                            it.toSongEntity(playListId = playlist.playListId)
+                        })
+                    }
+                }
+                forceReload(Playlists)
                 withContext(Main) {
                     context.showToast(
                         context.getString(
-                            R.string.playlist_created_sucessfully,
+                            R.string.added_song_count_to_playlist,
+                            uniqueSongs.size,
                             playlistName
                         )
                     )
                 }
-            } else {
-                val playlist = playlists.firstOrNull()
-                if (playlist != null) {
-                    insertSongs(songs.map {
-                        it.toSongEntity(playListId = playlist.playListId)
-                    })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                withContext(Main) {
+                    context.showToast(context.getString(R.string.playlist_create_error))
                 }
-            }
-            forceReload(Playlists)
-            withContext(Main) {
-                context.showToast(
-                    context.getString(
-                        R.string.added_song_count_to_playlist,
-                        songs.size,
-                        playlistName
-                    )
-                )
             }
         }
     }

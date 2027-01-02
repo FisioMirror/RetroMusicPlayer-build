@@ -95,6 +95,19 @@ class SmartMixPlaylistBuilderTest {
     }
 
     @Test
+    fun `buildSongEntities removes duplicate song ids while preserving first occurrence`() {
+        val songs = listOf(
+            makeSong(1),
+            makeSong(2),
+            makeSong(1, title = "Duplicate")
+        )
+
+        val entities = SmartMixPlaylistBuilder.buildSongEntities(songs, playlistId = 100L)
+
+        assertEquals(listOf(1L, 2L), entities.map { it.id })
+    }
+
+    @Test
     fun `validateMixForPlaylist returns null for valid mix`() {
         val mix = makeMixResult(listOf(makeSong(1), makeSong(2)))
         assertNull(SmartMixPlaylistBuilder.validateMixForPlaylist(mix))
