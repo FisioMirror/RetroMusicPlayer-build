@@ -6,6 +6,13 @@ internal data class BatchTagEditEvaluation<K>(
 )
 
 internal object BatchTagEditEvaluator {
+    fun <K> entriesFor(
+        targetPaths: List<String>,
+        changes: Map<K, String>
+    ): List<Pair<String, Map<K, String>>> = targetPaths.map { path ->
+        path to LinkedHashMap(changes)
+    }
+
     fun <K> evaluate(
         values: Map<K, String>,
         initialValues: Map<K, String>,

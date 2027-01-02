@@ -1,6 +1,7 @@
 package code.name.monkey.retromusic.activities.tageditor
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -62,5 +63,29 @@ class BatchTagEditEvaluatorTest {
 
         assertEquals(emptyMap<String, String>(), result.changes)
         assertEquals("gain", result.invalidField)
+    }
+
+    @Test
+    fun `single row edit creates only one target entry`() {
+        val entries = BatchTagEditEvaluator.entriesFor(
+            targetPaths = listOf("/music/una-cancion.mp3"),
+            changes = mapOf("title" to "Nuevo título")
+        )
+
+        assertEquals(1, entries.size)
+        assertEquals("/music/una-cancion.mp3", entries.single().first)
+        assertEquals(mapOf("title" to "Nuevo título"), entries.single().second)
+    }
+
+    @Test
+    fun `batch targets keep independent change maps`() {
+        val entries = BatchTagEditEvaluator.entriesFor(
+            targetPaths = listOf("/music/uno.mp3", "/music/dos.mp3"),
+            changes = mapOf("artist" to "Artista")
+        )
+
+        assertEquals(2, entries.size)
+        assertEquals(entries[0].second, entries[1].second)
+        assertNotSame(entries[0].second, entries[1].second)
     }
 }

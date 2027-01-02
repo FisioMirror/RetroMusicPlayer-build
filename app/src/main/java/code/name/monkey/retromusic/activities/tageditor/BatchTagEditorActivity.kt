@@ -26,7 +26,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
@@ -48,6 +48,8 @@ import code.name.monkey.retromusic.service.tagclean.TitleCleanEngine
 import code.name.monkey.retromusic.databinding.ActivityBatchTagEditorBinding
 import code.name.monkey.retromusic.extensions.showToast
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +66,7 @@ import java.util.LinkedHashMap
  * A4 — Editor de tags por lotes.
  *
  * Recibe una lista de rutas (`EXTRA_PATHS`) y permite editar varios archivos a la vez:
- * 1. El usuario elige explícitamente qué archivos del lote quiere editar.
+ * 1. El usuario marca archivos para el lote o toca «Editar» en una fila para editar sólo esa ruta.
  * 2. Abre un diálogo con los campos a cambiar (título, artista, álbum, género, año).
  *    Sólo se escriben campos editados, vaciados manualmente o marcados para limpiar.
  * 3. Muestra un preview del diff antes/aplicar.
@@ -195,9 +197,14 @@ class BatchTagEditorActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
         binding.toolbar.title = getString(R.string.batch_tag_title, songPaths.size)
 
-        adapter = BatchFileAdapter(this, songPaths, songTitles, selectedPaths) {
-            updateSelectionSummary()
-        }
+        adapter = BatchFileAdapter(
+            paths = songPaths,
+            titles = songTitles,
+            selected = selectedPaths,
+            onSelectionChanged = { updateSelectionSummary() },
+            onEdit = { path -> openEditDialog(listOf(path)) }
+        )
+        binding.listFiles.layoutManager = LinearLayoutManager(this)
         binding.listFiles.adapter = adapter
         updateSelectionSummary()
 
@@ -349,8 +356,12 @@ class BatchTagEditorActivity : AppCompatActivity() {
         }
     }
 
-    /** Abre el diálogo de edición por lotes. Los campos vacíos no se escriben. */
-    private fun openEditDialog() {
+    /** Abre el diálogo para los destinos indicados; los campos vacíos no se escriben. */
+    private fun openEditDialog(targetPaths: List<String> = selectedPaths.toList()) {
+        if (targetPaths.isEmpty()) {
+            showToast(R.string.batch_tag_empty_selection, Toast.LENGTH_SHORT)
+            return
+        }
         val view = LayoutInflater.from(this).inflate(R.layout.dialog_batch_tag_edit, null, false)
         val etTitle = view.findViewById<android.widget.EditText>(R.id.et_batch_title)
         val etArtist = view.findViewById<android.widget.EditText>(R.id.et_batch_artist)
@@ -425,7 +436,7 @@ class BatchTagEditorActivity : AppCompatActivity() {
             showClearLiteralFieldsDialog(extraInputs + replayInputs, clearExtraFields, clearReplayFields)
         }
 
-        val firstPath = selectedPaths.first()
+        val firstPath = targetPaths.first()
         val firstTags = readTags(firstPath)
         val firstSnapshot = TagSnapshotCapture.capture(File(firstPath))
         etTitle.setText(firstTags[JaudioFieldKey.TITLE] ?: "")
@@ -453,7 +464,10 @@ class BatchTagEditorActivity : AppCompatActivity() {
         val initialReplayValues = replayInputs.mapValues { (_, input) -> input.text.toString().trim() }
 
         AlertDialog.Builder(this)
-            .setTitle(R.string.batch_tag_edit_title)
+            .setTitle(
+                if (targetPaths.size == 1) R.string.batch_tag_edit_title_single
+                else R.string.batch_tag_edit_title
+            )
             .setView(view)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.batch_tag_apply) { _, _ ->
@@ -504,7 +518,8 @@ class BatchTagEditorActivity : AppCompatActivity() {
                     etGenre.text.toString(),
                     etYear.text.toString(),
                     extraChanges,
-                    replayChanges
+                    replayChanges,
+                    targetPaths
                 )
             }
             .show()
@@ -563,10 +578,11 @@ class BatchTagEditorActivity : AppCompatActivity() {
         changes: Map<JaudioFieldKey, String>,
         newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String,
         extraChanges: Map<String, String>,
-        replayChanges: Map<String, String>
+        replayChanges: Map<String, String>,
+        targetPaths: List<String>
     ) {
         val lines = mutableListOf<String>()
-        for (path in selectedPaths) {
+        for (path in targetPaths) {
             val current = readTags(path)
             val fileName = File(path).name
             val sb = StringBuilder("• $fileName\n")
@@ -608,41 +624,44 @@ class BatchTagEditorActivity : AppCompatActivity() {
                     newGenre,
                     newYear,
                     extraChanges,
-                    replayChanges
+                    replayChanges,
+                    targetPaths
                 )
             }
             .show()
     }
 
-    /** Escribe los cambios en los archivos seleccionados y guarda snapshot para undo. */
+    /** Escribe los cambios en los destinos confirmados y guarda snapshot para undo. */
     private fun applyChanges(
         changes: Map<JaudioFieldKey, String>,
         newTitle: String, newArtist: String, newAlbum: String, newGenre: String, newYear: String,
         extraChanges: Map<String, String>,
-        replayChanges: Map<String, String>
+        replayChanges: Map<String, String>,
+        targetPaths: List<String>
     ) {
         lifecycleScope.launch {
-            val snapshots = createPersistentUndo(selectedPaths.toList())
+            val snapshots = createPersistentUndo(targetPaths)
             if (snapshots == null) {
                 showToast(R.string.batch_tag_backup_error, Toast.LENGTH_LONG)
                 return@launch
             }
             if (snapshots.isNotEmpty()) installUndoSnapshot(snapshots)
-            applyChangesWithSnapshots(changes, extraChanges, replayChanges)
+            applyChangesWithSnapshots(changes, extraChanges, replayChanges, targetPaths)
         }
     }
 
     private fun applyChangesWithSnapshots(
         changes: Map<JaudioFieldKey, String>,
         extraChanges: Map<String, String>,
-        replayChanges: Map<String, String>
+        replayChanges: Map<String, String>,
+        targetPaths: List<String>
     ) {
         val fieldKeyValueMap = LinkedHashMap<JaudioFieldKey, String>()
         for ((field, value) in changes) {
             fieldKeyValueMap[field] = value
         }
 
-        val entries = selectedPaths.map { path -> path to fieldKeyValueMap.toMap() }
+        val entries = BatchTagEditEvaluator.entriesFor(targetPaths, fieldKeyValueMap)
 
         if (VersionUtils.hasR()) {
             writeBatchViaSaf(entries, BatchSafAction.APPLY, replayChanges, extraChanges)
@@ -1138,27 +1157,37 @@ class BatchTagEditorActivity : AppCompatActivity() {
     }
 }
 
-/** Adaptador simple: lista de archivos con checkbox para seleccionar/deseleccionar del lote. */
+/** Lista paginada por RecyclerView: selección de lote y edición individual por fila. */
 private class BatchFileAdapter(
-    context: Context,
     private val paths: List<String>,
     private val titles: List<String>,
     private val selected: MutableSet<String>,
-    private val onSelectionChanged: () -> Unit
-) : ArrayAdapter<String>(context, 0, paths) {
+    private val onSelectionChanged: () -> Unit,
+    private val onEdit: (String) -> Unit
+) : RecyclerView.Adapter<BatchFileAdapter.FileViewHolder>() {
 
-    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-        val view = convertView ?: LayoutInflater.from(parent.context)
+    class FileViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        val checkbox: CheckBox = itemView.findViewById(R.id.batch_file_checkbox)
+        val editButton: Button = itemView.findViewById(R.id.btn_batch_edit_file)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FileViewHolder {
+        val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_batch_file, parent, false)
+        return FileViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: FileViewHolder, position: Int) {
         val path = paths[position]
-        val title = titles[position]
-        val cb = view as CheckBox
-        cb.text = if (titles[position].isNotEmpty()) title else File(path).name
-        cb.isChecked = selected.contains(path)
-        cb.setOnCheckedChangeListener { _, isChecked ->
+        holder.checkbox.setOnCheckedChangeListener(null)
+        holder.checkbox.text = titles[position].ifBlank { File(path).name }
+        holder.checkbox.isChecked = selected.contains(path)
+        holder.checkbox.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) selected.add(path) else selected.remove(path)
             onSelectionChanged()
         }
-        return view
+        holder.editButton.setOnClickListener { onEdit(path) }
     }
+
+    override fun getItemCount(): Int = paths.size
 }
