@@ -26,6 +26,8 @@ class CloudAiMetadataProvider(
     private val keyStore: AiProviderKeyStore
 ) {
     private val appContext = context.applicationContext
+    @Volatile
+    private var lastSuccessfulProvider: AiProviderId? = null
     private val client = HttpClientProvider.default.newBuilder()
         .withNetworkPolicy()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -37,6 +39,14 @@ class CloudAiMetadataProvider(
     fun handlesCurrentSelection(): Boolean = settingsStore.snapshot().provider != AiProviderId.NVIDIA
 
     fun currentProviderName(): String = settingsStore.snapshot().provider.displayName
+
+    fun lastSuccessfulProviderName(): String? = lastSuccessfulProvider?.displayName
+
+    fun clearLastSuccessfulProvider() {
+        lastSuccessfulProvider = null
+    }
+
+    fun hasFallbackProviders(): Boolean = settingsStore.fallbackProviders().any { keyStore.has(it) }
 
     suspend fun suggest(
         song: Song,
@@ -63,7 +73,50 @@ class CloudAiMetadataProvider(
                 AiProviderException("La red de metadatos está desactivada en Ajustes.", selected.provider)
             )
         }
-        val providers = listOf(selected.provider) + settingsStore.fallbackProviders()
+        suggestWithProviders(
+            providers = listOf(selected.provider) + settingsStore.fallbackProviders(),
+            song = song,
+            currentGenre = currentGenre,
+            fallbackProvider = selected.provider
+        )
+    }
+
+    /** Intenta sólo proveedores cloud que el usuario configuró y autorizó previamente. */
+    suspend fun suggestFallback(
+        song: Song,
+        currentGenre: String? = null
+    ): Result<AiMetadataSuggestion> = withContext(Dispatchers.IO) {
+        val selected = settingsStore.snapshot()
+        if (song.isVaultContent(appContext)) {
+            return@withContext Result.failure(
+                AiProviderException("El contenido del baúl no se puede enviar a un proveedor cloud.", selected.provider)
+            )
+        }
+        if (!PreferenceUtil.networkMetadataEnabled) {
+            return@withContext Result.failure(
+                AiProviderException("La red de metadatos está desactivada en Ajustes.", selected.provider)
+            )
+        }
+        val providers = settingsStore.fallbackProviders()
+        if (providers.isEmpty()) {
+            return@withContext Result.failure(
+                AiProviderException("No hay otro proveedor cloud configurado y consentido.", selected.provider)
+            )
+        }
+        suggestWithProviders(
+            providers = providers,
+            song = song,
+            currentGenre = currentGenre,
+            fallbackProvider = selected.provider
+        )
+    }
+
+    private suspend fun suggestWithProviders(
+        providers: List<AiProviderId>,
+        song: Song,
+        currentGenre: String?,
+        fallbackProvider: AiProviderId
+    ): Result<AiMetadataSuggestion> {
         var firstError: AiProviderException? = null
         for (provider in providers) {
             val result = suggestWithProvider(
@@ -72,13 +125,16 @@ class CloudAiMetadataProvider(
                 song = song,
                 currentGenre = currentGenre
             )
-            if (result.isSuccess) return@withContext result
+            if (result.isSuccess) {
+                lastSuccessfulProvider = provider
+                return result
+            }
             val error = result.exceptionOrNull() as? AiProviderException
                 ?: AiProviderException("El proveedor ${provider.displayName} falló.", provider)
             if (firstError == null) firstError = error
         }
-        Result.failure(
-            firstError ?: AiProviderException("Ningún proveedor cloud está configurado.", selected.provider)
+        return Result.failure(
+            firstError ?: AiProviderException("Ningún proveedor cloud está configurado.", fallbackProvider)
         )
     }
 

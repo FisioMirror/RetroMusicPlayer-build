@@ -1563,7 +1563,10 @@ class DjSessionActivity : AppCompatActivity() {
 
     private fun requestNvidiaAi(song: Song) {
         if (isVaultSong(song)) return
-        if (!nvidiaAiKeyProvider.hasApiKey()) {
+        if (nvidiaAiAssistant.requiresNvidiaKey() &&
+            !nvidiaAiKeyProvider.hasApiKey() &&
+            !nvidiaAiAssistant.hasCloudFallback()
+        ) {
             showNvidiaKeyDialog { requestNvidiaAi(song) }
             return
         }
@@ -1645,7 +1648,7 @@ class DjSessionActivity : AppCompatActivity() {
                 appendLine("Artista: ${suggestion.artist ?: "—"}")
                 appendLine("Álbum: ${suggestion.album ?: "—"}")
                 appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
-                append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.currentProviderName()))
+                append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.lastProviderName()))
             }
             updateSessionFeatures(
                 song.id,
@@ -1654,7 +1657,7 @@ class DjSessionActivity : AppCompatActivity() {
             )
             showProposal(
                 song = song,
-                source = nvidiaAiAssistant.currentProviderName(),
+                source = nvidiaAiAssistant.lastProviderName(),
                 details = details,
                 title = suggestion.title,
                 artist = suggestion.artist,

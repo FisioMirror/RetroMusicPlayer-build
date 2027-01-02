@@ -59,10 +59,18 @@ class NvidiaAiMetadataAssistant(
     fun currentProviderName(): String =
         cloudProvider?.currentProviderName() ?: AiProviderId.NVIDIA.displayName
 
+    fun lastProviderName(): String =
+        cloudProvider?.lastSuccessfulProviderName() ?: currentProviderName()
+
+    fun requiresNvidiaKey(): Boolean = cloudProvider?.handlesCurrentSelection() != true
+
+    fun hasCloudFallback(): Boolean = cloudProvider?.hasFallbackProviders() == true
+
     suspend fun suggest(
         song: Song,
         currentGenre: String? = null
     ): Result<AiMetadataSuggestion> = withContext(Dispatchers.IO) {
+        cloudProvider?.clearLastSuccessfulProvider()
         if (appContext != null && song.isVaultContent(appContext)) {
             return@withContext Result.failure(
                 NvidiaAiException("El contenido del baúl no se puede enviar a un proveedor cloud.")
@@ -71,6 +79,16 @@ class NvidiaAiMetadataAssistant(
         if (cloudProvider?.handlesCurrentSelection() == true) {
             return@withContext cloudProvider.suggest(song, currentGenre)
         }
+        val primary = suggestWithNvidia(song, currentGenre)
+        if (primary.isSuccess || cloudProvider == null) return@withContext primary
+        val fallback = cloudProvider.suggestFallback(song, currentGenre)
+        if (fallback.isSuccess) fallback else primary
+    }
+
+    private suspend fun suggestWithNvidia(
+        song: Song,
+        currentGenre: String?
+    ): Result<AiMetadataSuggestion> = withContext(Dispatchers.IO) {
         val apiKey = try {
             keyProvider.apiKey
         } catch (e: Exception) {

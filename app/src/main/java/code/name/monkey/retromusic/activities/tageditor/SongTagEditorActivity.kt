@@ -791,7 +791,10 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
 
     private fun startAiMetadataSuggestion() {
         if (blockVaultEditor()) return
-        if (!nvidiaAiKeys.hasApiKey()) {
+        if (nvidiaAiAssistant.requiresNvidiaKey() &&
+            !nvidiaAiKeys.hasApiKey() &&
+            !nvidiaAiAssistant.hasCloudFallback()
+        ) {
             showAiKeyDialog()
             return
         }
@@ -898,7 +901,7 @@ class SongTagEditorActivity : AbsTagEditorActivity<ActivitySongTagEditorBinding>
                     appendLine("Artista: ${suggestion.artist ?: "—"}")
                     appendLine("Álbum: ${suggestion.album ?: "—"}")
                     appendLine("Año: ${suggestion.year ?: "—"} · Género: ${suggestion.genre ?: "—"}")
-                    append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.currentProviderName()))
+                    append(getString(R.string.dj_session_enrich_cloud_unverified, nvidiaAiAssistant.lastProviderName()))
                 }
                 MaterialAlertDialogBuilder(this@SongTagEditorActivity)
                     .setTitle(R.string.tag_automation_ai_title)

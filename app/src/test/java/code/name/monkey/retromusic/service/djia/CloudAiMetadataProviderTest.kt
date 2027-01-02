@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import code.name.monkey.retromusic.model.Song
 import code.name.monkey.retromusic.service.vault.VaultSong
+import code.name.monkey.retromusic.util.NvidiaAiKeyProvider
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import org.junit.After
@@ -125,5 +126,43 @@ class CloudAiMetadataProviderTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("baúl"))
+    }
+
+    @Test
+    fun nvidiaFallbackRouteDoesNotRequireNvidiaKey() = runBlocking {
+        settings.configure(AiProviderId.GEMINI, "gemini-2.0-flash", "")
+        settings.setEnabled(true, consent = true)
+        settings.select(AiProviderId.NVIDIA)
+
+        assertFalse(provider.hasFallbackProviders())
+        val result = provider.suggestFallback(song())
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("API key"))
+    }
+
+    @Test
+    fun fallbackIgnoresProvidersWithoutConsent() = runBlocking {
+        settings.configure(AiProviderId.GEMINI, "gemini-2.0-flash", "")
+        settings.select(AiProviderId.NVIDIA)
+
+        val result = provider.suggestFallback(song())
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("consentido"))
+    }
+
+    @Test
+    fun cloudSelectionDoesNotRequireNvidiaKey() {
+        val assistant = NvidiaAiMetadataAssistant(
+            NvidiaAiKeyProvider(context),
+            provider,
+            context
+        )
+        settings.select(AiProviderId.OPENROUTER)
+        assertFalse(assistant.requiresNvidiaKey())
+
+        settings.select(AiProviderId.NVIDIA)
+        assertTrue(assistant.requiresNvidiaKey())
     }
 }

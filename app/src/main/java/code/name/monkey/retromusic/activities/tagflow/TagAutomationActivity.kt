@@ -508,7 +508,10 @@ class TagAutomationActivity : AbsThemeActivity() {
 
     private fun requestAiSuggestion(row: AutomationRow) {
         if (isVault(row.song)) return
-        if (!nvidiaAiKeys.hasApiKey()) {
+        if (nvidiaAiAssistant.requiresNvidiaKey() &&
+            !nvidiaAiKeys.hasApiKey() &&
+            !nvidiaAiAssistant.hasCloudFallback()
+        ) {
             showNvidiaKeyDialog { requestAiSuggestion(row) }
             return
         }
@@ -620,7 +623,7 @@ class TagAutomationActivity : AbsThemeActivity() {
                 songArtist = row.song.artistName,
                 currentFields = row.currentFields,
                 suggestion = suggestion,
-                source = nvidiaAiAssistant.currentProviderName()
+                source = nvidiaAiAssistant.lastProviderName()
             )
             if (proposal == null) {
                 showToast(R.string.batch_tag_no_changes_detected, Toast.LENGTH_SHORT)
@@ -631,7 +634,9 @@ class TagAutomationActivity : AbsThemeActivity() {
     }
 
     private fun isAiTrack(track: IdentifiedTrack): Boolean =
-        track.source == "NVIDIA AI" || track.source == nvidiaAiAssistant.currentProviderName()
+        track.source == "NVIDIA AI" ||
+            track.source == nvidiaAiAssistant.currentProviderName() ||
+            track.source == nvidiaAiAssistant.lastProviderName()
 
     /** A2/C6 — Score combinado de un candidato frente a la canción y sus hermanos de carpeta. */
     private fun confidenceReport(
