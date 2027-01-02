@@ -14,7 +14,16 @@ La app usa **Authorization Code + PKCE**. Para una app instalada el cliente es p
    - Si la app queda en **Testing**, agregá tu cuenta Google como **Test user**.
 4. En **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
    - Para una app instalada con PKCE, la opción habitual es **Desktop app**.
-   - Si el console te pide un cliente **Android**, completá el package name y el SHA-1 de la firma que uses (debug o release) y seguí las instrucciones oficiales del console.
+   - Si elegís **Android**, como en la captura, completá estos campos:
+     - **Nombre**: un nombre libre para identificar el cliente en Console.
+     - **Nombre del paquete**: `code.name.monkey.retromusic.debug` para los APK debug; `code.name.monkey.retromusic` para release. El sufijo `.debug` viene de `applicationIdSuffix` en `app/build.gradle.kts`.
+     - **Huella digital para la certificación SHA-1**: la del certificado que firma el APK que vas a instalar, no un SHA-256 ni una huella del keystore sin firmar. Podés obtenerla directamente del APK debug compilado:
+       ```bash
+       keytool -printcert -jarfile app/build/outputs/apk/normal/debug/app-normal-debug.apk | grep 'SHA1:'
+       ```
+       Para fdroid usá la ruta equivalente del APK. Si usás Play App Signing, tomá la huella del certificado de firma de Play indicado por Play Console.
+   - **Esquema URI personalizado**: la app envía actualmente `retromusic://oauth/callback`. Google desaconseja custom URI schemes en clientes Android; habilitar la casilla no garantiza que el provider lo acepte la URL. La alternativa oficial es **Desktop app + redirect loopback**, pero el receptor loopback todavía no está implementado en esta rama. No registres una URL que la app no puede recibir.
+   - **Utilice este cliente para un agente con tecnología de IA**: no es necesario para Drive; dejala desmarcada salvo que uses específicamente ese caso.
    - Copiá únicamente el **Client ID** a `RETRO_DRIVE_CLIENT_ID` en el entorno de build local o en la variable de CI correspondiente. El client secret no se usa en la app.
 5. El redirect que la app envía actualmente es exactamente `retromusic://oauth/callback`. Registralo con ese mismo scheme, host y path si el tipo de cliente lo admite.
    - La [documentación oficial de apps instaladas de Google](https://developers.google.com/identity/protocols/oauth2/native-app) advierte que algunos clientes Android/Chrome rechazan custom URI schemes. Si recibís `invalid_request`, `redirect_uri_mismatch` o «Custom URI scheme is not supported on Android or Chrome apps», la alternativa oficial es un redirect loopback `http://127.0.0.1:<puerto>/callback`; esa variante requiere adaptar el receptor local de la app y no debe simularse registrando una URL que la app no atiende.
