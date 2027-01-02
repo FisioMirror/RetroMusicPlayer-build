@@ -51,6 +51,7 @@ import code.name.monkey.retromusic.repository.MetadataDiskCache
 import code.name.monkey.retromusic.repository.Repository
 import code.name.monkey.retromusic.repository.SongRepository
 import code.name.monkey.retromusic.network.spotify.SpotifyOAuthService
+import code.name.monkey.retromusic.network.transfer.ConnectorOAuthErrorMessages
 import code.name.monkey.retromusic.util.PreferenceUtil
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import code.name.monkey.retromusic.service.tagflow.RestoreReport
@@ -295,7 +296,12 @@ class OtherSettingsFragment : AbsSettingsFragment() {
             val url = service.createAuthorizationUrl()
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: Exception) {
-            showToast(getString(R.string.spotify_oauth_error, e.message ?: getString(R.string.spotify_oauth_unknown_error)))
+            showToast(
+                getString(
+                    R.string.spotify_oauth_error,
+                    ConnectorOAuthErrorMessages.describe(requireContext(), e)
+                )
+            )
         }
     }
 

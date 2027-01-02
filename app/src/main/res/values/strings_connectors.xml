@@ -2,6 +2,9 @@
 <resources>
     <!-- Conectores oficiales: YouTube Music (YouTube Data API), Deezer y TIDAL -->
     <string name="connector_oauth_error">No se pudo completar la conexión: %1$s</string>
+    <string name="connector_oauth_network_error">Error de red/HTTPS (%1$s). Revisá la conexión, el proxy/VPN, la fecha/hora del dispositivo y la configuración TLS.</string>
+    <string name="connector_oauth_local_error">Error local (%1$s). No se enviaron tokens ni datos privados.</string>
+    <string name="connector_oauth_unknown_error">error OAuth desconocido</string>
     <string name="connector_pref_title">YouTube Music, Deezer y TIDAL</string>
     <string name="connector_pref_summary">Conectar cuentas para exportar playlists con APIs oficiales (sin descargar audio)</string>
     <string name="connector_summary_connected">Conectados: %1$s</string>

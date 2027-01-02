@@ -9,9 +9,14 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URI
 
-class SpotifyOAuthException(message: String) : Exception(message)
+class SpotifyOAuthException(
+    message: String,
+    val httpCode: Int? = null,
+    cause: Throwable? = null
+) : Exception(message, cause)
 
 class SpotifyOAuthService(context: Context) {
     private val store = SpotifyTokenStore(context)
@@ -100,7 +105,11 @@ class SpotifyOAuthService(context: Context) {
     }
 
     private fun parseTokens(body: String, previousRefreshToken: String?): SpotifyTokens {
-        val json = JSONObject(body)
+        val json = try {
+            JSONObject(body)
+        } catch (_: Exception) {
+            throw SpotifyOAuthException("Spotify devolvió una respuesta de tokens inválida")
+        }
         val accessToken = json.optString("access_token").takeIf { it.isNotBlank() }
             ?: throw SpotifyOAuthException("Spotify token response did not include an access token")
         val refreshToken = json.optString("refresh_token").takeIf { it.isNotBlank() } ?: previousRefreshToken
@@ -119,7 +128,13 @@ class SpotifyOAuthService(context: Context) {
             .header("Authorization", "Bearer $accessToken")
             .header("Accept", "application/json")
             .build()
-        val json = JSONObject(execute(request))
+        val json = try {
+            JSONObject(execute(request))
+        } catch (e: SpotifyOAuthException) {
+            throw e
+        } catch (_: Exception) {
+            throw SpotifyOAuthException("Spotify devolvió un perfil inválido")
+        }
         val id = json.optString("id").takeIf { it.isNotBlank() }
             ?: throw SpotifyOAuthException("Spotify profile did not include an id")
         val displayName = json.optString("display_name").takeIf { it.isNotBlank() && it != "null" }
@@ -127,13 +142,51 @@ class SpotifyOAuthService(context: Context) {
     }
 
     private fun execute(request: Request): String {
-        val response = client.newCall(request).execute()
-        response.use {
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw SpotifyOAuthException("Spotify request failed with HTTP ${response.code}")
+        try {
+            val response = client.newCall(request).execute()
+            response.use {
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val detail = providerErrorDetail(body)
+                    throw SpotifyOAuthException(
+                        buildString {
+                            append("Spotify devolvió HTTP ${response.code} ")
+                            append(stageFor(request))
+                            if (!detail.isNullOrBlank()) append(" · ").append(detail)
+                        },
+                        httpCode = response.code
+                    )
+                }
+                return body
             }
-            return body
+        } catch (e: SpotifyOAuthException) {
+            throw e
+        } catch (e: IOException) {
+            throw SpotifyOAuthException(
+                "Error de red/HTTPS con Spotify (${e.javaClass.simpleName}) ${stageFor(request)}. " +
+                    "Revisá la conexión, el proxy/VPN, la fecha/hora del dispositivo y TLS.",
+                cause = e
+            )
         }
+    }
+
+    private fun stageFor(request: Request): String = when (request.url.toString()) {
+        SpotifyOAuthProtocol.TOKEN_URL -> "al canjear el código o renovar el token"
+        SpotifyOAuthProtocol.PROFILE_URL -> "al leer el perfil"
+        else -> "en la solicitud"
+    }
+
+    internal fun providerErrorDetail(body: String): String? {
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return null
+        val detail = json.optString("error_description").takeIf { it.isNotBlank() }
+            ?: json.optString("error").takeIf { it.isNotBlank() }
+            ?: return null
+        return detail
+            .replace(Regex("https?://\\S+"), "[URL oculta]")
+            .replace(Regex("(?i)(access_?token|refresh_?token|client_?secret|code)=[^\\s&]+")) {
+                "[credencial oculta]"
+            }
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .take(160)
     }
 }
